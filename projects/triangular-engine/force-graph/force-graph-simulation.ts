@@ -1,4 +1,5 @@
 import type {
+  ForceGraphCluster,
   ForceGraphConfig,
   ForceGraphLink,
   ForceGraphNode,
@@ -7,6 +8,9 @@ import type {
 
 const DEFAULT_NODE_PADDING = 20;
 const DEFAULT_LINK_GAP = 68;
+const INTRA_CLUSTER_LINK_GAP = 32;
+const DEFAULT_CLUSTER_PADDING = 30;
+const CLUSTER_HALO_REPULSION = 0.12;
 const DEFAULT_REPULSION = 4200;
 const DEFAULT_GRAVITY = 0.014;
 const DEFAULT_DAMPING = 0.78;
@@ -100,7 +104,10 @@ function directionalExtent(width: number, height: number, ux: number, uy: number
 export class ForceGraphSimulation {
   private readonly simNodes = new Map<string, SimNodeState>();
   private links: readonly ForceGraphLink[] = [];
+  private clusters: readonly ForceGraphCluster[] = [];
+  private nodeClusterMap = new Map<string, string>();
   private linkKeySet = new Set<string>();
+  private clusterKeySet = new Set<string>();
   private degrees = new Map<string, number>();
   private readonly manuallyPinned = new Set<string>();
   private config: Required<Pick<ForceGraphConfig, 'nodePadding' | 'linkGap' | 'repulsion' | 'gravity' | 'damping'>>;
@@ -149,7 +156,11 @@ export class ForceGraphSimulation {
   }
 
   /** Synchronize graph topology while keeping existing node positions intact. */
-  syncGraph(nodes: readonly ForceGraphNode[], links: readonly ForceGraphLink[]): void {
+  syncGraph(
+    nodes: readonly ForceGraphNode[],
+    links: readonly ForceGraphLink[],
+    clusters: readonly ForceGraphCluster[] = [],
+  ): void {
     const incomingIds = new Set(nodes.map((n) => n.id));
     let removedCount = 0;
     for (const existingId of [...this.simNodes.keys()]) {
@@ -159,6 +170,21 @@ export class ForceGraphSimulation {
         removedCount += 1;
       }
     }
+
+    this.clusters = clusters;
+    const nextNodeCluster = new Map<string, string>();
+    const nextClusterKeySet = new Set<string>();
+    let clustersChanged = clusters.length !== this.clusterKeySet.size;
+    for (const cluster of clusters) {
+      const key = `${cluster.id}:${cluster.memberIds.join(',')}`;
+      nextClusterKeySet.add(key);
+      if (!this.clusterKeySet.has(key)) clustersChanged = true;
+      for (const memberId of cluster.memberIds) {
+        nextNodeCluster.set(memberId, cluster.id);
+      }
+    }
+    this.nodeClusterMap = nextNodeCluster;
+    this.clusterKeySet = nextClusterKeySet;
 
     this.links = links;
     const neighborMap = new Map<string, string[]>();
@@ -259,7 +285,7 @@ export class ForceGraphSimulation {
 
     if (addedCount >= 3 || removedCount >= 3) {
       this.reheat(REHEAT_TOPOLOGY_MAJOR);
-    } else if (addedCount > 0 || removedCount > 0 || linksChanged) {
+    } else if (addedCount > 0 || removedCount > 0 || linksChanged || clustersChanged) {
       this.reheat(REHEAT_TOPOLOGY_MINOR);
     } else if (resizedSignificantly) {
       this.reheat(REHEAT_RESIZE);
@@ -359,10 +385,13 @@ export class ForceGraphSimulation {
       }
       const ux = dx / dist;
       const uy = dy / dist;
+      const sameCluster =
+        this.nodeClusterMap.has(a.id) && this.nodeClusterMap.get(a.id) === this.nodeClusterMap.get(b.id);
+      const effectiveGap = sameCluster ? Math.min(linkGap, INTRA_CLUSTER_LINK_GAP) : linkGap;
       const targetDist =
         directionalExtent(a.width, a.height, ux, uy)
         + directionalExtent(b.width, b.height, ux, uy)
-        + linkGap;
+        + effectiveGap;
       const stretch = dist - targetDist;
       const degA = Math.max(1, this.degrees.get(a.id) ?? 1);
       const degB = Math.max(1, this.degrees.get(b.id) ?? 1);
@@ -380,6 +409,34 @@ export class ForceGraphSimulation {
       if (!b.pinned) {
         b.vx -= fx * shareB;
         b.vy -= fy * shareB;
+      }
+    }
+
+    // 2b. Gentle inter-cluster halo separation so external cards stay outside Orbital Branch halos
+    if (this.clusters.length > 0 && energy > 0) {
+      for (const cluster of this.clusters) {
+        const bounds = this.getClusterBounds(cluster);
+        if (!bounds) continue;
+        for (const node of list) {
+          if (node.pinned || this.nodeClusterMap.get(node.id) === cluster.id) continue;
+          let dx = node.x - bounds.cx;
+          let dy = node.y - bounds.cy;
+          let dist = Math.hypot(dx, dy);
+          if (dist < MIN_DISTANCE) {
+            const angle = hashIdToAngle(`${cluster.id}:${node.id}`);
+            dx = Math.cos(angle);
+            dy = Math.sin(angle);
+            dist = MIN_DISTANCE;
+          }
+          const ux = dx / dist;
+          const uy = dy / dist;
+          const minDist = bounds.radius + directionalExtent(node.width, node.height, ux, uy) + nodePadding;
+          if (dist < minDist) {
+            const push = Math.min(MAX_REPULSION_FORCE, (minDist - dist) * CLUSTER_HALO_REPULSION) * energy * clampedDt;
+            node.vx += ux * push;
+            node.vy += uy * push;
+          }
+        }
       }
     }
 
@@ -553,6 +610,48 @@ export class ForceGraphSimulation {
       }
     }
     return null;
+  }
+
+  /** Enclosing circle for an Orbital Branch cluster halo covering all member card corners + padding. */
+  getClusterBounds(cluster: ForceGraphCluster): { cx: number; cy: number; radius: number } | null {
+    const members: SimNodeState[] = [];
+    for (const id of cluster.memberIds) {
+      const node = this.simNodes.get(id);
+      if (node) members.push(node);
+    }
+    if (members.length === 0) return null;
+
+    const hub = this.simNodes.get(cluster.hubId);
+    let cx = 0;
+    let cy = 0;
+    if (hub) {
+      // Anchor halo near weighted average of hub + members so it feels centered around the cluster.
+      let sumX = hub.x * 2;
+      let sumY = hub.y * 2;
+      for (const m of members) {
+        sumX += m.x;
+        sumY += m.y;
+      }
+      cx = sumX / (members.length + 2);
+      cy = sumY / (members.length + 2);
+    } else {
+      for (const m of members) {
+        cx += m.x;
+        cy += m.y;
+      }
+      cx /= members.length;
+      cy /= members.length;
+    }
+
+    let maxR = 48;
+    for (const m of members) {
+      const distToCorner = Math.hypot(
+        Math.abs(m.x - cx) + m.width * 0.5,
+        Math.abs(m.y - cy) + m.height * 0.5,
+      );
+      if (distToCorner > maxR) maxR = distToCorner;
+    }
+    return { cx, cy, radius: maxR + (cluster.padding ?? DEFAULT_CLUSTER_PADDING) };
   }
 
   /** Bounding box covering all active nodes for fit-to-view camera framing. */

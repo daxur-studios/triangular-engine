@@ -255,4 +255,56 @@ describe('ForceGraphSimulation', () => {
     sim.unpinNode('sess:1');
     expect(sim.getAlpha()).toBeGreaterThan(0.2);
   });
+
+  it('computes enclosing cluster halo bounds and settles Orbital Branch clusters with external cards cleanly', () => {
+    const sim = new ForceGraphSimulation();
+    const nodes: ForceGraphNode[] = [
+      { id: 'hub:terrain', label: 'terrain', width: 170, height: 64, variant: 'repo', state: 'active', accentColor: '#6898d4', clusterId: 'cluster:terrain', renderMode: 'overlay' },
+      { id: 'branch:quadtree', label: 'quadtree', width: 130, height: 38, variant: 'pill', state: 'active', accentColor: '#6898d4', clusterId: 'cluster:terrain', renderMode: 'overlay' },
+      { id: 'branch:biomes', label: 'biomes', width: 130, height: 38, variant: 'pill', state: 'active', accentColor: '#6898d4', clusterId: 'cluster:terrain', renderMode: 'overlay' },
+      { id: 'branch:noise', label: 'noise', width: 130, height: 38, variant: 'pill', state: 'active', accentColor: '#6898d4', clusterId: 'cluster:terrain', renderMode: 'overlay' },
+      { id: 'card:physics', label: 'physics', width: 210, height: 74, variant: 'repo', state: 'active', accentColor: '#5eb5c9', renderMode: 'overlay' },
+      { id: 'card:audio+net', label: 'audio + net', width: 190, height: 68, variant: 'repo', state: 'active', accentColor: '#5ac29a', renderMode: 'overlay' },
+    ];
+    const links: ForceGraphLink[] = [
+      { id: 't1', source: 'hub:terrain', target: 'branch:quadtree', weight: 2, state: 'active' },
+      { id: 't2', source: 'hub:terrain', target: 'branch:biomes', weight: 2, state: 'active' },
+      { id: 't3', source: 'hub:terrain', target: 'branch:noise', weight: 2, state: 'active' },
+      { id: 'd1', source: 'card:physics', target: 'branch:noise', weight: 5, state: 'active', showArrow: true },
+      { id: 'd2', source: 'card:audio+net', target: 'card:physics', weight: 2, state: 'active', showArrow: true },
+    ];
+    const clusters = [
+      {
+        id: 'cluster:terrain',
+        hubId: 'hub:terrain',
+        memberIds: ['hub:terrain', 'branch:quadtree', 'branch:biomes', 'branch:noise'],
+        accentColor: '#6898d4',
+      },
+    ];
+
+    sim.syncGraph(nodes, links, clusters);
+    for (let i = 0; i < 480; i += 1) sim.step(1);
+
+    expect(sim.isSettled()).toBeTrue();
+    const halo = sim.getClusterBounds(clusters[0]!);
+    expect(halo).not.toBeNull();
+    expect(halo!.radius).toBeGreaterThan(80);
+
+    for (const memberId of clusters[0]!.memberIds) {
+      const m = sim.getNode(memberId)!;
+      const dist = Math.hypot(m.x - halo!.cx, m.y - halo!.cy);
+      expect(dist).toBeLessThan(halo!.radius);
+    }
+
+    const placed = sim.getNodes();
+    for (let i = 0; i < placed.length; i += 1) {
+      for (let j = i + 1; j < placed.length; j += 1) {
+        const a = placed[i]!;
+        const b = placed[j]!;
+        const overlapX = (a.width + b.width) * 0.5 - Math.abs(a.x - b.x);
+        const overlapY = (a.height + b.height) * 0.5 - Math.abs(a.y - b.y);
+        expect(overlapX > 0 && overlapY > 0).toBeFalse();
+      }
+    }
+  });
 });

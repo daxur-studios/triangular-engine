@@ -1,9 +1,11 @@
 import * as THREE from 'three';
 import { ForceGraphSimulation } from './force-graph-simulation';
 import type {
+  ForceGraphCluster,
   ForceGraphConfig,
   ForceGraphLink,
   ForceGraphNode,
+  ForceGraphProjectedNode,
   ForceGraphPulse,
 } from './force-graph.types';
 
@@ -39,7 +41,39 @@ interface NodeVisualRecord {
 interface LinkVisualRecord {
   link: ForceGraphLink;
   line: THREE.Line<THREE.BufferGeometry, THREE.LineBasicMaterial>;
+  arrowMesh: THREE.Mesh<THREE.ShapeGeometry, THREE.MeshBasicMaterial> | null;
   curvature: number;
+}
+
+interface ClusterVisualRecord {
+  cluster: ForceGraphCluster;
+  fillMesh: THREE.Mesh<THREE.CircleGeometry, THREE.MeshBasicMaterial>;
+  ringLine: THREE.LineLoop<THREE.BufferGeometry, THREE.LineBasicMaterial>;
+}
+
+const HALO_SEGMENTS = 56;
+
+function createHaloRingGeometry(): THREE.BufferGeometry {
+  const verts = new Float32Array(HALO_SEGMENTS * 3);
+  for (let i = 0; i < HALO_SEGMENTS; i += 1) {
+    const theta = (i / HALO_SEGMENTS) * Math.PI * 2;
+    verts[i * 3] = Math.cos(theta);
+    verts[i * 3 + 1] = Math.sin(theta);
+    verts[i * 3 + 2] = 0;
+  }
+  const geom = new THREE.BufferGeometry();
+  geom.setAttribute('position', new THREE.BufferAttribute(verts, 3));
+  return geom;
+}
+
+function createArrowGeometry(): THREE.ShapeGeometry {
+  const shape = new THREE.Shape();
+  shape.moveTo(0, 0);
+  shape.lineTo(-9, 4.2);
+  shape.lineTo(-6.8, 0);
+  shape.lineTo(-9, -4.2);
+  shape.closePath();
+  return new THREE.ShapeGeometry(shape);
 }
 
 function linkCurvature(id: string): number {
@@ -255,10 +289,15 @@ export class ForceGraphRenderer {
   private readonly camera = new THREE.OrthographicCamera(-400, 400, 300, -300, -100, 100);
   private readonly nodeVisuals = new Map<string, NodeVisualRecord>();
   private readonly linkVisuals = new Map<string, LinkVisualRecord>();
+  private readonly clusterVisuals = new Map<string, ClusterVisualRecord>();
   private readonly activePulses: ActivePulse[] = [];
   private readonly seenPulseIds = new Set<string>();
   private readonly nodeGeom = new THREE.PlaneGeometry(1, 1);
+  private readonly haloFillGeom = new THREE.CircleGeometry(1, HALO_SEGMENTS);
+  private readonly haloRingGeom = createHaloRingGeometry();
+  private readonly arrowGeom = createArrowGeometry();
   private readonly glowTexture = createGlowTexture();
+  private lastProjectionKey = '';
 
   private renderer: THREE.WebGLRenderer | null = null;
   private gridLines: THREE.LineSegments | null = null;
@@ -287,6 +326,7 @@ export class ForceGraphRenderer {
 
   onNodeSelected?: (nodeId: string | null) => void;
   onNodeHovered?: (nodeId: string | null) => void;
+  onProjectedNodes?: (nodes: readonly ForceGraphProjectedNode[]) => void;
 
   private readonly handlePointerDown = (ev: PointerEvent) => this.onPointerDown(ev);
   private readonly handlePointerMove = (ev: PointerEvent) => this.onPointerMove(ev);
@@ -355,9 +395,10 @@ export class ForceGraphRenderer {
     nodes: readonly ForceGraphNode[],
     links: readonly ForceGraphLink[],
     selectedNodeId: string | null,
+    clusters: readonly ForceGraphCluster[] = [],
   ): void {
     this.selectedNodeId = selectedNodeId;
-    this.simulation.syncGraph(nodes, links);
+    this.simulation.syncGraph(nodes, links, clusters);
 
     const linkedToSelected = new Set<string>();
     if (selectedNodeId) {
@@ -381,6 +422,18 @@ export class ForceGraphRenderer {
     for (const node of nodes) {
       const simNode = this.simulation.getNode(node.id);
       if (!simNode) continue;
+      const isOverlay = node.renderMode === 'overlay';
+      if (isOverlay) {
+        const existing = this.nodeVisuals.get(node.id);
+        if (existing) {
+          this.scene.remove(existing.mesh);
+          existing.mesh.material.map?.dispose();
+          existing.mesh.material.dispose();
+          this.nodeVisuals.delete(node.id);
+        }
+        continue;
+      }
+
       const isSelected = selectedNodeId === node.id;
       const isHovered = this.hoveredNodeId === node.id;
       const dimmed = Boolean(selectedNodeId && !linkedToSelected.has(node.id));
@@ -428,6 +481,10 @@ export class ForceGraphRenderer {
         this.scene.remove(rec.line);
         rec.line.geometry.dispose();
         rec.line.material.dispose();
+        if (rec.arrowMesh) {
+          this.scene.remove(rec.arrowMesh);
+          rec.arrowMesh.material.dispose();
+        }
         this.linkVisuals.delete(id);
       }
     }
@@ -463,12 +520,87 @@ export class ForceGraphRenderer {
         const line = new THREE.Line(geom, mat);
         line.position.z = 0;
         this.scene.add(line);
-        rec = { link, line, curvature: linkCurvature(link.id) };
+
+        let arrowMesh: THREE.Mesh<THREE.ShapeGeometry, THREE.MeshBasicMaterial> | null = null;
+        if (link.showArrow) {
+          const arrowMat = new THREE.MeshBasicMaterial({
+            color: new THREE.Color(baseColor),
+            transparent: true,
+            opacity: Math.min(1, opacity + 0.15),
+            depthWrite: false,
+          });
+          arrowMesh = new THREE.Mesh(this.arrowGeom, arrowMat);
+          arrowMesh.position.z = 0.5;
+          this.scene.add(arrowMesh);
+        }
+
+        rec = { link, line, arrowMesh, curvature: linkCurvature(link.id) };
         this.linkVisuals.set(link.id, rec);
       } else {
         rec.link = link;
         rec.line.material.color.set(baseColor);
         rec.line.material.opacity = opacity;
+        if (link.showArrow && !rec.arrowMesh) {
+          const arrowMat = new THREE.MeshBasicMaterial({
+            color: new THREE.Color(baseColor),
+            transparent: true,
+            opacity: Math.min(1, opacity + 0.15),
+            depthWrite: false,
+          });
+          rec.arrowMesh = new THREE.Mesh(this.arrowGeom, arrowMat);
+          rec.arrowMesh.position.z = 0.5;
+          this.scene.add(rec.arrowMesh);
+        } else if (!link.showArrow && rec.arrowMesh) {
+          this.scene.remove(rec.arrowMesh);
+          rec.arrowMesh.material.dispose();
+          rec.arrowMesh = null;
+        } else if (rec.arrowMesh) {
+          rec.arrowMesh.material.color.set(baseColor);
+          rec.arrowMesh.material.opacity = Math.min(1, opacity + 0.15);
+        }
+      }
+    }
+
+    const nextClusterIds = new Set(clusters.map((c) => c.id));
+    for (const [id, rec] of this.clusterVisuals.entries()) {
+      if (!nextClusterIds.has(id)) {
+        this.scene.remove(rec.fillMesh);
+        this.scene.remove(rec.ringLine);
+        rec.fillMesh.material.dispose();
+        rec.ringLine.material.dispose();
+        this.clusterVisuals.delete(id);
+      }
+    }
+
+    for (const cluster of clusters) {
+      const tint = cluster.accentColor ?? '#6898d4';
+      const existing = this.clusterVisuals.get(cluster.id);
+      if (!existing) {
+        const fillMat = new THREE.MeshBasicMaterial({
+          color: new THREE.Color(tint),
+          transparent: true,
+          opacity: 0.085,
+          depthWrite: false,
+        });
+        const fillMesh = new THREE.Mesh(this.haloFillGeom, fillMat);
+        fillMesh.position.z = -2;
+        this.scene.add(fillMesh);
+
+        const ringMat = new THREE.LineBasicMaterial({
+          color: new THREE.Color(tint),
+          transparent: true,
+          opacity: 0.28,
+          depthWrite: false,
+        });
+        const ringLine = new THREE.LineLoop(this.haloRingGeom, ringMat);
+        ringLine.position.z = -1.5;
+        this.scene.add(ringLine);
+
+        this.clusterVisuals.set(cluster.id, { cluster, fillMesh, ringLine });
+      } else {
+        existing.cluster = cluster;
+        existing.fillMesh.material.color.set(tint);
+        existing.ringLine.material.color.set(tint);
       }
     }
 
@@ -600,8 +732,20 @@ export class ForceGraphRenderer {
       this.scene.remove(rec.line);
       rec.line.geometry.dispose();
       rec.line.material.dispose();
+      if (rec.arrowMesh) {
+        this.scene.remove(rec.arrowMesh);
+        rec.arrowMesh.material.dispose();
+      }
     }
     this.linkVisuals.clear();
+
+    for (const rec of this.clusterVisuals.values()) {
+      this.scene.remove(rec.fillMesh);
+      this.scene.remove(rec.ringLine);
+      rec.fillMesh.material.dispose();
+      rec.ringLine.material.dispose();
+    }
+    this.clusterVisuals.clear();
 
     for (const ap of this.activePulses) {
       this.disposePulseVisual(ap);
@@ -613,6 +757,9 @@ export class ForceGraphRenderer {
       (this.gridLines.material as THREE.Material).dispose();
     }
     this.nodeGeom.dispose();
+    this.haloFillGeom.dispose();
+    this.haloRingGeom.dispose();
+    this.arrowGeom.dispose();
     this.glowTexture.dispose();
     this.renderer?.dispose();
     this.renderer = null;
@@ -658,6 +805,7 @@ export class ForceGraphRenderer {
     this.camera.top = this.panY + halfH;
     this.camera.bottom = this.panY - halfH;
     this.camera.updateProjectionMatrix();
+    this.emitProjectedNodes();
   }
 
   private screenToWorld(clientX: number, clientY: number): { x: number; y: number } {
@@ -698,6 +846,21 @@ export class ForceGraphRenderer {
       rec.mesh.position.y = sim.y;
     }
 
+    for (const rec of this.clusterVisuals.values()) {
+      const bounds = this.simulation.getClusterBounds(rec.cluster);
+      if (!bounds) {
+        rec.fillMesh.visible = false;
+        rec.ringLine.visible = false;
+        continue;
+      }
+      rec.fillMesh.visible = true;
+      rec.ringLine.visible = true;
+      rec.fillMesh.position.set(bounds.cx, bounds.cy, -2);
+      rec.fillMesh.scale.set(bounds.radius, bounds.radius, 1);
+      rec.ringLine.position.set(bounds.cx, bounds.cy, -1.5);
+      rec.ringLine.scale.set(bounds.radius, bounds.radius, 1);
+    }
+
     for (const rec of this.linkVisuals.values()) {
       const src = this.simulation.getNode(rec.link.source);
       const dst = this.simulation.getNode(rec.link.target);
@@ -708,7 +871,46 @@ export class ForceGraphRenderer {
         attr.setXYZ(i, pt.x, pt.y, 0);
       }
       attr.needsUpdate = true;
+
+      if (rec.arrowMesh) {
+        // Place the arrowhead just outside the target card boundary along the curve tangent.
+        const totalDist = Math.max(1, Math.hypot(dst.x - src.x, dst.y - src.y));
+        const ux = (dst.x - src.x) / totalDist;
+        const uy = (dst.y - src.y) / totalDist;
+        const targetExtent = Math.hypot(ux * dst.width * 0.5, uy * dst.height * 0.5) + 6;
+        const tipT = Math.max(0.2, Math.min(0.92, 1 - targetExtent / totalDist));
+        const tip = this.computeCurvePoint(src.x, src.y, dst.x, dst.y, rec.curvature, tipT);
+        const prev = this.computeCurvePoint(src.x, src.y, dst.x, dst.y, rec.curvature, Math.max(0, tipT - 0.04));
+        rec.arrowMesh.position.set(tip.x, tip.y, 0.5);
+        rec.arrowMesh.rotation.z = Math.atan2(tip.y - prev.y, tip.x - prev.x);
+      }
     }
+
+    this.emitProjectedNodes();
+  }
+
+  private emitProjectedNodes(): void {
+    if (!this.onProjectedNodes) return;
+    const nodes = this.simulation.getNodes();
+    const parts: string[] = [`${this.viewportW}x${this.viewportH}@${this.zoom.toFixed(4)}:${this.panX.toFixed(1)},${this.panY.toFixed(1)}`];
+    const projected: ForceGraphProjectedNode[] = [];
+    for (const sim of nodes) {
+      const screenX = this.viewportW * 0.5 + (sim.x - this.panX) * this.zoom;
+      const screenY = this.viewportH * 0.5 - (sim.y - this.panY) * this.zoom;
+      projected.push({
+        id: sim.id,
+        screenX,
+        screenY,
+        width: sim.width,
+        height: sim.height,
+        zoom: this.zoom,
+      });
+      parts.push(`${sim.id}:${screenX.toFixed(1)},${screenY.toFixed(1)},${sim.width}x${sim.height}`);
+    }
+    const key = parts.join('|');
+    if (key === this.lastProjectionKey) return;
+    this.lastProjectionKey = key;
+    this.onProjectedNodes(projected);
   }
 
   private updatePulses(now: number): void {

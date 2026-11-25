@@ -32,6 +32,10 @@ export interface ForceGraphNode {
   readonly x?: number;
   /** Optional initial world Y coordinate when first spawned. */
   readonly y?: number;
+  /** Optional cluster group ID (e.g. Orbital Branch halo membership). */
+  readonly clusterId?: string;
+  /** Render the node on the WebGL canvas (default) or reserve bounds for a synced HTML overlay card. */
+  readonly renderMode?: 'canvas' | 'overlay';
 }
 
 /** Input edge connecting two nodes in the force graph. */
@@ -52,6 +56,27 @@ export interface ForceGraphLink {
   readonly writeCount?: number;
   /** Optional stroke tint override. */
   readonly accentColor?: string;
+  /** When true, renders a crisp directional arrowhead near the target node boundary. */
+  readonly showArrow?: boolean;
+}
+
+/** Optional soft translucent halo grouping a hub node with its child branch pills. */
+export interface ForceGraphCluster {
+  readonly id: string;
+  readonly hubId: string;
+  readonly memberIds: readonly string[];
+  readonly accentColor?: string;
+  readonly padding?: number;
+}
+
+/** Screen-space projection of a simulated node for anchoring crisp HTML overlay cards over the canvas. */
+export interface ForceGraphProjectedNode {
+  readonly id: string;
+  readonly screenX: number;
+  readonly screenY: number;
+  readonly width: number;
+  readonly height: number;
+  readonly zoom: number;
 }
 
 /** Transient visual pulse emitted on an edge or node when events fire during replay. */
