@@ -192,6 +192,7 @@ use less passes `powerPreference: 'low-power'` in `webGLRendererParameters` / `w
 - **One `<scene>` per component/viewport.** Do NOT nest multiple `<scene>` elements.
 - Always import `EngineModule` — it re-exports all engine components.
 - Provide `EngineService` at the component level, NOT at the root/module level.
+- **Never set `display: block` (or `width`/`height: 100%`) on `<scene>` or on a full-screen page's `:host` when using `flex-page`.** `SceneComponent` carries `host: { class: 'flex-page' }` (`display: flex; flex: 1`) and self-sizes inside a flex parent. Overriding `:host` or `scene` with `display: block` fights `flex-page` and collapses the 3D scene to `0px`. If you need an anchor for overlay panels, use `:host { position: relative; }` only.
 
 ### Camera clipping and depth
 
