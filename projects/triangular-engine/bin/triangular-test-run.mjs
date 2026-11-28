@@ -455,12 +455,12 @@ export async function main(argv = process.argv.slice(2), root = process.cwd()) {
   let lastKey = '';
   let waitSince = 0;
   let notifiedKey = '';
-  const note = (text, key = text, spoken = text) => {
+  const note = (text, key = text, spoken) => {
     if (key !== lastKey) {
       if (text !== lastWait) log(text);
       waitSince = Date.now();
       notifiedKey = '';
-    } else if (notifiedKey !== key && Date.now() - waitSince >= SPOKEN_WAIT_GRACE_MS) {
+    } else if (spoken && notifiedKey !== key && Date.now() - waitSince >= SPOKEN_WAIT_GRACE_MS) {
       notifiedKey = key;
       void notifyQueueWait(spoken, `queue:${key}`);
     }
@@ -472,11 +472,8 @@ export async function main(argv = process.argv.slice(2), root = process.cwd()) {
   for (;;) {
     const ahead = queue.ahead();
     if (ahead.length) {
-      const blocker = ahead[0]?.suite ?? 'another run';
       note(
         `waiting for ${ahead.length} run(s): ${ahead.map((t) => `${t.suite ?? '?'}@v${t.version ?? '?'} (pid ${t.pid}${t.running ? ', running' : ''})`).join(', ')}`,
-        `ahead:${blocker}`,
-        `${options.suite} is waiting in the test queue behind ${blocker}.`,
       );
       await sleep(5000);
       continue;
