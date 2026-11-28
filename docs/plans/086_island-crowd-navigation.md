@@ -145,6 +145,8 @@ determinism (see Q2). The existing `triangular-engine/navigation` entry stays un
 
 The first crowd-rendering comparison uses 256 capsule humans on the public navigation core. Both views use the same walk poses and agent state. One view draws shared low-poly meshes and the other plays a sequence baked by the existing octahedral impostor baker.
 
+The next comparison adds automatic per-character selection by projected size, with a zoom in and out to check the transition and compare renderer cost.
+
 Record dated milestones, evidence and material changes in the linked Engineering Record.
 
 Scope history in the Engineering Record is append-only. Confirm a specific baseline only after

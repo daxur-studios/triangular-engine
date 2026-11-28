@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import {
-  BoxGeometry, Color, Group, Mesh, MeshStandardMaterial, WebGLRenderer, type Vector3Tuple,
+  BoxGeometry, Color, Group, Mesh, MeshStandardMaterial, PerspectiveCamera, WebGLRenderer, type Vector3Tuple,
 } from 'three';
 import { EngineModule, EngineService } from 'triangular-engine';
 import { CapsuleCrowdMotion, CROWD_COUNT, PLANTERS, PLAZA_SIZE } from './capsule-crowd-motion';
@@ -23,7 +23,7 @@ export class CapsuleCrowdPageComponent {
   private readonly motion = new CapsuleCrowdMotion();
   private readonly crowd = new CapsuleCrowdView(CROWD_COUNT);
   private readonly plaza = new Group();
-  private baking = false;
+  private bakingFor?: Exclude<CrowdViewMode, 'mesh'>;
   private frame = 0;
 
   protected readonly count = CROWD_COUNT;
@@ -32,7 +32,7 @@ export class CapsuleCrowdPageComponent {
   protected readonly paused = signal(false);
   protected readonly baked = signal(0);
   protected readonly bakeStatus = signal<'idle' | 'baking' | 'ready' | 'failed'>('idle');
-  protected readonly stats = signal({ moving: 0, draws: 0, triangles: 0 });
+  protected readonly stats = signal({ moving: 0, draws: 0, triangles: 0, impostors: 0 });
   protected readonly cameraPosition = signal<Vector3Tuple>([27, 29, 38]);
   protected readonly cameraTarget = signal<Vector3Tuple>([0, 0, 0]);
 
@@ -54,8 +54,8 @@ export class CapsuleCrowdPageComponent {
   }
 
   protected selectMode(mode: CrowdViewMode): void {
-    if (mode === 'impostor' && this.baked() < WALK_FRAMES) {
-      this.baking = true;
+    if (mode !== 'mesh' && this.baked() < WALK_FRAMES) {
+      this.bakingFor = mode;
       this.bakeStatus.set('baking');
       return;
     }
@@ -68,17 +68,20 @@ export class CapsuleCrowdPageComponent {
   }
 
   private update(dt: number): void {
-    if (this.baking) this.bakeFrame();
+    if (this.bakingFor) this.bakeFrame(this.bakingFor);
     const { x, z, yaw, phase } = this.motion;
     if (!this.paused()) this.motion.advance(dt);
-    const costs = this.crowd.update(this.mode(), x, z, yaw, phase);
+    const camera = this.engine.camera;
+    const viewportHeight = this.engine.renderer?.domElement.clientHeight ?? 0;
+    const costs = this.crowd.update(this.mode(), x, z, yaw, phase,
+      camera instanceof PerspectiveCamera ? camera : undefined, viewportHeight);
     if (++this.frame % 8 === 1) this.stats.set({ ...costs, moving: this.motion.moving });
   }
 
-  private bakeFrame(): void {
+  private bakeFrame(mode: Exclude<CrowdViewMode, 'mesh'>): void {
     const renderer = this.engine.renderer;
     if (!(renderer instanceof WebGLRenderer)) {
-      this.baking = false;
+      this.bakingFor = undefined;
       this.bakeStatus.set('failed');
       return;
     }
@@ -86,12 +89,12 @@ export class CapsuleCrowdPageComponent {
       this.crowd.bakeNextFrame(renderer);
       this.baked.set(this.crowd.bakedFrames);
       if (this.crowd.bakedFrames === WALK_FRAMES) {
-        this.baking = false;
+        this.bakingFor = undefined;
         this.bakeStatus.set('ready');
-        this.mode.set('impostor');
+        this.mode.set(mode);
       }
     } catch (error) {
-      this.baking = false;
+      this.bakingFor = undefined;
       this.bakeStatus.set('failed');
       console.error('Could not bake the walking impostor', error);
     }

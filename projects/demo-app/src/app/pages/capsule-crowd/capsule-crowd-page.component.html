@@ -1,6 +1,6 @@
 <div class="page">
   <scene [showFps]="true">
-    <orbitControls [cameraPosition]="cameraPosition()" [target]="cameraTarget()" [far]="180" />
+    <orbitControls [cameraPosition]="cameraPosition()" [target]="cameraTarget()" />
     <ambientLight [intensity]="1.25" />
     <directionalLight [position]="[8, 13, 6]" [intensity]="2.2" />
   </scene>
@@ -15,6 +15,9 @@
         <button type="button" [attr.aria-pressed]="mode() === 'impostor'"
           [disabled]="bakeStatus() === 'baking' || bakeStatus() === 'failed'"
           (click)="selectMode('impostor')">Animated impostors</button>
+        <button type="button" [attr.aria-pressed]="mode() === 'auto'"
+          [disabled]="bakeStatus() === 'baking' || bakeStatus() === 'failed'"
+          (click)="selectMode('auto')">Auto</button>
       </div>
       @if (bakeStatus() === 'baking') {
         <p role="status">Baking walk poses {{ baked() }} / {{ walkFrames }}</p>
@@ -27,6 +30,9 @@
         <button type="button" (click)="focus(true)">Closer</button>
       </div>
       <p>{{ count }} humans · {{ paused() ? 'Paused' : stats().moving + ' moving' }}</p>
+      @if (mode() === 'auto') {
+        <p>{{ count - stats().impostors }} in 3D · {{ stats().impostors }} impostors</p>
+      }
       <p>{{ stats().draws }} crowd batches · {{ stats().triangles.toLocaleString('en-GB') }} crowd triangles</p>
     </section>
   </ng-template>

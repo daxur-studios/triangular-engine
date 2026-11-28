@@ -492,6 +492,13 @@ Open questions for the developer:
 - **[verification]** The demo and engine builds passed. The focused headless specs passed for 256 moving agents, planter avoidance and distinct walk poses on shared topology. WebGL readback confirmed eight distinct, nonempty albedo atlases. A browser run checked catalog navigation, switching between both renderers, moving and paused playback, camera presets and drag orbit. Both modes used eight crowd batches in the captured pose. The low-poly crowd submitted 577,536 triangles and the impostors submitted 512. These are crowd geometry counts. Frame time on the target hardware and a distance-based transition remain open.
 - **[evidence]** Local only. Run `node artifacts/capsule-crowd/check.mjs` against the existing demo host to regenerate the paused comparison and orbit overview stills.
 
+## 2026-11-28 — Automatic capsule crowd detail
+
+- **[action]** Added Auto alongside the two manual views. Each agent switches to an impostor below an estimated 36 CSS pixels of height and returns to 3D above 44 pixels. The gap holds the current representation as the camera hovers around the boundary. Both renderers receive the same position, heading and walk phase.
+- **[verification]** Four focused headless specs and the engine and demo builds passed. Two repeatable out-and-back camera sweeps in Auto on a frozen crowd conserved all 256 agents and their walk phase. At the start 227 used 3D, midway on the way out 79 used 3D, and at the far end all 256 used impostors. Returning to the initial camera restored 185 to 3D, consistent with the threshold gap. Compared paused renders at the same camera position as the manual 3D mode. A final browser check of the live demo confirmed Auto continued to advance the walk while drawing all 256 agents.
+- **[finding]** Headless Chrome on the RTX 3080 Laptop GPU at 1100 by 750 showed virtually identical frame cadence between modes in the zoom sweeps (p95 6.2 to 6.3 ms). At the far camera position, WebGL timer queries reported 0.26 to 0.28 ms median GPU render time with 3D and 0.045 to 0.048 ms with impostors in two paired samples. Mixed-detail results varied and used up to twice the batches. These are diagnostics for a paused 256-human scene on one GPU.
+- **[evidence]** Local only. Run `node artifacts/capsule-crowd/check-auto.mjs` for the sweep data and stills, and `node artifacts/capsule-crowd/check-auto-gpu.mjs` for the GPU timer comparison. Both use the existing demo host.
+
 ## Scope history
 
 <!-- tri:scope-history -->
