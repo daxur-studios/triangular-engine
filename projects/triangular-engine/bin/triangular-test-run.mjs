@@ -414,6 +414,23 @@ function closeChrome(child) {
   else { try { process.kill(child.pid); } catch { /* gone */ } }
 }
 
+const SPOKEN_WAIT_GRACE_MS = 20_000;
+const SPOKEN_NOTIFY_COOLDOWN_MS = 5 * 60_000;
+const DEFAULT_AE_PORT = 4400;
+
+/** Best-effort spoken notification to the local Æ server when a queued test waits too long. */
+async function notifyQueueWait(text, key) {
+  const port = Number(process.env.AE_ENV_PORT ?? process.env.IAE_ENV_PORT) || DEFAULT_AE_PORT;
+  try {
+    await fetch(`http://127.0.0.1:${port}/api/speech/notify`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-ae': '1' },
+      body: JSON.stringify({ text, key, minIntervalMs: SPOKEN_NOTIFY_COOLDOWN_MS }),
+      signal: AbortSignal.timeout(2000),
+    });
+  } catch { /* Æ offline or unreachable; never block the test queue */ }
+}
+
 export async function main(argv = process.argv.slice(2), root = process.cwd()) {
   let options;
   try { options = parseArgs(argv); } catch (error) { console.error(`[triangular-test-run] ${error.message}`); return 4; }
@@ -435,13 +452,32 @@ export async function main(argv = process.argv.slice(2), root = process.cwd()) {
   if (!waitsAway) log('headless profile: not waiting for the owner to be away');
   if (options.noisy) log('noisy run: not waiting for a quiet GPU; load is sampled and saved with the result');
   let lastWait = '';
-  const note = (text) => { if (text !== lastWait) log(text); lastWait = text; };
+  let lastKey = '';
+  let waitSince = 0;
+  let notifiedKey = '';
+  const note = (text, key = text, spoken = text) => {
+    if (key !== lastKey) {
+      if (text !== lastWait) log(text);
+      waitSince = Date.now();
+      notifiedKey = '';
+    } else if (notifiedKey !== key && Date.now() - waitSince >= SPOKEN_WAIT_GRACE_MS) {
+      notifiedKey = key;
+      void notifyQueueWait(spoken, `queue:${key}`);
+    }
+    lastWait = text;
+    lastKey = key;
+  };
   let awayUntil;
   let quietUntil;
   for (;;) {
     const ahead = queue.ahead();
     if (ahead.length) {
-      note(`waiting for ${ahead.length} run(s): ${ahead.map((t) => `${t.suite ?? '?'}@v${t.version ?? '?'} (pid ${t.pid}${t.running ? ', running' : ''})`).join(', ')}`);
+      const blocker = ahead[0]?.suite ?? 'another run';
+      note(
+        `waiting for ${ahead.length} run(s): ${ahead.map((t) => `${t.suite ?? '?'}@v${t.version ?? '?'} (pid ${t.pid}${t.running ? ', running' : ''})`).join(', ')}`,
+        `ahead:${blocker}`,
+        `${options.suite} is waiting in the test queue behind ${blocker}.`,
+      );
       await sleep(5000);
       continue;
     }
@@ -451,11 +487,17 @@ export async function main(argv = process.argv.slice(2), root = process.cwd()) {
       awayUntil ??= Date.now() + options.awayWaitMin * 60_000;
       if (!verdict.ok) {
         if (Date.now() >= awayUntil) { console.error(`[triangular-test-run] owner not away in ${options.awayWaitMin} min: ${verdict.reason}`); return 3; }
-        note(`waiting for the owner to be away: ${verdict.reason}`);
+        note(
+          `waiting for the owner to be away: ${verdict.reason}`,
+          'away',
+          `${options.suite} is waiting in the test queue because the away switch is off.`,
+        );
         await sleep(30_000);
         continue;
       }
-      note(verdict.reason);
+      if (verdict.reason !== lastWait) log(verdict.reason);
+      lastWait = verdict.reason;
+      lastKey = '';
     }
     if (!options.noisy) {
       const { utils, apps } = await gpuReadings(options.quietWindowS);
@@ -463,7 +505,11 @@ export async function main(argv = process.argv.slice(2), root = process.cwd()) {
       quietUntil ??= Date.now() + options.quietWaitMin * 60_000;
       if (!verdict.quiet) {
         if (Date.now() >= quietUntil) { console.error(`[triangular-test-run] machine never got quiet in ${options.quietWaitMin} min: ${verdict.reason}`); return 3; }
-        note(`waiting for a quiet machine: ${verdict.reason}`);
+        note(
+          `waiting for a quiet machine: ${verdict.reason}`,
+          `quiet:${verdict.reason}`,
+          `${options.suite} is waiting in the test queue: ${verdict.reason.replace(/\.exe\b/gi, '')}.`,
+        );
         await sleep(30_000);
         continue;
       }
