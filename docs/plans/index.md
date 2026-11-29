@@ -57,5 +57,6 @@ tags: [plans, index]
 | [Concept reference fitting](/docs/plans/088_concept-reference-fitting.md) | planned | [ER 088](/docs/engineering-records/088_concept-reference-fitting.md) |
 | [Parametric catch tower asset](/docs/plans/090_parametric-catch-tower.md) | done | [ER 090](/docs/engineering-records/090_parametric-catch-tower.md) |
 | [Background-safe offline frame export](/docs/plans/091_offline-frame-export.md) | planned | [ER 091](/docs/engineering-records/091_offline-frame-export.md) |
+| [Agent tools bridge](/docs/plans/092_agent-tools-bridge.md) | planned | [ER 092](/docs/engineering-records/092_agent-tools-bridge.md) |
 
 Convention: [Plans and Engineering Records](/docs/plans-and-runbooks.md).

@@ -144,3 +144,20 @@ at 8 Mbps), so a ten-minute clip needs roughly 600 MB.
   the drawing buffer is `0×0`; give the scene a real size before exporting.
 - **`renderer.info` is per render call**, so it multiplies by the pane count during
   a split export. Do not read it as a per-frame budget.
+- **Thin bright lines need bitrate.** A one-pixel wireframe on black is the worst case for
+  VP9: at 1–4 Mbps the encoder starves static regions and the line breaks into blocky
+  ticks that look like frames stamped over each other. The exported frames are fine (check
+  frame hashes); raise `bitrate`, or thicken the line in the scene. Ten seconds of 1080p at
+  12 Mbps is about 15 MB.
+- **High bitrate plus a small download cap: export in parts.** An export continues the
+  simulation from wherever the last one stopped, so consecutive calls of N frames each
+  concatenate into one continuous flight. Keep each part's `download: false` until the last,
+  or keep every part far below the cap, then join them losslessly before transcoding:
+
+  ```powershell
+  ffmpeg -f concat -safe 0 -i list.txt -c copy joined.webm
+  ffmpeg -i joined.webm -c:v libx264 -preset slow -crf 18 -pix_fmt yuv420p joined.mp4
+  ```
+
+  A 58 s 1476×1050 split clip at 12 Mbps came out at 14 MB as VP9 and 3.4 MB as CRF 18
+  H.264, with the thin wireframes intact.

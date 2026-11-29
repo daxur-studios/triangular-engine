@@ -59,3 +59,4 @@ Records `001`–`042` keep their historical formats; new work uses reciprocal pl
 | [brepjs parametric part POC](/docs/engineering-records/089_brepjs_poc.md) | [PLAN-089](/docs/plans/089_brepjs_poc.md) |
 | [Parametric catch tower asset](/docs/engineering-records/090_parametric-catch-tower.md) | [PLAN-090](/docs/plans/090_parametric-catch-tower.md) |
 | [Background-safe offline frame export](/docs/engineering-records/091_offline-frame-export.md) | [PLAN-091](/docs/plans/091_offline-frame-export.md) |
+| [Agent tools bridge](/docs/engineering-records/092_agent-tools-bridge.md) | [PLAN-092](/docs/plans/092_agent-tools-bridge.md) |

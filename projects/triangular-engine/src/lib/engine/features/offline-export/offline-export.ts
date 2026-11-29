@@ -1,5 +1,7 @@
 import type { EngineService } from '../../services/engine.service';
-import { paneDrawRects, type IPaneDrawRects } from './pane-frame';
+import { renderViewportCameras } from '../../services/multi-viewport.service';
+import type { EngineRenderPipeline } from '../../models';
+import { paneDrawRects, panesForViewports, type IPaneDrawRects } from './pane-frame';
 import { muxToSimpleWebm, type IWebmPacket } from './webm-muxer';
 import type {
   IOfflineExportOptions,
@@ -74,7 +76,11 @@ export async function exportOfflineVideo(
   const height = Math.max(1, Math.round(options.height ?? canvasHeight));
   const pacing = Math.max(1, Math.round(options.pacing ?? 1));
   const bitrate = Math.max(1, Math.round(options.bitrate ?? DEFAULT_BITRATE));
-  const panes = options.panes?.length ? options.panes : [{ source: [0, 0, 1, 1] as const }];
+  const panes = options.panes?.length
+    ? options.panes
+    : options.cameras?.length
+      ? panesForViewports(options.cameras.map((camera) => camera.viewport))
+      : [{ source: [0, 0, 1, 1] as const }];
 
   if (typeof VideoEncoder === 'undefined' || typeof VideoFrame === 'undefined') {
     throw new Error(
@@ -123,6 +129,17 @@ export async function exportOfflineVideo(
   const startedAt = performance.now();
   let workMs = 0;
 
+  // Render the caller's cameras into the same canvas layout the panes crop,
+  // using the engine pipeline so stepping and the live loop share one path.
+  const cameras = options.cameras;
+  const pipeline: EngineRenderPipeline | undefined = cameras?.length
+    ? {
+        render: () => renderViewportCameras(engine, cameras),
+        setSize: () => undefined,
+      }
+    : undefined;
+  if (pipeline) engine.registerRenderPipeline(pipeline);
+
   engine.beginStepping();
   try {
     for (let frameIndex = 0; frameIndex < frameCount; frameIndex++) {
@@ -166,7 +183,7 @@ export async function exportOfflineVideo(
       const elapsedMs = performance.now() - startedAt;
       const framesDone = frameIndex + 1;
 
-      options.onProgress?.({
+      const progress: IOfflineExportProgress = {
         framesDone,
         frameCount,
         virtualS: framesDone / fps,
@@ -175,7 +192,9 @@ export async function exportOfflineVideo(
         periodMsPerFrame: elapsedMs / framesDone,
         etaMs: framesDone > 0 ? (elapsedMs / framesDone) * (frameCount - framesDone) : 0,
         pageHidden: isPageHidden(),
-      });
+      };
+      options.onProgress?.(progress);
+      if (options.stopWhen?.(progress)) break;
 
       if (encoder.encodeQueueSize > MAX_ENCODE_QUEUE) await drainEncoder(encoder, sleep);
       if (pacing > 1) {
@@ -189,6 +208,7 @@ export async function exportOfflineVideo(
     await encoder.flush();
   } finally {
     pacer.dispose();
+    if (pipeline) engine.unregisterRenderPipeline(pipeline);
     encoder.close();
     engine.endStepping();
   }

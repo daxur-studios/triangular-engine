@@ -47,6 +47,7 @@ Import optional features from their secondary entry point so applications only s
 | Import | Guide | What it provides | Optional peer |
 | --- | --- | --- | --- |
 | `triangular-engine` | [Core guide](docs/README.md) | Scene graph, cameras, lights, geometry, materials, GLTF, services, portal UI, renderer lifecycle | — (Angular, `three`, `dexie`, `three-mesh-bvh`, `rxjs`, `@daxur-studios/portal-layout`) |
+| `triangular-engine/agent-tools` | [agent-tools/README.md](agent-tools/README.md) | Agent tool registry (WebMCP or in-page) with read-only scene, telemetry, camera and screenshot tools | — |
 | `triangular-engine/cloud-volumes` | [cloud-volumes/README.md](cloud-volumes/README.md) | Planet cloud shells, ground-shadow sampling and bounded cloud volumes | `three` |
 | `triangular-engine/development-map` | [development-map/README.md](development-map/README.md) | Reusable data-driven view for project branches, example pages, plans, scope changes and saved evidence | Angular Common/Core; optional `@daxur-studios/mermaid-runtime` for relationship cards |
 | `triangular-engine/scene-tree` | [scene-tree/README.md](scene-tree/README.md) | Material Scene Tree inspection panel | `@angular/material` |

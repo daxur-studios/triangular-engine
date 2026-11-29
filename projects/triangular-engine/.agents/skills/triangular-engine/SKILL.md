@@ -64,6 +64,7 @@ in this repository. Each entry's TSDoc also shows in IDE hovers.
 | Browser test runner                              | `testing/README.md`, plus the `triangular-engine-testing` skill       |
 | Share videos/stills in agent chats               | The `share-media-in-chat` skill (source: `../share-media-in-chat/SKILL.md`; installed: `skills/share-media-in-chat/SKILL.md`) |
 | Development map viewer                           | `development-map/README.md`                                           |
+| Agent tools: inspect a running scene, WebMCP     | `agent-tools/README.md`                                              |
 
 ---
 
@@ -751,3 +752,4 @@ Each sublibrary's `public-api.ts` is the source of truth for its surface, and it
 - **Profiling.** `docs/entry-points.md` (Profiling) covers `engine-stats`, `telemetry.register` and the **Copy for Agent** report.
 - **Characters.** Drive facial performances through `FacialAnimationController` from `triangular-engine/characters`; see `characters/README.md`.
 - **Browser tests.** For a game's repeatable tests, follow the `triangular-engine-testing` skill and `testing/README.md`.
+- **Looking at a running scene.** If the page calls `injectEngineAgentTools()` from `triangular-engine/agent-tools`, read the scene through its tools before guessing from screenshots: `scene_inspect`, `engine_telemetry`, `camera_get`, `scene_screenshot` (over WebMCP, or in dev mode `await window.__triangularAgentTools.call('scene_inspect')`). See `agent-tools/README.md`.

@@ -51,7 +51,7 @@ Out of scope: bit-exact replay of an interactive flight; changing flight physics
 | demo-proof | done |
 | docs | done |
 
-<!-- tri:review version="1" scope-hash="d3535562e03ac825d8e70b2a770542fc45488d21554543e50ffad4a9fa847bd5" reviewed="2026-11-28" reviewer="agent" -->
+<!-- tri:review version="1" scope-hash="d3535562e03ac825d8e70b2a770542fc45488d21554543e50ffad4a9fa847bd5" reviewed="2026-11-29" reviewer="agent" -->
 <!-- tri:item id="Q1" kind="intent" applies-to="low-priority" blocks="low-priority" state="open" -->
 
 - [ ] How does the export keep running while a fullscreen game covers the browser, without stealing the game's frame rate?
@@ -78,3 +78,5 @@ explicit developer confirmation; document review and checked boxes do not imply 
 `docs`: `docs/offline-export.md` (stepping contract, pane-crop recipe, pacing budget, hidden-tab limits, encoder boundary, traps), indexed from the package and docs READMEs.
 
 Still open in `low-priority`: a real foreground game (not the synthetic shader) has not been tested, and a hidden tab's timer throttling can slow or stall the export — the browser's suspension cannot be overridden, only reported (`progress.pageHidden`).
+
+2026-11-29: `cameras` (render the scene once per camera into its viewport, sharing `renderViewportCameras` with `MultiViewportService`) and `stopWhen` (end the clip on an outcome) added. A stepping handover bug surfaced and was fixed: the first stepped frame inherited the animation loop's timestamp and produced a −19.98 s delta, rewinding physics; `beginStepping` now re-bases the frame timer and `tick` clamps a negative delta to zero. The catch lab exported a real 31.3 s, 1879-frame, all-unique, two-camera clip of an actual powered catch (`artifacts/videos/catch-split/catch-split-final.mp4`), which is what `demo-proof` and the catch-lab track needed. `low-priority` stays open for a real foreground game.

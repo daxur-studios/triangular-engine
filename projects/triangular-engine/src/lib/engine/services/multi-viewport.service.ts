@@ -9,6 +9,78 @@ export interface IViewportCamera {
   viewport: [x: number, y: number, width: number, height: number];
 }
 
+/** One camera and the normalized rectangle it draws into. */
+export interface IViewportRenderTarget {
+  readonly camera: Camera;
+  readonly viewport: readonly [x: number, y: number, width: number, height: number];
+}
+
+/**
+ * Render the engine's scene once per camera, each scissored into its normalized
+ * viewport rectangle (`[x, y, width, height]`, origin bottom-left).
+ *
+ * The canvas is cleared once, then each camera draws only inside its own
+ * rectangle; the renderer is left at the full viewport afterwards so a later
+ * single-camera render is not squished into the last pane.
+ *
+ * Shared by `MultiViewportService` and the offline exporter, so an exported
+ * split view is rendered by the same code as the one on screen.
+ */
+export function renderViewportCameras(
+  engine: EngineService,
+  cameras: readonly IViewportRenderTarget[],
+): void {
+  if (cameras.length === 0) return;
+
+  const renderer = engine.renderer;
+  const width = engine.width;
+  const height = engine.height;
+
+  // Clear once for all viewports
+  renderer.setScissorTest(false);
+  renderer.clear(true, true);
+  renderer.setScissorTest(true);
+
+  for (const { camera, viewport } of cameras) {
+    const [vx, vy, vw, vh] = viewport;
+
+    // Convert normalized [0-1] coordinates to pixel coordinates.
+    // WebGL gl.viewport/gl.scissor origin (0, 0) is bottom-left, matching
+    // Three.js viewport convention directly.
+    const pixelX = Math.floor(vx * width);
+    const pixelY = Math.floor(vy * height);
+    const pixelW = Math.floor(vw * width);
+    const pixelH = Math.floor(vh * height);
+
+    // Set scissor test to prevent rendering outside viewport
+    renderer.setScissor(pixelX, pixelY, pixelW, pixelH);
+    renderer.setViewport(pixelX, pixelY, pixelW, pixelH);
+
+    // Update camera aspect ratio for this viewport
+    const aspect = pixelW / pixelH;
+    if (camera instanceof PerspectiveCamera) {
+      camera.aspect = aspect;
+      camera.updateProjectionMatrix();
+    } else if (camera instanceof OrthographicCamera) {
+      const orthoHeight = camera.top - camera.bottom;
+      camera.left = -(aspect * orthoHeight) / 2;
+      camera.right = (aspect * orthoHeight) / 2;
+      camera.updateProjectionMatrix();
+    }
+
+    // Render scene with this camera
+    renderer.render(engine.scene, camera);
+  }
+
+  // Reset to full viewport (cleanup) — without this, WebGLRenderer keeps
+  // the last camera's small viewport rect set, so anything that renders
+  // via the plain `renderer.render(scene, camera)` path afterward (e.g.
+  // EngineService's single-camera fallback) gets squished into that rect
+  // instead of filling the canvas.
+  renderer.setScissorTest(false);
+  renderer.setViewport(0, 0, width, height);
+}
+
 /**
  * Manages multi-viewport rendering for a single scene.
  * Register cameras with viewports, and this service handles splitting
@@ -75,58 +147,8 @@ export class MultiViewportService implements OnDestroy {
    * Render all registered viewport cameras.
    * This is called from the render pipeline.
    */
-  private renderViewports(deltaTime: number): void {
-    const cameras = this.viewportCameras$.value;
-    if (cameras.length === 0) return;
-
-    const renderer = this.engineService.renderer;
-    const width = this.engineService.width;
-    const height = this.engineService.height;
-
-    // Clear once for all viewports
-    renderer.setScissorTest(false);
-    renderer.clear(true, true);
-    renderer.setScissorTest(true);
-
-    // Render each camera to its viewport
-    for (const { camera, viewport } of cameras) {
-      const [vx, vy, vw, vh] = viewport;
-
-      // Convert normalized [0-1] coordinates to pixel coordinates.
-      // WebGL gl.viewport/gl.scissor origin (0, 0) is bottom-left, matching
-      // Three.js viewport convention directly.
-      const pixelX = Math.floor(vx * width);
-      const pixelY = Math.floor(vy * height);
-      const pixelW = Math.floor(vw * width);
-      const pixelH = Math.floor(vh * height);
-
-      // Set scissor test to prevent rendering outside viewport
-      renderer.setScissor(pixelX, pixelY, pixelW, pixelH);
-      renderer.setViewport(pixelX, pixelY, pixelW, pixelH);
-
-      // Update camera aspect ratio for this viewport
-      const aspect = pixelW / pixelH;
-      if (camera instanceof PerspectiveCamera) {
-        camera.aspect = aspect;
-        camera.updateProjectionMatrix();
-      } else if (camera instanceof OrthographicCamera) {
-        const orthoHeight = camera.top - camera.bottom;
-        camera.left = -(aspect * orthoHeight) / 2;
-        camera.right = (aspect * orthoHeight) / 2;
-        camera.updateProjectionMatrix();
-      }
-
-      // Render scene with this camera
-      renderer.render(this.engineService.scene, camera);
-    }
-
-    // Reset to full viewport (cleanup) — without this, WebGLRenderer keeps
-    // the last camera's small viewport rect set, so anything that renders
-    // via the plain `renderer.render(scene, camera)` path afterward (e.g.
-    // EngineService's single-camera fallback) gets squished into that rect
-    // instead of filling the canvas.
-    renderer.setScissorTest(false);
-    renderer.setViewport(0, 0, width, height);
+  private renderViewports(_deltaTime: number): void {
+    renderViewportCameras(this.engineService, this.viewportCameras$.value);
   }
 
   /**

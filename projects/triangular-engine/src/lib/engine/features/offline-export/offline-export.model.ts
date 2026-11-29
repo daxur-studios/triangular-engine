@@ -4,12 +4,28 @@
  * per step, so output smoothness never depends on wall-clock frame rate.
  */
 
+import type { Camera } from 'three';
+
 /**
  * Normalized viewport rectangle `[x, y, width, height]`, each `0–1` of the
  * rendered canvas, origin **bottom-left** — the same convention as
  * `MultiViewportService` and `<camera [viewport]>`.
  */
 export type OfflineViewportRect = readonly [x: number, y: number, width: number, height: number];
+
+/**
+ * A camera the export renders into its own pane, with the normalized rectangle
+ * it draws into (origin bottom-left).
+ *
+ * Supplying cameras switches the export from "crop the page's one render" to
+ * "render this scene once per camera, here": the same mechanism
+ * `MultiViewportService` uses on screen, so an export can show a split view
+ * without the page holding one live.
+ */
+export interface IOfflineExportCamera {
+  readonly camera: Camera;
+  readonly viewport: OfflineViewportRect;
+}
 
 /** A rectangle in whole pixels, origin top-left (canvas 2D convention). */
 export interface IPixelRect {
@@ -87,10 +103,18 @@ export interface IOfflineExportOptions {
   /** Output height in pixels. Defaults to the renderer's drawing-buffer height. */
   readonly height?: number;
   /**
-   * Panes to copy from each rendered frame. Defaults to the whole canvas.
-   * Pass one entry per registered viewport to keep a split render's layout.
+   * Panes to copy from each rendered frame. Defaults to the whole canvas, or
+   * to one pass-through pane per entry in `cameras`.
    */
   readonly panes?: readonly IOfflineExportPane[];
+  /**
+   * Cameras to render as panes instead of cropping the page's live view. The
+   * export registers a render pipeline for its duration and draws the scene
+   * once per camera into that camera's viewport. Position the cameras from a
+   * `beforeRender$` subscription; that phase runs after this frame's physics
+   * and before the render, during stepping too.
+   */
+  readonly cameras?: readonly IOfflineExportCamera[];
   /**
    * Low-priority duty cycle: after one frame of work, sleep
    * `(pacing - 1) × work`. `1` (default) runs flat out and blocks the main
@@ -104,6 +128,12 @@ export interface IOfflineExportOptions {
   readonly draw?: (frame: IOfflineExportFrame) => void;
   /** Called once per rendered frame. Keep it cheap: it runs on the export loop. */
   readonly onProgress?: (progress: IOfflineExportProgress) => void;
+  /**
+   * Stop early: checked after every frame, so the file ends on the outcome it
+   * reports (a catch, a touchdown, a crash). The encoded length is then
+   * `framesDone / fps`, not `frames / fps`.
+   */
+  readonly stopWhen?: (progress: IOfflineExportProgress) => boolean;
   /** Cancels the export; the promise rejects with {@link OfflineExportAbortedError}. */
   readonly signal?: AbortSignal;
 }

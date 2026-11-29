@@ -111,6 +111,29 @@ Notes:
 - At this scene's cost, a 1:3 duty cycle is dominated by the sleep, not the work, so the period lands near 16 ms and the export runs at real time. A heavier scene (the catch lab's ~23 ms CPU frame) scales the period with its work instead.
 - The agent's browser file capture failed for downloads above roughly 5 MB (6.7 MB at 8 Mbps failed twice, 3.3 MB succeeded), so the proof was encoded at 3 Mbps. That is a capture-harness limit, not an export limit; a normal browser download of the 6.7 MB file is the same path that already worked earlier.
 
+## 2026-11-29 — Camera panes, and a stepping handover bug
+
+- `exportOfflineVideo` accepts `cameras` now: the scene is rendered once per camera into that camera's viewport (through `renderViewportCameras`, the same function `MultiViewportService` uses), so a page can export a split view without holding one on screen. `stopWhen` ends the clip on an outcome instead of a fixed frame count.
+- **Real engine bug, found by the catch lab.** `beginStepping()` reset the render gate but not the frame timer, so the first stepped frame measured the gap since the animation loop's last frame: a delta of −19.98 s in the observed run. Physics and `elapsedTime$` rewound, and a 5 s export moved the world by nothing — the video looked like a frozen simulation. Fixed twice over: `beginStepping` re-bases `timer` on the caller's clock, and `tick` clamps `rawDelta` at 0 now, so time cannot step backwards even if a caller supplies a lower clock.
+- The demo page never hit it because that scene never starts the animation loop; any page that does will.
+
+## 2026-11-29 — Catch lab proof: real flight, two cameras
+
+`window.catchLab.exportVideo()` on `/examples/virtual-catch-lab` (`falling-150m`: 4 km up, falling 120 m/s, 150 m off the tower), 2 panes (booster chase, pad-side wide), 1:3 duty pacing:
+
+| Measurement | Value |
+|---|---|
+| Frames | 1879 encoded, 1879 unique |
+| Duration / size | 31.3 s, 3.6 MB WebM (1.2 Mbps) |
+| Output | 1476×1050, 60 fps |
+| Wall time | about 2 minutes (includes the live wait before the export) |
+| End | catch at height 0; the clip stops 0.6 s later |
+| Flight | the real autopilot, real Jolt physics, real part poses |
+
+`artifacts/videos/catch-split/catch-split-final.mp4`. The booster pane shows the hull from behind with the catch arms ahead; the pad pane holds the tower and the whole descent. Overlay text (pane name, height and fall speed, guidance phase) is drawn per frame in 2D, because DOM/CSS2D HUDs are not in the canvas.
+
+Two constraints the recipe must respect: the export forces 1× game speed (a warp step would multiply every stepped frame), and the encode holds all packets in memory, so long clips cost about 1 MB per second at 8 Mbps.
+
 ## 2026-11-28 — Open technical questions
 
 - **Occlusion and throttling.** A fullscreen game can make the browser page hidden or occluded, and Chrome throttles timers then. The export loop needs a task source that survives that, or a clearly reported limitation.

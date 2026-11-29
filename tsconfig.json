@@ -7,6 +7,7 @@
     "paths": {
       // comment this out once not testing demo app
       "triangular-engine": ["projects/triangular-engine/src/public-api"],
+      "triangular-engine/agent-tools": ["projects/triangular-engine/agent-tools/public-api"],
       "triangular-engine/cache": ["projects/triangular-engine/cache/public-api"],
       "triangular-engine/development-map": ["projects/triangular-engine/development-map/public-api"],
       "triangular-engine/force-graph": ["projects/triangular-engine/force-graph/public-api"],

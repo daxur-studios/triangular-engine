@@ -643,6 +643,11 @@ export class EngineService implements IEngine {
     // The next frame starts a new clock domain, so a small virtual time is not
     // "backwards" relative to the animation loop's page-lifetime timestamps.
     this.fpsController.lastRenderTime = -1;
+    // Re-base the frame timer on the caller's clock. Without this, the first
+    // stepped frame measures the gap since the animation loop's last frame, and
+    // a caller clock starting near zero produces a huge negative delta that
+    // rewinds physics and `elapsedTime$`.
+    this.timer.update(startMs);
   }
 
   /**
@@ -698,8 +703,9 @@ export class EngineService implements IEngine {
       const startTime = performance.now();
       this.timer.update(time);
 
-      // Delta Clamping: Cap delta to prevent spiral of death / physics explosions (default: 0.1s max)
-      const rawDelta = this.timer.getDelta();
+      // Delta Clamping: cap delta to prevent spiral of death / physics explosions (default: 0.1s max),
+      // and never step time backwards — a clock that jumped back is not a simulation step.
+      const rawDelta = Math.max(0, this.timer.getDelta());
       const maxDelta = this.options.maxDeltaTime ?? 0.1;
       const delta = Math.min(rawDelta, maxDelta) * this.speedFactor$.value;
 
