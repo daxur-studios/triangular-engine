@@ -34,6 +34,7 @@
             "externalDependencies": ["module", "node:module"],
             "include": [
               "**/*.spec.ts",
+              "../agent-tools/**/*.spec.ts",
               "life/**/*.spec.ts",
               "projects/triangular-engine/life/**/*.spec.ts",
               "projects/triangular-engine/animals/**/*.spec.ts",

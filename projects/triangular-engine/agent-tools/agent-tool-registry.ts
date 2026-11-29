@@ -10,6 +10,7 @@ import {
 import type {
   AgentModelContext,
   AgentTool,
+  AgentToolClient,
   AgentToolResult,
   AgentToolSummary,
   AgentToolsOptions,
@@ -82,12 +83,18 @@ export class AgentToolRegistry implements OnDestroy {
     if (this.#tools.has(tool.name)) {
       throw new Error(`[agent-tools] A tool named "${tool.name}" is already registered.`);
     }
-    const entry: RegisteredTool = { tool, abort: new AbortController() };
+    // Guard both transports. A WebMCP runtime calls `execute` itself, so the wrapper
+    // must live on the registered tool, not only in `call()`.
+    const guarded: AgentTool = {
+      ...tool,
+      execute: (input, client) => runTool(tool, input, client),
+    };
+    const entry: RegisteredTool = { tool: guarded, abort: new AbortController() };
     this.#tools.set(tool.name, entry);
 
     if (this.#modelContext) {
       try {
-        void Promise.resolve(this.#modelContext.registerTool(tool, { signal: entry.abort.signal })).catch((error) =>
+        void Promise.resolve(this.#modelContext.registerTool(guarded, { signal: entry.abort.signal })).catch((error) =>
           reportForwardError(tool.name, error),
         );
       } catch (error) {
@@ -123,11 +130,7 @@ export class AgentToolRegistry implements OnDestroy {
       const known = [...this.#tools.keys()].join(', ') || 'none';
       return errorResult(`Unknown tool "${name}". Registered tools: ${known}.`);
     }
-    try {
-      return await entry.tool.execute(input ?? {});
-    } catch (error) {
-      return errorResult(`Tool "${name}" failed: ${error instanceof Error ? error.message : String(error)}`);
-    }
+    return runTool(entry.tool, input);
   }
 
   ngOnDestroy(): void {
@@ -145,6 +148,19 @@ export class AgentToolRegistry implements OnDestroy {
 /** Builds an `isError` result with one text block. */
 export function errorResult(message: string): AgentToolResult {
   return { content: [{ type: 'text', text: message }], isError: true };
+}
+
+/** Runs a tool and turns a thrown error into an `isError` result, for either transport. */
+async function runTool(
+  tool: AgentTool,
+  input: Record<string, unknown> | undefined,
+  client?: AgentToolClient,
+): Promise<AgentToolResult> {
+  try {
+    return await tool.execute(input ?? {}, client);
+  } catch (error) {
+    return errorResult(`Tool "${tool.name}" failed: ${error instanceof Error ? error.message : String(error)}`);
+  }
 }
 
 function resolveModelContext(option: AgentToolsOptions['modelContext']): AgentModelContext | null {

@@ -9,6 +9,11 @@
         <strong>Scene Inspection Lab</strong>
       </header>
       <p>Change the live scene, refresh the inspection, and compare the visual result with the bounded agent payload.</p>
+      <p class="quiet">
+        Agent tools for engine <code>{{ agentLabel }}</code> (<code>scene_inspect</code>,
+        <code>engine_telemetry</code>, <code>camera_get</code>, <code>scene_screenshot</code>):
+        <code>await window.__triangularAgentTools.call('scene_inspect')</code>
+      </p>
 
       <div class="controls">
         <label>Detail <select [value]="detail()" (change)="setDetail($event)">

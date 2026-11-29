@@ -45,10 +45,13 @@ changes game state in phase `registry-read-tools`.
 
 | Phase               | State       |
 | ------------------- | ----------- |
-| registry-read-tools | in_progress |
-| demo-and-guide      | planned     |
+| registry-read-tools | done        |
+| demo-and-guide      | done        |
 | write-tools         | planned     |
 | consumer-adoption   | planned     |
+
+Both completed phases are backed by the headless specs, the library build and the browser check recorded in
+[ER 092](/docs/engineering-records/092_agent-tools-bridge.md).
 
 <!-- tri:review version="1" scope-hash="e55da5052efc56dc8b64165fccd9b555df4f128d2ba97641beb5afee7cf31d75" reviewed="2026-11-29" reviewer="agent" -->
 <!-- tri:item id="Q1" kind="assumption" applies-to="registry-read-tools,demo-and-guide" blocks="none" state="open" -->

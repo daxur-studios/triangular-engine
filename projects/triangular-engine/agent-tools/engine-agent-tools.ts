@@ -124,6 +124,9 @@ export class EngineAgentToolHost {
    * @throws Error when a scene with the same label is already added.
    */
   add(target: EngineAgentTarget): () => void {
+    if (!target.label.trim()) {
+      throw new Error('[agent-tools] An engine target needs a non-empty label.');
+    }
     if (this.#targets.some((existing) => existing.label === target.label)) {
       throw new Error(`[agent-tools] An engine labelled "${target.label}" is already registered.`);
     }

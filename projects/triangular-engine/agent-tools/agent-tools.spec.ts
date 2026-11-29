@@ -1,14 +1,15 @@
 import { TestBed } from '@angular/core/testing';
 import { Mesh, BoxGeometry, MeshBasicMaterial, PerspectiveCamera, Scene } from 'three';
-import { inspectScene } from 'triangular-engine';
+import { EngineService, ScreenshotService, inspectScene } from 'triangular-engine';
 import type { AgentModelContext, AgentTool, AgentToolsWindowHandle } from './agent-tool.model';
 import { AGENT_TOOLS_WINDOW_KEY, AgentToolRegistry, provideAgentTools } from './agent-tool-registry';
 import {
   ENGINE_AGENT_TOOL_NAMES,
-  EngineAgentTarget,
   EngineAgentToolHost,
   describeCamera,
   fitResolution,
+  injectEngineAgentTools,
+  type EngineAgentTarget,
 } from './engine-agent-tools';
 
 class FakeModelContext implements AgentModelContext {
@@ -86,6 +87,22 @@ describe('AgentToolRegistry', () => {
     expect((unknown.content[0] as { text: string }).text).toContain('echo, boom');
   });
 
+  it('guards a tool the WebMCP runtime calls directly', async () => {
+    const { modelContext, registry } = setup();
+    registry.register({
+      ...echoTool('forward-boom'),
+      execute: () => {
+        throw new Error('runtime boom');
+      },
+    });
+
+    const forwarded = modelContext.tools.get('forward-boom');
+    expect(forwarded).toBeDefined();
+    const result = await forwarded!.execute({});
+    expect(result.isError).toBeTrue();
+    expect((result.content[0] as { text: string }).text).toContain('runtime boom');
+  });
+
   it('works without a WebMCP runtime', () => {
     const { registry } = setup({ modelContext: false });
     registry.register(echoTool());
@@ -148,6 +165,7 @@ describe('EngineAgentToolHost', () => {
     expect(telemetry.content[0]).toEqual({ type: 'text', text: 'fps for a' });
 
     expect(() => host.add(fakeTarget('a', 'again'))).toThrowError(/already registered/);
+    expect(() => host.add(fakeTarget('  ', 'blank'))).toThrowError(/non-empty label/);
   });
 
   it('returns camera state and screenshots as MCP blocks', async () => {
@@ -171,6 +189,90 @@ describe('EngineAgentToolHost', () => {
 
     const shot = await registry.call('scene_screenshot');
     expect(shot.isError).toBeTrue();
+  });
+
+  it('bounds a large scene by default and through maxObjects', async () => {
+    const { registry } = setup();
+    const scene = new Scene();
+    const camera = new PerspectiveCamera();
+    for (let index = 0; index < 300; index++) {
+      const mesh = new Mesh(new BoxGeometry(), new MeshBasicMaterial());
+      mesh.name = `mesh-${index}`;
+      scene.add(mesh);
+    }
+    TestBed.inject(EngineAgentToolHost).add({
+      label: 'big',
+      inspect: (options) => inspectScene({ scene, camera }, options),
+      telemetry: () => 'big',
+      camera: () => camera,
+    });
+
+    const brief = await registry.call('scene_inspect');
+    const snapshot = brief.structuredContent as {
+      objects: unknown[];
+      scene: { totalObjectCount: number; truncated: boolean };
+    };
+    expect(snapshot.objects.length).toBe(24);
+    expect(snapshot.scene.totalObjectCount).toBe(300);
+    expect(snapshot.scene.truncated).toBeTrue();
+
+    const capped = await registry.call('scene_inspect', { detail: 'deep', maxObjects: 40 });
+    expect((capped.structuredContent as { objects: unknown[] }).objects.length).toBe(40);
+  });
+
+  it('keeps the engine tool names reserved for the engine', () => {
+    const { registry } = setup();
+    TestBed.inject(EngineAgentToolHost).add(fakeTarget('a', 'cube-a'));
+    expect(() => registry.register(echoTool('scene_inspect'))).toThrowError(/already registered/);
+  });
+});
+
+describe('injectEngineAgentTools', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  it('registers the injected engine and removes it when the injector is destroyed', async () => {
+    const scene = new Scene();
+    const camera = new PerspectiveCamera(55, 1.5, 0.1, 100);
+    const mesh = new Mesh(new BoxGeometry(), new MeshBasicMaterial());
+    mesh.name = 'wired-mesh';
+    scene.add(mesh);
+    const fakeEngine = {
+      instance: 7,
+      scene,
+      camera,
+      renderer: undefined,
+      width: 800,
+      height: 600,
+      fpsController: { formatTelemetryForAgent: () => 'wired telemetry' },
+    } as unknown as EngineService;
+    const capture = jasmine
+      .createSpy('capture')
+      .and.resolveTo(new Blob([new Uint8Array([9])], { type: 'image/png' }));
+
+    TestBed.configureTestingModule({
+      providers: [
+        provideAgentTools({ modelContext: false, exposeOnWindow: false }),
+        { provide: EngineService, useValue: fakeEngine },
+        { provide: ScreenshotService, useValue: { capture } },
+      ],
+    });
+
+    const registry = TestBed.inject(AgentToolRegistry);
+    const label = TestBed.runInInjectionContext(() => injectEngineAgentTools({ label: 'wired' }));
+    expect(label).toBe('wired');
+    expect(registry.list().map((tool) => tool.name)).toEqual([...ENGINE_AGENT_TOOL_NAMES]);
+
+    const inspected = await registry.call('scene_inspect');
+    expect(JSON.stringify(inspected.structuredContent)).toContain('wired-mesh');
+    expect((await registry.call('engine_telemetry')).content[0]).toEqual({ type: 'text', text: 'wired telemetry' });
+
+    await registry.call('scene_screenshot', { maxSize: 400, format: 'image/png' });
+    expect(capture).toHaveBeenCalledOnceWith(
+      jasmine.objectContaining({ engine: fakeEngine, resolution: { width: 400, height: 300 } }),
+    );
+
+    TestBed.resetTestingModule();
+    expect(registry.list()).toEqual([]);
   });
 });
 

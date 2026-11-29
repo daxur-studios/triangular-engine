@@ -36,7 +36,11 @@ That registers four tools for as long as the component lives:
 | `scene_screenshot` | An MCP image block of the current view without HUD overlays; longest side `maxSize` (default 768). Turn it off with `injectEngineAgentTools({ screenshot: false })`. |
 
 Every tool takes an optional `engine` input. With several scenes on one page (multi-viewport), each call of
-`injectEngineAgentTools` adds a scene under its `label`; the most recently added one is the default.
+`injectEngineAgentTools` adds a scene under its `label`; the most recently added one is the default. Set an explicit
+`label` on pages with more than one scene, because the fallback (`engine-<instance>`) is only known to the page author.
+
+The four names above are reserved for the engine. `AgentToolRegistry.register` throws if a game tool reuses one, so
+pick a domain name (`list_saves`, `mission_status`, …) instead of a second `scene_inspect`.
 
 ## Your own tools
 
@@ -56,7 +60,8 @@ const remove = registry.register({
 
 The tool shape is the WebMCP `registerTool` shape, so tools already written for WebMCP move over unchanged. Mark
 tools that delete or overwrite data with `annotations: { destructiveHint: true }`. Validate `input` inside `execute`.
-A tool that throws, or an unknown name, comes back as a result with `isError: true`.
+A tool that throws, or an unknown name, comes back as a result with `isError: true` — through `call()` and through a
+WebMCP runtime, which calls `execute` directly.
 
 ## How agents reach the tools
 

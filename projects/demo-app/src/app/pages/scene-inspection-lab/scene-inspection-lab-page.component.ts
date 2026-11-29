@@ -21,6 +21,7 @@ import {
   Vector3,
 } from 'three';
 import { OrbitControlsComponent } from 'triangular-engine';
+import { injectEngineAgentTools } from 'triangular-engine/agent-tools';
 import { SceneTestAdapter, type SceneTestBridge, type SceneTestCameraController, type SceneTestObject } from '../../testing/scene-test-adapter/scene-test-adapter';
 import {
   EngineModule,
@@ -40,6 +41,9 @@ import {
   host: { class: 'flex-page' },
 })
 export class SceneInspectionLabPageComponent implements AfterViewInit {
+  /** Adds this scene to `triangular-engine/agent-tools` (`window.__triangularAgentTools` in dev). */
+  readonly agentLabel = injectEngineAgentTools({ label: 'inspection' });
+
   private readonly engine = inject(EngineService);
   private readonly destroyRef = inject(DestroyRef);
 
