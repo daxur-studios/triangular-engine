@@ -1,7 +1,7 @@
 import type { EngineService } from '../../services/engine.service';
 import { renderViewportCameras } from '../../services/multi-viewport.service';
 import type { EngineRenderPipeline } from '../../models';
-import { paneDrawRects, panesForViewports, type IPaneDrawRects } from './pane-frame';
+import { drawPaneFrame, paneDrawRects, panesForViewports, type IPaneDrawRects } from './pane-frame';
 import { muxToSimpleWebm, type IWebmPacket } from './webm-muxer';
 import type {
   IOfflineExportOptions,
@@ -150,13 +150,7 @@ export async function exportOfflineVideo(
 
       // Copy immediately: the WebGL drawing buffer is not preserved past the
       // current task, so it must be read before anything awaits.
-      for (const rects of drawRects) {
-        context.drawImage(
-          canvas,
-          rects.source.x, rects.source.y, rects.source.width, rects.source.height,
-          rects.target.x, rects.target.y, rects.target.width, rects.target.height,
-        );
-      }
+      drawPaneFrame(context, canvas, drawRects);
 
       options.draw?.({
         frameIndex,

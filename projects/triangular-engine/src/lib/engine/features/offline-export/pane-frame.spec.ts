@@ -1,4 +1,31 @@
-import { panePixelRect, paneDrawRects, panesForViewports } from './pane-frame';
+import { drawPaneFrame, panePixelRect, paneDrawRects, panesForViewports } from './pane-frame';
+
+describe('pane frame composition', () => {
+  it('does not retain a moving object or overlay in transparent areas of the next frame', () => {
+    const source = document.createElement('canvas');
+    source.width = 8; source.height = 4;
+    const rendered = source.getContext('2d')!;
+    const output = document.createElement('canvas');
+    output.width = 8; output.height = 4;
+    const frame = output.getContext('2d')!;
+    const panes = [
+      paneDrawRects({ source: [0, 0, 0.5, 1] }, 8, 4, 8, 4),
+      paneDrawRects({ source: [0.5, 0, 0.5, 1] }, 8, 4, 8, 4),
+    ];
+    rendered.fillStyle = 'red';
+    rendered.fillRect(5, 1, 1, 1);
+    drawPaneFrame(frame, source, panes);
+    frame.fillStyle = 'blue';
+    frame.fillRect(1, 1, 1, 1); // Previous frame's overlay.
+    rendered.clearRect(0, 0, 8, 4);
+    rendered.fillStyle = 'red';
+    rendered.fillRect(6, 1, 1, 1);
+    drawPaneFrame(frame, source, panes);
+    expect(Array.from(frame.getImageData(5, 1, 1, 1).data)).toEqual([0, 0, 0, 0]);
+    expect(Array.from(frame.getImageData(1, 1, 1, 1).data)).toEqual([0, 0, 0, 0]);
+    expect(Array.from(frame.getImageData(6, 1, 1, 1).data)).toEqual([255, 0, 0, 255]);
+  });
+});
 
 describe('pane frame geometry', () => {
   it('maps the bottom-left viewport of a 2×2 split to the bottom pane', () => {

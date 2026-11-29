@@ -38,6 +38,20 @@ export interface IPaneDrawRects {
   readonly target: IPixelRect;
 }
 
+/** Copy the current rendered panes to the output frame. */
+export function drawPaneFrame(
+  context: CanvasRenderingContext2D,
+  canvas: HTMLCanvasElement,
+  rects: readonly IPaneDrawRects[],
+): void {
+  // Transparent source pixels must replace the previous frame, not leave it behind.
+  context.clearRect(0, 0, context.canvas.width, context.canvas.height);
+  for (const { source, target } of rects) {
+    context.drawImage(canvas, source.x, source.y, source.width, source.height,
+      target.x, target.y, target.width, target.height);
+  }
+}
+
 /**
  * Resolve one pane's copy rectangles: the pane's `source` on the rendered
  * canvas and its `target` on the output frame (defaulting to the same layout).
