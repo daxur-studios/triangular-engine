@@ -16,6 +16,7 @@ Key properties:
 - `camera$`, `switchCamera(camera)`
 - `tick$`, `elapsedTime$`, `speedFactor$`
 - `requestSingleRender()`, `startAnimationLoop()`, `stopLoop()`
+- `beginStepping()`, `stepFrame(deltaMs)`, `endStepping()` — caller-driven frames for offline export, see [offline export](offline-export.md)
 - `setFPSLimit(fps)`
 - Input streams: `keydown$`, `mousemove$`, `mouseup$`, `mousewheel$`, `contextmenu$`
 

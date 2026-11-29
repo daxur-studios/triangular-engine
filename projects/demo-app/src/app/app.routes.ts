@@ -55,6 +55,13 @@ export const routes: Routes = [
       ),
   },
   {
+    path: 'offline-render-lab',
+    loadComponent: () =>
+      import('./pages/offline-render-lab/offline-render-lab-page.component').then(
+        ({ OfflineRenderLabPageComponent }) => OfflineRenderLabPageComponent,
+      ),
+  },
+  {
     path: 'audio-lab',
     loadComponent: () =>
       import('./pages/audio-lab/audio-lab-page.component').then(

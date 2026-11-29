@@ -15,11 +15,18 @@ export interface IDemoCameraRequest {
   readonly distanceM?: number;
   /** World up for the scene (surface normal for a planet). Defaults to +Y. */
   readonly up?: Vector3Tuple;
+  /**
+   * Unit direction the `side` camera stands on, from an earlier frame. While it is given the camera keeps this side, so a
+   * subject whose sideways velocity reverses does not swing the camera to its other side.
+   */
+  readonly sideAxis?: Vector3Tuple;
 }
 
 export interface IDemoCameraView {
   readonly positionM: Vector3Tuple;
   readonly targetM: Vector3Tuple;
+  /** The unit side direction a `side` camera stands on, to hand back as `sideAxis` next frame. Always set, so the side is chosen once, on the first frame. */
+  readonly sideAxis?: Vector3Tuple;
   /** Vertical field of view that frames `framingM` around the subject, or undefined to leave it. */
   readonly fovDeg?: number;
 }
@@ -27,6 +34,8 @@ export interface IDemoCameraView {
 const DEFAULT_DISTANCE_M = 120;
 const MIN_FOV_DEG = 0.5;
 const MAX_FOV_DEG = 60;
+/** Below this horizontal speed the sideways direction is noise, so the `side` camera takes an arbitrary side instead (and still keeps it). */
+const MIN_SIDEWAYS_SPEED_MPS = 1;
 
 /** Vertical field of view in degrees that makes `framingM` metres fill the frame height at `distanceM`. */
 export function fovForFraming(framingM: number, distanceM: number): number {
@@ -63,6 +72,21 @@ export function computeDemoCameraView(request: IDemoCameraRequest, framingM?: nu
     const back = scaleTo(heading, -distanceM);
     return { positionM: [subjectM[0] + back[0], subjectM[1] + back[1], subjectM[2] + back[2]], targetM: subjectM, fovDeg: framingM ? fovForFraming(framingM, distanceM) : undefined };
   }
-  const side = scaleTo(cross(heading, up), distanceM);
-  return { positionM: [subjectM[0] + side[0], subjectM[1] + side[1], subjectM[2] + side[2]], targetM: subjectM, fovDeg: framingM ? fovForFraming(framingM, distanceM) : undefined };
+  // The sideways direction is the velocity's horizontal part turned a quarter round `up`; once chosen it stays, because that
+  // part reverses whenever the subject steers back and the camera would flip 180 degrees with it.
+  const raw = cross(heading, up);
+  const moving = len(raw) / (len(up) || 1) >= MIN_SIDEWAYS_SPEED_MPS;
+  const axis = request.sideAxis ?? (moving ? scaleTo(raw, 1) : scaleTo(anyPerpendicular(up), 1));
+  const side = scaleTo(axis, distanceM);
+  return {
+    positionM: [subjectM[0] + side[0], subjectM[1] + side[1], subjectM[2] + side[2]], targetM: subjectM,
+    sideAxis: axis,
+    fovDeg: framingM ? fovForFraming(framingM, distanceM) : undefined,
+  };
+}
+
+/** Any direction at right angles to `a`. */
+function anyPerpendicular(a: Vector3Tuple): Vector3Tuple {
+  const helper: Vector3Tuple = Math.abs(a[0]) < 0.9 * (len(a) || 1) ? [1, 0, 0] : [0, 1, 0];
+  return cross(a, helper);
 }

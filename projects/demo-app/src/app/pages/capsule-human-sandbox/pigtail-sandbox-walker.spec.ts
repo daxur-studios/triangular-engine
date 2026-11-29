@@ -82,6 +82,42 @@ describe('Capsule spacesuit pose rig & locomotion plugins', () => {
     }
   });
 
+  it('detaches and restores only the jetpack while the character is walking', () => {
+    const walker = buildPigtailSandboxWalker({ jetpack: false });
+    try {
+      expect(walker.root.getObjectByName('pigtail-gear')).toBeUndefined();
+      walker.setJetpack(true);
+      const gear = walker.root.getObjectByName('pigtail-gear')!;
+      expect(gear.getObjectByName('pigtail-backpack')).toBeDefined();
+
+      walker.startComparisonCourse();
+      for (let frame = 0; frame < 30; frame++) walker.update(1 / 60);
+      expect(walker.walking).toBeTrue();
+
+      const bodyParts = ['torso', 'collar', 'skin', 'hand-left', 'hand-right', 'boot-left', 'boot-right']
+        .map(part => walker.root.getObjectByName(`pigtail-${part}`)!);
+      walker.root.updateMatrixWorld(true);
+      const bodyMatrices = bodyParts.map(part => part.matrixWorld.clone());
+      const gearMatrix = gear.matrixWorld.clone();
+      const courseStage = walker.courseStage;
+
+      walker.setJetpack(false);
+      expect(walker.root.getObjectByName('pigtail-gear')).toBeUndefined();
+      walker.root.updateMatrixWorld(true);
+      expect(bodyParts.map(part => part.matrixWorld)).toEqual(bodyMatrices);
+      expect(walker.courseStage).toEqual(courseStage);
+      expect(walker.walking).toBeTrue();
+
+      walker.setJetpack(true);
+      walker.setJetpack(true);
+      walker.root.updateMatrixWorld(true);
+      expect(walker.root.getObjectByName('pigtail-gear')).toBe(gear);
+      expect(gear.matrixWorld).toEqual(gearMatrix);
+    } finally {
+      walker.dispose();
+    }
+  });
+
   it('blends full-body and masked partial-body poses cleanly', () => {
     const rest = createRestCapsuleHumanPose();
     const wavePose: CapsuleHumanPose = {

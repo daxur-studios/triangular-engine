@@ -166,8 +166,7 @@ export function buildExperimentalPigtailBody(preset: CapsuleSpacesuitPreset = 'o
     [0, -.08], [1.16, -.08], [1.22, -.03], [1.22, .11], [1.17, .15], [0, .15],
   ], [0, 5.32, packZ], .88);
 
-  const limbs = ([-1, 1] as const).map(side => {
-    const sideLabel = side === -1 ? 'left' : 'right';
+  for (const side of [-1, 1]) {
     const nozzle: Vec3 = [side * .59, 4.57, packZ - .12];
     profile(gear, fixture, [[0, -.19], [.35, -.19], [.38, -.14], [.28, .09], [.24, .48], [0, .50]], nozzle);
     profile(gear, soles, [[0, -.03], [.32, -.03], [.33, 0], [.32, .05], [0, .05]], [nozzle[0], 4.71, nozzle[2]]);
@@ -175,7 +174,10 @@ export function buildExperimentalPigtailBody(preset: CapsuleSpacesuitPreset = 'o
     for (const y of [6.87, 6.47]) {
       ellipsoid(gear, charcoal, [side * 1.26, y - .13, packZ - .12], [.05, .125, .135]);
     }
+  }
 
+  const limbs = ([-1, 1] as const).map(side => {
+    const sideLabel = side === -1 ? 'left' : 'right';
     const shoulder: Vec3 = [side * 1.44, 6.95, .07];
     const elbow: Vec3 = [side * 2.03, 6.11, .11];
     const wrist: Vec3 = [side * 2.31, 4.98, .18];
@@ -441,6 +443,10 @@ export function buildExperimentalPigtailBody(preset: CapsuleSpacesuitPreset = 'o
     measurements,
     leftPropSocket: limbs[0].propSocket,
     rightPropSocket: limbs[1].propSocket,
+    setJetpack(equipped: boolean): void {
+      if (equipped && !gear.parent) upperBodyContent.add(gear);
+      if (!equipped) gear.removeFromParent();
+    },
     setPose,
     setWalkPose,
     dispose: () => {

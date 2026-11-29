@@ -25,6 +25,7 @@ const PLUGIN_CROSSFADE_SECONDS = 0.15;
 
 export interface PigtailWalkerOptions {
   readonly preset?: CapsuleSpacesuitPreset;
+  readonly jetpack?: boolean;
   readonly plugin?: LocomotionPlugin;
   readonly sampleGround?: GroundSampler;
   readonly maxSpeed?: number;
@@ -68,6 +69,7 @@ export function buildPigtailSandboxWalker(options: PigtailWalkerOptions = {}) {
   root.traverse((object) => {
     if (object instanceof Mesh) object.castShadow = true;
   });
+  if (options.jetpack === false) body.setJetpack(false);
 
   const sampleGround: GroundSampler =
     options.sampleGround ?? createFlatGroundSampler(0);
@@ -407,6 +409,7 @@ export function buildPigtailSandboxWalker(options: PigtailWalkerOptions = {}) {
     measurements: body.measurements,
     leftPropSocket: body.leftPropSocket,
     rightPropSocket: body.rightPropSocket,
+    setJetpack: body.setJetpack,
     update,
     walkTo,
     resetTo,

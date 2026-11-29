@@ -93,6 +93,7 @@ export class CapsuleHumanSandboxPageComponent {
   readonly population = signal(1);
   readonly spacesuitPresets = CAPSULE_SPACESUIT_PRESETS;
   readonly spacesuitPreset = signal<(typeof CAPSULE_SPACESUIT_PRESETS)[number] | undefined>(undefined);
+  readonly jetpackEquipped = signal(true);
   readonly locomotionPlugins = createDefaultLocomotionPlugins();
   readonly activePluginId = signal<string>(DEFAULT_LOCOMOTION_PLUGIN_ID);
   readonly gravityPresets = GRAVITY_PRESETS;
@@ -151,6 +152,7 @@ export class CapsuleHumanSandboxPageComponent {
     this.engine.scene.add(this.ground, this.rock, this.chair);
 
     const queryParams = inject(ActivatedRoute).snapshot.queryParamMap;
+    this.jetpackEquipped.set(queryParams.get('jetpack') !== 'off');
     const requestedWalk = queryParams.get('walk');
     if (requestedWalk) {
       const resolved = resolveLocomotionPlugin(this.locomotionPlugins, requestedWalk);
@@ -249,6 +251,12 @@ export class CapsuleHumanSandboxPageComponent {
     this.status.set(
       `${plugin.label} (${plugin.approach}). Click the ground to walk or run the course.`,
     );
+  }
+
+  toggleJetpack(): void {
+    const equipped = !this.jetpackEquipped();
+    this.getSpacesuitWalker()?.setJetpack(equipped);
+    this.jetpackEquipped.set(equipped);
   }
 
   selectLocomotionPlugin(pluginId: string): void {
@@ -401,6 +409,7 @@ export class CapsuleHumanSandboxPageComponent {
             label: spacesuit.label,
             actor: buildPigtailSandboxWalker({
               preset: spacesuit.id,
+              jetpack: this.jetpackEquipped(),
               plugin: resolveLocomotionPlugin(this.locomotionPlugins, this.activePluginId()),
               sampleGround: createFlatGroundSampler(this.ground.position.y),
               gravity: resolveGravityPreset(this.activeGravityId()).gravityMps2,

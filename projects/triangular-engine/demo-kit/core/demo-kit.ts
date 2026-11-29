@@ -66,6 +66,8 @@ export class DemoKit {
   #line: Line2 | undefined;
   #state: IDemoKitState = { camera: 'free', trail: false, vectors: [], focusBox: false, telemetry: false, framingM: 0 };
   #staticPositionM: Vector3Tuple | undefined;
+  /** The side the `side` camera stands on, kept for the whole run so it never jumps to the subject's other side. */
+  #sideAxis: Vector3Tuple | undefined;
   #frame = 0;
 
   constructor(host: IDemoKitHost) { this.#host = host; }
@@ -78,7 +80,7 @@ export class DemoKit {
     const { staticPositionM, clearTrail, ...rest } = patch;
     this.#state = { ...this.#state, ...rest };
     if (staticPositionM) this.#staticPositionM = staticPositionM;
-    if (clearTrail) this.#trail.clear();
+    if (clearTrail) { this.#trail.clear(); this.#sideAxis = undefined; }
     return this.#state;
   }
 
@@ -91,9 +93,10 @@ export class DemoKit {
 
     const view = computeDemoCameraView({
       mode: this.#state.camera, subjectM: subject.positionM, velocityMps: subject.velocityMps, up: this.#host.up?.() ?? [0, 1, 0],
-      staticPositionM: this.#staticPositionM ?? this.#host.targetM?.(),
+      staticPositionM: this.#staticPositionM ?? this.#host.targetM?.(), sideAxis: this.#sideAxis,
     }, this.#state.framingM || undefined);
     const camera = this.#host.camera();
+    if (view?.sideAxis) this.#sideAxis = view.sideAxis;
     if (view) {
       this.#host.applyCameraView?.(view);
       if (view.fovDeg && camera instanceof PerspectiveCamera && Math.abs(camera.fov - view.fovDeg) > 1e-3) {

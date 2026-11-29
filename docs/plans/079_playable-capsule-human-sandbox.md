@@ -84,3 +84,11 @@ The first implementation slice now includes a playable scene, point-and-click mo
 Use the approved standing comparison as the silhouette check for the rig. Keep body motion, gestures and the face independently controllable so they can play together. A sandbox walkthrough from walking to sitting, speaking, interacting and dancing gives each checkpoint a repeatable visual check.
 
 [Open the Shaggy walk](http://triangular-demo.localhost:4200/capsule-human-sandbox?character=shaggy) or [open Orange Pigtails](http://triangular-demo.localhost:4200/capsule-human-sandbox?character=orange-pigtails). Click open ground to walk or choose **Run course** for the same three legs on either character. Baseline queues clicks until the current leg ends. Step Planner and Key-Pose Bounce redirect while walking.
+
+## Clothing study
+
+The previous neutral preview was rejected and removed. Start from the [approved Character Studio body](../engineering-records/074_procedural-character-studio.md#2026-11-18--approved-full-body-spacesuit-in-character-studio) and use its source concept art to review the silhouette. Preserve the rounded torso, head-to-body proportions, rounded hands and chunky footwear.
+
+- [x] Verify the detachable jetpack on the existing look. Use the **Jetpack** toggle or [open Orange Pigtails with the pack off](http://triangular-demo.localhost:4200/capsule-human-sandbox?character=orange-pigtails&jetpack=off).
+- [ ] Compare an outfit study against the reference from the front, three-quarter and side views before extending wardrobe or footwear controls.
+- [ ] Run the same sandbox course in a reviewed outfit to check floor contact and course marks.

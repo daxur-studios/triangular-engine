@@ -51,7 +51,16 @@
             <option [value]="preset.id" [selected]="spacesuitPreset() === preset">{{ preset.label }}</option>
           }
         </select>
-        @if (!spacesuitPreset()) {
+        @if (spacesuitPreset()) {
+          <button
+            type="button"
+            [class.active]="jetpackEquipped()"
+            [attr.aria-pressed]="jetpackEquipped()"
+            (click)="toggleJetpack()"
+          >
+            Jetpack
+          </button>
+        } @else {
           <span>Show</span>
           @for (count of populationOptions; track count) {
             <button

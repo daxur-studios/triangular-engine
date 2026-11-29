@@ -9,6 +9,7 @@ This page is the index. Each secondary entry point documents itself in its own `
 - [Getting started](docs/getting-started.md): compatibility, install, first scene, Draco and assets
 - [Core concepts](docs/core-concepts.md) and [components](docs/components.md)
 - [Services](docs/services.md) and [assets and loading](docs/assets-and-loading.md)
+- [Offline frame export](docs/offline-export.md): stepped simulation, pane crops and video encoding in the background
 - [Secondary entry points](docs/entry-points.md): the import and peer-dependency matrix
 - [Troubleshooting](docs/troubleshooting.md)
 - [CHANGELOG](CHANGELOG.md): release history

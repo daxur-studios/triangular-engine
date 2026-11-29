@@ -58,3 +58,4 @@ Records `001`–`042` keep their historical formats; new work uses reciprocal pl
 | [Concept reference fitting](/docs/engineering-records/088_concept-reference-fitting.md) | [PLAN-088](/docs/plans/088_concept-reference-fitting.md) |
 | [brepjs parametric part POC](/docs/engineering-records/089_brepjs_poc.md) | [PLAN-089](/docs/plans/089_brepjs_poc.md) |
 | [Parametric catch tower asset](/docs/engineering-records/090_parametric-catch-tower.md) | [PLAN-090](/docs/plans/090_parametric-catch-tower.md) |
+| [Background-safe offline frame export](/docs/engineering-records/091_offline-frame-export.md) | [PLAN-091](/docs/plans/091_offline-frame-export.md) |

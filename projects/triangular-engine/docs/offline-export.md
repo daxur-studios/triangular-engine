@@ -1,0 +1,146 @@
+# Offline frame export
+
+Record a smooth video of a scene without depending on wall-clock frame rate:
+the engine steps the simulation at a fixed rate and the export encodes one frame
+per step. A loaded machine produces the same file, just later.
+
+Use it for authored exports — a 60 fps clip of a flight, a split-view recording
+of one simulation from several cameras. For narrated UI walkthroughs where the
+page is played and filmed, keep the real-time stop-motion/Playwright recipe.
+
+- API: `exportOfflineVideo`, `panesForViewports`, `paneDrawRects`, `muxToSimpleWebm` from `triangular-engine`.
+- Engine primitive: `EngineService.beginStepping()` / `stepFrame(deltaMs)` / `endStepping()`.
+
+## The stepping contract
+
+```ts
+engine.beginStepping();          // stops the animation loop, starts a clock at 0
+engine.stepFrame(1000 / 60);     // advances 1/60 s, runs the whole frame once
+engine.stepFrame(1000 / 60);
+engine.endStepping();            // leaves the loop stopped; call startAnimationLoop() to resume
+```
+
+Each `stepFrame` runs the normal frame pipeline in order — `tick$`,
+change-detection sync, `lateUpdate$`, `beforeRender$`, render, `renderComplete$`
+— and **always renders exactly one frame**. The fps limit and the engine's
+render gate are bypassed while stepping, because the caller is the pacing
+authority.
+
+The clock lives in the engine, so a consumer cannot accidentally restart it
+lower. If you call `tick(time)` yourself with a clock you own, keep it
+monotonic: the render gate compares against the last render and a lower value
+skips frames. In development the engine now warns once when it sees the clock go
+backwards.
+
+`stepFrame` starts a session by itself if you forgot `beginStepping`, so a
+missing call cannot silently render nothing.
+
+## Recipe: one clip, split view
+
+```ts
+import { exportOfflineVideo, panesForViewports } from 'triangular-engine';
+
+const result = await exportOfflineVideo(engine, {
+  frames: 600,                 // 10 s at 60 fps
+  fps: 60,
+  panes: panesForViewports([   // one pane per <camera [viewport]>
+    [0, 0, 0.5, 1],
+    [0.5, 0, 0.5, 1],
+  ]),
+  pacing: 4,                   // 1 frame of work : 3 of sleep
+  draw: (frame) => {           // optional 2D overlay per frame
+    frame.context.fillText(`pane 1`, frame.panes[0].x + 24, 40);
+  },
+  onProgress: (p) => console.log(`${p.framesDone}/${p.frameCount}`, p.etaMs),
+});
+
+// result.blob is a video/webm file; download it or upload it.
+```
+
+The scene keeps its own animation loop until the call starts; the export stops
+it and leaves it stopped. Call `engine.startAnimationLoop()` afterwards if the
+page should stay live.
+
+## Pane crops
+
+`IOfflineExportPane` copies one rectangle of the rendered canvas into the output
+frame:
+
+- `source` — normalized `[x, y, width, height]`, origin **bottom-left**, the same
+  convention as `<camera [viewport]>` and `MultiViewportService`.
+- `target` — where it lands in the video, also normalized bottom-left. It defaults
+  to `source`, which preserves the on-screen layout.
+
+So one render can produce:
+
+| Goal | Panes |
+|---|---|
+| Keep a 2-pane split | `[{source:[0,0,.5,1]}, {source:[.5,0,.5,1]}]` |
+| One pane, full frame | `[{source:[0,0,.5,1], target:[0,0,1,1]}]` |
+| Picture-in-picture | `[{source:[0,0,1,1]}, {source:[.7,.7,.3,.3], target:[.7,.7,.3,.3]}]` |
+
+`paneForViewports` builds the pass-through list. Adjacent panes share an exact
+pixel boundary at odd canvas sizes, because edges are rounded, not widths.
+
+A full-resolution clip of a single pane means a second export with that pane's
+source and a whole-frame target. The simulation is not re-flown — only re-stepped
+— so the two files stay in sync.
+
+## Low-priority pacing
+
+`pacing` is a duty cycle: after one frame of work the loop sleeps
+`(pacing − 1) × work`. `1` runs flat out and blocks the main thread for the
+whole export — the page freezes, and so does anything else in the tab.
+
+Measured on the demo page (`/offline-render-lab`, 2 panes, 1920×1080):
+
+| Run | Work per frame | Period | Page responsive |
+|---|---|---|---|
+| Flat out | 4.9 ms | 4.9 ms | no (0 timer wakes) |
+| 1:3 duty | 6.1 ms | 32.6 ms | ~94 wakes/s |
+| 1:3 duty, 6× GPU contention | 46 ms | 193 ms | ~65 wakes/s |
+
+Under contention the export simply takes longer; frame count and spacing do not
+change. Sleep runs on a dedicated worker timer, not a page `setTimeout`, because
+a hidden or unfocused page throttles its own timers.
+
+### Hidden tabs
+
+A background tab is throttled to about one timer wake per second and Chrome can
+freeze it entirely after a few minutes. The file stays correct — frame spacing
+comes from the stepped clock, not from the timer — but the export crawls or
+stalls. `progress.pageHidden` reports the condition. Keep the window visible
+(another monitor, a small window, or picture-in-picture over a game) for a
+predictable wall time. The engine cannot override the browser's decision to
+suspend a page.
+
+## Encoder boundary
+
+The helper bundles a WebCodecs VP9/VP8 encoder and a minimal WebM muxer, so a
+scene can produce a playable file without another dependency:
+
+- codec: `vp09.00.10.08` when supported, `vp8` otherwise
+- bitrate: `bitrate`, default 8 Mbps
+- keyframe every 60 frames scaled by `fps / 60`
+- at most 4 encoded packets queued before the loop waits
+
+The muxer writes no seeking index: players stream it fine, but scratch it with
+ffmpeg (`-c:v libx264`) when you need a precise index or an MP4. For MP4,
+hardware encoders, or audio, pass your own encoder and drive
+`beginStepping`/`stepFrame` yourself — the stepping API has no encoder
+dependency.
+
+Encoded packets are held in memory until the export ends (about 1 MB per second
+at 8 Mbps), so a ten-minute clip needs roughly 600 MB.
+
+## Traps
+
+- **The WebGL drawing buffer is not preserved.** Copy it (`drawImage`) in the same
+  task as `stepFrame`, before any `await`. The helper does.
+- **DOM and CSS2D HUDs are not in the canvas.** Draw labels in `draw()` instead.
+- **Post-processing occupies the single render-pipeline slot.** `MultiViewportService`
+  uses that slot, so a composer and split panes cannot both be active.
+- **A zero-sized canvas renders nothing.** `stepFrame` returns after the gate when
+  the drawing buffer is `0×0`; give the scene a real size before exporting.
+- **`renderer.info` is per render call**, so it multiplies by the pane count during
+  a split export. Do not read it as a per-frame budget.

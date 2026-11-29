@@ -186,6 +186,12 @@ export class EngineService implements IEngine {
    */
   framePhase: EngineFramePhase = 'idle';
   readonly #lateSceneWritesWarned = new Set<string>();
+  /** True between `beginStepping()` and `endStepping()`: the caller owns the clock and every `stepFrame` renders. */
+  #stepping = false;
+  /** The caller-owned clock `stepFrame` advances, in milliseconds. */
+  #stepClockMs = 0;
+  /** Set once the render clock is seen going backwards, so the warning is not repeated every frame. */
+  #warnedBackwardClock = false;
   /** Owner id of the one readback in flight, or `null` when none is pending (see `#collectGpuTiming`). */
   #gpuTimingOwner: number | null = null;
   #gpuTimingGeneration = 0;
@@ -613,6 +619,67 @@ export class EngineService implements IEngine {
     this.renderer?.setAnimationLoop(null);
   }
 
+  //#region Offline stepping
+
+  /**
+   * Take over frame timing from the animation loop so frames can be rendered on
+   * demand at a fixed spacing, whatever the wall clock does.
+   *
+   * Beginning a stepping session stops the animation loop, starts a fresh
+   * caller-owned clock at `startMs`, and makes every `stepFrame()` render
+   * exactly one frame — the fps limit and the monotonic render gate are
+   * bypassed, because the caller is the pacing authority.
+   *
+   * Call `endStepping()` (or `startAnimationLoop()`) when done. Typical use is
+   * an offline video export: step 1/60 s, encode the canvas, yield, repeat.
+   *
+   * @param startMs Initial value of the caller-owned clock, in milliseconds.
+   */
+  public beginStepping(startMs = 0): void {
+    this.stopLoop();
+    this.#warnedBackwardClock = false;
+    this.#stepClockMs = startMs;
+    this.#stepping = true;
+    // The next frame starts a new clock domain, so a small virtual time is not
+    // "backwards" relative to the animation loop's page-lifetime timestamps.
+    this.fpsController.lastRenderTime = -1;
+  }
+
+  /**
+   * Advance the caller-owned clock by `deltaMs` and render exactly one frame.
+   * Emits the full frame pipeline in the usual order (`tick$`, change
+   * detection, `lateUpdate$`, `beforeRender$`, render).
+   *
+   * Starts a stepping session if none is active, so a forgotten
+   * `beginStepping()` does not silently render nothing.
+   *
+   * @param deltaMs Simulation time this frame advances by, in milliseconds
+   *   (for example `1000 / 60`).
+   * @returns The new caller-owned clock value, in milliseconds.
+   */
+  public stepFrame(deltaMs: number): number {
+    if (!this.#stepping) this.beginStepping(this.#stepClockMs);
+    this.#stepClockMs += deltaMs;
+    this.tick(this.#stepClockMs);
+    return this.#stepClockMs;
+  }
+
+  /**
+   * Leave stepping mode without restarting the animation loop, so the caller
+   * can decide when (or whether) live rendering resumes. The caller-owned
+   * clock keeps its value, so a later `stepFrame()` continues from it.
+   */
+  public endStepping(): void {
+    this.#stepping = false;
+  }
+
+  /** Whether a caller-driven stepping session is active. */
+  public get isStepping(): boolean {
+    return this.#stepping;
+  }
+
+  //#endregion
+
   /** Safely emits a value to a subject, catching unhandled subscriber errors without halting the loop */
   private safeEmit<T>(phase: string, subject: Subject<T>, value: T) {
     try {
@@ -747,8 +814,23 @@ export class EngineService implements IEngine {
     if (this.#hasEmptyDrawingBuffer()) return;
 
     // Only render if enough time has passed since the last frame
+    if (!force && time < this.fpsController.lastRenderTime) {
+      // A caller-supplied clock that restarts lower than the last render is the
+      // classic silent trap: the fps gate then skips every frame. Warn once and
+      // name the fix instead of dropping frames without a trace.
+      if (isDevMode() && !this.#warnedBackwardClock) {
+        this.#warnedBackwardClock = true;
+        console.warn(
+          `[TriangularEngine] Render clock went backwards (${time.toFixed(1)} ms after ` +
+            `${this.fpsController.lastRenderTime.toFixed(1)} ms), so this frame is skipped and ` +
+            'later frames in the same clock domain may be dropped too. Keep a supplied time ' +
+            'monotonic, or use beginStepping()/stepFrame() for caller-driven frame timing.',
+        );
+      }
+    }
     if (
       force ||
+      this.#stepping ||
       time - this.fpsController.lastRenderTime >=
         this.fpsController.fpsLimitInterval
     ) {

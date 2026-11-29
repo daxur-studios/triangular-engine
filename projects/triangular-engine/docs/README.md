@@ -8,6 +8,7 @@ These guides ship in the npm package at `node_modules/triangular-engine/docs/`. 
 - [Core concepts](core-concepts.md): `EngineModule`, `EngineService`, `<scene>`, the frame loop
 - [Components](components.md): nodes, geometry, materials, lights, cameras, controls
 - [Services](services.md): engine, physics, loader and settings services
+- [Offline frame export](offline-export.md): step the simulation, render panes, encode a video while the machine is busy
 - [Assets and loading](assets-and-loading.md): GLTF, textures, Draco
 - [Shadows](shadows.md): cascaded shadow maps
 - [Particles and VFX](particles.md) and [audio](audio.md)

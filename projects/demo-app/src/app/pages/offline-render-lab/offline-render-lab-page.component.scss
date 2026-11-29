@@ -1,0 +1,156 @@
+:host {
+  display: block;
+  position: relative;
+}
+
+.lab-shell {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #060913;
+}
+
+.stage-clip {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.stage {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  transform-origin: top left;
+}
+
+.stage scene {
+  flex: 1 1 auto;
+  width: 100%;
+  height: 100%;
+}
+
+.load-meter {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 20;
+  display: none;
+  width: 220px;
+  height: 124px;
+  border: 1px solid #334155;
+  border-radius: 6px;
+  pointer-events: none;
+
+  &.on {
+    display: block;
+  }
+}
+
+.panel {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 320px;
+  padding: 18px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.78);
+  color: #fff;
+  font-family: system-ui, -apple-system, sans-serif;
+  font-size: 13px;
+  backdrop-filter: blur(8px);
+
+  a {
+    color: #4ecdc4;
+    text-decoration: none;
+    font-size: 12px;
+  }
+
+  h2 {
+    margin: 0;
+    font-size: 17px;
+  }
+
+  .hint {
+    margin: 0;
+    color: #9aa4b2;
+    line-height: 1.45;
+  }
+
+  label {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  select,
+  input {
+    width: 130px;
+    padding: 3px 6px;
+    border-radius: 4px;
+    border: 1px solid #334155;
+    background: #0b1220;
+    color: #e2e8f0;
+  }
+
+  button {
+    padding: 9px 12px;
+    border: none;
+    border-radius: 4px;
+    background: #4ecdc4;
+    color: #04121a;
+    font-weight: 700;
+    cursor: pointer;
+
+    &:disabled {
+      opacity: 0.55;
+      cursor: default;
+    }
+
+    &.secondary {
+      background: #1e293b;
+      color: #cbd5e1;
+    }
+  }
+
+  .row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+
+    button {
+      flex: 1 1 auto;
+    }
+
+    .meter {
+      min-width: 54px;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+      color: #4ecdc4;
+      font-weight: 700;
+    }
+  }
+
+  .result {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    padding: 10px;
+    border-radius: 6px;
+    background: rgba(78, 205, 196, 0.1);
+    border: 1px solid rgba(78, 205, 196, 0.35);
+    font-variant-numeric: tabular-nums;
+
+    .big {
+      font-size: 22px;
+      font-weight: 700;
+      color: #4ecdc4;
+    }
+  }
+}
