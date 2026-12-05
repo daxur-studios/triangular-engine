@@ -1,7 +1,7 @@
 import { AmbientLight, Color, DirectionalLight, OrthographicCamera, Scene, Vector3, WebGLRenderer, type Group } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { FacialAnimationController } from 'triangular-engine/characters';
-import { buildExperimentalPigtailHead } from '../../../demo-app/src/app/pages/character-studio/experimental-pigtail-head';
+import { buildHoomanHead } from 'triangular-engine/procedural';
 import { linkPreviewOrbit } from '../preview-orbit';
 
 interface Preset {
@@ -40,7 +40,7 @@ async function createView(preset: Preset, mustache: Group) {
   const scene = new Scene();
   scene.background = new Color('#eee1d4');
   const controller = new FacialAnimationController();
-  const face = buildExperimentalPigtailHead(controller);
+  const face = buildHoomanHead(controller);
   face.head.scale.setScalar(1);
   const workshopHair = face.head.getObjectByName('capsule-hair')!;
   const hair = await load(preset.encoded);

@@ -404,6 +404,39 @@ Append dated findings, decisions, scope changes and verification. Do not erase e
 - **[action]** Reused the separate ear's rounded triangular outline for both the outer ear and its recessed cup. Cut the cup in the ear before fusing it, then rounded the outer root into the head with a 10 mm fillet. Aligned the existing ear bones with the revised tips.
 - **[verification]** CAD checked one manifold solid and the export baked 22,494 triangles. The fused ears fit inside the existing dome in all four paused expression presets.
 
+## 2026-12-05 — Studio V2 rig promoted into the engine
+
+- **[action]** Promoted the studio's V2 clay-lock character into `procedural/characters/hooman/` as one general
+  `HoomanCharacterActor` — not a per-character actor: hair style, facial hair and suit are presets on one rig, with
+  `setHair` restyling. The nine studio files moved and were renamed `hooman-*` (`hooman-body.ts`, `hooman-head.ts`,
+  `hooman-hair.ts`, `hooman-bob-hair.ts`, `hooman-clay-lock.ts`, `hooman-stache-shapes.ts`,
+  `hooman-short-beard.ts`, `hooman-eye-material.ts`, `hooman-suit-presets.ts`), plus `hooman-character-actor.ts`
+  (body + head on a `FacialAnimationController`; `root`, `head`, `measurements`, prop sockets,
+  `setPose`/`setWalkPose`/`setJetpack`/`setHair`/`setAwe`/`setPigtailLag`, `update(dt)`, `dispose()`).
+- **[action]** Promoted the pose vocabulary the body consumes (`CapsuleHumanPose`, `RigMeasurements`, rest pose) as
+  `hooman-pose-types.ts`. A minimal shim was tried first and rejected: the body reads full walk/wave poses, so a
+  subset would break the sandbox walker once the studio files became re-exports.
+- **[action]** Identifier renames during the move (`buildExperimentalPigtailBody` → `buildHoomanBody`,
+  `buildExperimentalPigtailHead` → `buildHoomanHead`, `createPigtailEyeMaterial` → `createHoomanEyeMaterial`,
+  `EXPERIMENTAL_PIGTAIL_HEAD_ID` → `HOOMAN_HEAD_ID`, `EXPERIMENTAL_PIGTAIL_PRESETS` → `HOOMAN_HEAD_PRESETS`,
+  `PigtailWalkPose` → `HoomanWalkPose`). Runtime identity strings (head id, preset values) were kept unchanged so
+  saved studio settings still match. Everything is exported from the procedural public API with no symbol
+  collisions against the capsule files.
+- **[action]** The demo app's nine `character-studio` files are now thin named re-exports of the engine (historical
+  aliases preserved, so the studio page, its specs and the sandbox walker compile unchanged), and
+  `capsule-motion-types.ts` re-exports the promoted pose vocabulary. The three `brep-poc` hair studies import
+  `buildHoomanHead` from `triangular-engine/procedural` instead of reaching into demo-app source by relative path.
+- **[verification]** `ng build triangular-engine` succeeded (all entries);
+  `ng run triangular-engine:test-procedural` reported `TOTAL: 290 SUCCESS`, including the new
+  `hooman-character-actor.spec.ts` (both presets: assembly, ground seating, pose + rest restore, jetpack removal,
+  restyle). Targeted demo run (`experimental-pigtail-head.spec.ts` + `pigtail-sandbox-walker.spec.ts`) reported
+  `TOTAL: 39 SUCCESS`. `npx tsc -p projects/brep-poc/tsconfig.app.json --noEmit` exited 0, and a workspace search
+  found no human-rig imports from `pages/character-studio` outside the demo app.
+- **[decision]** A consumer app now builds its menu crew from `HoomanCharacterActor` presets instead of local DNA
+  stand-ins; the swap and its visual evidence are recorded in that app's own record. The studio's experimental
+  space-cat rig was **not** part of this promotion and stays demo-app-owned (`experimental-space-cat*`), with the
+  `capsule-space-cat-silhouette` studies still reaching into it.
+
 ## Scope history
 
 <!-- tri:scope-history -->

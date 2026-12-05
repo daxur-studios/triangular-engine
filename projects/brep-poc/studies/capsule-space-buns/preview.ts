@@ -1,7 +1,7 @@
 import { AmbientLight, Color, DirectionalLight, OrthographicCamera, Scene, Vector3, WebGLRenderer } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { FacialAnimationController } from 'triangular-engine/characters';
-import { buildExperimentalPigtailHead } from '../../../demo-app/src/app/pages/character-studio/experimental-pigtail-head';
+import { buildHoomanHead } from 'triangular-engine/procedural';
 import type { SpaceBunValues } from '../../src/app/part/capsule-space-buns.brep';
 import { linkPreviewOrbit } from '../preview-orbit';
 
@@ -32,7 +32,7 @@ async function createView(preset: Preset) {
   scene.background = new Color('#ede1d6');
   const controller = new FacialAnimationController();
   controller.setExpression('happy', .8, 0);
-  const face = buildExperimentalPigtailHead(controller, undefined, false);
+  const face = buildHoomanHead(controller, undefined, false);
   face.head.scale.setScalar(1);
   face.update(0);
   scene.add(face.head);

@@ -5,7 +5,7 @@ import {
   OrthographicCamera, Scene, Vector3, WebGLRenderer,
 } from 'three';
 import { FacialAnimationController } from 'triangular-engine/characters';
-import { buildExperimentalPigtailHead } from '../../../demo-app/src/app/pages/character-studio/experimental-pigtail-head';
+import { buildHoomanHead } from 'triangular-engine/procedural';
 import buildBob, { params, type BobValues } from '../../src/app/part/capsule-bob.brep';
 import { linkPreviewOrbit } from '../preview-orbit';
 
@@ -21,7 +21,7 @@ function createView(id: string) {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   const scene = new Scene();
   scene.background = new Color('#ede1d2');
-  const face = buildExperimentalPigtailHead(new FacialAnimationController());
+  const face = buildHoomanHead(new FacialAnimationController());
   face.setHair('bob', 0, undefined, false, false, hairColor);
   face.head.scale.setScalar(1);
   face.update(0);
