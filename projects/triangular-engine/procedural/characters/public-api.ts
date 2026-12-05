@@ -17,6 +17,7 @@ export * from './capsule/capsule-cat-leg-mesh';
 export * from './capsule/capsule-cat-tail';
 export * from './capsule/capsule-cat-space-gear';
 export * from './capsule/capsule-cat-actor';
+export * from './capsule/capsule-space-cat-actor';
 export * from './hooman/hooman-pose-types';
 export * from './hooman/hooman-suit-presets';
 export * from './hooman/hooman-clay-lock';

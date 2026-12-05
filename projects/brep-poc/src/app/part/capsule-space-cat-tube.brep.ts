@@ -1,9 +1,13 @@
 import {
   defineParams,
+  curveIsClosed,
+  curveLength,
+  curvePointAt,
   edgeFinder,
   ellipsoid,
   fillet,
   fuse,
+  getCurveType,
   loft,
   ellipse,
   unwrap,
@@ -125,6 +129,22 @@ export function rigAnchor(p: CatTubeValues = params.values) {
   return { y: (HEAD_Z + p.headRise) / 1000, z: -HEAD_Y / 1000 };
 }
 
+/** The head center and body-facing neck direction, in the engine's Y-up frame. */
+export function helmetFrame(p: CatTubeValues = params.values) {
+  const centerY = (HEAD_Z + p.headRise) / 1000;
+  const centerZ = -HEAD_Y / 1000;
+  const bodyFrontY = BODY_Z / 1000;
+  const bodyFrontZ = -BODY_FRONT / 1000;
+  const axisY = bodyFrontY - centerY;
+  const axisZ = bodyFrontZ - centerZ;
+  const axisLength = Math.hypot(axisY, axisZ);
+  return {
+    center: { x: 0, y: centerY, z: centerZ },
+    neckAxis: { x: 0, y: axisY / axisLength, z: axisZ / axisLength },
+    bodyFrontTip: { x: 0, y: bodyFrontY, z: bodyFrontZ },
+  };
+}
+
 /**
  * The tube body: a straight section with a spherical cap at the rear. The front
  * cap is buried in the head, so it only has to close the solid cleanly.
@@ -168,7 +188,8 @@ function buildTube(p: CatTubeValues): Shape3D {
   });
 }
 
-export default function buildCatTube(p: CatTubeValues = params.values): Shape3D {
+/** Builds the exact sphere/body union while preserving its crisp fusion edge. */
+export function buildCatTubeFusion(p: CatTubeValues = params.values): Shape3D {
   return withScope(scope => {
     const head = scope.register(ellipsoid(
       HEAD_WIDTH, HEAD_DEPTH, HEAD_HEIGHT, { at: [0, HEAD_Y, HEAD_Z + p.headRise] },
@@ -176,12 +197,35 @@ export default function buildCatTube(p: CatTubeValues = params.values): Shape3D 
     const tube = scope.register(buildTube(p));
     // The returned shape is owned by the caller, so it is deliberately not
     // registered with this scope: a registered handle is disposed when it ends.
-    const joined = unwrap(fuse(head, tube));
-    if (p.joinFillet <= 0.5) return joined;
-    // The tube and the head are both smooth, so the only non-straight edge the
-    // fuse leaves is the ring where their surfaces meet. Rounding it is the
-    // bevel between the tube and the sphere.
-    const ring = edgeFinder().not(finder => finder.ofCurveType('LINE')).findAll(joined);
-    return ring.length ? unwrap(fillet(joined, ring, p.joinFillet)) : joined;
+    return unwrap(fuse(head, tube));
   });
+}
+
+/** Samples the exact closed BREP edge where the head and capsule first fuse. */
+export function fusionSeam(p: CatTubeValues = params.values, sampleCount = 96) {
+  const shape = buildCatTubeFusion(p);
+  try {
+    const seam = edgeFinder()
+      .not(finder => finder.ofCurveType('LINE'))
+      .findAll(shape)
+      .filter(edge => curveIsClosed(edge) && curveLength(edge) > 100)
+      .sort((a, b) => curveLength(b) - curveLength(a))[0];
+    if (!seam) throw new Error('The fused cat has no closed head/body seam edge');
+    return {
+      curveType: getCurveType(seam),
+      lengthMm: curveLength(seam),
+      points: Array.from({ length: sampleCount }, (_, i) => curvePointAt(seam, i / sampleCount)),
+    };
+  } finally {
+    shape.delete();
+  }
+}
+
+export default function buildCatTube(p: CatTubeValues = params.values): Shape3D {
+  const joined = buildCatTubeFusion(p);
+  if (p.joinFillet <= 0.5) return joined;
+  // The tube and the head are both smooth, so the fuse leaves a closed edge
+  // where their surfaces meet. Rounding it is the bevel between the two.
+  const ring = edgeFinder().not(finder => finder.ofCurveType('LINE')).findAll(joined);
+  return ring.length ? unwrap(fillet(joined, ring, p.joinFillet)) : joined;
 }

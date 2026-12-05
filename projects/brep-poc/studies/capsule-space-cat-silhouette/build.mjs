@@ -8,7 +8,7 @@ import { OcctKernel } from 'occt-wasm';
 import { Color } from 'three';
 import buildFatCat, { params as fatParams, rigAnchor as fatAnchor } from '../../src/app/part/capsule-space-cat-fat.brep.ts';
 import buildCatLeg, { params as legParams, restPose as legRestPose } from '../../src/app/part/capsule-space-cat-leg.brep.ts';
-import buildTubeCat, { params as tubeParams, rigAnchor as tubeAnchor } from '../../src/app/part/capsule-space-cat-tube.brep.ts';
+import buildTubeCat, { fusionSeam as tubeFusionSeam, helmetFrame as tubeHelmetFrame, params as tubeParams, rigAnchor as tubeAnchor } from '../../src/app/part/capsule-space-cat-tube.brep.ts';
 import buildRearHip, { params as rearHipParams, restPose as rearHipRestPose } from './rear-hip.brep.ts';
 import buildFusedTail, { params as fusedTailParams } from './fused-tail.brep.ts';
 import buildFusedEars, { params as fusedEarParams, isEarCup } from './fused-ears.brep.ts';
@@ -143,6 +143,25 @@ function bake(buildCat, values, colorEarCups = false) {
 await mkdir(out, { recursive: true });
 const kernel = await OcctKernel.init();
 registerKernel('occt-wasm', OcctWasmAdapter.fromKernel(kernel));
+if (process.argv.includes('--helmet-frame-only')) {
+  const seam = tubeFusionSeam(tubeParams.values, 128);
+  const fusionSeam = {
+    curveType: seam.curveType,
+    lengthMm: seam.lengthMm,
+    points: seam.points.map(([x, cadY, cadZ]) => ({
+      x: x / millimetersPerMeter,
+      y: cadZ / millimetersPerMeter,
+      z: -cadY / millimetersPerMeter,
+    })),
+  };
+  await writeFile(resolve('artifacts/brep-space-cat-silhouette/space-cat-fused-tail.helmet.json'), JSON.stringify({
+    source: 'capsule-space-cat-tube.brep.ts',
+    frame: tubeHelmetFrame(tubeParams.values),
+    fusionSeam,
+  }, null, 2));
+  console.log(`Helmet frame exported from ${fusionSeam.curveType}, ${fusionSeam.lengthMm.toFixed(1)} mm pre-bevel seam`);
+  process.exit(0);
+}
 const baked = await Promise.all(presets.map(async ({ slug, label, build, values, anchor, caption }) => {
   const { glb, triangles } = bake(build, values);
   const file = `space-cat-${slug}.glb`;
@@ -226,6 +245,10 @@ console.log('Fused legs |', fusedLegsBake.triangles, 'tris |', resolve(out, 'fus
 
 const fusedTailBake = bake(buildFusedTail, fusedTailParams.values);
 await writeFile(resolve(out, 'space-cat-fused-tail.glb'), fusedTailBake.glb);
+await writeFile(resolve(out, 'space-cat-fused-tail.helmet.json'), JSON.stringify({
+  source: 'capsule-space-cat-tube.brep.ts',
+  frame: tubeHelmetFrame(tubeParams.values),
+}, null, 2));
 const fusedTail = { encoded: fusedTailBake.glb.toString('base64') };
 const tailScript = () => `<script id="fused-tail" type="application/json">${JSON.stringify(fusedTail)}</script>`;
 await writeFile(resolve(out, 'fused-tail.html'), walkHtml
