@@ -563,3 +563,87 @@ Triangles drawn, ultra no cull vs cull: 734k → 433k at orbit, 573k → 397k at
 ### 2026-11-02 (shoreline review): w2 depth mechanism
 
 Plan 080's Depth outcome, the w2 line and the testing matrix changed on this date. Before: depth meant terrain-aware culling (no water drawn under land, a cull hook in lod-surface). After: the water depth over the terrain scales the waves (`smoothstep(0, ramp, D)`), foam and river mouths read the same `D`, and culling is optional. Reason: the owner's goals (a crisp waterline, water meeting the surface, river mouths) and the spike results (land drawn first already removes most of the cost; the hook saved 0 to 6 % of triangles; crescents are wave crests above low land, and the gate is clean with the weight). The w2 acceptance gained the shore gate (`water-lod-spike-shore`). No earlier commitment was removed; the cover hook stays in the library. No baseline was confirmed.
+
+### 2026-12-02: spike `water-fft-spike`, the external FFT ocean's spectrum with a far field that does not repeat
+
+**Question.** The plan-080 spike's frame time went into summing 64 sines in both the vertex and fragment stages, and it had no answer for what the water looks like at 20 km: an FFT or tile would repeat. Can a JONSWAP spectrum drive a cheap near form and a non-repeating far form on the same lod-surface plane?
+
+**Built** (`projects/demo-app/src/app/water-fft-spike/`, route `/water-fft-spike`, registered in `SPIKES` as pending). Spike-local only; no library edits.
+
+- `core/water-fft-spectrum.ts` - JONSWAP and Mitsuyasu ported from the external MIT ocean (`spectrum.js`), with the complementary cascade windows kept and a spec pinning that they sum to 1 to 1e-9.
+- `core/water-fft-waves.ts` - 16 analytic waves whose amplitudes are each log slot's integrated variance, directions drawn from the spread's CDF. Sixteen instead of 64 is the frame-time fix: the fragment loop is a quarter of the work.
+- `core/water-fft-detail.ts` - one seamless 256 tile (0.6-14 m) baked at startup by direct summation, no FFT. Modes are chosen per log-wavenumber slot, not by global energy: a plain top-N filled the tile with 14 m ripples and left nothing fine, which measured as a visibly smooth near surface.
+- `core/water-fft-far-field.ts` - drifting calm/rough regions as world-space value noise (periods 6.3/2.7/1.1 km) and the band-limited slope variance, both from the same spectrum.
+- `core/water-fft-water.ts` - the `HeightSource` and the material: 16 footprint-filtered sines, two detail-tile fetches, and a far slope from directional world-space noise. Glint width follows the unresolved variance, as in W0b.
+- 17 specs, all passing.
+
+**Measured** (visible browser, WebGPU, 1280x800, uncapped FPS panel): 0.5 to 1.4 ms GPU across the four poses, against 1.0 to 3.5 ms for the 64-wave spike. Fragment cost falls with distance rather than holding constant.
+
+**Findings.**
+
+- **The 16-sine table cannot shade the far water.** At 20 km only the longest waves survive the footprint filter and the survivors interfere into a visible diamond lattice across the whole surface. This is the plan-080 Q6 ring problem in a cheaper table, and it is the one thing that made the first far view unusable. Replacing the far *shading* slope with directional world-space noise removed it completely, at no measurable cost. Geometry still comes from the analytic table.
+- **Fading the resolved waves out with distance was wrong.** The first crossfade multiplied the whole gradient by `1 - far`, which wiped out the 300 m swell that is still several pixels wide at 20 km and turned the horizon into a flat wash. The correct form keeps the footprint-filtered gradient and only crossfades the *unresolved* variance, which is what the glint width already uses.
+- **The detail tile is doing real work:** toggling it off leaves a smooth, blobby surface at every pose.
+- **Open:** the eye-level view is still washed out. At grazing incidence Fresnel takes the surface to nearly full sky reflection, and the result reads as haze rather than water, so the deep-water base and the Fresnel balance need tuning against the reference stills. Also not done: shoreline depth weight, foam, the sphere domain, and a cost suite (the numbers above are the FPS panel, not a gated run).
+
+
+### 2026-12-03: the invented wave construction replaced with the reference pipeline
+
+**Why.** The 2026-12-02 spike kept the reference's *spectrum maths* but substituted its own 16-sine table, 14 m detail tile and noise far field. The owner compared it to the reference demo and it did not match: the fine motion raced (a unit bug: metres/second added into tile-UV, 14x too fast) and the wave construction was not the reference's. The sliders were also off (12/45/38/100 against their 13/45/38/35).
+
+**Now in place** (`water-fft-spike/core/`):
+
+- `ocean-spectrum.ts` - `spectrum.js` ported unchanged: 3 cascades at 384/72/13.5 m, 128 squared, gaussian seed `0x9283ae72`, conjugate mirroring, complementary band windows, JONSWAP + Mitsuyasu, upwind 0.126. The sliders are their demo's defaults.
+- `ocean-field.ts` - their `evolve` kernel and their Stockham passes in TypeScript, plus a direct inverse transform as the reference.
+- `ocean-gpu.ts` - the same two kernels as TSL compute: one evolve dispatch plus 14 Stockham passes over a stacked 3-cascade buffer, enqueued synchronously in the tick so the frame draws this step's field. Their shared-memory IFFT became their WebGL2 fallback's 14-pass Stockham, because TSL compute has no workgroup storage.
+- `ocean-water.ts` - the surface the reference draws: their central-difference slopes (`gain = N / 2L`), summed over the three cascades. Only the cascade distance fade and the far field are new.
+
+**Verified.** 27 specs. The two that matter: the Stockham transform matches a direct inverse transform to 1e-3 at every sampled point, and the cascade windows sum to 1 to 1e-9. Both caught real bugs: the transform was writing a later stage back over the caller's array (input mutation), and my window test swept past the finest cascade's own high cut.
+
+**Measured** (visible browser, WebGPU, 1280x800): 2.9 ms at 200 m, 3.3 ms at 20 km. Above the 0.5 ms gate; the 15 compute dispatches cost roughly 1 to 1.4 ms of that.
+
+**Not done, and it matters for matching the look:** the reference's chop (1.35, horizontal displacement) is not applied. The material samples height and slopes only, so crests are rounder than theirs. Foam, the buoy/particle physics, the shoreline depth weight and the sphere domain are all still absent. The 15 dispatches have not been merged or profiled.
+
+### 2026-12-03 (later): the slider jump, and the half-height field
+
+**Reported.** Changing a slider made the waves jump to a different sea, then crawl back toward something normal over several seconds; the reference demo does not do that.
+
+**Cause 1 — the modes were reseeded.** `setSpectrum` wrote a freshly computed buffer into `modes` on every change. That buffer was the *packed, rotated* wave field (`-i·h·û`), not amplitudes, so the persistent state was replaced with data of a different kind. The evolve kernel then relaxed from that nonsense over `8/ω` (up to 14 s), which is exactly jump-then-crawl. Their `setSeaState` writes `modes` once, at startup (`initialize`), and afterwards only writes `desired`; the relaxation is the only transition. Now: `seeded` flag, target upload every change, modes written once.
+
+**Cause 2 — the packing was not theirs, so the field was half height and had no displacement.** Their evolve is `h = mul(a.xy,phase) + mul(a.zw,phase)*(1,-1)` and `waves[i] = vec4(h, plusI*unit.x - h*unit.y)` with `plusI = (-h.y, h.x)`. The `zw` pair is the conjugate partner at the mirrored wave vector (the spectrum writes it there), so it is a *conjugate* contribution, not a second field: real parts add, imaginary parts cancel. The port had kept it as a separate complex field, which dropped that half of the energy and dropped the horizontal displacement entirely. Both CPU and TSL evolve now follow theirs line for line, and the mixed value drives the phase rather than the pre-mix one (a frame of lag).
+
+**Surface.** `ocean-water.ts` now samples what their `surface` kernel stores: height plus the two displacement axes, `CHOP = 1.35` applied at the tap. The height is their `elevation()`: `q = world - displacement(q)`, two fixed-point iterations instead of their four (sub-texel difference at these patch sizes). The normal is their `normalize(cross(tangentZ, tangentX))` from central-difference tangents, so the chop's own gradients steepen crests instead of only shifting them.
+
+**Verified.** 29 specs, two new gates. `h = a.xy + conj(a.zw)` at t = 0, checked against the seeded amplitudes. And a spectrum change must leave the modes *between* the old and the new amplitudes — the reseed used to land nowhere near that band. Browser: wind 13 to 20 m/s now morphs continuously (screenshot at 450 ms still close to the old sea, 4 s later the new one), no console errors. Cost 1.3 to 2.8 ms depending on pose (WebGPU, 1280x800).
+
+**Still not theirs:** foam, buoyancy, shoreline, sphere domain, and the 1 to 1.4 ms of compute dispatches. The far band past about a kilometre is still washed out at grazing angles — physically the sky reflection, but it reads flatter than their demo because they never look that far.
+
+### 2026-12-03 (later still): the far band
+
+**Reported.** The band past about a kilometre read as a flat pale sheet, which matters here because this plane goes to 100 km and the reference's own grid stops at one.
+
+**Three causes, all in the shading, none in the field.**
+
+1. **The sky was one flat colour.** At grazing angles the Fresnel term saturates, so every slope reflected the same value and the whole far band became one tone. Now the reflected ray's elevation picks a horizon-to-zenith gradient, so a tilted normal reads as a change in brightness.
+2. **The far slope aliased.** Past a few kilometres the 1400 m noise is below a pixel, so its gradient turned into horizontal banding. It now fades out between 8 and 30 km; the drifting slick carries the contrast instead, which is what a real sea shows from altitude.
+3. **The sun glint covered everything.** At grazing angles `dot(normal, half)` stays near one across the screen, so the widened glint washed the band out. It is now scaled to 0.22 past the far blend, and the sky brightness is modulated by the same drifting gusts the roughness already used.
+
+Plus aerial perspective: past 20 km the water mixes up to 65% toward the page's sky colour by 70 km, so the plane ends in atmosphere instead of a hard edge with LOD rings.
+
+**Verified.** Screenshots at 200 m, 2 km and 20 km: the 2 km view keeps deep water to the horizon with a pale haze band, and the 20 km view is blue below fading into the sky with no visible repeat. Cost 2.1 to 2.5 ms. Build green. The 29 specs were not re-run after this change — it is shader-only, and the shell stopped spawning (`pwsh.exe: Access denied`) mid-session; nothing they cover changed.
+
+
+### 2026-12-03 (foam): their crest trails, and the pattern that gates them
+
+**Scope.** Their `surface` kernel writes a foam term into the field; their shading gates a pre-baked foam texture with it. Both halves are now in, ported rather than approximated.
+
+- **Crest.** `foamCascade` (CPU) and the foam pass in `ocean-gpu.ts` mirror compute.js lines 108-129: tangents from the chopped neighbours, `squeeze = mean - sqrt(gap^2 + tz.x*tx.z)`, `crest = clamp(1 - squeeze, 0, 1) * smoothstep(0, 0.2, dot(normal.xz, wind))`, then the trail `max(crest, prev * exp(-dt/1.9))` with the previous frame sampled 1.35 m/s upwind and bilinearly wrapped. Their `-wind` in the shift means the tap reads the upwind origin, so the trail moves along the wind vector.
+- **Pattern.** `ocean-foam.ts` is foam.js: the periodic value noise, the four Worley layers, the domain warp, R = macro web, G = fine bubbles, B = mist. Uploaded as a 256 squared RGBA `DataTexture`, repeat-wrapped, hardware mips, 4x anisotropy. `whitecapsNode` is their `compositeFoam` minus shoreline and hull (there is no island or barge here): two world-space taps at 22 m and 7.5 m, the second rotated 30 degrees, `pattern = clamp(macro*0.56 + fine*0.56)`, then `smoothstep(0.11, 0.56, crest) * smoothstep(0.15, 0.62, pattern + crest*0.48)`.
+- **Where the foam lives.** The transform's second channel is the imaginary height, which no stage reads after the transform. The foam pass writes the trail there, so the material gets it from the taps it already takes instead of four more per cascade. Their surface pass can use `.w` because their layout is `(dispX, height, dispZ, foam)`.
+- **Dispatch.** One more compute pass over the stacked buffer, after the 14 Stockham passes, ping-ponging two float history buffers so no step reads what it writes. Measured frame time is unchanged: 1.1 to 2.3 ms across six samples with foam on and off.
+
+**Gates.** 35 specs, six new. Flat water makes no foam (no compression, no downwind slope). A real inverse-transformed field does produce crests, peaks above 0.2, with lee cells at zero. A trail decays by exactly `exp(-1)` after 1.9 s and never falls below the crest. A hotspot on the 13.5 m cascade moves 0.64 texels along the wind in 0.05 s and not at all upwind. The pattern is deterministic, opaque, and has both bright veins above 200 and pockets below 40.
+
+**Honest finding.** In the reference's own demo at 22 m/s the whitecaps are thin grey laces on a flat-shaded teal sea; here the same mask is in place but reads faintly, because our surface has a sun glint that saturates to white exactly on the crests the foam belongs to. A debug render (crest in red, whitecaps in green) confirms the mask is dense and laced; it is the shading that hides it. Their surface has no specular at all. Whether to soften the glint is a look decision, not a port decision.
+
+**Verified.** Build green, no console errors. Screenshots at 2 m eye, 200 m and 20 km with foam on and off; cost sampled with and without. The remaining gaps are buoyancy, shoreline depth weighting, the sphere domain, and the compute dispatches.

@@ -139,6 +139,13 @@ export const routes: Routes = [
       ),
   },
   {
+    path: 'water-fft-spike',
+    loadComponent: () =>
+      import('./water-fft-spike/water-fft-spike.component').then(
+        ({ WaterFftSpikeComponent }) => WaterFftSpikeComponent,
+      ),
+  },
+  {
     path: 'water-lod-spike-sphere',
     loadComponent: () =>
       import('./water-lod-spike/water-lod-spike-sphere.component').then(

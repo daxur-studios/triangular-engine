@@ -103,6 +103,19 @@ export const SPIKES: readonly ISpikeItem[] = [
     dateISO: '2026-11-01',
   },
   {
+    id: 'water-fft-spike',
+    number: '7',
+    title: 'Water: FFT-grade detail with a far field that does not repeat',
+    route: '/water-fft-spike',
+    status: 'pending',
+    hypothesis:
+      'A JONSWAP spectrum shared by a sixteen-wave analytic table, a baked detail tile below ~11 m, and an analytic far field past ~500 m keeps the Directed Games ocean look while cutting the per-fragment wave loop (the earlier spike\'s cost) and never tiling at any view distance.',
+    description:
+      'Combines the external ocean\'s FFT-era spectrum physics with Plan 080\'s LOD surface: sixteen filtered sines displace the mesh, one baked detail tile carries the fine slopes, and the far water is a drifting slope distribution rather than a texture, so 50 km looks like water and not like a tile.',
+    runbookPath: 'docs/plans/080_lod-water.md',
+    dateISO: '2026-12-02',
+  },
+  {
     id: 'water-lod-spike-sphere',
     number: '7',
     title: 'LOD water on a planet: water, terrain and atmosphere together (Plan 080, stage A)',
