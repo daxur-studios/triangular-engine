@@ -35,6 +35,12 @@ const ORIGINAL_LEGS = [
   { name: 'back-right', ankle: [0.178, -0.395, -0.324] as const, hipHeight: 0.265 },
 ] as const;
 
+/** Rest positions supplied by the shape generator, in torso-local metres. */
+export interface CapsuleSpaceCatBrepAttachments {
+  readonly legs: readonly { readonly ankle: readonly [number, number, number]; readonly hipHeight: number }[];
+  readonly tail: readonly [readonly [number, number, number], readonly [number, number, number], readonly [number, number, number], readonly [number, number, number]];
+}
+
 export interface CapsuleSpaceCatBrepRig {
   readonly root: Group;
   update(sample: CapsuleCatLocomotionSample, gait: CapsuleCatGaitMode, bodyRadius: number, tailCurl: number): void;
@@ -46,7 +52,11 @@ export function buildCapsuleSpaceCatBrepRig(
   geometry: BufferGeometry,
   material: MeshStandardMaterial,
   torsoGroup: Group,
+  attachments?: CapsuleSpaceCatBrepAttachments,
 ): CapsuleSpaceCatBrepRig {
+  const legRest = ORIGINAL_LEGS.map((leg, index) => ({ ...leg, ...attachments?.legs[index] }));
+  const tailRest = attachments?.tail ?? [TAIL_BASE, TAIL_CONTROL_1, TAIL_CONTROL_2, TAIL_TIP];
+  const rearOffset = tailRest[0][2] - TAIL_BASE[2];
   const root = new Group();
   root.name = 'capsule-space-cat-fused-brep-rig';
   const mesh = new SkinnedMesh(geometry, material);
@@ -65,7 +75,7 @@ export function buildCapsuleSpaceCatBrepRig(
   const shoulder = new Vector3();
   const knee = new Vector3();
   const ankle = new Vector3();
-  for (const rest of ORIGINAL_LEGS) {
+  for (const rest of legRest) {
     const chain = new CapsuleCatLegMesh({
       geometry: new BufferGeometry().setAttribute('position', new Float32BufferAttribute([], 3)),
       material,
@@ -81,10 +91,10 @@ export function buildCapsuleSpaceCatBrepRig(
   }
 
   const tailCurveRest = new CubicBezierCurve3(
-    new Vector3(...TAIL_BASE),
-    new Vector3(...TAIL_CONTROL_1),
-    new Vector3(...TAIL_CONTROL_2),
-    new Vector3(...TAIL_TIP),
+    new Vector3(...tailRest[0]),
+    new Vector3(...tailRest[1]),
+    new Vector3(...tailRest[2]),
+    new Vector3(...tailRest[3]),
   );
   const tailSamples = Array.from({ length: TAIL_SAMPLES + 1 }, (_, index) =>
     tailCurveRest.getPoint(index / TAIL_SAMPLES),
@@ -119,7 +129,7 @@ export function buildCapsuleSpaceCatBrepRig(
   for (let index = 0; index < positions.count; index += 1) {
     point.fromBufferAttribute(positions, index);
     const { x, y, z } = point;
-    if (z < -0.37 && y > 0.07 && Math.abs(x) < 0.12) {
+    if (z < -0.37 + rearOffset && y > 0.07 && Math.abs(x) < 0.12) {
       let nearest = 0;
       let distance = Infinity;
       let weightedSample = 0;
@@ -145,7 +155,7 @@ export function buildCapsuleSpaceCatBrepRig(
     }
 
     const legIndex = (z > 0 ? 0 : 2) + (x > 0 ? 1 : 0);
-    const [legX, , legZ] = ORIGINAL_LEGS[legIndex].ankle;
+    const [legX, , legZ] = legRest[legIndex].ankle;
     const distance = Math.hypot(x - legX, z - legZ);
     const front = legIndex < 2;
     const alongLeg = 1 - MathUtils.smoothstep(y, front ? -0.255 : -0.325, front ? -0.178 : -0.165);
@@ -191,7 +201,7 @@ export function buildCapsuleSpaceCatBrepRig(
         sample.backLeftPawPitch,
         sample.backRightPawPitch,
       ];
-      ORIGINAL_LEGS.forEach((rest, index) => {
+      legRest.forEach((rest, index) => {
         const solution = legSamples[index];
         const front = index < 2;
         const zOffset = front ? 0.112 : -0.104;
@@ -199,21 +209,28 @@ export function buildCapsuleSpaceCatBrepRig(
         socketOffset.set(0, 0.006, zOffset).applyQuaternion(torsoGroup.quaternion);
         shoulder.set(solution.p0.x, solution.p0.y, solution.p0.z).add(socketOffset);
         ankle.set(solution.p2.x * 1.06, solution.p2.y + 0.023, solution.p2.z + ankleOffset);
+        const original = ORIGINAL_LEGS[index].ankle;
+        const dx = rest.ankle[0] - original[0];
+        const dz = rest.ankle[2] - original[2];
         knee.copy(shoulder).lerp(ankle, 0.5);
         knee.z += front ? -0.0165 : 0.025;
         shoulder.applyMatrix4(legMatrix);
         knee.applyMatrix4(legMatrix);
         ankle.applyMatrix4(legMatrix);
+        for (const joint of [shoulder, knee, ankle]) {
+          joint.x += dx;
+          joint.z += dz;
+        }
         chains[index].pose(shoulder, knee, ankle, pawPitches[index]);
       });
 
       const swing = sample.tail;
       const tipLift = swing.tip.y - bodyRadius * (1.78 + tailCurl * 0.6);
       const streaming = gait === 'bound_run' ? -0.035 : 0;
-      tailPoseVectors[0].set(swing.base.x, 0.095, -0.337);
-      tailPoseVectors[1].set(swing.control1.x * 1.15, 0.198 + tipLift * 0.3, -0.666);
-      tailPoseVectors[2].set(swing.control2.x * 1.3, 0.582 + tipLift * 0.7, -0.334 + streaming);
-      tailPoseVectors[3].set(swing.tip.x * 1.3, 0.531 + tipLift, -0.567 + streaming);
+      tailPoseVectors[0].set(swing.base.x, tailRest[0][1], tailRest[0][2]);
+      tailPoseVectors[1].set(swing.control1.x * 1.15, tailRest[1][1] + tipLift * 0.3, tailRest[1][2]);
+      tailPoseVectors[2].set(swing.control2.x * 1.3, tailRest[2][1] + tipLift * 0.7, tailRest[2][2] + streaming);
+      tailPoseVectors[3].set(swing.tip.x * 1.3, tailRest[3][1] + tipLift, tailRest[3][2] + streaming);
       controls.forEach((control, index) => control.copy(tailPoseVectors[index]));
 
       priorCenter.set(0, 0, 0);

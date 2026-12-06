@@ -5,6 +5,7 @@ import {
 } from './capsule-cat-actor';
 import {
   buildCapsuleSpaceCatBrepRig,
+  type CapsuleSpaceCatBrepAttachments,
   type CapsuleSpaceCatBrepRig,
 } from './capsule-space-cat-brep-rig';
 
@@ -46,7 +47,7 @@ export class CapsuleSpaceCatActor extends CapsuleCatActor {
   }
 
   /** Installs the study's single fused body with its bone-driven legs and curled tail. */
-  setFusedBrepBody(geometry: BufferGeometry): void {
+  setFusedBrepBody(geometry: BufferGeometry, attachments?: CapsuleSpaceCatBrepAttachments): void {
     this.clearBrepBody();
     this.catBody.mesh.visible = false;
     this.limbsGroup.visible = false;
@@ -56,6 +57,7 @@ export class CapsuleSpaceCatActor extends CapsuleCatActor {
       geometry.clone(),
       this.catBody.mesh.material,
       this.torsoGroup,
+      attachments,
     );
   }
 

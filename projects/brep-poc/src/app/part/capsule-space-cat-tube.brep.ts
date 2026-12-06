@@ -7,6 +7,8 @@ import {
   ellipsoid,
   fillet,
   fuse,
+  getSolids,
+  isValidSolid,
   getCurveType,
   loft,
   ellipse,
@@ -227,5 +229,14 @@ export default function buildCatTube(p: CatTubeValues = params.values): Shape3D 
   // The tube and the head are both smooth, so the fuse leaves a closed edge
   // where their surfaces meet. Rounding it is the bevel between the two.
   const ring = edgeFinder().not(finder => finder.ofCurveType('LINE')).findAll(joined);
-  return ring.length ? unwrap(fillet(joined, ring, p.joinFillet)) : joined;
+  if (!ring.length) return joined;
+  const solids = getSolids(joined);
+  const solid = solids[0];
+  if (solids.length !== 1 || !solid || !isValidSolid(solid)) throw new Error('The head and body did not form a valid solid');
+  try {
+    return unwrap(fillet(solid, ring, p.joinFillet));
+  } finally {
+    solids.forEach(part => part.delete());
+    joined.delete();
+  }
 }

@@ -3,10 +3,12 @@ import {
   translate, unwrap, withScope, type Shape3D, type Vec3,
 } from 'brepjs';
 import buildLeg, { params as legParams, expected as legBounds } from '../../src/app/part/capsule-space-cat-leg.brep.ts';
-import buildTube, { expected as tubeBounds } from '../../src/app/part/capsule-space-cat-tube.brep.ts';
-import { originalLegs, type Point } from './joined-cat-rest.ts';
+import buildTube, { expected as tubeBounds, params as tubeParams } from '../../src/app/part/capsule-space-cat-tube.brep.ts';
+import { catAttachments, originalLegs, type Point } from './joined-cat-rest.ts';
 
 export const params = defineParams({
+  bodyLength: { type: 'number', default: tubeParams.values.bodyLength, min: 780, max: 1100, step: 20, unit: 'mm', label: 'Body length' },
+  tubeRadius: { type: 'number', default: tubeParams.values.tubeRadius, min: 240, max: 320, step: 10, unit: 'mm', label: 'Body radius' },
   hipFillet: { type: 'number', default: 55, min: 20, max: 65, step: 5, unit: 'mm', label: 'Rear hip fillet' },
   allLegs: { type: 'boolean', default: false, label: 'Fuse all four legs' },
 });
@@ -14,11 +16,15 @@ export const params = defineParams({
 // Default 900 mm tube and camera-facing hind paw, in torso-local CAD coordinates.
 // The upper end of the leg reaches 55 mm below the tube axis, inside the solid.
 const leg = { ...legParams.values, legLength: 340 };
-const [frontLeft, frontRight, rearLeft, rearRight] = originalLegs;
+const rearRight = originalLegs[3];
 export const restPose = { ankle: rearRight.ankle, hipHeight: rearRight.hipHeight };
 
-export const expected = () => {
-  const { bounds } = tubeBounds();
+export const expected = (p = params.values) => {
+  const { bounds } = tubeBounds({
+    ...tubeParams.values,
+    bodyLength: p.bodyLength,
+    tubeRadius: p.tubeRadius,
+  });
   return { bounds: { ...bounds, zMin: restPose.ankle[1] * 1000 + legBounds(leg).bounds.zMin }, tolerancePct: 1 };
 };
 
@@ -39,24 +45,39 @@ function fuseLeg(body: Shape3D, pawAndLeg: Shape3D, ankle: Point, radius: number
         const bounds = getBounds(edge);
         const onSide = x > 0 ? bounds.xMin > 0 : bounds.xMax < 0;
         return onSide && bounds.yMin > y - 119 && bounds.yMax < y + 121
-          && bounds.zMin > -300 && bounds.zMax < -100;
+          && bounds.zMin > -380 && bounds.zMax < -40;
       });
     if (!hipEdges.length) throw new Error(`The leg fuse left no fillet edge at CAD (${x}, ${y})`);
-    return unwrap(fillet(solid, hipEdges, radius));
+    try {
+      return unwrap(fillet(solid, hipEdges, radius));
+    } catch (error) {
+      throw new Error(`Hip blend at CAD (${x}, ${y}) failed: ${String(error)}`);
+    }
   });
 }
 
 /** First rear-hip bake, optionally with the other three original legs fused into the same torso. */
 export default function buildRearHip(p = params.values): Shape3D {
   return withScope(scope => {
-    const body = scope.register(buildTube());
+    const attachments = catAttachments(p.bodyLength, p.tubeRadius);
+    let tube: Shape3D;
+    try {
+      tube = buildTube({
+        ...tubeParams.values,
+        bodyLength: p.bodyLength,
+        tubeRadius: p.tubeRadius,
+      });
+    } catch (error) {
+      throw new Error(`Head/body blend failed: ${String(error)}`);
+    }
+    const body = scope.register(tube);
     const pawAndLeg = scope.register(buildLeg(leg));
-    const firstHip = fuseLeg(body, pawAndLeg, rearRight.ankle, p.hipFillet);
+    const firstHip = fuseLeg(body, pawAndLeg, attachments.legs[3].ankle, p.hipFillet);
     if (!p.allLegs) return firstHip;
 
     scope.register(firstHip);
-    const rear = scope.register(fuseLeg(firstHip, pawAndLeg, rearLeft.ankle, p.hipFillet));
-    const left = scope.register(fuseLeg(rear, pawAndLeg, frontLeft.ankle, 44));
-    return fuseLeg(left, pawAndLeg, frontRight.ankle, 44);
+    const rear = scope.register(fuseLeg(firstHip, pawAndLeg, attachments.legs[2].ankle, p.hipFillet));
+    const left = scope.register(fuseLeg(rear, pawAndLeg, attachments.legs[0].ankle, 44));
+    return fuseLeg(left, pawAndLeg, attachments.legs[1].ankle, 44);
   });
 }
