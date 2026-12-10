@@ -3,7 +3,7 @@ import {
   translate, unwrap, withScope, type Shape3D, type Vec3,
 } from 'brepjs';
 import buildLeg, { params as legParams, expected as legBounds } from '../../src/app/part/capsule-space-cat-leg.brep.ts';
-import buildTube, { expected as tubeBounds, params as tubeParams } from '../../src/app/part/capsule-space-cat-tube.brep.ts';
+import buildTube, { BOOLEAN_OPTIONS, FILLET_OPTIONS, expected as tubeBounds, params as tubeParams } from '../../src/app/part/capsule-space-cat-tube.brep.ts';
 import { catAttachments, originalLegs, type Point } from './joined-cat-rest.ts';
 
 export const params = defineParams({
@@ -32,7 +32,7 @@ function fuseLeg(body: Shape3D, pawAndLeg: Shape3D, ankle: Point, radius: number
   return withScope(scope => {
     const [x, y, z]: Vec3 = [ankle[0] * 1000, -ankle[2] * 1000, ankle[1] * 1000];
     const placedLeg = scope.register(translate(pawAndLeg, [x, y, z]));
-    const joined = scope.register(unwrap(fuse(body, placedLeg)));
+    const joined = scope.register(unwrap(fuse(body, placedLeg, BOOLEAN_OPTIONS)));
     const solids = getSolids(joined).map(solid => scope.register(solid));
     const [solid] = solids;
     if (solids.length !== 1 || !isValidSolid(solid)) throw new Error('The leg fuse did not form one valid solid');
@@ -49,7 +49,7 @@ function fuseLeg(body: Shape3D, pawAndLeg: Shape3D, ankle: Point, radius: number
       });
     if (!hipEdges.length) throw new Error(`The leg fuse left no fillet edge at CAD (${x}, ${y})`);
     try {
-      return unwrap(fillet(solid, hipEdges, radius));
+      return unwrap(fillet(solid, hipEdges, radius, FILLET_OPTIONS));
     } catch (error) {
       throw new Error(`Hip blend at CAD (${x}, ${y}) failed: ${String(error)}`);
     }

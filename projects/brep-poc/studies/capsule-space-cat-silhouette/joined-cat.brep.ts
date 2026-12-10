@@ -3,7 +3,7 @@ import {
   unwrap, wireLoop, withScope, type Bounds3D, type Shape3D, type Vec3,
 } from 'brepjs';
 import { CubicBezierCurve3, Vector3 } from 'three';
-import buildTube, { expected as tubeBounds, params as tubeParams } from '../../src/app/part/capsule-space-cat-tube.brep.ts';
+import buildTube, { BOOLEAN_OPTIONS, FILLET_OPTIONS, expected as tubeBounds, params as tubeParams } from '../../src/app/part/capsule-space-cat-tube.brep.ts';
 import { conceptBodyLength, joinedCatRest, joinedTail, type Point } from './joined-cat-rest.ts';
 
 export const params = defineParams({
@@ -82,7 +82,7 @@ export function buildTail(
 
 function join(body: Shape3D, limb: Shape3D, radius: number, atJoin: (bounds: Bounds3D) => boolean, label: string) {
   return withScope(scope => {
-    const union = scope.register(unwrap(fuse(body, limb)));
+    const union = scope.register(unwrap(fuse(body, limb, BOOLEAN_OPTIONS)));
     const solids = getSolids(union).map(solid => scope.register(solid));
     const [solid] = solids;
     if (solids.length !== 1 || !isValidSolid(solid)) throw new Error(`Invalid ${label} union`);
@@ -91,7 +91,7 @@ function join(body: Shape3D, limb: Shape3D, radius: number, atJoin: (bounds: Bou
       .filter(edge => atJoin(getBounds(edge)));
     if (!edges.length) throw new Error(`No fillet edge at ${label}`);
     try {
-      return unwrap(fillet(solid, edges, radius));
+      return unwrap(fillet(solid, edges, radius, FILLET_OPTIONS));
     } catch (cause) {
       throw new Error(`Could not round ${label} (${edges.length} edges)`, { cause });
     }

@@ -196,3 +196,10 @@ gear. The reference sheet's dogs stay out of scope.
 - **[verification]** The five-view turnaround, 8 focused Studio specs and live Studio controls passed. Local captures regenerate with `node artifacts/space-cat-turnaround/build.mjs`, `node artifacts/space-cat-turnaround/check.mjs turnaround fit` and `node artifacts/space-cat-turnaround/check-studio.mjs`.
 - **[follow-up]** Derived the Concept Fit collar's center and tilt from the two head/torso intersections in profile, with a small allowance for its raised edge. The collar is circular while the actual join is slightly oval, so this is an approximation around the sides.
 - **[verification]** Reviewed the five-view turnaround and checked the live Studio gait, controls and preset switching; added a profile intersection check to the focused Studio specs.
+
+### 2026-12-09 — Curved body and generated mesh reference
+
+- **[finding]** With the same front crop, seed and draft settings, the front-only reconstruction added a second tail-like shape and missed the hook. Adding the side and rear produced one upright hooked tail and a closer profile at the forehead. The hook tip is still flatter than the artwork, the face is darker, and the tail tip peeks out between the ears in front. Use the three-view mesh as the next fitting reference for this cat.
+- **[action]** Built a fresh body as one smooth loft through rising elliptical sections. Length, girth and face rise vary independently. The study defines the continuous torso and face, with ears, face details, paw and tail attachments still open.
+- **[verification]** The CAD verifier passed at defaults and all 27 parameter combinations produced one valid solid with preview and final tessellation covering the CAD bounds. A local, queued Node check across 30 warm builds measured about 6 ms median for the loft, 56 ms for coarse tessellation and 227 ms for fine tessellation. This measures the body alone before browser or rig integration.
+- **[evidence]** Local stills and GLBs are under `artifacts/brep-space-cat-curved/`. Regeneration and the comparison setup are in the [curved space cat study](/projects/brep-poc/studies/curved-space-cat/README.md).

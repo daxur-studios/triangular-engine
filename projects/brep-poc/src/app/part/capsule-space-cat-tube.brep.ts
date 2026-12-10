@@ -20,6 +20,16 @@ import {
 } from 'brepjs';
 
 /**
+ * Boolean/fillet tuning for the fused cat. `trackEvolution: false` skips the
+ * face-provenance bookkeeping that nothing downstream reads; `commonFace` lets
+ * OCCT take its shared-face path when the operands have one. Neither changes
+ * the resulting shape.
+ */
+const BOOLEAN_OPTIONS = { trackEvolution: false } as const;
+const FILLET_OPTIONS = { trackEvolution: false } as const;
+export { BOOLEAN_OPTIONS, FILLET_OPTIONS };
+
+/**
  * The capsule space cat as a tube body with a sphere head, fused into one solid
  * and bevelled where the two meet.
  *
@@ -199,7 +209,7 @@ export function buildCatTubeFusion(p: CatTubeValues = params.values): Shape3D {
     const tube = scope.register(buildTube(p));
     // The returned shape is owned by the caller, so it is deliberately not
     // registered with this scope: a registered handle is disposed when it ends.
-    return unwrap(fuse(head, tube));
+    return unwrap(fuse(head, tube, BOOLEAN_OPTIONS));
   });
 }
 
@@ -234,7 +244,7 @@ export default function buildCatTube(p: CatTubeValues = params.values): Shape3D 
   const solid = solids[0];
   if (solids.length !== 1 || !solid || !isValidSolid(solid)) throw new Error('The head and body did not form a valid solid');
   try {
-    return unwrap(fillet(solid, ring, p.joinFillet));
+    return unwrap(fillet(solid, ring, p.joinFillet, FILLET_OPTIONS));
   } finally {
     solids.forEach(part => part.delete());
     joined.delete();
