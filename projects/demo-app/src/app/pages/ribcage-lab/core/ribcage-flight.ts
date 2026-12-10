@@ -29,8 +29,8 @@ import {
   prepareTwoStageFlight,
   terrainTriangles,
   type TwoStageFlight,
-} from 'ribcage';
-import { createDebugView, type DebugView } from 'ribcage/three';
+} from '@daxur-studios/ribcage';
+import { createDebugView, type DebugView } from '@daxur-studios/ribcage/three';
 import type { IDemoSubject } from 'triangular-engine/demo-kit';
 
 export type RibcageFollow = 'upper' | 'lower';

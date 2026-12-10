@@ -78,6 +78,7 @@
     "@angular/build": "^20.3.23",
     "@angular/cli": "^20.3.23",
     "@angular/compiler-cli": "^20.3.23",
+    "@daxur-studios/ribcage": "^0.10.0",
     "@daxur-studios/stop-motion-ui": "file:ignore/packages/daxur-studios-stop-motion-ui-0.3.0-04d4fc93.tgz",
     "@dimforge/rapier3d-compat": "^0.18.0",
     "@playwright/test": "^1.55.0",
@@ -97,7 +98,6 @@
     "ng-packagr": "^20.3.2",
     "postprocessing": "6.39.5",
     "prettier": "^3.3.3",
-    "ribcage": "file:ignore/packages/ribcage-0.10.0-0522a77.tgz",
     "typescript": "~5.9.3",
     "zone.js": "~0.15.1"
   }

@@ -3,7 +3,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { Color, PerspectiveCamera, Vector3 } from 'three';
-import { STEP_SECONDS } from 'ribcage';
+import { STEP_SECONDS } from '@daxur-studios/ribcage';
 import { EngineModule, EngineService } from 'triangular-engine';
 import { DemoKit, installDemoKitPageApi, type IDemoKitState } from 'triangular-engine/demo-kit';
 import { RibcageFlightScene, type RibcageFlightEvents, type RibcageFollow } from './core/ribcage-flight';

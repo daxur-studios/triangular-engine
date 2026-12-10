@@ -69,6 +69,14 @@ cannot catch a craft that is off to the side of the canvas, which is the failure
 - `ribcage/three`'s `createDebugView` draws debug primitives only, not the beams, so every consumer writes its own beam
   renderer; it also types its parent as `Scene` though a `Group` works.
 
+**Spec passed (2026-12-10).** `npm run test:scene:served` through `daxur queue run`: 2 passed (12.6 s) once the host was
+live. An earlier run that day lost its first case to the host's "Starting live server" page while it switched modes.
+
+**Scope change (2026-12-10, owner request).** Added the `npm-package` phase: the local `.tgz` dependency is temporary and
+ribcage should be published to npm and installed normally. Checked the same day: the npm name `ribcage` is taken by an
+unrelated package; `@daxur-studios/ribcage` is not published; ribcage's `package.json` is `"private": true` and the
+repository has no LICENSE or README.
+
 ## History
 
 Append dated findings, decisions, scope changes and verification. Do not erase earlier outcomes when a plan is superseded.
@@ -79,3 +87,7 @@ Append dated findings, decisions, scope changes and verification. Do not erase e
 <!-- tri:scope-baseline state="unconfirmed" -->
 <!-- /tri:scope-baseline -->
 <!-- /tri:scope-history -->
+
+- **ribcage renamed (2026-12-10).** The package is now `@daxur-studios/ribcage`, marked public, in its own repository; not yet published. This repo still installs the older archive under the name `ribcage` until the `npm-package` phase.
+
+- **npm-package done (2026-12-10).** The owner published `@daxur-studios/ribcage@0.10.0`; this repo now depends on `^0.10.0` from the registry (imports and the wasm asset path renamed), and the old `ribcage-*.tgz` archive is deleted. Demo app builds with no errors and the served scene spec passed 2/2. The lockfile also takes the current checksum of the local `portal-layout` archive, which had been rebuilt: the stale one made `npm install` fail partway and leave `node_modules` incomplete until reinstalled.

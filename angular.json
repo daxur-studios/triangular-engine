@@ -248,7 +248,7 @@
               },
               {
                 "glob": "beam_core.wasm",
-                "input": "node_modules/ribcage/pkg",
+                "input": "node_modules/@daxur-studios/ribcage/pkg",
                 "output": "/ribcage"
               }
             ],

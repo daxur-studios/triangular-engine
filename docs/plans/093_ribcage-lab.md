@@ -28,8 +28,8 @@ actually drawn (pixels inside its box differ from the sky) at fixed sim steps th
 burnout. A narrated demo video shows it.
 Friction met while consuming ribcage's API is recorded in ER 093 and fed back to ribcage.
 
-Constraints: ribcage is consumed as a local package archive under `ignore/packages/` (no registry publish, no local
-machine path in committed files). Out of scope: changing ribcage itself, the tall-rocket scene if ribcage does not
+Constraints: ribcage is consumed as the `@daxur-studios/ribcage` package from the npm registry (no local
+archive or machine path). Out of scope: changing ribcage itself, the tall-rocket scene if ribcage does not
 export it, and gameplay controls.
 
 ## Phases and acceptance
@@ -38,6 +38,7 @@ export it, and gameplay controls.
 - **scene-spec** — A Playwright spec steps the sim to fixed steps and checks the craft through `window.ribcageLab.screenBox()`. Acceptance: at each checkpoint the craft's projected box is in front of the camera, inside the canvas, above the minimum size and not blank; a control case with the follow camera off fails the same guard; the spec passes against the served demo.
 - **video** — A narrated demo video under `artifacts/videos/ribcage-lab/` (local only). Acceptance: ffprobe shows an audio stream and volumedetect shows it is not silent.
 - **friction-notes** — ER 093 lists what was missing or awkward as a ribcage consumer. Acceptance: the notes name concrete API gaps (subject reporting, following vessels after staging, scene exports).
+- **npm-package** — ribcage is published to npm and installed here like any other package. The unscoped name `ribcage` belongs to an unrelated package, so the target is `@daxur-studios/ribcage`. Acceptance: `package.json` depends on a registry version, the imports, tsconfig and `angular.json` wasm asset use the published name, the `ribcage-*.tgz` archive is gone, and the served demo and scene spec pass.
 
 ## Relationships
 
@@ -49,16 +50,17 @@ export it, and gameplay controls.
 | Phase          | State   |
 | -------------- | ------- |
 | link-and-page  | done    |
-| scene-spec     | blocked |
+| scene-spec     | done    |
 | video          | planned |
 | friction-notes | done    |
+| npm-package    | done    |
 
-<!-- tri:review version="1" scope-hash="14965196ec65afe4b7b106bab50650d271b1fd2f4da9060218661488a0f6458a" reviewed="2026-12-10" reviewer="agent" -->
+<!-- tri:review version="1" scope-hash="20977c374f46d9054042b3c0e0003de000e271500aecc5b989c2393981bd0c0e" reviewed="2026-12-10" reviewer="agent" -->
 <!-- tri:item id="Q1" kind="intent" applies-to="link-and-page" blocks="link-and-page" state="resolved" -->
 
 - [x] ribcage enters the demo app as a `file:ignore/packages/ribcage-<version>.tgz` dev dependency, like the other local packages.
   - Why it matters: the page imports `ribcage` statically, so without a dependency entry the shared demo build fails; a symlink would also load a second copy of `three`.
-  - Next action: none; repack the archive when ribcage's packaged `subject()` hook lands.
+  - Next action: none; superseded by the registry dependency from the `npm-package` phase.
   - Resolution: approved by the owner on 2026-12-10; installed with `--legacy-peer-deps` (see ER 093).
     <!-- /tri:item -->
     <!-- /tri:review -->
