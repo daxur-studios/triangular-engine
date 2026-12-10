@@ -78,6 +78,11 @@ export const CATEGORIES: readonly DemoCategory[] = [
 
 export const DEMOS: readonly DemoItem[] = [
   {
+    id: 'ribcage-lab', number: '093', title: 'Ribcage Lab', route: '/ribcage-lab',
+    categoryId: 'physics', tier: 'lab', createdAt: '2026-12-10', entryPoints: ['demo-kit'], package: 'triangular-engine/demo-kit + ribcage',
+    description: "Fly ribcage's node-beam two-stage rocket (wasm physics) with the DemoKit side camera following the craft.",
+  },
+  {
     id: 'capsule-crowd', number: '086a', title: 'Capsule Crowd', route: '/capsule-crowd',
     categoryId: 'core', tier: 'lab', createdAt: '2026-11-23',
     entryPoints: ['crowd-navigation', 'impostor'], package: 'triangular-engine/crowd-navigation + impostor',

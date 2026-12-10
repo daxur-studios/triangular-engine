@@ -671,6 +671,12 @@ Developer approved adding a resting gaze to the DNA. `gazeRestYaw` and `gazeRest
 
 **Still not done.** The studio benchmark run in a browser, and a light-backdrop render.
 
+### 2026-12-09 — Greek capsule character with a generated 3D reference
+
+- **[action]** Used one supplied three-quarter image to generate a local textured reference with Pixal3D draft, seed 4242 and FOV 20. Cropped out the caption. The image supplies the visible shapes and the generated mesh estimates the hidden sides.
+- **[finding]** The [editable study](../../projects/brep-poc/studies/greek-character/README.md) uses a capsule head, a two-part tunic and separate face, hair, limb and footwear solids. Head height, tunic width and leg length drive the affected attachments. The recipe was authored by hand.
+- **[verification]** The B-rep passed the CAD gate as an assembly. All 27 tested settings produced valid parts with planted shoes and overlapping attachment bounds. The three single-parameter changes also moved the expected landmarks in the intended direction. The library built successfully.
+
 ## Scope history
 
 <!-- tri:scope-history -->

@@ -58,5 +58,6 @@ tags: [plans, index]
 | [Parametric catch tower asset](/docs/plans/090_parametric-catch-tower.md) | done | [ER 090](/docs/engineering-records/090_parametric-catch-tower.md) |
 | [Background-safe offline frame export](/docs/plans/091_offline-frame-export.md) | planned | [ER 091](/docs/engineering-records/091_offline-frame-export.md) |
 | [Agent tools bridge](/docs/plans/092_agent-tools-bridge.md) | planned | [ER 092](/docs/engineering-records/092_agent-tools-bridge.md) |
+| [Ribcage lab: consumer-side rocket filming](/docs/plans/093_ribcage-lab.md) | planned | [ER 093](/docs/engineering-records/093_ribcage-lab.md) |
 
 Convention: [Plans and Engineering Records](/docs/plans-and-runbooks.md).

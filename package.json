@@ -40,6 +40,7 @@
     "test:cloud-feasibility": "node tools/scene-tests/run-cloud-feasibility.mjs",
     "test:cloud-performance": "node tools/scene-tests/run-cloud-feasibility.mjs --performance",
     "test:cloud-feasibility:status": "node tools/scene-tests/run-cloud-feasibility.mjs --status",
+    "test:scene:served": "playwright test -c playwright.served.config.ts",
     "test:scene:walkthrough": "playwright test -c playwright.config.ts tests/scene/specs/walkthrough.spec.ts",
     "test:scene:report": "playwright show-report playwright-report",
     "publish": "npm run build:triangular-engine && cd dist/triangular-engine && npm publish",
@@ -96,6 +97,7 @@
     "ng-packagr": "^20.3.2",
     "postprocessing": "6.39.5",
     "prettier": "^3.3.3",
+    "ribcage": "file:ignore/packages/ribcage-0.10.0-0522a77.tgz",
     "typescript": "~5.9.3",
     "zone.js": "~0.15.1"
   }

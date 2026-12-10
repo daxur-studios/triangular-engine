@@ -349,6 +349,13 @@ export const routes: Routes = [
       ),
   },
   {
+    path: 'ribcage-lab',
+    loadComponent: () =>
+      import('./pages/ribcage-lab/ribcage-lab-page.component').then(
+        ({ RibcageLabPageComponent }) => RibcageLabPageComponent,
+      ),
+  },
+  {
     path: 'trail-lab',
     loadComponent: () =>
       import('./pages/trail-lab/trail-lab-page.component').then(

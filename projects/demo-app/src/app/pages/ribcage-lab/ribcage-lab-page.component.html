@@ -1,0 +1,33 @@
+<scene [showFps]="true">
+  <ng-template portalTarget="overlay" lane="topStart">
+    <section class="panel" aria-label="Ribcage lab controls">
+      <header>
+        <div>
+          <a routerLink="/">← Examples</a><small>ribcage + triangular-engine/demo-kit</small>
+        </div>
+        <strong>Ribcage two-stage flight</strong>
+      </header>
+
+      <p class="blurb">
+        ribcage's node-beam rocket (wasm core) flies its two-stage profile: liftoff, staging at
+        400 m, then the upper stage burns on while the spent stage falls back. The DemoKit
+        <code>side</code> camera follows the chosen stage.
+      </p>
+
+      <nav aria-label="Flight controls">
+        <button (click)="togglePause()">{{ paused() ? 'Play' : 'Pause' }}</button>
+        <button [class.active]="followed() === 'upper'" (click)="setFollow('upper')">Follow upper</button>
+        <button [class.active]="followed() === 'lower'" (click)="setFollow('lower')">Follow spent stage</button>
+        <button (click)="restart()">Restart</button>
+      </nav>
+
+      <p class="blurb note" data-testid="ribcage-status">{{ status() }}</p>
+      @if (error(); as message) {
+        <p class="blurb error">{{ message }}</p>
+      }
+    </section>
+  </ng-template>
+
+  <ambientLight [intensity]="1.1" />
+  <directionalLight [position]="[400, 800, 300]" [intensity]="2" />
+</scene>

@@ -245,6 +245,11 @@
                 "glob": "**/*",
                 "input": "projects/triangular-engine/assets",
                 "output": "/triangular-engine"
+              },
+              {
+                "glob": "beam_core.wasm",
+                "input": "node_modules/ribcage/pkg",
+                "output": "/ribcage"
               }
             ],
             "styles": [
