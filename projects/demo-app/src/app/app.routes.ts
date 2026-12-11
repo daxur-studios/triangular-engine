@@ -651,6 +651,10 @@ export const routes: Routes = [
       ),
   },
   {
+    path: 'planet-showcase',
+    loadComponent: () => import('./pages/planet-showcase/planet-showcase.component').then(m => m.PlanetShowcaseComponent),
+  },
+  {
     path: 'planet-scene',
     loadComponent: () =>
       import('./pages/planet-scene/planet-scene-page.component').then(

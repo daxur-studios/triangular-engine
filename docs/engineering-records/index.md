@@ -61,3 +61,4 @@ Records `001`–`042` keep their historical formats; new work uses reciprocal pl
 | [Background-safe offline frame export](/docs/engineering-records/091_offline-frame-export.md) | [PLAN-091](/docs/plans/091_offline-frame-export.md) |
 | [Agent tools bridge](/docs/engineering-records/092_agent-tools-bridge.md) | [PLAN-092](/docs/plans/092_agent-tools-bridge.md) |
 | [Ribcage lab: consumer-side rocket filming](/docs/engineering-records/093_ribcage-lab.md) | [PLAN-093](/docs/plans/093_ribcage-lab.md) |
+| [Planet Showcase](/docs/engineering-records/094_planet-showcase.md) | [PLAN-094](/docs/plans/094_planet-showcase.md) |

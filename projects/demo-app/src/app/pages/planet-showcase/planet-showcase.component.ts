@@ -1,0 +1,135 @@
+import { Component, DestroyRef, computed, inject, signal, viewChild } from '@angular/core';
+import { AmbientLight, DirectionalLight, PerspectiveCamera, Vector3 } from 'three';
+import { EngineModule, EngineService } from 'triangular-engine';
+import { PlanetAtmosphereComponent } from 'triangular-engine/atmosphere';
+import { PlanetComponent, PlanetSurfaceDetailComponent, PlanetTerrainComponent, TerrainPlanetMaterial } from 'triangular-engine/lod-surface';
+import { cellPlanetFor, type BakeClient, type Vec3 } from 'triangular-engine/lod-surface/core';
+import { bakeInWorker } from '../lod-surface-lab/lod-height-bake-client';
+import { createWaterLodSpikeSphereScene } from '../../water-lod-spike/core/create-water-lod-spike-sphere-scene';
+import { waterLodSpikeSphereQuality } from '../../water-lod-spike/core/water-lod-spike-quality';
+import { inletLayers } from './ground';
+import { RADIUS, shapeBay } from './inlet';
+import { ShelfWater } from './shelf-water';
+
+const views = {
+  Globe: [0, -200, 1120, 0, 0],
+  Bay: [0, -117, 158, 0, -8],
+  Mouth: [17, -42, 27, -10, 17],
+  Shore: [-6, 4, 1.4, -11, 11],
+} as const;
+type View = keyof typeof views;
+type Water = 'Off' | 'Existing' | 'Fresh';
+
+@Component({
+  selector: 'app-planet-showcase',
+  imports: [EngineModule, PlanetComponent, PlanetSurfaceDetailComponent, PlanetTerrainComponent, PlanetAtmosphereComponent],
+  providers: [EngineService.provide({ showFPS: true, gpuTiming: true, preferredRenderer: 'webgpu',
+    webGpuRendererParameters: { antialias: false, trackTimestamp: true, reversedDepthBuffer: true } })],
+  host: { class: 'flex-page' },
+  template: `
+    <scene [showFps]="true">
+      <planet #body [radius]="radius" [sunDirection]="sun" [world]="world" [bake]="bake">
+        <planetTerrain #land [detailNoise]="0" />
+        <planetSurfaceDetail [surface]="surfaces()[0]" [layers]="layers" />
+        <planetAtmosphere [haze]="false" preset="earth" [surfaces]="surfaces()" />
+      </planet>
+      @if (mode() !== 'Off' && ready()) {
+        <planetTerrain [radius]="radius" [planetMorph]="body.morphUniforms" [detailNoise]="0"
+          [sunDirection]="sun" [cellPixels]="tier.cellPixels" [leafCap]="tier.leafCap" [horizonCull]="true"
+          [heights]="rig()?.heights" [material]="rig()?.material ?? fresh" />
+      }
+      <ng-template portalTarget="overlay" lane="topStart">
+        <section>
+          <strong>Caldera Bay</strong> · {{ ready() ? 'Seed ' + world.seed : 'Building shoreline…' }}
+          <div>View @for (v of names; track v) {
+            <button [attr.aria-pressed]="pose() === v" (click)="go(v)">{{v}}</button>
+          }</div>
+          <div>Water @for (w of modes; track w) {
+            <button [attr.aria-pressed]="mode() === w" (click)="water(w)">{{w}}</button>
+          }</div>
+        </section>
+      </ng-template>
+    </scene>
+  `,
+  styles: `
+    section { pointer-events:auto; color:#d2e7ec; font:13px system-ui; padding:14px; background:#071820de; border-radius:14px }
+    strong { color:white; font-size:17px } div { margin-top:9px }
+    button { cursor:pointer; margin-left:5px; border:0; padding:6px 9px; border-radius:7px; background:#23404d; color:white }
+    button:hover, button[aria-pressed=true] { background:#86e6d6; color:#072836 }
+  `,
+})
+export class PlanetShowcaseComponent {
+  private readonly engine = inject(EngineService);
+  private readonly land = viewChild<PlanetTerrainComponent>('land');
+  readonly surfaces = computed(() => {
+    const surface = this.land()?.surface();
+    return surface instanceof TerrainPlanetMaterial ? [surface] : [];
+  });
+  readonly layers = inletLayers;
+  readonly radius = RADIUS;
+  readonly world = cellPlanetFor(RADIUS);
+  readonly sun: Vec3 = [-0.6, -0.48, 0.64];
+  readonly tier = waterLodSpikeSphereQuality('ultra');
+  readonly fresh = new ShelfWater(this.sun);
+  readonly rig = signal<ReturnType<typeof createWaterLodSpikeSphereScene> | undefined>(undefined);
+  readonly names = Object.keys(views) as View[];
+  readonly modes: Water[] = ['Off', 'Existing', 'Fresh'];
+  readonly mode = signal<Water>('Fresh');
+  readonly pose = signal<View>('Bay');
+  readonly ready = signal(false);
+  readonly bake: BakeClient = async (...args) => {
+    const result = await bakeInWorker(...args);
+    const baked = shapeBay(result.baked);
+    if (!this.destroyRef.destroyed) {
+      this.fresh.setFloor(baked);
+      this.ready.set(true);
+    }
+    return { ...result, baked };
+  };
+  private readonly destroyRef = inject(DestroyRef);
+
+  constructor() {
+    const light = new DirectionalLight(0xfff3df, 3);
+    light.position.set(...this.sun);
+    this.engine.scene.add(light, light.target, new AmbientLight(0xbad6ff, 0.68));
+    this.go('Bay');
+    this.destroyRef.onDestroy(() => {
+      this.rig()?.dispose();
+      this.fresh.dispose();
+    });
+  }
+
+  go(view: View): void {
+    this.pose.set(view);
+    const [x, y, altitude, tx, ty] = views[view];
+    const point = (a: number, b: number) => new Vector3(a, b, Math.sqrt(600 ** 2 - a ** 2 - b ** 2)).multiplyScalar(1000);
+    const camera = this.engine.camera;
+    camera.position.copy(point(x, y)).setLength(RADIUS + altitude * 1000);
+    camera.up.copy(camera.position).normalize();
+    camera.lookAt(point(tx, ty));
+    if (camera instanceof PerspectiveCamera) {
+      camera.near = 5;
+      camera.far = 3000000;
+      camera.fov = 48;
+      camera.updateProjectionMatrix();
+    }
+  }
+
+  water(mode: Water): void {
+    if (mode === this.mode()) return;
+    this.rig()?.dispose();
+    this.rig.set(undefined);
+    if (mode === 'Existing') {
+      const scene = this.engine.scene;
+      const before = new Set(scene.children);
+      const rig = createWaterLodSpikeSphereScene(this.engine, this.sun, () => undefined);
+      for (const child of [...scene.children]) if (!before.has(child)) scene.remove(child);
+      rig.setQuality('ultra');
+      rig.setShore(false);
+      rig.setFoam(false);
+      rig.setDepthColour(false);
+      this.rig.set(rig);
+    }
+    this.mode.set(mode);
+  }
+}

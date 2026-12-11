@@ -59,5 +59,6 @@ tags: [plans, index]
 | [Background-safe offline frame export](/docs/plans/091_offline-frame-export.md) | planned | [ER 091](/docs/engineering-records/091_offline-frame-export.md) |
 | [Agent tools bridge](/docs/plans/092_agent-tools-bridge.md) | planned | [ER 092](/docs/engineering-records/092_agent-tools-bridge.md) |
 | [Ribcage lab: consumer-side rocket filming](/docs/plans/093_ribcage-lab.md) | planned | [ER 093](/docs/engineering-records/093_ribcage-lab.md) |
+| [Planet Showcase](/docs/plans/094_planet-showcase.md) | planned | [ER 094](/docs/engineering-records/094_planet-showcase.md) |
 
 Convention: [Plans and Engineering Records](/docs/plans-and-runbooks.md).
