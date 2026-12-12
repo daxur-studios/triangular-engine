@@ -150,6 +150,18 @@ The generated river mask now falls off with squared distance and eases in with c
 
 Local banks-* captures against final-river-*, same 1080p WebGPU settings with Sky and Borders off, 200 frames per pose. Median GPU ms before/after Valley 1.4/1.4, Cells 1.8/1.9, Map 2.0/2.0. Median and p95 frame interval both 6.1 ms in the new run. One run per version cannot distinguish 0.1 ms from measurement noise.
 
+### Cloud shadows
+
+Shadows samples the active shell at the sun crossing per vertex on terrain and Fresh water. Interpolation softens the result. The projection assumes sea level and shades the final surface colour before borders. Separate tree and building meshes and Existing water are unaffected. Sky off and full Map bypass sampling.
+
+Local shade-* captures with shell time held at 120 s for repeatability. Chrome WebGPU 1080p, one 200-frame window each. Median reported GPU ms off/on Bay 3.2/3.4, Cells 2.8/3.4, Globe 1.9/2.4, Region 2.9/3.1. Median frame interval 6.1 ms and p95 at most 6.2 ms. Map 2.0 ms GPU. Checked strength on Map, halfway, returning to Bay and cycling Sky. No simulation or moving camera timing.
+
+### Shallow cloud depth and dusk
+
+Depth enables two low-frequency coverage samples either side of the original shell along the view ray. Fade them out in clear sky, at altitude and by morph 0.2. The globe keeps one layer and shadows still use its central coverage. The Dusk camera looks along the terminator with a warm limb. The effect remains flat edge-on and fades at crossing. Test bounded volumes only near the camera next.
+
+Exclusive Chrome WebGPU 1920x1080, seed 3, 120 s cloud clock, shadows on, 200 frames per state. Median GPU ms off/on from artifacts/094/wisp.log were Bay 3.1/3.2, Region 2.7/2.8, Mouth 2.3/2.5, Globe 2.2/2.2, Dusk 2.6/2.8. Dusk p95 frame interval spiked to 66.6 ms once. Three more pairs in repeat.log all measured 6.2 ms p95 and 2.6-2.7/2.8 ms median GPU. Cause unresolved.
+
 <!-- tri:scope-history -->
 <!-- tri:scope-baseline state="unconfirmed" -->
 <!-- /tri:scope-baseline -->

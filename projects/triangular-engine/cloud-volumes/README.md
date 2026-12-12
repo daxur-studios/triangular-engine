@@ -4,6 +4,8 @@ Import `PlanetCloudsComponent` and `PlanetCloudShell` from `triangular-engine/cl
 
 Inside `<planet>`, add `<planetClouds [coverage]="0.45" />` alongside the terrain. It inherits the planet radius, sun and morph unless explicitly supplied. `shell()` exposes the `PlanetCloudShell` once the component has started.
 
+Use `[layered]="true"` or set `shell.layered = true` for two extra coverage samples along the view ray. They fade away between one third and two thirds of a planet radius above ground and by morph 0.2. Ground shadows keep sampling the centre layer. The shell still fades as you fly through it. Use bounded 3D volumes for flight inside clouds.
+
 ## Cloud sampling and ground shadows
 
 `shell.coverageAt(direction)` returns a TSL float node from 0 to 1, sampling the same procedural coverage as the visible shell. The `vec3` direction is in the planet's unbent body frame, measured from its centre; it is normalised by the method. Coverage, softness, scale and drift use the shell's live uniforms.

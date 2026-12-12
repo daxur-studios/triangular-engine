@@ -1,4 +1,5 @@
 import { CloudShade } from './cloud-shade';
+import { CLOUD_HEIGHT, CloudFlight } from './cloud-flight';
 import { CellBorders } from './borders';
 import { Component, DestroyRef, computed, inject, signal, viewChild } from '@angular/core';
 import { AmbientLight, DirectionalLight, PerspectiveCamera, Vector3 } from 'three';
@@ -21,6 +22,10 @@ import { ShelfWater } from './shelf-water';
 import { Harbour, inTown } from './harbour';
 
 const views = {
+  Above: [8, -31, 17, -10, 17],
+  Inside: [8, -31, 11.5, -10, 17],
+  Below: [8, -31, 6, -10, 17],
+  Dusk: [335, 125, 74, 374, 51],
   Region: [-3, -10, 27, -4, 19],
   Bridge: [-12, 17, 4, -12, 26],
   Village: [-22, 16, 5, -25, 22],
@@ -50,7 +55,7 @@ type Water = 'Off' | 'Existing' | 'Fresh';
         <planetTerrain #land [detailNoise]="0" />
         <planetSurfaceDetail [surface]="surfaces()[0]" [layers]="layers" />
         <planetAtmosphere [haze]="false" preset="earth" [surfaces]="surfaces()" />
-        <planetClouds [enabled]="clouds() && morph() < 1" [altitude]="11500" [scale]="18" [coverage]="0.415 * (1 - morph())" [softness]="0.30" [drift]="0.008" />
+        <planetClouds [layered]="layered()" [enabled]="clouds() && morph() < 1" [altitude]="cloudHeight" [scale]="18" [coverage]="0.415 * (1 - morph())" [softness]="0.30" [drift]="0.008" />
       </planet>
       @if (mode() !== 'Off' && ready()) {
         <planetTerrain [radius]="radius" [planetMorph]="body.morphUniforms" [detailNoise]="0"
@@ -65,8 +70,10 @@ type Water = 'Off' | 'Existing' | 'Fresh';
           }</div>
           <button [attr.aria-pressed]="town()" (click)="toggleTown()">Town</button>
           <button [attr.aria-pressed]="clouds()" (click)="toggleSky()">Sky</button>
+          <button [disabled]="!clouds() || morph() >= 0.2" [attr.aria-pressed]="layered()" (click)="layered.set(!layered())">Depth</button>
           <button [disabled]="!clouds() || morph() === 1" [attr.aria-pressed]="shadows()" (click)="toggleShadows()">Shadows</button>
           <button (click)="descend()">Descend</button>
+          <button [disabled]="!clouds() || morph() > 0" [attr.aria-pressed]="volume()" (click)="volume.set(!volume())">Volume</button>
           <button [attr.aria-pressed]="trees()" (click)="toggleForest()">Forests</button>
           <button [attr.aria-pressed]="grid()" (click)="toggleGrid()">Borders</button>
           <div><label>Globe <input type="range" min="0" max="1" step="0.01" [value]="morph()"
@@ -112,6 +119,10 @@ export class PlanetShowcaseComponent {
   readonly pose = signal<View>('Bay');
   readonly trees = signal(true);
   readonly clouds = signal(true);
+  readonly layered = signal(true);
+  readonly cloudHeight = CLOUD_HEIGHT;
+  readonly volume = signal(true);
+  private readonly band = new CloudFlight(() => this.sky().shell(), new Vector3(...this.sun));
   private readonly limb = makeLimb(new Vector3(...this.sun));
 
   readonly grid = signal(false);
@@ -204,7 +215,12 @@ export class PlanetShowcaseComponent {
     light.position.set(...this.sun);
     this.engine.scene.add(this.limb, light, light.target, new AmbientLight(0xbad6ff, 0.68));
     this.go('Bay');
+    this.engine.scene.add(this.band.mesh);
+    const frame = this.engine.beforeRender$.subscribe(() =>
+      this.band.update(this.engine.camera.position, this.clouds() && this.volume() && !this.morph()));
     this.destroyRef.onDestroy(() => {
+      frame.unsubscribe();
+      this.band.dispose();
       cancelAnimationFrame(this.flight);
       this.rig()?.dispose();
       this.forest?.release();
@@ -226,7 +242,7 @@ export class PlanetShowcaseComponent {
   descend(): void {
     cancelAnimationFrame(this.flight);
     if (this.morph()) this.flatten(0);
-    const route: View[] = ['Globe', 'Bay', 'Mouth', 'Shore'];
+    const route: View[] = ['Globe', 'Bay', 'Mouth', 'Above', 'Below', 'Shore'];
     const start = performance.now();
     const step = (now: number) => {
       const elapsed = Math.max(0, now - start) / 6000;

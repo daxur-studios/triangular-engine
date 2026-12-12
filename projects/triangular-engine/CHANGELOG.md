@@ -1,5 +1,7 @@
 # Changelog
 
+- `triangular-engine/cloud-volumes` adds optional `layered` shading to the planet cloud shell and Angular component. Nearby clouds gain parallax and warmer dusk lighting.
+
 - `triangular-engine/procedural`: fused BREP cats accept shape-specific leg and tail attachment points for their animation rig.
 
 - `triangular-engine/agent-tools`: new entry that lets AI agents inspect a running scene (Plan 092, phase `registry-read-tools`). `AgentToolRegistry` holds one set of tools per page, forwards each to a WebMCP runtime (`document.modelContext` / `navigator.modelContext`) when present, and in dev mode exposes `window.__triangularAgentTools` with `list()` and `call(name, input)`; configure with `provideAgentTools()`. `injectEngineAgentTools()` adds the calling component's `EngineService` to four read-only tools: `scene_inspect` (bounded `inspectScene()` JSON), `engine_telemetry`, `camera_get` and `scene_screenshot` (an MCP image block). Several scenes share the tools and are picked with the `engine` input. Games register their own tools on the same registry with the WebMCP tool shape.

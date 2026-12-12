@@ -62,6 +62,8 @@ export class PlanetCloudsComponent implements OnInit {
   readonly scale = input(3);
   /** Drift speed in noise units per second. Default 0.002. */
   readonly drift = input(0.002);
+  /** Enable shallow cloud depth close to the globe. Defaults to the single layer. */
+  readonly layered = input(false);
   /**
    * Direction to the sun in the planet's body frame. Default: the enclosing `<planet>`'s (the same as the scene frame when
    * the planet is at the origin), else `[0, 0, 1]`.
@@ -128,6 +130,7 @@ export class PlanetCloudsComponent implements OnInit {
     shell.softness = this.softness();
     shell.scale = this.scale();
     shell.drift = this.drift();
+    shell.layered = this.layered();
     shell.enabled = this.enabled();
 
     const sun = this.sunDirection() ?? this.context?.sunDirection() ?? DEFAULT_SUN;

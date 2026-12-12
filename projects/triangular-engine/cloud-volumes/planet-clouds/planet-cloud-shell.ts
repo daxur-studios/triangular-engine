@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { BackSide, Camera, FrontSide, Mesh, Object3D, SphereGeometry, Vector3 } from 'three';
 import { NodeMaterial } from 'three/webgpu';
-import { clamp, dot, float, int, max, mix, mx_fractal_noise_float, normalize, positionGeometry, smoothstep, sqrt, uniform, varying, vec3, vec4 } from 'three/tsl';
+import { clamp, dot, float, Fn, If, int, max, mix, mx_fractal_noise_float, normalize, positionGeometry, smoothstep, sqrt, uniform, varying, vec3, vec4 } from 'three/tsl';
 import type { IPlanetMorphUniforms } from 'triangular-engine/planet-material';
 import { cloudShellBendPosition } from './planet-cloud-bend';
 
@@ -58,6 +58,12 @@ const DEFAULT_SCALE = 3;
 const DEFAULT_DRIFT = 0.002;
 const SUN_TAP_OFFSET = 0.04;
 
+/** Fade the extra samples out between a third and two thirds of a radius above ground, or early in a map bend. */
+export function cloudDepthWeight(heightRatio: number, morph: number): number {
+  const t = Math.max(0, Math.min(1, Math.max(heightRatio * 3 - 1, morph * 5)));
+  return 1 - t * t * (3 - 2 * t);
+}
+
 /**
  * A planet-wide 2D cloud layer: a sphere just above the surface, shaded with procedural noise and the same analytic
  * sun colour that a `PlanetAtmosphere` uses at the surface. It is a far shell, not a volume: there is no flying through
@@ -79,6 +85,11 @@ export class PlanetCloudShell {
    * or `.copy`; it is normalised when the layer is updated. Default: `(0, 0, 1)`.
    */
   readonly sunDirection = new Vector3(0, 0, 1);
+
+  /** Sample a shallow cloud band near the globe for parallax and self-shading. Off by default. */
+  layered = false;
+  private readonly uDepth = uniform(0);
+  private readonly uLocalEye = uniform(new Vector3());
 
   private readonly geometry: SphereGeometry;
   private readonly material: NodeMaterial;
@@ -219,6 +230,12 @@ export class PlanetCloudShell {
     const shellRadius = this.radiusUnitsValue + altitude;
     this.object.getWorldPosition(this.centre);
     camera.getWorldPosition(this.eye);
+    this.uDepth.value = this.layered
+      ? cloudDepthWeight(this.eye.distanceTo(this.centre) / this.radiusUnitsValue - 1, this.morphValue) : 0;
+    if (this.uDepth.value > 0) {
+      const local = this.object.worldToLocal(this.uLocalEye.value.copy(this.eye));
+      if (this.bendUniforms) local.divideScalar(shellRadius);
+    }
     const cameraFade = cloudShellCameraFade(this.eye.distanceTo(this.centre), shellRadius, altitude);
     const morphOpacity = this.bendUniforms ? 1 : 1 - cloudShellMorphFade(this.morphValue);
 
@@ -289,10 +306,10 @@ export class PlanetCloudShell {
   }
 
   /** The noise density at a point on or near the unit sphere (not normalised here: the sun tap is a small offset). */
-  private densityAt(point: any): any {
+  private densityAt(point: any, octaves = 5): any {
     const drift = vec3(this.uTime.mul(this.uDrift), 0, 0);
     const p = point.mul(this.uScale).add(drift);
-    return clamp(mx_fractal_noise_float(p, int(5), float(2.0), float(0.5)).mul(0.5).add(0.5), 0, 1);
+    return clamp(mx_fractal_noise_float(p, int(octaves), float(2.0), float(0.5)).mul(0.5).add(0.5), 0, 1);
   }
 
   private buildFragmentNode() {
@@ -302,7 +319,8 @@ export class PlanetCloudShell {
     const density = this.densityAt(normalize(dir));
     // One extra tap toward the sun gives fake thickness: a cloud between the sun and this point darkens it.
     const densitySun = this.densityAt(normalize(dir).add(this.uSun.mul(SUN_TAP_OFFSET)));
-    const alpha = this.coverageAt(dir);
+    const threshold = float(1).sub(this.uCoverage);
+    const alpha = smoothstep(threshold, threshold.add(this.uSoftness), density);
     const shade = clamp(float(1).sub(densitySun.sub(density).mul(2.0)), 0.35, 1);
 
     // Analytic sun on the shell point (the same shape as the surface lighting): orange near the terminator, dark at night.
@@ -315,6 +333,31 @@ export class PlanetCloudShell {
     const ambient = vec3(0.06, 0.08, 0.12).mul(float(0.25).add(day.mul(0.75)));
     const colour = max(lit.add(ambient), vec3(0, 0, 0));
 
-    return vec4(colour, alpha.mul(this.uOpacity));
+    return Fn(() => {
+      const result = vec4(colour, alpha).toVar();
+      const edge = smoothstep(threshold.sub(0.055), threshold, density);
+      If(this.uDepth.greaterThan(0).and(edge.greaterThan(0)), () => {
+        // Intersect the local tangent slab at three heights. Limit the grazing offset
+        // so the far horizon doesn't split into visible copies of the same cloud.
+        const view = normalize(this.uLocalEye.sub(n));
+        const angle = dot(view, n);
+        const halfBand = this.uShellRadius.sub(this.uRadius).div(this.uShellRadius).mul(0.23);
+        const step = view.mul(halfBand.div(angle.abs().max(0.42)));
+        // Keep fine wisps in the centre sample. Only the broad shape contributes to thickness.
+        const front = smoothstep(threshold, threshold.add(this.uSoftness), this.densityAt(normalize(n.add(step)), 2));
+        const back = smoothstep(threshold, threshold.add(this.uSoftness), this.densityAt(normalize(n.sub(step)), 2));
+        const mass = alpha.mul(0.5).add(front.add(back).mul(0.25));
+        const opacity = mass.mul(float(1.5).sub(mass.mul(0.5)));
+        const facing = smoothstep(-0.35, 0.65, angle);
+        const shadow = clamp(densitySun.sub(density).mul(3).add(mass.mul(0.54)).add(back.sub(front).mul(0.45)), 0, 1);
+        const light = float(1).sub(shadow.mul(0.68)).mul(facing.mul(0.45).add(0.55));
+        const sunset = smoothstep(-0.19, 0.12, sunDot);
+        const tint = mix(vec3(1, 0.32, 0.12), vec3(1, 0.97, 0.92), smoothstep(-0.02, 0.38, sunDot));
+        const scatter = vec3(0.12, 0.17, 0.26).mul(day.mul(0.85).add(0.15));
+        const shaded = tint.mul(sunset).mul(light).add(scatter);
+        result.assign(mix(result, vec4(shaded, opacity), this.uDepth.mul(edge)));
+      });
+      return vec4(result.rgb, result.a.mul(this.uOpacity));
+    })();
   }
 }

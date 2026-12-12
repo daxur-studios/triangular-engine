@@ -4,7 +4,19 @@ import { vec3, vec4 } from 'three/tsl';
 import { NodeMaterial } from 'three/webgpu';
 import { createPlanetMorphUniforms, setPlanetMapExtent } from 'triangular-engine/planet-material';
 import { getCloudTestRenderer } from '../gpu-renderer.testing';
-import { PlanetCloudShell, cloudShellCameraFade, cloudShellMorphFade } from './planet-cloud-shell';
+import { PlanetCloudShell, cloudDepthWeight, cloudShellCameraFade, cloudShellMorphFade } from './planet-cloud-shell';
+
+describe('cloudDepthWeight', () => {
+  it('fades to the single layer at distance and early in a map bend', () => {
+    expect(cloudDepthWeight(0, 0)).toBe(1);
+    expect(cloudDepthWeight(1 / 3, 0)).toBe(1);
+    expect(cloudDepthWeight(0.5, 0)).toBeCloseTo(0.5);
+    expect(cloudDepthWeight(0, 0.1)).toBeCloseTo(0.5);
+    expect(cloudDepthWeight(0, 0.2)).toBe(0);
+    expect(cloudDepthWeight(2 / 3, 0)).toBe(0);
+    expect(cloudDepthWeight(1, 1)).toBe(0);
+  });
+});
 
 const W = 128;
 const H = 128;
