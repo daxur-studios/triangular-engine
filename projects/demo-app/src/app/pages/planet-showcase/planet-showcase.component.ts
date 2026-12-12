@@ -1,3 +1,4 @@
+import { CloudShade } from './cloud-shade';
 import { CellBorders } from './borders';
 import { Component, DestroyRef, computed, inject, signal, viewChild } from '@angular/core';
 import { AmbientLight, DirectionalLight, PerspectiveCamera, Vector3 } from 'three';
@@ -25,6 +26,7 @@ const views = {
   Village: [-22, 16, 5, -25, 22],
   Port: [18, -3, 6, 13, 8],
   Quay: [10, 3, 1.7, 13, 8],
+  Valley: [-54, -330, 24, -44, -298],
   Cells: [-305, -265, 340, -270, -105],
   Globe: [0, -200, 1120, 0, 0],
   Bay: [0, -117, 158, 0, -8],
@@ -63,6 +65,7 @@ type Water = 'Off' | 'Existing' | 'Fresh';
           }</div>
           <button [attr.aria-pressed]="town()" (click)="toggleTown()">Town</button>
           <button [attr.aria-pressed]="clouds()" (click)="toggleSky()">Sky</button>
+          <button [disabled]="!clouds() || morph() === 1" [attr.aria-pressed]="shadows()" (click)="toggleShadows()">Shadows</button>
           <button (click)="descend()">Descend</button>
           <button [attr.aria-pressed]="trees()" (click)="toggleForest()">Forests</button>
           <button [attr.aria-pressed]="grid()" (click)="toggleGrid()">Borders</button>
@@ -95,7 +98,10 @@ export class PlanetShowcaseComponent {
   readonly tier = waterLodSpikeSphereQuality('ultra');
   private readonly atlas = biomeMap(this.world);
   private readonly borders = new CellBorders(this.world, this.atlas.ids);
-  readonly fresh = new ShelfWater(this.sun, this.borders);
+  private readonly sky = viewChild.required(PlanetCloudsComponent);
+  readonly shadows = signal(true);
+  private readonly shade = new CloudShade(() => this.sky().shell());
+  readonly fresh = new ShelfWater(this.sun, this.borders, this.shade);
   private readonly floor = new ForestFloor();
   private readonly paving = new TownFloor();
   readonly layers = inletLayers(this.fresh, this.floor, this.paving, this.atlas.map);
@@ -120,6 +126,7 @@ export class PlanetShowcaseComponent {
   flatten(amount: number): void {
     cancelAnimationFrame(this.flight);
     this.morph.set(amount);
+    this.syncShade();
     this.limb.visible = !amount && this.clouds();
     if (this.forest) this.forest.visible = !amount && this.trees();
     if (this.harbour) this.harbour.visible = !amount && this.town();
@@ -138,8 +145,18 @@ export class PlanetShowcaseComponent {
     }
   }
 
+  toggleShadows(): void {
+    this.shadows.update(on => !on);
+    this.syncShade();
+  }
+
+  private syncShade(): void {
+    this.shade.strength.value = this.clouds() && this.shadows() ? 1 - this.morph() : 0;
+  }
+
   toggleSky(): void {
     this.clouds.update(on => !on);
+    this.syncShade();
     this.limb.visible = this.clouds() && !this.morph();
   }
 
@@ -163,10 +180,9 @@ export class PlanetShowcaseComponent {
   readonly ready = signal(false);
   readonly bake: BakeClient = async (...args) => {
     const result = await bakeInWorker(...args);
-    const channels = new Uint8Array(result.baked.side ** 2);
-    const baked = shapeBay(result.baked, channels);
+    const { terrain: baked, rivers } = shapeBay(result.baked);
     if (!this.destroyRef.destroyed) {
-      this.fresh.setFloor(baked, channels);
+      this.fresh.setFloor(baked, rivers);
       this.forest?.release();
       this.harbour?.release();
       this.forest = new BayForest(baked, this.floor, inTown);

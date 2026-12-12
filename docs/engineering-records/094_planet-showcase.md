@@ -136,6 +136,20 @@ First captures showed spikes from derivatives across ID changes and dark patches
 
 Final local bend-* captures, Chrome WebGPU 1920 × 1080, one 200-frame window per condition. With Sky off, median GPU ms without/with Borders measured Cells 1.8/2.1, Globe 1.4/1.6, halfway 1.4/1.6, Map 2.0/2.3 and Bay 2.0/2.2. Cells with Sky and no borders measured 2.8. Frame interval median 6.1 ms, p95 at most 6.2 ms. These are steady views without simulation. No isolated drainage startup timing or transition hitch profile.
 
+### River valley pass
+
+Valley frames a generated confluence. The bake propagates non-increasing bed targets downstream, takes the deepest overlapping cut per sample and rebuilds bounds once. Land stays above sea level. New bank colours share the original mask. Actual rasterized water is still terrain shading and can rise locally. Bright uniform banks and stepped small branches remain visible. Routing still stops at face edges.
+
+Local before-* and final-river-* captures, 1080p WebGPU, Sky and Borders off, 200 frames each. Median GPU ms before/after Valley 1.3/1.4, Cells 1.8/1.8, Map 1.9/2.0. Frame intervals held at 6.1 ms median, p95 up to 6.2. CPU readings rose, most on Map (1.75 to 2.57 ms), across separate runs. Repeat before attributing a cost. No startup measurement. Ignore after-* captures made during reload.
+
+The two drainage specs passed in a local TypeScript harness. The synthetic winding channel reached row 225 of 256 from the sea. The packed atlas and authored bay channel probes passed separately.
+
+### Riverbank refinement
+
+The generated river mask now falls off with squared distance and eases in with catchment growth. Darker wet vegetation and occasional stone replace the sand outline. Water has lower roughness. The Valley right tributary still shows steps at its tip. The synthetic flood probe reached row 224 of 256 at the nominal water threshold before shader noise. Both drainage specs passed in the local harness.
+
+Local banks-* captures against final-river-*, same 1080p WebGPU settings with Sky and Borders off, 200 frames per pose. Median GPU ms before/after Valley 1.4/1.4, Cells 1.8/1.9, Map 2.0/2.0. Median and p95 frame interval both 6.1 ms in the new run. One run per version cannot distinguish 0.1 ms from measurement noise.
+
 <!-- tri:scope-history -->
 <!-- tri:scope-baseline state="unconfirmed" -->
 <!-- /tri:scope-baseline -->

@@ -65,9 +65,17 @@ export const inletLayers = (water: ShelfWater, floor: ForestFloor, paving: TownF
     const frost = smoothstep(4900, 6400, altitude.add(latitude.mul(5400)).add(grain.mul(550)));
     const upland = smoothstep(1400, 4300, altitude).max(cliff);
     const wild = mix(mix(sand, stone, exposure), mix(mix(soil, granite, upland), color('#e5e9e6'), frost.mul(float(1).sub(cliff.mul(0.7)))), smoothstep(0, 68, tide));
-    const marsh = mix(wild, color('#317049'), smoothstep(0.03, 0.48, river).mul(0.78));
-    const stream = mix(marsh, color('#086171'), smoothstep(0.41, 0.74, river));
-    return { ...below, albedo: water.borders.paint(up, mix(stream, streets, mask).mul(grain.mul(0.23).add(1))),
-      roughness: float(0.93) };
+    // Sheltered banks stay dark. Only expose gravel in isolated sunny patches.
+    const bankLevel = river.add(patch.mul(0.08)).add(grain.mul(0.06));
+    const gravelBar = smoothstep(0.36, 0.68, patch.add(broad.mul(0.42)).add(grain.mul(0.22)));
+    const riparian = mix(color('#124431'), reeds, strata.mul(0.58));
+    const bankCover = mix(riparian, stone, gravelBar.mul(smoothstep(0.29, 0.5, river)));
+    const fringe = mix(wild, bankCover, smoothstep(0.02, 0.45, river).mul(0.94));
+    const channel = smoothstep(0.49, 0.63, bankLevel);
+    const current = mix(color('#19605b'), color('#064157'), smoothstep(0.57, 0.97, river))
+      .mul(patch.mul(0.28).add(1));
+    const stream = mix(fringe, current, channel);
+    return { ...below, albedo: water.borders.paint(up, mix(stream, streets, mask).mul(grain.mul(0.23).add(1)).mul(water.shade.at(up))),
+      roughness: mix(float(0.93), float(0.36), channel.mul(float(1).sub(mask))) };
   },
 }];

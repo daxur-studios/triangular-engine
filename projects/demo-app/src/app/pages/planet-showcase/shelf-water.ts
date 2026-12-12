@@ -1,5 +1,5 @@
+import type { CloudShade } from './cloud-shade';
 import type { CellBorders } from './borders';
-import { drainage } from './drainage';
 import { DataTexture, LinearFilter, RGFormat, Vector3 } from 'three';
 import { select, vec2, atan, mx_noise_float, color, dot, float, length, max, mix, normalize, pow, smoothstep, texture, uniform, time, vec3 } from 'three/tsl';
 import { MeshBasicNodeMaterial, type Node } from 'three/webgpu';
@@ -11,15 +11,14 @@ export class ShelfWater extends MeshBasicNodeMaterial {
 
   private readonly scale = uniform(1);
 
-  constructor(private readonly sun: Vec3, readonly borders: CellBorders) {
+  constructor(private readonly sun: Vec3, readonly borders: CellBorders, readonly shade: CloudShade) {
     super();
     this.shelf.minFilter = this.shelf.magFilter = LinearFilter;
     this.shelf.needsUpdate = true;
   }
 
-  setFloor(baked: BakedHeights, channels: Uint8Array): void {
+  setFloor(baked: BakedHeights, rivers: Uint8Array): void {
     const { side, texels } = baked;
-    const rivers = drainage(baked);
     // Columns X/Y/Z, rows positive/negative, matching the engine face frames.
     const width = 3 * side, height = 2 * side;
     const depth = new Uint8Array(2 * width * height);
@@ -31,7 +30,7 @@ export class ShelfWater extends MeshBasicNodeMaterial {
           const i = y * side + x;
           const metres = -texels[face * side * side + i];
           depth[dest] = Math.max(0, Math.min(255, metres * 255 / 2400));
-          depth[dest + 1] = Math.max(rivers[face * side * side + i], face === 4 ? channels[i] : 0);
+          depth[dest + 1] = rivers[face * side * side + i];
         }
       }
     }
@@ -78,7 +77,7 @@ export class ShelfWater extends MeshBasicNodeMaterial {
     const fresnel = pow(float(1).sub(dot(normal, view).clamp(0, 1)), 4);
     const glint = pow(max(dot(normal, normalize(view.add(sun))), 0), 180);
     const light = smoothstep(-0.1, 0.65, dot(facing, sun)).mul(0.96).add(0.04);
-    this.colorNode = this.borders.paint(up, mix(base, color('#b6deef'), fresnel.mul(0.52)).add(glint.mul(0.65)).mul(light));
+    this.colorNode = this.borders.paint(up, mix(base, color('#b6deef'), fresnel.mul(0.52)).add(glint.mul(0.65)).mul(light).mul(this.shade.at(up)));
   }
 
   override dispose(): void {

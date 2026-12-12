@@ -1,3 +1,4 @@
+import { drainage } from './drainage';
 import { buildPyramid, texelPoint, type BakedHeights, type Vec3 } from 'triangular-engine/lod-surface/core';
 
 export const RADIUS = 600_000;
@@ -153,7 +154,8 @@ function softenCells({ layout, side, faces, texels }: BakedHeights): void {
   }
 }
 /** Place the bay over the softened planet and rebuild selection bounds. */
-export function shapeBay(baked: BakedHeights, channels: Uint8Array): BakedHeights {
+export function shapeBay(baked: BakedHeights) {
+  const channels = new Uint8Array(baked.side ** 2);
   softenCells(baked);
   const { side, texels, layout, faces } = baked;
   const point: Vec3 = [0, 0, 0];
@@ -171,8 +173,11 @@ export function shapeBay(baked: BakedHeights, channels: Uint8Array): BakedHeight
       texels[index] += (inlet(x, y, bank) - texels[index]) * t * t * (3 - 2 * t);
     }
   }
+  const rivers = drainage(baked);
+  const bay = 4 * side * side;
+  for (let i = 0; i < channels.length; i++) rivers[bay + i] = Math.max(rivers[bay + i], channels[i]);
   const pyramid = buildPyramid(texels, layout.k, faces);
   const minM = Math.min(...pyramid.min[layout.k]);
   const maxM = Math.max(...pyramid.max[layout.k]);
-  return { ...baked, pyramid, minM, maxM, boundM: Math.max(-minM, maxM) };
+  return { rivers, terrain: { ...baked, pyramid, minM, maxM, boundM: Math.max(-minM, maxM) } };
 }
