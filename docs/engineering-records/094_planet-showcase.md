@@ -86,6 +86,56 @@ Three planted blocks with paths, less paving inland, varied setbacks and garden 
 
 Local parks.cjs at 1080p held 6.1 ms median frame intervals but GPU readings varied from 1.9 to 4.7 ms across windows. Same-session crowns.cjs on/off/off/on, 200 frames per window, measured identical GPU median ranges with crowns visible and hidden (Port 1.7–1.8, Quay 1.5, Village 1.2, Region 1.8 ms) at roughly 12.5 ms intervals. Trunks, shade and paths stayed enabled. Whole-pass cost unresolved.
 
+### Sky comparison
+
+Sky switches the existing drifting cloud shell at 11.5 km and a sun-tinted atmospheric rim together. Base atmosphere lighting stays fixed. Thin clouds can still cross the port. No cloud shadows or volumetric fly-through.
+
+Local air.cjs, exclusive Chrome WebGPU 1920×1080, on/off/off/on at 200 frames per window. Median GPU ms off → on: Globe 1.4–1.5 → 1.9, Bay 2.0 → 3.1, Mouth 1.5 → 2.4, Region 1.7 → 2.9–3.0, Port 1.7 → 1.8. Median frame interval 6.1 ms throughout. Profile cloud shading separately before adding shadows.
+
+### Coastal relief
+
+The showcase adds coves, island irregularity and folded uplands during the +Z bake. A smooth exclusion around the transport corridor preserved 5,671 sampled heights exactly. The ground shader reuses existing noise for wet sand, stone and reed transitions. The long ridges still look regular at Bay distance.
+
+Local oldcoast.cjs and newcoast.cjs, exclusive Chrome WebGPU 1920×1080, Sky off, two 200-frame windows per view per build. Rounded GPU medians unchanged in ms (Bay 2.1, Region 1.8, Fork 1.5, Shore 1.4), median frame interval 6.1 ms. CPU samples varied between runs. Bake time unmeasured.
+
+### Mountain groups
+
+Twelve authored, warped summit footprints replace the periodic ridges. Slope and noisy elevation control granite, basalt and snow. All 6,327 corridor samples at 500 m spacing retained their heights. The summit layout still needs cell-driven placement.
+
+Exclusive 1080p Chrome WebGPU with Sky off (local prepeak/postpeak, two 200-frame windows each) held the same rounded median GPU times in ms for Bay 2.0, Crater 1.5, Fork 1.6 and Region 1.8. Median interval 6.1 ms. First revised Bay window had 59.9 ms p95, then 6.2 ms. Independent repeatpeak windows gave 6.2 and 6.1 ms p95. Spike cause and bake cost unknown.
+
+### Beyond the bay
+
+Cells camera looks across the generated coast. Seed 3 biome colours are filtered from a 1024-wide cell atlas. The showcase smooths baked elevations with a 21-sample separable filter and displaced contours before stamping the bay, fading to unchanged cube edges. Ownership stays exact. Simulation heights can diverge. Short dotted offshore line still visible in Cells.
+
+Exclusive 1080p Sky off, two windows of 200 frames each (rawcell / roundcell), median GPU ms Globe 1.5–1.6 to 1.3–1.8, Bay 2.0 to 1.9, Cells 2.4. Median interval 6.1 ms. Intermediate Bay 4.3 ms and higher final CPU readings warrant caution. Captures precede hoisting column offsets. Main-thread bake cost unmeasured.
+
+### Global shelves and uplands
+
+Fresh water samples a 3×2 equal-angle depth atlas with inset texel centres. Generated seabeds use a sevenfold colour gain fading into the deeper authored bay. RG8 costs about 10 MiB extra at 1025 samples per face. Ridges warp elevated terrain above 300 m before bay placement. Ice coverage and the short dotted offshore line remain visible.
+
+Exclusive Chrome 1080p Sky off, two 200-frame windows per camera (ridges). Median GPU Globe 1.3–1.4 ms, Bay 1.8, Cells 1.7. Median interval 6.1 ms throughout. Separate runs cannot establish a speedup. Startup unmeasured. Synthetic atlas packing checked for 150 depth/channel pairs.
+
+### Global canopy and snow
+
+Display palette separates alpine grass from snow. The biome atlas alpha stores potential canopy, modulated by terrain noise and altitude. Generated forests remain shading only outside the bay. Latitude lowers the snowline.
+
+1080p WebGPU, Sky off, seed 3. Median GPU readings in ms for Globe 1.4, Bay 1.9, Cells 4.2 (fresh repeat 4.1–4.2 across four windows). Earlier Cells baseline and initial palette pass both read 1.7. Frame intervals held at 6.1 ms. Cause unresolved. Local captures under artifacts/094/alpine-*.
+
+## 2026-12-12 � Drainage and map diagnostics
+
+The earlier palette comparison in the same Cells camera measured 2.0, 1.8, 4.4 and 2.5 ms GPU median in new/old/old/new order. Frame interval median held at 6.1 ms. The spike did not consistently follow the palette. Treat the capped frame rate as a presentation rate only. Measure GPU and CPU separately before allocating simulation time.
+
+The initial generated rivers took straight shortcuts. The revised drainage bake accumulates contributing area on least-cost routes to water, with an uphill penalty and spatially varying travel cost. Midpoint curves share a downstream tangent and widen into the outlet. This changes the existing mask at bake time. It does not carve the bed, enforce monotonic water height, cross cube faces or replace the authored inlet. Synthetic tests in local artifacts/094/drain-test.cjs and outlets.cjs checked repeatability, clear edges, dry and submerged worlds, and connectivity through a winding valley. The connected channel reached row 225 of 256.
+
+Borders uses the unwarped cell ID atlas to select the local Voronoi bisectors. The closest plane supplies a screen-space line in terrain albedo and Fresh water. A texel can choose the wrong owner near a triple junction. Existing comparison water has its own material. The preview drives the shared terrain, Fresh water and cloud morph. Globe-only town meshes, trees and atmospheric rim hide while flattening. Paving and canopy textures remain on the ground.
+
+Keep the scene as the integration test. Surface detail should share one feature description for distance paint and near geometry. Keep bridge decks separate from ground paint. For clouds, compare the far shell against local volumes driven by the same coverage and sun. Validate direct shadows against actual relief because the earlier shadow spike used one metre of relief.
+
+First captures showed spikes from derivatives across ID changes and dark patches from the cloud shell's globe lighting on the daylight map. The final pass differentiates the direction before projecting on the bisector. Coverage decreases during the morph and clouds switch off at the flat endpoint. Polar seas still have a conspicuous shallow band.
+
+Final local bend-* captures, Chrome WebGPU 1920 � 1080, one 200-frame window per condition. With Sky off, median GPU ms without/with Borders measured Cells 1.8/2.1, Globe 1.4/1.6, halfway 1.4/1.6, Map 2.0/2.3 and Bay 2.0/2.2. Cells with Sky and no borders measured 2.8. Frame interval median 6.1 ms, p95 at most 6.2 ms. These are steady views without simulation. No isolated drainage startup timing or transition hitch profile.
+
 <!-- tri:scope-history -->
 <!-- tri:scope-baseline state="unconfirmed" -->
 <!-- /tri:scope-baseline -->

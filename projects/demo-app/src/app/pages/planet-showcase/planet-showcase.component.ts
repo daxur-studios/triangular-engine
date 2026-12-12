@@ -1,13 +1,17 @@
+import { CellBorders } from './borders';
 import { Component, DestroyRef, computed, inject, signal, viewChild } from '@angular/core';
 import { AmbientLight, DirectionalLight, PerspectiveCamera, Vector3 } from 'three';
 import { EngineModule, EngineService } from 'triangular-engine';
+import { PlanetCloudsComponent } from 'triangular-engine/cloud-volumes';
 import { PlanetAtmosphereComponent } from 'triangular-engine/atmosphere';
 import { PlanetComponent, PlanetSurfaceDetailComponent, PlanetTerrainComponent, TerrainPlanetMaterial } from 'triangular-engine/lod-surface';
 import { cellPlanetFor, type BakeClient, type Vec3 } from 'triangular-engine/lod-surface/core';
 import { bakeInWorker } from '../lod-surface-lab/lod-height-bake-client';
 import { createWaterLodSpikeSphereScene } from '../../water-lod-spike/core/create-water-lod-spike-sphere-scene';
 import { waterLodSpikeSphereQuality } from '../../water-lod-spike/core/water-lod-spike-quality';
+import { makeLimb } from './limb';
 import { TownFloor } from './town-floor';
+import { biomeMap } from './biomes';
 import { inletLayers } from './ground';
 import { RADIUS, shapeBay } from './inlet';
 import { BayForest, ForestFloor } from './forest';
@@ -21,6 +25,7 @@ const views = {
   Village: [-22, 16, 5, -25, 22],
   Port: [18, -3, 6, 13, 8],
   Quay: [10, 3, 1.7, 13, 8],
+  Cells: [-305, -265, 340, -270, -105],
   Globe: [0, -200, 1120, 0, 0],
   Bay: [0, -117, 158, 0, -8],
   Crater: [-36, 25, 40, -53, 58],
@@ -33,16 +38,17 @@ type Water = 'Off' | 'Existing' | 'Fresh';
 
 @Component({
   selector: 'app-planet-showcase',
-  imports: [EngineModule, PlanetComponent, PlanetSurfaceDetailComponent, PlanetTerrainComponent, PlanetAtmosphereComponent],
+  imports: [EngineModule, PlanetComponent, PlanetSurfaceDetailComponent, PlanetTerrainComponent, PlanetAtmosphereComponent, PlanetCloudsComponent],
   providers: [EngineService.provide({ showFPS: true, gpuTiming: true, preferredRenderer: 'webgpu',
     webGpuRendererParameters: { antialias: false, trackTimestamp: true, reversedDepthBuffer: true } })],
   host: { class: 'flex-page' },
   template: `
     <scene [showFps]="true">
-      <planet #body [radius]="radius" [sunDirection]="sun" [world]="world" [bake]="bake">
+      <planet #body [morph]="morph()" [radius]="radius" [sunDirection]="sun" [world]="world" [bake]="bake">
         <planetTerrain #land [detailNoise]="0" />
         <planetSurfaceDetail [surface]="surfaces()[0]" [layers]="layers" />
         <planetAtmosphere [haze]="false" preset="earth" [surfaces]="surfaces()" />
+        <planetClouds [enabled]="clouds() && morph() < 1" [altitude]="11500" [scale]="18" [coverage]="0.415 * (1 - morph())" [softness]="0.30" [drift]="0.008" />
       </planet>
       @if (mode() !== 'Off' && ready()) {
         <planetTerrain [radius]="radius" [planetMorph]="body.morphUniforms" [detailNoise]="0"
@@ -56,8 +62,12 @@ type Water = 'Off' | 'Existing' | 'Fresh';
             <button [attr.aria-pressed]="pose() === v" (click)="go(v)">{{v}}</button>
           }</div>
           <button [attr.aria-pressed]="town()" (click)="toggleTown()">Town</button>
+          <button [attr.aria-pressed]="clouds()" (click)="toggleSky()">Sky</button>
           <button (click)="descend()">Descend</button>
           <button [attr.aria-pressed]="trees()" (click)="toggleForest()">Forests</button>
+          <button [attr.aria-pressed]="grid()" (click)="toggleGrid()">Borders</button>
+          <div><label>Globe <input type="range" min="0" max="1" step="0.01" [value]="morph()"
+            (input)="flatten(+$any($event.target).value)" /> Map</label></div>
           <div>Water @for (w of modes; track w) {
             <button [attr.aria-pressed]="mode() === w" (click)="water(w)">{{w}}</button>
           }</div>
@@ -83,23 +93,63 @@ export class PlanetShowcaseComponent {
   readonly world = cellPlanetFor(RADIUS);
   readonly sun: Vec3 = [-0.6, -0.48, 0.64];
   readonly tier = waterLodSpikeSphereQuality('ultra');
-  readonly fresh = new ShelfWater(this.sun);
+  private readonly atlas = biomeMap(this.world);
+  private readonly borders = new CellBorders(this.world, this.atlas.ids);
+  readonly fresh = new ShelfWater(this.sun, this.borders);
   private readonly floor = new ForestFloor();
   private readonly paving = new TownFloor();
-  readonly layers = inletLayers(this.fresh, this.floor, this.paving);
+  readonly layers = inletLayers(this.fresh, this.floor, this.paving, this.atlas.map);
   readonly rig = signal<ReturnType<typeof createWaterLodSpikeSphereScene> | undefined>(undefined);
   readonly names = Object.keys(views) as View[];
   readonly modes: Water[] = ['Off', 'Existing', 'Fresh'];
   readonly mode = signal<Water>('Fresh');
   readonly pose = signal<View>('Bay');
   readonly trees = signal(true);
+  readonly clouds = signal(true);
+  private readonly limb = makeLimb(new Vector3(...this.sun));
+
+  readonly grid = signal(false);
+  readonly morph = signal(0);
+
+  toggleGrid(): void {
+    this.grid.update(on => !on);
+    this.borders.enabled.value = Number(this.grid());
+  }
+
+  /** Keep globe-only props out of the map until their projected representations are ready. */
+  flatten(amount: number): void {
+    cancelAnimationFrame(this.flight);
+    this.morph.set(amount);
+    this.limb.visible = !amount && this.clouds();
+    if (this.forest) this.forest.visible = !amount && this.trees();
+    if (this.harbour) this.harbour.visible = !amount && this.town();
+    if (!amount) return this.place(views[this.pose()]);
+    const camera = this.engine.camera;
+    this.place(views[this.pose()]);
+    const start = camera.quaternion.clone();
+    const zoom = 1 - (1 - amount) ** 4;
+    camera.position.lerp(new Vector3(0, 0, 3140000), zoom);
+    camera.up.set(0, 1, 0);
+    camera.lookAt(0, 0, 0);
+    camera.quaternion.slerp(start, 1 - zoom);
+    if (camera instanceof PerspectiveCamera) {
+      camera.far = 6000000;
+      camera.updateProjectionMatrix();
+    }
+  }
+
+  toggleSky(): void {
+    this.clouds.update(on => !on);
+    this.limb.visible = this.clouds() && !this.morph();
+  }
+
   readonly town = signal(true);
   private harbour?: Harbour;
 
   toggleTown(): void {
     this.town.update(on => !on);
     this.paving.enabled.value = this.town() ? 1 : 0;
-    if (this.harbour) this.harbour.visible = this.town();
+    if (this.harbour) this.harbour.visible = this.town() && !this.morph();
   }
 
   private forest?: BayForest;
@@ -107,7 +157,7 @@ export class PlanetShowcaseComponent {
   toggleForest(): void {
     this.trees.update(on => !on);
     this.floor.enabled.value = this.trees() ? 1 : 0;
-    if (this.forest) this.forest.visible = this.trees();
+    if (this.forest) this.forest.visible = this.trees() && !this.morph();
   }
 
   readonly ready = signal(false);
@@ -121,10 +171,10 @@ export class PlanetShowcaseComponent {
       this.harbour?.release();
       this.forest = new BayForest(baked, this.floor, inTown);
       this.harbour = new Harbour(baked, this.paving);
-      this.harbour.visible = this.town();
+      this.harbour.visible = this.town() && !this.morph();
       this.harbour.updateDistance(this.engine.camera.position);
       this.engine.scene.add(this.harbour);
-      this.forest.visible = this.trees();
+      this.forest.visible = this.trees() && !this.morph();
       this.forest.updateDistance(this.engine.camera.position);
       this.engine.scene.add(this.forest);
       this.ready.set(true);
@@ -136,13 +186,18 @@ export class PlanetShowcaseComponent {
   constructor() {
     const light = new DirectionalLight(0xfff3df, 3);
     light.position.set(...this.sun);
-    this.engine.scene.add(light, light.target, new AmbientLight(0xbad6ff, 0.68));
+    this.engine.scene.add(this.limb, light, light.target, new AmbientLight(0xbad6ff, 0.68));
     this.go('Bay');
     this.destroyRef.onDestroy(() => {
       cancelAnimationFrame(this.flight);
       this.rig()?.dispose();
       this.forest?.release();
       this.harbour?.release();
+      this.limb.removeFromParent();
+      this.limb.geometry.dispose();
+      this.limb.material.dispose();
+      this.atlas.map.dispose();
+      this.borders.dispose();
       this.floor.map.dispose();
       this.paving.map.dispose();
       this.fresh.dispose();
@@ -154,6 +209,7 @@ export class PlanetShowcaseComponent {
   /** Fixed-duration camera moves. Clicking a preset also cancels playback. */
   descend(): void {
     cancelAnimationFrame(this.flight);
+    if (this.morph()) this.flatten(0);
     const route: View[] = ['Globe', 'Bay', 'Mouth', 'Shore'];
     const start = performance.now();
     const step = (now: number) => {
@@ -173,7 +229,7 @@ export class PlanetShowcaseComponent {
   go(view: View): void {
     cancelAnimationFrame(this.flight);
     this.pose.set(view);
-    this.place(views[view]);
+    this.flatten(0);
   }
 
   private place([x, y, altitude, tx, ty]: readonly number[]): void {

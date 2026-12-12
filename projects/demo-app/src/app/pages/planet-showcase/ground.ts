@@ -1,13 +1,13 @@
 import { townBounds, type TownFloor } from './town-floor';
 import { canopyDistance, forestExtent, type ForestFloor } from './forest';
-import { cameraPosition, texture, color, float, length, mix, normalize, modelWorldMatrix, mx_noise_float, smoothstep, vec2, vec4 } from 'three/tsl';
+import { cross, dFdx, dFdy, dot, cameraPosition, texture, color, float, length, mix, normalize, modelWorldMatrix, mx_noise_float, smoothstep, vec2, vec4 } from 'three/tsl';
 import type { PlanetSurfaceDetailLayer } from 'triangular-engine/lod-surface';
 import { RADIUS } from './inlet';
 
 import type { ShelfWater } from './shelf-water';
 
-/** Repaint the edited region from its drawn elevation. Keep the original world beyond the inlet. */
-export const inletLayers = (water: ShelfWater, floor: ForestFloor, paving: TownFloor): PlanetSurfaceDetailLayer[] => [{
+/** Blend the authored bay into the generated biomes using the same rock and grain at both scales. */
+export const inletLayers = (water: ShelfWater, floor: ForestFloor, paving: TownFloor, biomes: import('three').DataTexture): PlanetSurfaceDetailLayer[] => [{
   id: 'calderaGround',
   layer: (context, below) => {
     const p = modelWorldMatrix.mul(vec4(context.bodyFixedLocal, 1)).xyz;
@@ -20,11 +20,27 @@ export const inletLayers = (water: ShelfWater, floor: ForestFloor, paving: TownF
     const wetland = mix(color('#214d39'), meadow, smoothstep(120, 560, elevation.add(patch.mul(160))));
     const river = water.sample(normalize(p)).g;
     const reeds = mix(color('#536331'), color('#869749'), patch.mul(0.6).add(0.5));
-    const bank = mix(color('#d6c397'), reeds, river);
-    const shore = mix(bank, wetland, smoothstep(8, 108, elevation.sub(river.mul(115)).add(grain.mul(42))));
-    const rock = mix(color('#382e30'), color('#916550'), broad.add(0.5));
-    const ground = mix(shore, rock, smoothstep(2350, 5100, elevation.add(broad.mul(950)).add(patch.mul(650))));
-    const tint = mix(ground, color('#e5e9e6'), smoothstep(11900, 14100, elevation.add(grain.mul(1200))));
+    // Break the beach into sheltered sand, exposed stone and damp tidal margins.
+    const tide = elevation.add(grain.mul(32)).add(patch.mul(38));
+    const exposure = smoothstep(-0.32, 0.42, broad.add(patch.mul(0.72)).add(grain.mul(0.25)));
+    const sand = mix(color('#826c4f'), color('#d4bd88'), smoothstep(-5, 34, tide));
+    const stone = mix(color('#394341'), color('#8c8874'), grain.add(0.48));
+    const bank = mix(mix(sand, stone, exposure), reeds, river);
+    const edge = tide.add(exposure.mul(42)).sub(river.mul(115));
+    const shore = mix(bank, wetland, smoothstep(22, 94, edge));
+    const face = normalize(cross(dFdx(p), dFdy(p)));
+    const upright = dot(face, normalize(p)).abs();
+    const cliff = float(1).sub(smoothstep(0.86, 0.982, upright));
+    const strata = broad.mul(0.55).add(patch.mul(0.32)).add(grain.mul(0.24)).add(0.5).clamp();
+    const granite = mix(color('#384049'), color('#aba795'), strata);
+    const basalt = mix(color('#37282b'), color('#946049'), strata);
+    const volcanic = float(1).sub(smoothstep(18000, 33000, length(normalize(p).xy.mul(RADIUS).sub(vec2(-53000, 64000)))));
+    const rock = mix(granite, basalt, volcanic);
+    const altitude = elevation.add(broad.mul(950)).add(patch.mul(650));
+    const exposed = smoothstep(2650, 5200, altitude).max(cliff.mul(smoothstep(1700, 3100, altitude)));
+    const ground = mix(shore, rock, exposed);
+    const snow = smoothstep(6200, 7800, altitude.add(grain.mul(850)).sub(volcanic.mul(5400)));
+    const tint = mix(ground, color('#e5e9e6'), snow.mul(float(1).sub(cliff.mul(0.7))));
     const uv = normalize(p).xy.mul(RADIUS / forestExtent).add(0.5);
     const cover = texture(floor.map, uv).r.mul(floor.enabled);
     const far = smoothstep(135000, canopyDistance, length(cameraPosition.sub(p)));
@@ -35,8 +51,23 @@ export const inletLayers = (water: ShelfWater, floor: ForestFloor, paving: TownF
     const town = texture(paving.map, townUv).rg.mul(paving.enabled);
     const gravel = mix(color('#967848'), color('#777973'), smoothstep(0.45, 0.95, town.r)).mul(grain.mul(0.48).add(1));
     const streets = mix(wooded, gravel, town.r).mul(float(1).sub(town.g.mul(0.88)));
-    const mask = smoothstep(550000, 582000, p.z);
-    return { ...below, albedo: mix(below.albedo, streets.mul(grain.mul(0.23).add(1)), mask),
-      roughness: mix(below.roughness, float(0.93), mask) };
+    const up = normalize(p);
+    const mask = smoothstep(547000, 582000, up.z.mul(RADIUS));
+    // Sample a roughly 11 km footprint against cells averaging 67 km across.
+    const offset = vec2(broad, patch).mul(0.002);
+    const biome = texture(biomes, context.uv.add(offset)).level(float(1.6));
+    const light = broad.mul(0.48).add(patch.mul(0.31)).add(0.83);
+    const grove = smoothstep(0.38, 0.65, biome.a.mul(0.78).add(broad.mul(0.53)).add(patch.mul(0.55)).add(grain.mul(0.24)));
+    const trees = grove.mul(floor.enabled).mul(float(1).sub(smoothstep(1500, 3200, altitude)));
+    const canopy = mix(color('#10462f'), color('#578431'), patch.add(0.42));
+    const soil = mix(mix(biome.rgb, meadow, 0.12), canopy, trees).mul(light);
+    const latitude = smoothstep(0.48, 0.96, up.y.abs());
+    const frost = smoothstep(4900, 6400, altitude.add(latitude.mul(5400)).add(grain.mul(550)));
+    const upland = smoothstep(1400, 4300, altitude).max(cliff);
+    const wild = mix(mix(sand, stone, exposure), mix(mix(soil, granite, upland), color('#e5e9e6'), frost.mul(float(1).sub(cliff.mul(0.7)))), smoothstep(0, 68, tide));
+    const marsh = mix(wild, color('#317049'), smoothstep(0.03, 0.48, river).mul(0.78));
+    const stream = mix(marsh, color('#086171'), smoothstep(0.41, 0.74, river));
+    return { ...below, albedo: water.borders.paint(up, mix(stream, streets, mask).mul(grain.mul(0.23).add(1))),
+      roughness: float(0.93) };
   },
 }];
