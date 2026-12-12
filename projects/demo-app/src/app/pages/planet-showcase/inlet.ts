@@ -10,14 +10,51 @@ export function inlet(x: number, y: number): number {
   const coast = y + 39 - 55 * bell((x - 14) / 54) + 7 * Math.sin(x / 13) + hills / 45;
   const plain = Math.min(1900, coast * 53) + hills * saturate(coast / 28);
   const island = Math.max(900 - 105 * Math.hypot(x - 43, (y + 28) * 1.6), 610 - 93 * Math.hypot(x - 51, y + 24)) + hills * 1.6;
-  const r = Math.hypot(x + 52, y - 72);
-  const cone = 12400 * bell(r / 23) - 6700 * bell(r / 5) + hills * bell(r / 30);
-  const channel = x + 9 + 0.11 * y + 4 * Math.sin(y / 8) + 1.6 * Math.sin(y / 3.7);
-  const width = 1.65 + 1.7 * saturate(1 - y / 64);
-  const branch = Math.abs(channel - (y - 39) * 0.85 - 2 * Math.sin((y - 39) / 5));
-  const distance = Math.min(Math.abs(channel) - width, y > 39 ? branch - 1.85 : Infinity);
-  const bed = Math.max(-520, distance * 330) + Math.max(0, y - 74) * 370;
-  return Math.max(island, Math.min(plain + cone, bed + cone * saturate(distance / 8)));
+  const dx = x + 53, dy = y - 64;
+  const azimuth = Math.atan2(dy, dx);
+  const r = Math.hypot(dx, dy) * (1 + 0.045 * Math.sin(5 * azimuth) + 0.03 * Math.sin(9 * azimuth));
+  const gullies = Math.sin(17 * azimuth + r / 6) + 0.6 * Math.sin(31 * azimuth);
+  const apron = 10300 * bell(r / 21) + (hills + 600 * gullies) * bell((r - 16) / 10);
+  const rim = (2600 + 590 * Math.sin(3 * azimuth)) * bell((r - 7) / 2.5);
+  const crater = 5800 * bell(r / 5);
+  return Math.max(island, Math.min(plain + apron + rim - crater, valley(x, y)));
+}
+
+/** Project onto finite reaches so the fork cannot cut a step across the floodplain. */
+function centre(y: number, branch: boolean): number {
+  const fork = y - 39;
+  const turn = branch ? 0.87 * fork + 3 * Math.sin(fork / 6) : 0;
+  return -9 - 0.11 * y - 4 * Math.sin(y / 8) - 1.6 * Math.sin(y / 3.7) + turn;
+}
+
+const reaches = [false, true].flatMap(branch => {
+  const start = branch ? 39 : 3;
+  return Array.from({ length: (89 - start) / 2 }, (_, i) => {
+    const y = start + 2 * i;
+    const x = centre(y, branch);
+    const dx = centre(y + 2, branch) - x;
+    return { x, y, dx, branch, inverse: 1 / (4 + dx * dx) };
+  });
+});
+
+function valley(x: number, y: number): number {
+  if (y < -22 || y > 114 || x < -50 || x > 65) return Infinity;
+  let bank = Infinity;
+  for (const reach of reaches) {
+    const a = x - reach.x, b = y - reach.y;
+    if (Math.abs(b) > 26 || Math.abs(a) > 30) continue;
+    const t = saturate((a * reach.dx + b * 2) * reach.inverse);
+    const along = reach.y + 2 * t;
+    const width = reach.branch ? 1.22 : 1.32 + 0.85 * saturate((48 - along) / 14) + 1.55 * bell((along - 15) / 10);
+    const taper = 1 - 0.35 * saturate((along - 74) / 15);
+    bank = Math.min(bank, Math.hypot(a - t * reach.dx, b - t * 2) - width * taper);
+  }
+  // A steep wet edge, shallow floodplain and rounded valley shoulders.
+  const d = Math.max(0, bank);
+  const bed = Math.max(-640, Math.min(0, bank) * 410);
+  const floodplain = 270 * (1 - Math.exp(-d / 0.85)) + 26 * d;
+  const shoulders = 2600 * (1 - bell(d / 13)) + 60 * Math.max(0, d - 14) ** 2;
+  return bed + floodplain + shoulders + 38 * Math.max(0, y - 85) ** 2;
 }
 
 /** Replace only the interior of +Z, preserving the shared cube edges and rebuilding selection bounds. */

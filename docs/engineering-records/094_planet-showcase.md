@@ -37,6 +37,12 @@ Plan: [PLAN-094](/docs/plans/094_planet-showcase.md).
 - **[verification]** Daxur build passed. Headless Chrome WebGPU followed the catalogue route check with four pose checks and Off, Existing and Fresh switches. Local captures in artifacts/094. Fresh distinguishes the shelf and island. Existing uses the sphere wave rig with its unrelated island effects disabled. The fresh flat surface changes geometry cost too. Keep both for review. The distant right edge shows a polygon seam and the upper channel cuts sharply into the cone.
 - **[measurement]** Exclusive headless Chrome WebGPU, NVIDIA Ampere, 1920 × 1080, DPR 1, fixed Bay, 1.5 s settle then 180 animation frame intervals per mode, repeated three times. Median 6.1 ms throughout. P95 in ms Off 6.1/6.1/6.1, Existing 6.2/6.2/6.1, Fresh 6.1/6.2/6.1. Refresh-limited. No GPU delta, transition or combined performance claim.
 
+### 2026-12-11 · Tidal valley and crater
+
+- Added an 18-second Descend route through Globe, Bay, Mouth and Shore, plus Fork and Crater inspection views. The first fork view exposed a cross-valley discontinuity where a second infinite channel switched on. Both channels now use distances to finite segments with a common junction.
+- Sampled the authored height function at 100 m intervals. At y = 60 km there are two wet spans, about 2.6 and 2.8 km across. At y = 15 km the single span is 7.7 km. At y = 64 km the crater floor at x = -53 km is 6203 m high, versus 12654 and 12141 m on the rim 7 km either side.
+- This is a visual tidal inlet. It still needs drainage-driven paths, shared cell ownership and validation of baked detail at low altitude. The angular edge beyond the bay remains open.
+
 ## Scope history
 
 <!-- tri:scope-history -->

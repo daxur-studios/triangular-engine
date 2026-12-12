@@ -14,6 +14,8 @@ import { ShelfWater } from './shelf-water';
 const views = {
   Globe: [0, -200, 1120, 0, 0],
   Bay: [0, -117, 158, 0, -8],
+  Crater: [-36, 25, 40, -53, 58],
+  Fork: [0, 15, 18, -13, 41],
   Mouth: [17, -42, 27, -10, 17],
   Shore: [-6, 4, 1.4, -11, 11],
 } as const;
@@ -38,12 +40,13 @@ type Water = 'Off' | 'Existing' | 'Fresh';
           [sunDirection]="sun" [cellPixels]="tier.cellPixels" [leafCap]="tier.leafCap" [horizonCull]="true"
           [heights]="rig()?.heights" [material]="rig()?.material ?? fresh" />
       }
-      <ng-template portalTarget="overlay" lane="topStart">
+      <ng-template portalTarget="overlay" lane="bottomStart">
         <section>
           <strong>Caldera Bay</strong> · {{ ready() ? 'Seed ' + world.seed : 'Building shoreline…' }}
           <div>View @for (v of names; track v) {
             <button [attr.aria-pressed]="pose() === v" (click)="go(v)">{{v}}</button>
           }</div>
+          <button (click)="descend()">Descend</button>
           <div>Water @for (w of modes; track w) {
             <button [attr.aria-pressed]="mode() === w" (click)="water(w)">{{w}}</button>
           }</div>
@@ -94,14 +97,40 @@ export class PlanetShowcaseComponent {
     this.engine.scene.add(light, light.target, new AmbientLight(0xbad6ff, 0.68));
     this.go('Bay');
     this.destroyRef.onDestroy(() => {
+      cancelAnimationFrame(this.flight);
       this.rig()?.dispose();
       this.fresh.dispose();
     });
   }
 
+  private flight = 0;
+
+  /** Fixed-duration camera moves. Clicking a preset also cancels playback. */
+  descend(): void {
+    cancelAnimationFrame(this.flight);
+    const route: View[] = ['Globe', 'Bay', 'Mouth', 'Shore'];
+    const start = performance.now();
+    const step = (now: number) => {
+      const elapsed = Math.max(0, now - start) / 6000;
+      if (elapsed >= route.length - 1) return this.go('Shore');
+      const i = Math.floor(elapsed);
+      const t = elapsed - i;
+      const blend = t * t * (3 - 2 * t);
+      const from = views[route[i]], to = views[route[i + 1]];
+      this.pose.set(route[i]);
+      this.place(from.map((v, j) => v + (to[j] - v) * blend));
+      this.flight = requestAnimationFrame(step);
+    };
+    this.flight = requestAnimationFrame(step);
+  }
+
   go(view: View): void {
+    cancelAnimationFrame(this.flight);
     this.pose.set(view);
-    const [x, y, altitude, tx, ty] = views[view];
+    this.place(views[view]);
+  }
+
+  private place([x, y, altitude, tx, ty]: readonly number[]): void {
     const point = (a: number, b: number) => new Vector3(a, b, Math.sqrt(600 ** 2 - a ** 2 - b ** 2)).multiplyScalar(1000);
     const camera = this.engine.camera;
     camera.position.copy(point(x, y)).setLength(RADIUS + altitude * 1000);
