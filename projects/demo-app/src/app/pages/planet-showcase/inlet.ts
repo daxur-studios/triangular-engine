@@ -5,7 +5,7 @@ const saturate = (x: number) => Math.max(0, Math.min(1, x));
 const bell = (x: number) => Math.exp(-x * x);
 
 /** Kilometres in the front hemisphere's orthographic projection. Elevation in metres. */
-export function inlet(x: number, y: number): number {
+export function inlet(x: number, y: number, bank = bankDistance(x, y)): number {
   const hills = Math.sin(x / 8 + y / 13) * 180 + Math.cos(y / 4 - x / 7) * 95 + Math.sin(x / 2 + y) * 30;
   const coast = y + 39 - 55 * bell((x - 14) / 54) + 7 * Math.sin(x / 13) + hills / 45;
   const plain = Math.min(1900, coast * 53) + hills * saturate(coast / 28);
@@ -17,7 +17,7 @@ export function inlet(x: number, y: number): number {
   const apron = 10300 * bell(r / 21) + (hills + 600 * gullies) * bell((r - 16) / 10);
   const rim = (2600 + 590 * Math.sin(3 * azimuth)) * bell((r - 7) / 2.5);
   const crater = 5800 * bell(r / 5);
-  return Math.max(island, Math.min(plain + apron + rim - crater, valley(x, y)));
+  return Math.max(island, Math.min(plain + apron + rim - crater, valley(bank, y)));
 }
 
 /** Project onto finite reaches so the fork cannot cut a step across the floodplain. */
@@ -37,7 +37,7 @@ const reaches = [false, true].flatMap(branch => {
   });
 });
 
-function valley(x: number, y: number): number {
+function bankDistance(x: number, y: number): number {
   if (y < -22 || y > 114 || x < -50 || x > 65) return Infinity;
   let bank = Infinity;
   for (const reach of reaches) {
@@ -49,6 +49,11 @@ function valley(x: number, y: number): number {
     const taper = 1 - 0.35 * saturate((along - 74) / 15);
     bank = Math.min(bank, Math.hypot(a - t * reach.dx, b - t * 2) - width * taper);
   }
+  // Offset the whole bank field together to keep both arms continuous at the join.
+  return bank + 0.28 * Math.sin(x * 1.2 + y / 3) + 0.21 * Math.cos(y * 1.4 - x / 2);
+}
+
+function valley(bank: number, y: number): number {
   // A steep wet edge, shallow floodplain and rounded valley shoulders.
   const d = Math.max(0, bank);
   const bed = Math.max(-640, Math.min(0, bank) * 410);
@@ -58,7 +63,7 @@ function valley(x: number, y: number): number {
 }
 
 /** Replace only the interior of +Z, preserving the shared cube edges and rebuilding selection bounds. */
-export function shapeBay(baked: BakedHeights): BakedHeights {
+export function shapeBay(baked: BakedHeights, channels: Uint8Array): BakedHeights {
   const { side, texels, layout, faces } = baked;
   const point: Vec3 = [0, 0, 0];
   for (let j = 0; j < side; j++) {
@@ -68,7 +73,11 @@ export function shapeBay(baked: BakedHeights): BakedHeights {
       const t = saturate((240 - Math.hypot(x, y)) / 100);
       if (!t) continue;
       const index = (4 * side + j) * side + i;
-      texels[index] += (inlet(x, y) - texels[index]) * t * t * (3 - 2 * t);
+      const bank = bankDistance(x, y);
+      // Fade the estuary into salt water and feather the bank into adjacent soil.
+      const estuary = saturate((y + 1) / 21);
+      channels[j * side + i] = Math.round(255 * saturate(1 - bank / 3) * estuary);
+      texels[index] += (inlet(x, y, bank) - texels[index]) * t * t * (3 - 2 * t);
     }
   }
   const pyramid = buildPyramid(texels, layout.k, faces);

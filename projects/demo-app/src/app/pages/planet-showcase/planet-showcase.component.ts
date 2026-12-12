@@ -7,11 +7,20 @@ import { cellPlanetFor, type BakeClient, type Vec3 } from 'triangular-engine/lod
 import { bakeInWorker } from '../lod-surface-lab/lod-height-bake-client';
 import { createWaterLodSpikeSphereScene } from '../../water-lod-spike/core/create-water-lod-spike-sphere-scene';
 import { waterLodSpikeSphereQuality } from '../../water-lod-spike/core/water-lod-spike-quality';
+import { TownFloor } from './town-floor';
 import { inletLayers } from './ground';
 import { RADIUS, shapeBay } from './inlet';
+import { BayForest, ForestFloor } from './forest';
 import { ShelfWater } from './shelf-water';
 
+import { Harbour, inTown } from './harbour';
+
 const views = {
+  Region: [-3, -10, 27, -4, 19],
+  Bridge: [-12, 17, 4, -12, 26],
+  Village: [-22, 16, 5, -25, 22],
+  Port: [18, -3, 6, 13, 8],
+  Quay: [10, 3, 1.7, 13, 8],
   Globe: [0, -200, 1120, 0, 0],
   Bay: [0, -117, 158, 0, -8],
   Crater: [-36, 25, 40, -53, 58],
@@ -46,7 +55,9 @@ type Water = 'Off' | 'Existing' | 'Fresh';
           <div>View @for (v of names; track v) {
             <button [attr.aria-pressed]="pose() === v" (click)="go(v)">{{v}}</button>
           }</div>
+          <button [attr.aria-pressed]="town()" (click)="toggleTown()">Town</button>
           <button (click)="descend()">Descend</button>
+          <button [attr.aria-pressed]="trees()" (click)="toggleForest()">Forests</button>
           <div>Water @for (w of modes; track w) {
             <button [attr.aria-pressed]="mode() === w" (click)="water(w)">{{w}}</button>
           }</div>
@@ -68,23 +79,54 @@ export class PlanetShowcaseComponent {
     const surface = this.land()?.surface();
     return surface instanceof TerrainPlanetMaterial ? [surface] : [];
   });
-  readonly layers = inletLayers;
   readonly radius = RADIUS;
   readonly world = cellPlanetFor(RADIUS);
   readonly sun: Vec3 = [-0.6, -0.48, 0.64];
   readonly tier = waterLodSpikeSphereQuality('ultra');
   readonly fresh = new ShelfWater(this.sun);
+  private readonly floor = new ForestFloor();
+  private readonly paving = new TownFloor();
+  readonly layers = inletLayers(this.fresh, this.floor, this.paving);
   readonly rig = signal<ReturnType<typeof createWaterLodSpikeSphereScene> | undefined>(undefined);
   readonly names = Object.keys(views) as View[];
   readonly modes: Water[] = ['Off', 'Existing', 'Fresh'];
   readonly mode = signal<Water>('Fresh');
   readonly pose = signal<View>('Bay');
+  readonly trees = signal(true);
+  readonly town = signal(true);
+  private harbour?: Harbour;
+
+  toggleTown(): void {
+    this.town.update(on => !on);
+    this.paving.enabled.value = this.town() ? 1 : 0;
+    if (this.harbour) this.harbour.visible = this.town();
+  }
+
+  private forest?: BayForest;
+
+  toggleForest(): void {
+    this.trees.update(on => !on);
+    this.floor.enabled.value = this.trees() ? 1 : 0;
+    if (this.forest) this.forest.visible = this.trees();
+  }
+
   readonly ready = signal(false);
   readonly bake: BakeClient = async (...args) => {
     const result = await bakeInWorker(...args);
-    const baked = shapeBay(result.baked);
+    const channels = new Uint8Array(result.baked.side ** 2);
+    const baked = shapeBay(result.baked, channels);
     if (!this.destroyRef.destroyed) {
-      this.fresh.setFloor(baked);
+      this.fresh.setFloor(baked, channels);
+      this.forest?.release();
+      this.harbour?.release();
+      this.forest = new BayForest(baked, this.floor, inTown);
+      this.harbour = new Harbour(baked, this.paving);
+      this.harbour.visible = this.town();
+      this.harbour.updateDistance(this.engine.camera.position);
+      this.engine.scene.add(this.harbour);
+      this.forest.visible = this.trees();
+      this.forest.updateDistance(this.engine.camera.position);
+      this.engine.scene.add(this.forest);
       this.ready.set(true);
     }
     return { ...result, baked };
@@ -99,6 +141,10 @@ export class PlanetShowcaseComponent {
     this.destroyRef.onDestroy(() => {
       cancelAnimationFrame(this.flight);
       this.rig()?.dispose();
+      this.forest?.release();
+      this.harbour?.release();
+      this.floor.map.dispose();
+      this.paving.map.dispose();
       this.fresh.dispose();
     });
   }
@@ -134,6 +180,8 @@ export class PlanetShowcaseComponent {
     const point = (a: number, b: number) => new Vector3(a, b, Math.sqrt(600 ** 2 - a ** 2 - b ** 2)).multiplyScalar(1000);
     const camera = this.engine.camera;
     camera.position.copy(point(x, y)).setLength(RADIUS + altitude * 1000);
+    this.forest?.updateDistance(camera.position);
+    this.harbour?.updateDistance(camera.position);
     camera.up.copy(camera.position).normalize();
     camera.lookAt(point(tx, ty));
     if (camera instanceof PerspectiveCamera) {
