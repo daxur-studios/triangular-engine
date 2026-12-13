@@ -13,7 +13,7 @@ performance: []
 
 # Plan 100: Preferred cinematic follow camera
 
-Status: **in_progress**. Evidence and decisions: [ER 100](/docs/engineering-records/100_preferred-camera.md).
+Status: **done**. Evidence and decisions: [ER 100](/docs/engineering-records/100_preferred-camera.md).
 
 <!-- tri:scope -->
 
@@ -34,14 +34,14 @@ Keep a preferred shot through brief cover, try small changes before climbing, th
 
 | Phase    | State   |
 | -------- | ------- |
-| follow | in_progress |
+| follow | done |
 
 <!-- tri:review version="1" scope-hash="e634b83eb4a57697bd0d2e6714853286ef8354d9ed30168df1687dda20648134" reviewed="2026-12-13" reviewer="agent" -->
 <!-- /tri:review -->
 
 ## Delivery progress
 
-Record dated milestones, evidence and material changes in the linked Engineering Record.
+2026-12-13 — The reusable controller and Moon Boop example are complete. All 32 demo-kit specs, 12 scene checks and the library build passed. See ER 100 for the narrated example and remaining limitations.
 
 Scope history in the Engineering Record is append-only. Confirm a specific baseline only after
 explicit developer confirmation; document review and checked boxes do not imply confirmation.

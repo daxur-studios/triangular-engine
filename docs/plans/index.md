@@ -65,6 +65,6 @@ tags: [plans, index]
 | [Occlusion-aware demo cameras](/docs/plans/097_demo-camera-visibility.md) | done | [ER 097](/docs/engineering-records/097_demo-camera-visibility.md) |
 | [Forecast camera visibility and composition](/docs/plans/098_forecast-camera.md) | done | [ER 098](/docs/engineering-records/098_forecast-camera.md) |
 | [Live camera tracking in Moon Boop](/docs/plans/099_live-camera.md) | done | [ER 099](/docs/engineering-records/099_live-camera.md) |
-| [Preferred cinematic follow camera](/docs/plans/100_preferred-camera.md) | in_progress | [ER 100](/docs/engineering-records/100_preferred-camera.md) |
+| [Preferred cinematic follow camera](/docs/plans/100_preferred-camera.md) | done | [ER 100](/docs/engineering-records/100_preferred-camera.md) |
 
 Convention: [Plans and Engineering Records](/docs/plans-and-runbooks.md).

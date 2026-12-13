@@ -3,7 +3,7 @@ import type { NodeMaterial } from 'three/webgpu';
 import type { Vector3Tuple } from 'three';
 import { EngineService, PLANET_CONTEXT } from 'triangular-engine';
 import {
-  TERRAIN_DEFAULTS, createHeightSource, type DetailProfile, type GroundSample, type CubeWarp, type HeightSource, type LodView, type PatchCells, type Vec3,
+  TERRAIN_DEFAULTS, createHeightSource, type LocalGrade, type DetailProfile, type GroundSample, type CubeWarp, type HeightSource, type LodView, type PatchCells, type Vec3,
 } from 'triangular-engine/lod-surface/core';
 import { createPlanetMorphUniforms, setPlanetMapExtent, setPlanetProjectionCentre, type IPlanetMorphUniforms } from 'triangular-engine/planet-material';
 import { TerrainPlanetMaterial } from '../terrain-planet-material';
@@ -76,6 +76,8 @@ export class PlanetTerrainComponent {
    * or the same everywhere). Default: none, weight 1 everywhere. Bound a stable object; a new one re-bakes and rebuilds the mesh.
    */
   readonly detailProfile = input<DetailProfile | undefined>(undefined);
+  /** Optional local pad applied after terrain detail. */
+  readonly grade = input<LocalGrade>();
   /** Texels per face side the noise is sized by. Default: the baked heights' own texture, else 1,024. */
   readonly detailCells = input<number | undefined>(undefined);
   /** The most leaves selected. Default 4,096. */
@@ -192,6 +194,7 @@ export class PlanetTerrainComponent {
       if (radius === undefined) return undefined;
       const detailCells = this.detailCells();
       const detailProfile = this.detailProfile();
+      const grade = this.grade();
       // Read both, so the owned material is released as soon as an own `material` is set.
       const own = this.material();
       const owned = this.groundMaterial();
@@ -201,6 +204,7 @@ export class PlanetTerrainComponent {
           domain: { kind: 'sphere', sizeM: radius, warp: this.warp() },
           heights: this.heights() ?? this.planet?.heights() ?? this.flat,
           detailNoise: this.detailNoise(),
+          ...(grade ? { grade } : {}),
           ...(detailCells === undefined ? {} : { detailCells }),
           ...(detailProfile ? { detailProfile } : {}),
           morph: true,

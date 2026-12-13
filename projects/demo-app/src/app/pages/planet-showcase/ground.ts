@@ -1,13 +1,13 @@
 import { townBounds, type TownFloor } from './town-floor';
 import { canopyDistance, forestExtent, type ForestFloor } from './forest';
-import { cross, dFdx, dFdy, dot, cameraPosition, texture, color, float, length, mix, normalize, modelWorldMatrix, mx_noise_float, smoothstep, vec2, vec4 } from 'three/tsl';
+import { uniform, cross, dFdx, dFdy, dot, cameraPosition, texture, color, float, length, mix, normalize, modelWorldMatrix, mx_noise_float, smoothstep, vec2, vec4 } from 'three/tsl';
 import type { PlanetSurfaceDetailLayer } from 'triangular-engine/lod-surface';
 import { RADIUS } from './inlet';
 
 import type { ShelfWater } from './shelf-water';
 
 /** Blend the authored bay into the generated biomes using the same rock and grain at both scales. */
-export const inletLayers = (water: ShelfWater, canopyEnabled: ForestFloor["enabled"], bay: { floor: ForestFloor, paving: TownFloor } | undefined, biomes: import('three').DataTexture): PlanetSurfaceDetailLayer[] => [{
+export const inletLayers = (water: ShelfWater, canopyEnabled: ForestFloor["enabled"], bay: { floor: ForestFloor, paving: TownFloor } | undefined, biomes: import('three').DataTexture, pad?: ReturnType<typeof uniform<'vec4'>>): PlanetSurfaceDetailLayer[] => [{
   id: 'calderaGround',
   layer: (context, below) => {
     const p = modelWorldMatrix.mul(vec4(context.bodyFixedLocal, 1)).xyz;
@@ -28,7 +28,9 @@ export const inletLayers = (water: ShelfWater, canopyEnabled: ForestFloor["enabl
     const bank = mix(mix(sand, stone, exposure), reeds, river);
     const edge = tide.add(exposure.mul(42)).sub(river.mul(115));
     const shore = mix(bank, wetland, smoothstep(22, 94, edge));
-    const face = normalize(cross(dFdx(p), dFdy(p)));
+    // Differentiate before the planet-scale translation. At pad height adjacent pixels can be below a world-space float ULP.
+    const relative = vec4(context.bodyFixedLocal, 1).xyz;
+    const face = normalize(cross(dFdx(relative), dFdy(relative)));
     const upright = dot(face, normalize(p)).abs();
     const cliff = float(1).sub(smoothstep(0.86, 0.982, upright));
     const strata = broad.mul(0.55).add(patch.mul(0.32)).add(grain.mul(0.24)).add(0.5).clamp();
@@ -77,7 +79,16 @@ export const inletLayers = (water: ShelfWater, canopyEnabled: ForestFloor["enabl
     const channel = smoothstep(0.49, 0.63, bankLevel);
     const current = mix(color('#19605b'), color('#064157'), smoothstep(0.57, 0.97, river))
       .mul(patch.mul(0.28).add(1));
-    const stream = mix(fringe, current, channel);
+    let stream = mix(fringe, current, channel);
+    if (pad) {
+      const local = p.sub(pad.xyz);
+      const distance = length(local);
+      const grit = mx_noise_float(local.mul(0.57));
+      const dirt = mix(color('#78593d'), color('#c5ac7c'), grit.mul(0.4).add(0.48));
+      const edgeNoise = mx_noise_float(local.mul(0.13)).mul(5);
+      const cover = float(1).sub(smoothstep(pad.w.sub(6), pad.w.add(12), distance.add(edgeNoise)));
+      stream = mix(stream, dirt, cover);
+    }
     return { ...below, albedo: water.borders.paint(up, (bay ? mix(stream, streets(), mask) : stream).mul(grain.mul(0.23).add(1)).mul(water.shade.at(up))),
       roughness: mix(float(0.93), float(0.36), channel.mul(float(1).sub(mask))) };
   },

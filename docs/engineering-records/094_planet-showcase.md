@@ -212,6 +212,10 @@ The local esbuild harness ran runBake with cellPlanetFor at k=9 for seed 3 (600 
 
 A global grid cannot guarantee a small pad. At k=10, 600 km radius and equal-angle mapping, face-centre spacing is roughly 920 m. Preserve fine local edits in the renderer and collider after sampling the shaped surface. Test a pad centred between lattice points and compare contacts after a rebuild and origin shift. The grade callback is appropriate only for footprints resolved by the bake. Body transforms remain the caller's responsibility.
 
+**[verification] 2026-12-13 - Local terrain grading.** Generated Earth > Base. Grade and Buildings switch independently. One 48 m radius tangent plane with a 52 m shoulder sits between four global texels. Ground queries include the grade after noise. Six focused checks passed in the local esbuild harness. At seeds 17, 3 and 42 the original 68 by 56 m survey had 8.42, 8.47 and 7.26 m of relief respectively. All 1,015 samples per seed were within 1 mm of the target plane after grading and after turning it off and on. In the close camera a solid slab was occluded at -5 cm and visible at +5 cm at all 832 interior samples per seed. Recounted the saved images with the tone-mapped pink colour after the initial magenta filter missed the positive control.
+
+1080p WebGPU, 200 intervals per condition, 6.1-6.2 ms p95. Reported GPU medians 0.7 ms ungraded, 1.9-2.1 ms graded, 2.4-2.5 ms on re-enable. Short timing windows and material recompilation make the exact cost uncertain. Local evidence in artifacts/094 (surface and depth scripts, surface captures, probe PNGs). This tests one automatic site and a visual base. Physics contacts, origin shifts, saved placement, multiple pads and map representation remain open.
+
 <!-- tri:scope-history -->
 <!-- tri:scope-baseline state="unconfirmed" -->
 <!-- /tri:scope-baseline -->

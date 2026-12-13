@@ -30,4 +30,5 @@ export * from './lod-detail-profile';
 export * from './lod-cell-detail-profile';
 export * from './lod-ground-query';
 export * from './lod-surface-mesh';
+export * from './local-grade';
 export * from './lod-terrain-body';

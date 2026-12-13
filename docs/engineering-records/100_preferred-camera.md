@@ -31,6 +31,22 @@ Plan: [PLAN-100](/docs/plans/100_preferred-camera.md).
 
 **[verification]** Headless Angular tests for triangular-engine with --include '../demo-kit/core/*.spec.ts' passed 30/30. This includes seven new cases for total and partial cover, timing, fallback ordering, return control, resets, input errors and capped geometry. The shared Angular host rebuilt successfully. Live 1360 by 880 Chrome probes held the profile through two garden trips, with multiple short dips to two of three landmarks visible. During departure the initial left view was clear while the profile saw one of three landmarks. The profile cleared at 7.05 seconds and the return began at 9.05 seconds. Some leaves passed across the legs during the glide. Earlier probes were interrupted by live reloads. After the host settled, node tools/scene-tests/moon-boop-check.mjs passed all 12 checks at 1440 by 960, including both trips and the five-cat tower fallback and return. The optional shared full suite was not run.
 
+**[visual correction]** The first recording showed the tower overlapping the face despite three clear centre rays. Added landmarks 24 cm to either side of the head along each camera's horizontal screen axis. Added a wider 40-degree yaw option at the same height. The five-point version exposed two timing issues. An earlier fallback could win a fraction of a second before the preferred view, and immediate playback could spend the initial clearance window waiting for the three-second minimum. The controller now waits for the first clear candidate's return timer. Initial framing does not use the cooldown between automatic changes.
+
+**[final checks]** The updated headless demo-kit specs passed 32/32, including regression coverage for both timing issues. Karma warned about Chrome teardown after all assertions passed and exited successfully. The shared host compiled the development build. The same 12 headless Moon Boop checks passed with five landmarks. They require a same-height turn at the tower, followed by a direct return after two clear seconds even when the collector starts immediately. Two trips through the garden held profile throughout.
+
+**[recording]** Stop Motion UI doctor passed. Ran the Moon Boop live video recipe from the local Stop Motion UI CLI with Kokoro. The [final MP4](file:///D:/code/stop-motion-ui/artifacts/videos/preferred-camera/run-xBSMfA/demo.mp4) is 13.9 seconds, 874157 bytes, 1360 by 880, HEVC with AAC. FFprobe and a full FFmpeg decode passed. Inspected the transcript and 28 sampled frames. The tower still crosses the collector briefly on departure, leaves cross the lower body, and the shot stays low. Sampling cannot guarantee unobstructed pixels. No phone playback, listening review, timing benchmark or human visual acceptance.
+
+**[build]** The final ng build triangular-engine succeeded locally. No publication. Workspace record validation still reports unrelated errors in Plans 081, 087 and 088.
+
+**[debrief]** Sideways recovery and a stable return to the collector. [Listen (0:54)](file:///D:/code/triangular-workspace/artifacts/speech/er-100-follow.m4a) · [wav](file:///D:/code/triangular-workspace/artifacts/speech/er-100-follow.wav)
+
+<details><summary>Script</summary>
+
+> As of December thirteenth, twenty twenty six, this is a quick update on the preferred camera in Moon Boop. The camera used to climb above the garden and stay there. Now it waits a full second before reacting to cover. A short pass behind the leaves no longer changes the shot. At the cat tower, the camera found a clear view by turning sideways at the same height. The first take still had a cat covering part of the face. The camera now checks both sides of the head as well as the centre. After two clear seconds it moved back to the original profile. The bit for you to judge is how that return feels as the collector approaches the garden. I would next try the same preference on the rover, which has to keep two vehicles in view and can predict traffic. One detail worth knowing is that even complete cover gets a second of grace. An agent can shorten that delay for a close up where every moment matters.
+
+</details>
+
 ## Scope history
 
 <!-- tri:scope-history -->

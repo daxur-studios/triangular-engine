@@ -1,9 +1,10 @@
+import { findOutpost, type Outpost } from './outpost';
 import { uniform } from 'three/tsl';
 import { CloudShade } from './cloud-shade';
 import { CLOUD_HEIGHT, CloudFlight, WEATHER_SCALE, WEATHER_DRIFT } from './cloud-flight';
 import { CellBorders } from './borders';
 import { Component, DestroyRef, computed, inject, signal, viewChild } from '@angular/core';
-import { AmbientLight, DirectionalLight, PerspectiveCamera, Vector3 } from 'three';
+import { AmbientLight, DirectionalLight, PerspectiveCamera, Vector3, Vector4 } from 'three';
 import { EngineModule, EngineService } from 'triangular-engine';
 import { PlanetCloudsComponent } from 'triangular-engine/cloud-volumes';
 import { PlanetAtmosphereComponent } from 'triangular-engine/atmosphere';
@@ -23,6 +24,7 @@ import { ShelfWater } from './shelf-water';
 import { Harbour, inTown } from './harbour';
 
 const views = {
+  Base: [0, 0, 0, 0, 0],
   Above: [8, -31, 17, -10, 17],
   Inside: [8, -31, 11.5, -10, 17],
   Below: [8, -31, 6, -10, 17],
@@ -81,7 +83,7 @@ function regionTarget({ side, texels, layout }: BakedHeights, rivers: Uint8Array
   template: `
     <scene [showFps]="true">
       <planet #body [morph]="morph()" [radius]="radius" [sunDirection]="sun" [world]="world" [bake]="bake">
-        <planetTerrain #land [detailNoise]="0" />
+        <planetTerrain #land [grade]="graded() ? base()?.grade : undefined" [detailNoise]="0" />
         <planetSurfaceDetail [surface]="surfaces()[0]" [layers]="layers" />
         <planetAtmosphere [haze]="false" preset="earth" [surfaces]="surfaces()" />
         <planetClouds [layered]="layered()" [enabled]="clouds() && morph() < 1" [altitude]="cloudHeight" [scale]="weatherScale" [coverage]="0.395 * (1 - morph())" [softness]="0.21" [drift]="weatherDrift" />
@@ -103,6 +105,11 @@ function regionTarget({ side, texels, layout }: BakedHeights, rivers: Uint8Array
           <div>View @for (v of names; track v) {
             <button [attr.aria-pressed]="pose() === v" (click)="go(v)">{{v}}</button>
           }</div>
+          @if (base()) {
+            <button [attr.aria-pressed]="pose() === 'Base'" (click)="go('Base')">Base</button>
+            <button [attr.aria-pressed]="graded()" (click)="toggleGrade()">Grade</button>
+            <button [attr.aria-pressed]="built()" (click)="toggleBuildings()">Buildings</button>
+          }
           @if (!generated) { <button [attr.aria-pressed]="town()" (click)="toggleTown()">Town</button> }
           <button [attr.aria-pressed]="clouds()" (click)="toggleSky()">Sky</button>
           <button [disabled]="!clouds() || morph() >= 0.2" [attr.aria-pressed]="layered()" (click)="layered.set(!layered())">Depth</button>
@@ -156,9 +163,10 @@ export class PlanetShowcaseComponent {
   readonly fresh = new ShelfWater(this.sun, this.borders, this.shade, !this.generated);
   private readonly bay = this.generated ? undefined : { floor: new ForestFloor(), paving: new TownFloor() };
   private readonly canopyEnabled = this.bay?.floor.enabled ?? uniform(1);
-  readonly layers = inletLayers(this.fresh, this.canopyEnabled, this.bay, this.atlas.map);
+  private readonly pad = uniform(new Vector4(0, 0, 0, 0));
+  readonly layers = inletLayers(this.fresh, this.canopyEnabled, this.bay, this.atlas.map, this.generated ? this.pad : undefined);
   readonly rig = signal<ReturnType<typeof createWaterLodSpikeSphereScene> | undefined>(undefined);
-  readonly names: View[] = this.generated ? ['Globe', 'Cells', 'Region', 'Dusk'] : Object.keys(views) as View[];
+  readonly names: View[] = this.generated ? ['Globe', 'Cells', 'Region', 'Dusk'] : Object.keys(views).filter(v => v !== 'Base') as View[];
   readonly modes: Water[] = ['Off', 'Existing', 'Fresh'];
   readonly mode = signal<Water>('Fresh');
   readonly pose = signal<View>('Bay');
@@ -184,6 +192,7 @@ export class PlanetShowcaseComponent {
   flatten(amount: number): void {
     cancelAnimationFrame(this.flight);
     this.morph.set(amount);
+    this.syncBase();
     this.syncShade();
     this.limb.visible = !amount && this.clouds();
     if (this.forest) this.forest.visible = !amount && this.trees();
@@ -236,6 +245,30 @@ export class PlanetShowcaseComponent {
   }
 
   readonly ready = signal(false);
+  readonly base = signal<Outpost | undefined>(undefined);
+  readonly graded = signal(true);
+  readonly built = signal(true);
+
+  toggleGrade(): void {
+    this.graded.update(on => !on);
+    this.syncBase();
+  }
+
+  toggleBuildings(): void {
+    this.built.update(on => !on);
+    this.syncBase();
+  }
+
+  private syncBase(): void {
+    const base = this.base();
+    if (!base) {
+      this.pad.value.w = 0;
+      return;
+    }
+    base.visible = this.built() && !this.morph();
+    this.pad.value.set(...base.position.toArray(), this.graded() ? base.grade.radiusM : 0);
+  }
+
   private region?: Vector3;
   readonly bake: BakeClient = async (...args) => {
     const result = await bakeInWorker(...args);
@@ -244,7 +277,12 @@ export class PlanetShowcaseComponent {
       this.fresh.setFloor(baked, rivers);
       if (this.generated) {
         this.region = regionTarget(baked, rivers, this.sun);
-        if (this.pose() === 'Region') this.flatten(this.morph());
+        this.base()?.release();
+        const base = this.region && findOutpost(baked, rivers, this.sun, this.region);
+        this.base.set(base);
+        if (base) this.engine.scene.add(base);
+        this.syncBase();
+        if (this.pose() === 'Region' || this.pose() === 'Base') this.flatten(this.morph());
       }
       if (this.bay) {
         this.forest?.release();
@@ -274,6 +312,7 @@ export class PlanetShowcaseComponent {
       this.band.update(this.engine.camera.position, this.clouds() && this.volume() && !this.morph()));
     this.destroyRef.onDestroy(() => {
       frame.unsubscribe();
+      this.base()?.release();
       this.band.dispose();
       cancelAnimationFrame(this.flight);
       this.rig()?.dispose();
@@ -325,7 +364,12 @@ export class PlanetShowcaseComponent {
     camera.position.copy(point(x, y)).setLength(RADIUS + altitude * 1000);
     this.forest?.updateDistance(camera.position);
     this.harbour?.updateDistance(camera.position);
-    if (this.generated && view === views.Globe) {
+    const base = this.base();
+    if (base && view === views.Base) {
+      camera.up.copy(base.upAxis);
+      camera.position.set(68, 57, 96).applyQuaternion(base.quaternion).add(base.position);
+      camera.lookAt(base.position);
+    } else if (this.generated && view === views.Globe) {
       camera.up.set(0, 1, 0);
       camera.lookAt(0, 0, 0);
     } else if (this.region && view === views.Region) {

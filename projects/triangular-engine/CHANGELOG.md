@@ -1,5 +1,7 @@
 # Changelog
 
+- Sphere terrain accepts one optional `[grade]` for a tangent-plane pad with a smooth shoulder. Rendering and `groundAt` apply it after terrain detail.
+
 - `triangular-engine/lod-surface/core` adds opt-in `shapeEarthTerrain` for shared relief, drainage and final base grading.
 
 - `triangular-engine/cloud-volumes` adds optional distance and grazing-angle fades for combining local and horizon volumes with the planet shell.

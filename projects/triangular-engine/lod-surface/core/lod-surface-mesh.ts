@@ -123,6 +123,8 @@ export interface LodSurfaceMeshOptions {
    * `setSun`) change only the built-in material; `setSun` also reaches a supplied material that implements {@link LodSurfaceSunConsumer}.
    */
   readonly material?: NodeMaterial;
+  /** Optional tangent-plane correction after detail. */
+  readonly grade?: ReturnType<typeof import('./local-grade').localGrade>;
   /**
    * Adds detail noise below the texel size (`lod-detail-noise.ts`) to the height, sized by a height texture of this many
    * texels per face side. Absent: no noise nodes are built. Its amplitude is set with `setDetailNoise`.
@@ -412,12 +414,15 @@ export function createLodSurfaceMesh(options: LodSurfaceMeshOptions): LodSurface
     const { global, offset, up, lattice } = own;
     const base = source.lattice ? source.lattice.heightNode(face, lattice) : source.heightNode(global);
     const noise = detail ? detailAt(own) : undefined;
-    const height = noise ? base.add(noise.height) : base;
+    const raw = noise ? base.add(noise.height) : base;
+    const graded = options.grade?.vertex(global, raw);
+    const height = graded?.height ?? raw;
     const today = offset.add(up.mul(height));
-    if (!morphStage) return { position: today, globePosition: today, detailSlope: noise?.slope, morph: undefined };
+    if (!morphStage) return { graded, position: today, globePosition: today, detailSlope: noise?.slope, morph: undefined };
     // The morph (G6b): at morph 0 the drawn position is `today`, the same node as without the option; above 0 it is P2's bent position.
     const stage = morphStage.vertex({ t: own.t, gapT: own.gapT, du: own.du, info, height });
     return {
+      graded,
       position: select(morphStage.atGlobe.greaterThan(0.5), today, stage.rel),
       // The unbent point (G6e-c): `today` is relative to the unbent camera; the shift makes it relative to the camera the mesh sits at.
       globePosition: today.add(uBendShift),
@@ -465,15 +470,16 @@ export function createLodSurfaceMesh(options: LodSurfaceMeshOptions): LodSurface
   const alongX = min(1, south.mul(bit(mask, 0)).add(north.mul(bit(mask, 2)))).mul(oddX).mul(uFolding);
   const alongY = min(1, east.mul(bit(mask, 1)).add(west.mul(bit(mask, 3)))).mul(oddY).mul(uFolding);
   const foldStep = vec2(alongX as any, alongY as any);
-  const { position: positionNode, globePosition, detailSlope, morph: morphNodes } = surfacePoint(grid.sub(foldStep));
+  const { graded, position: positionNode, globePosition, detailSlope, morph: morphNodes } = surfacePoint(grid.sub(foldStep));
 
   // Lighting normal from the height gradient at the vertex's own grid point. The detail noise is built once per vertex, at
   // the folded, gapped point: folded edge vertices take the coarse vertex's detail slope (they sit on it), and the debug
   // gap only nudges the fade. The base source slope stays at the unfolded grid point.
   const own = basePoint(grid, float(0));
-  const gradient = (source.lattice
+  const rawGradient = (source.lattice
     ? latticeGradient(own, detailSlope ? (source.lattice.slopeNode(face, own.lattice) as any).add(detailSlope) : source.lattice.slopeNode(face, own.lattice))
     : detailSlope ? (source.gradientNode(own.global) as any).add(latticeGradient(own, detailSlope)) : source.gradientNode(own.global)) as any;
+  const gradient = graded?.gradient(rawGradient) ?? rawGradient;
   const tangential = gradient.sub(own.up.mul(dot(gradient, own.up)));
   const globeNormal = normalize(own.up.sub(tangential));
   // Above morph 0 the lit normal is the bend's up (relief shading on the bent ground is G6e's).

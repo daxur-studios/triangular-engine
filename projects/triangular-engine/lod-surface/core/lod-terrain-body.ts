@@ -1,3 +1,4 @@
+import { localGrade, type LocalGrade } from './local-grade';
 import { Group, type PerspectiveCamera } from 'three';
 import type { NodeMaterial } from 'three/webgpu';
 import { detailTexelMetres, withDetailNoise } from './lod-detail-noise';
@@ -40,6 +41,7 @@ export interface LodTerrainSettings {
    * domain's kind, size and warp; an analytic source (`createHeightSource`) for its kind.
    */
   readonly heights: HeightSource;
+  readonly grade?: LocalGrade;
   /** Detail noise amplitude as a share of the texel size; 0 adds none. */
   readonly detailNoise: number;
   /** Texels per face side the detail noise is sized by; default the heights' baked texture, else 2^{@link DEFAULT_BAKE_K}. */
@@ -188,6 +190,8 @@ export class LodTerrainBody {
       const { kind, sizeM, warp } = baked.layout;
       throw new Error(`Heights were baked for a ${kind} of ${sizeM} m (${warp} warp), not a ${domain.kind} of ${domain.sizeM} m (${domain.warp} warp)`);
     }
+    const gradeChanged = this.settings?.grade !== settings.grade;
+    const grade = settings.grade && localGrade(domain, settings.grade);
     this.settings = settings;
     const detailCells = settings.detailCells ?? 2 ** (baked?.layout.k ?? DEFAULT_BAKE_K);
     // The selector and the camera see the noise through the source (heights, bound and node ranges); the mesh adds it in the vertex stage.
@@ -198,6 +202,10 @@ export class LodTerrainBody {
       this.weightField = profile ? bakeDetailProfile(domain, profile) : undefined;
     }
     this.source = withDetailNoise(heights, { domain, cells: detailCells, share: settings.detailNoise, ...(this.weightField ? { weights: this.weightField.weights } : {}) });
+    if (grade) {
+      this.source = grade.apply(this.source);
+      this.groundStepM = Math.min(this.groundStepM, grade.stepM);
+    }
     this.selector = new LodSelector({
       domain, patchCells: settings.patchCells, mode: 'distance', fixedLevel: 5, cellPixels: Math.max(PIXEL_FLOOR, settings.cellPixels),
       leafCap: settings.leafCap, heightBoundM: this.source.boundM, cull: settings.cull, hysteresis: settings.hysteresis,
@@ -212,7 +220,7 @@ export class LodTerrainBody {
     const morph = settings.morph === true && domain.kind === 'sphere';
     const poleFan = morph && settings.poleFan === true;
     const key = [domain.kind, domain.sizeM, domain.warp, settings.patchCells, capacity, settings.detailNoise > 0, detailCells, morph, poleFan].join('|');
-    if (this.surface && key === this.builtKey && heights === this.builtHeights && this.weightField === this.builtWeightField && settings.material === this.builtMaterial) {
+    if (!gradeChanged && this.surface && key === this.builtKey && heights === this.builtHeights && this.weightField === this.builtWeightField && settings.material === this.builtMaterial) {
       this.surface.setDetailNoise(settings.detailNoise);
       return;
     }
@@ -221,6 +229,7 @@ export class LodTerrainBody {
     this.surface?.dispose();
     this.surface = createLodSurfaceMesh({
       domain, patchCells: settings.patchCells, source: this.source, capacity,
+      ...(grade ? { grade } : {}),
       ...(settings.detailNoise > 0 ? { detail: { cells: detailCells, ...(this.weightField ? { weights: this.weightField.source.lattice } : {}) } } : {}),
       ...(settings.material ? { material: settings.material } : {}),
       ...(morph ? { morph } : {}),
@@ -244,7 +253,7 @@ export class LodTerrainBody {
   /**
    * The ground under `position` (a point in the scene frame, e.g. a character's feet): height, ground point, normal and the
    * point's altitude above it, from the CPU twin with detail noise included. Pass `out` (see `createGroundSample`) to
-   * allocate nothing per call. The normal's difference step is half a texel of this body's height texture. See
+   * allocate nothing per call. The normal's difference step is half a texel, capped at the grade sampling step when present. See
    * {@link groundAt} for the details and limits.
    */
   groundAt(position: Vec3, out: GroundSample = createGroundSample()): GroundSample {
