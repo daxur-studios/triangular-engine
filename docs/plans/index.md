@@ -60,5 +60,6 @@ tags: [plans, index]
 | [Agent tools bridge](/docs/plans/092_agent-tools-bridge.md) | planned | [ER 092](/docs/engineering-records/092_agent-tools-bridge.md) |
 | [Ribcage lab: consumer-side rocket filming](/docs/plans/093_ribcage-lab.md) | planned | [ER 093](/docs/engineering-records/093_ribcage-lab.md) |
 | [Planet Showcase](/docs/plans/094_planet-showcase.md) | planned | [ER 094](/docs/engineering-records/094_planet-showcase.md) |
+| [Parametric capsule kitty study](/docs/plans/096_capsule-kitty.md) | done | [ER 096](/docs/engineering-records/096_capsule-kitty.md) |
 
 Convention: [Plans and Engineering Records](/docs/plans-and-runbooks.md).

@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Capsule kitty</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f6ecd6;color:#392e2b;font:15px system-ui,sans-serif;height:100dvh;display:grid;grid-template-columns:minmax(0,1fr) 292px}
+main{position:relative;min-height:0}
+canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+canvas:active{cursor:grabbing}
+aside{background:#fffbf3;padding:20px 24px;overflow:auto;display:flex;flex-direction:column;gap:12px}
+h1{font:700 30px/1.05 Georgia;margin:0 0 8px;letter-spacing:-1px}
+p{font-size:13px;color:#78675a;margin:0;line-height:1.55}
+label{display:block;font-weight:600}
+input{accent-color:#b95425;cursor:pointer;vertical-align:middle}
+input[type=range]{width:100%;margin:5px 0 0}
+input[type=checkbox]{margin:0 10px 0 0;width:18px;height:18px}
+output{float:right;color:#966143;font-variant-numeric:tabular-nums}
+button{border:1px solid #d6c8b3;background:transparent;padding:10px 12px;cursor:pointer;color:inherit;border-radius:12px;font:inherit}
+button:hover{background:#f1e8d6}
+#motion,.actions{display:flex;gap:6px}
+#motion button,.actions button{flex:1;font-size:14px;padding:9px 6px}
+#motion button{flex:1 0 auto;padding-inline:5px}
+#motion [aria-pressed=true],#play{background:#a94420;color:white;border-color:#a94420}
+#walkControls{border-block:1px solid #dfd2bf;padding:14px 0}
+#walkControls:not([hidden]){display:grid;gap:12px}
+#transport{display:flex;align-items:center;gap:12px}
+#transport input{min-width:0;margin:0}
+#play{min-width:78px;font-size:14px;padding:7px}
+#palette{display:flex;gap:10px;margin-top:12px;align-items:center}
+#palette button,input[type=color]{width:36px;height:36px;border-radius:50%;padding:0}
+#palette button[aria-pressed=true]{outline:2px solid #443733;outline-offset:2px}
+input[type=color]{border:0;background:transparent}
+input::-webkit-color-swatch{border-radius:8px}
+body.still{display:block}
+.still aside{display:none}
+.still main{height:100dvh}
+@media(max-width:750px){
+ body{grid-template-columns:100%;grid-template-rows:minmax(320px,55dvh) auto}
+ aside{display:grid;grid-template-columns:1fr 1fr;align-items:center;padding:20px;gap:18px}
+ header,#colours,#motion,#walkControls,.actions{grid-column:1/-1}
+ h1{font-size:25px}
+}
+</style>
+<main><canvas aria-label="3D capsule cat"></canvas></main>
+<aside>
+  <header><h1>Capsule kitty</h1><p>Drag to turn. Scroll or pinch to zoom.</p></header>
+  <div id="motion" role="group" aria-label="Pose">
+    <button id="walk">Walk</button><button id="run">Run</button><button id="stand">Stand</button><button id="running">Run pose</button>
+  </div>
+  <div id="walkControls">
+    <div id="transport"><button id="play">Pause</button><input id="phase" aria-label="Stride cycle" type="range" min="0" max="1000" value="0"></div>
+    <label>Speed <output id="speedValue"></output><input type="range" id="speed" min="25" max="175" step="5" value="100"></label>
+    <label>Wobble <output id="wobbleValue"></output><input type="range" id="wobble" min="0" max="150" step="5" value="100"></label>
+    <label>Googly eyes <output id="eyesValue"></output><input type="range" id="eyes" min="0" max="150" step="5" value="75"></label>
+  </div>
+  <label>Size <output id="scaleValue"></output><input type="range" id="size" min="65" max="125" step="5" value="100"></label>
+  <label>Belly <output id="girthValue"></output><input type="range" id="girth" min="8" max="14" step="1" value="10"></label>
+  <div id="colours"><label for="fur">Coat colour</label>
+    <div id="palette"><input type="color" id="fur" value="#f0b589" title="Custom colour"></div>
+  </div>
+  <label><input type="checkbox" id="tux">White markings</label>
+  <label><input type="checkbox" id="muzzle">Puffy muzzle</label>
+  <label><input type="checkbox" id="gear">Space kit</label>
+  <div class="actions"><button id="face">Face view</button><button id="reset">Reset view</button></div>
+  <button id="save">Save portrait</button>
+</aside>
+<script type="application/json" id="parts"><!-- parts --></script>
+<script><!-- bundle --></script>
+</html>

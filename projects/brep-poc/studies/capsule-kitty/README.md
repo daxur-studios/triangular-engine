@@ -1,0 +1,31 @@
+# Capsule kitty
+
+Open the generated `artifacts/capsule-kitty/kitty.html` in a WebGL 2 browser. The uncovered peach cat walks in place by default. Choose **Run** for a bounding gait, or open the file with `?run` to start there. Use **Pause** or drag the timeline to inspect a step. **Face view** zooms in on the eyes. Set **Googly eyes** to zero to lock the pupils. **Speed** changes the playback rate, **Belly** changes the stride length and cadence, and **Wobble** adjusts the sway and secondary motion. The reduced-motion preference starts the cycle paused. **Stand** restores the original resting shape. For the running tuxedo, choose Charcoal, White markings, Puffy muzzle, Space kit and **Run**. **Run pose** keeps the original still for comparison. Drag to orbit, scroll to zoom and use **Save portrait** for a PNG. The file includes its own meshes, scripts and controls. It runs offline. This study leaves the existing actor and demo routes unchanged.
+
+## Rebuild from the workspace root
+
+```powershell
+node_modules/.bin/brep.cmd verify projects/brep-poc/studies/capsule-kitty/body.brep.ts --check
+node --test projects/brep-poc/studies/capsule-kitty/kitty.spec.ts
+node projects/brep-poc/studies/capsule-kitty/build.mjs
+node projects/brep-poc/studies/capsule-kitty/capture.mjs
+```
+
+Use the machine's test queue for the headless capture. The build requires one continuous CAD face per capsule, validates each BRep solid and checks that the triangle mesh covers the CAD bounds on all three axes. The capture exercises the controls and writes local portraits beside the HTML. After editing only the preview, use `build.mjs --preview-only` to reuse the last local mesh cache.
+
+- `body.brep.ts` lofts the entire body, including the face end, along a gently rising spine. The rings vary around the belly and settle to a shared rounded end so the eyes hold their spacing. It gives seven girths from 80% to 140%. The viewer switches between those cached meshes. Size scales the whole assembly in 5% steps from 65% to 125%.
+- `parts.ts` builds the cupped ear, boot, tank and visor. The parts use Z-up millimetres. The viewer rotates them to Y-up once.
+- `layout.ts` locates facial features and feet for two static poses. `skin.ts` samples cross sections on the tessellated loft, leaves four openings underneath and extends each boundary down to a paw or into a boot. Catmull-Clark subdivision rounds the transitions. This creates one closed display mesh for the head, body and legs. The CAD loft itself remains legless. The running pose moves the openings with the stride, so the two poses use different mesh connectivity.
+- `walk.ts` binds the standing mesh to the moving torso and four paw tracks. At least two feet stay planted during the walk. In the run the forepaws land in succession, then the back legs gather and push off. The toes and boots tilt in flight. Heavier cats have a lower arc and longer ground contact. The tail trails the roll and an extra displacement ripples through the bare belly. The belt restrains that motion in the equipped version. Both pupils and highlights pivot around their respective eyeballs. The spring response is periodic, so scrubbing and playback agree. Both cycles run in place without terrain or collision physics.
+- `kitty.ts` adds the ears, facial details, tail, boots, collar, belt and fittings as separate pieces. Orbit below the cat to inspect the leg joins. The capture includes `belly.png` and `belly-run.png` for this angle.
+- `studio.ts` uses local coordinates for the white markings and approximates light occlusion with spheres. The visor uses a transparent surface with painted light reflections. The viewer shows the study material, independent of game lighting.
+
+For the narrated walk, eye close-up and heavy variation, run the local Stop Motion UI recipe with the machine's GPU queue.
+
+```powershell
+ae queue run --parallel --gpu --label "triangular capsule kitty walkthrough" '--' node node_modules/@daxur-studios/stop-motion-ui/bin/stop-motion-ui.mjs run projects/brep-poc/studies/capsule-kitty/walk.video.mjs --out artifacts/videos/capsule-kitty --codec h264 --json
+```
+
+For the run, use `run.video.mjs` in the same command. It shows the peach cat at full speed, the heaviest build at half speed and the space kit at full speed.
+
+See [Plan 096](/docs/plans/096_capsule-kitty.md) and [ER 096](/docs/engineering-records/096_capsule-kitty.md).

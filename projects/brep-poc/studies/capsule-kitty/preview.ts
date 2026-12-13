@@ -1,0 +1,206 @@
+import * as T from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { kitty, type Parts } from './kitty.ts';
+import { cadence } from './walk.ts';
+import { layout } from './layout.ts';
+
+const input = (id: string) => document.getElementById(id) as HTMLInputElement;
+const query = new URLSearchParams(location.search);
+if (query.has('still')) document.body.classList.add('still');
+const encoded: Record<string, string[]> = JSON.parse(input('parts').textContent!);
+const decode = (s: string) => Uint8Array.from(atob(s), c => c.charCodeAt(0)).buffer;
+const parts: Parts = {};
+for (const [key, [p, n, t]] of Object.entries(encoded)) {
+  const g = new T.BufferGeometry();
+  g.setAttribute('position', new T.BufferAttribute(new Float32Array(decode(p)), 3));
+  g.setAttribute('normal', new T.BufferAttribute(new Float32Array(decode(n)), 3));
+  g.setIndex(new T.BufferAttribute(new Uint32Array(decode(t)), 1));
+  g.rotateX(-Math.PI / 2);
+  parts[key] = g;
+}
+const shared = new Set(Object.values(parts));
+const canvas = document.querySelector('canvas')!;
+const renderer = new T.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(Math.min(2, devicePixelRatio));
+renderer.setClearColor('#f6ecd6');
+const scene = new T.Scene();
+const camera = new T.PerspectiveCamera(16, 1, 10, 8000);
+const controls = new OrbitControls(camera, canvas);
+controls.enablePan = false;
+controls.maxPolarAngle = .94 * Math.PI;
+controls.minDistance = 720;
+controls.maxDistance = 5000;
+function focusHeight() {
+  return 177 + Math.max(0, input('size').valueAsNumber-100)*2.15;
+}
+function focusDepth() {
+  return -34 + 2 * Math.max(0, input('girth').valueAsNumber-10)
+    + .8 * Math.max(0, input('size').valueAsNumber-100);
+}
+function reset() {
+  const az = Number(query.get('angle') ?? 48) * Math.PI/180;
+  controls.target.set(0, focusHeight(), focusDepth());
+  camera.position.set(Math.sin(az), Number(query.get("elevation") ?? .114), Math.cos(az)).normalize().multiplyScalar(2000).add(controls.target);
+  controls.update();
+}
+reset();
+const render = () => renderer.render(scene, camera);
+controls.addEventListener('change', render);
+input('reset').onclick = () => { reset(); render(); };
+input('face').onclick = () => {
+  const scale = input('size').valueAsNumber / 100;
+  const {faceOrigin} = layout(input('girth').valueAsNumber/10, false);
+  controls.target.set(...faceOrigin).multiplyScalar(scale);
+  camera.position.set(.22, .12, 1).normalize()
+    .multiplyScalar(185 * scale / Math.tan(T.MathUtils.degToRad(camera.fov / 2))).add(controls.target);
+  controls.update();
+  render();
+};
+
+const sheet = document.createElement('canvas');
+sheet.width = sheet.height = 256;
+const ctx = sheet.getContext('2d')!;
+const fade = ctx.createRadialGradient(128,128,0,128,128,128);
+fade.addColorStop(0, '#4a2d1bff');
+fade.addColorStop(.48, '#4a2d1b66');
+fade.addColorStop(1, '#4a2d1b00');
+ctx.fillStyle = fade;
+ctx.fillRect(0,0,256,256);
+const texture = new T.CanvasTexture(sheet);
+texture.colorSpace = T.SRGBColorSpace;
+function shadow(parent: T.Group, x: number, z: number, w: number, d: number, opacity: number) {
+  const m = new T.MeshBasicMaterial({ map: texture, transparent: true, opacity, depthWrite: false });
+  const blob = new T.Mesh(new T.PlaneGeometry(w,d), m);
+  blob.rotation.x = -Math.PI/2;
+  blob.position.set(x,0,z);
+  parent.add(blob);
+  return blob;
+}
+function resize() {
+  const { clientWidth: w, clientHeight: h } = canvas;
+  renderer.setSize(w,h,false);
+  camera.aspect = w/h;
+  const span = Math.max(535, (query.has('still') ? 815 : 778)/camera.aspect) * (query.has('still') ? 1 : 1.2);
+  camera.fov = T.MathUtils.radToDeg(2*Math.atan(span/4000));
+  camera.updateProjectionMatrix();
+  render();
+}
+new ResizeObserver(resize).observe(canvas);
+let previousHeight = focusHeight(), previousDepth = focusDepth();
+const modes = ['walk', 'run', 'stand', 'running'] as const;
+type Mode = typeof modes[number];
+let mode: Mode = query.has('still') ? 'stand' : query.has('run') ? 'run' : 'walk';
+const moving = () => mode === 'walk' || mode === 'run';
+let playing = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+let phase = 0;
+let previous = 0;
+let request = 0;
+let drawStride: () => void;
+function animate(time: number) {
+  if (previous) phase = (phase + Math.min(.1, (time-previous)/1000)
+    * cadence(input('girth').valueAsNumber/10, mode === 'run' ? 'run' : 'walk') * input('speed').valueAsNumber/100) % 1;
+  previous = time;
+  input('phase').valueAsNumber = Math.round(phase * 1000);
+  drawStride();
+  request = requestAnimationFrame(animate);
+}
+function playback() {
+  cancelAnimationFrame(request);
+  previous = 0;
+  input('play').textContent = playing ? 'Pause' : 'Play';
+  if (moving() && playing) request = requestAnimationFrame(animate);
+}
+for (const id of modes) {
+  input(id).onclick = () => {
+    if (mode === id) return;
+    mode = id;
+    update();
+  };
+}
+input('play').onclick = () => { playing = !playing; playback(); };
+function update() {
+  scene.traverse(mesh => {
+    if (mesh instanceof T.Mesh) {
+      if (!shared.has(mesh.geometry)) mesh.geometry.dispose();
+      mesh.material.dispose();
+    }
+  });
+  scene.clear();
+  const size = input('size').valueAsNumber/100;
+  const girth = input('girth').valueAsNumber/10;
+  const running = mode === 'running';
+  for (const id of modes) input(id).setAttribute('aria-pressed', String(mode === id));
+  input('walkControls').hidden = !moving();
+  const fur = input('fur').value;
+  const dy = focusHeight() - previousHeight;
+  const dz = focusDepth() - previousDepth;
+  previousHeight = focusHeight();
+  previousDepth = focusDepth();
+  camera.position.z += dz;
+  controls.target.z += dz;
+  camera.position.y += dy;
+  controls.target.y += dy;
+  const model = kitty(parts, { size, girth, running, fur, tux: input('tux').checked, muzzle: input('muzzle').checked, gear: input('gear').checked });
+  scene.add(model);
+  const trunk = shadow(model,0,0,365*girth,695,.29);
+  const head = shadow(model,0,139,300,350,.13);
+  const feet = layout(girth, running).legs.map(({paw: [x,y,z]}) =>
+    ({ x, z, blob: shadow(model,x,z,112+y,118+y, .58 * (29/y)**2) }));
+  drawStride = () => {
+    if (mode !== 'walk' && mode !== 'run') return;
+    const frame = model.pose(phase, input('wobble').valueAsNumber/100, input('eyes').valueAsNumber/100, mode)!;
+    trunk.position.x = frame.shift.x;
+    head.position.x = frame.shift.x + 139 * frame.yaw;
+    const lift = Math.max(0, frame.shift.y) / 165;
+    trunk.material.opacity = .29 / (1 + lift);
+    head.material.opacity = .13 / (1 + lift);
+    trunk.scale.setScalar(1 + lift * .4);
+    feet.forEach(({x,z,blob}, i) => {
+      const delta = frame.offsets[i];
+      blob.position.set(x + delta.x, 0, z + delta.z);
+      blob.material.opacity = .58 * (29/(29 + delta.y))**2;
+      blob.scale.setScalar(1 + delta.y/145);
+    });
+    render();
+  };
+  input('scaleValue').value = Math.round(size*100)+'%';
+  input('girthValue').value = Math.round(girth*100)+'%';
+  for (const b of document.querySelectorAll<HTMLButtonElement>('#palette button')) {
+    b.setAttribute('aria-pressed', String(b.value === fur));
+  }
+  if (moving()) drawStride();
+  else render();
+  playback();
+}
+for (const [name, colour] of [['Charcoal','#302d31'],['Peach','#f0b589'],['Blue grey','#8090a5'],['Cinnamon','#a95737']]) {
+  const button = document.createElement('button');
+  button.title = name;
+  button.setAttribute('aria-label', name);
+  button.style.background = button.value = colour;
+  button.onclick = () => { input('fur').value = colour; update(); };
+  input('fur').before(button);
+}
+input('save').onclick = () => {
+  const a = document.createElement('a');
+  a.download = 'capsule-kitty.png';
+  render();
+  a.href = canvas.toDataURL();
+  a.click();
+};
+function motionLabels() {
+  for (const slider of ['speed','wobble','eyes']) input(slider+'Value').value = input(slider).value+'%';
+}
+motionLabels();
+document.querySelector('aside')!.addEventListener('input', event => {
+  const target = event.target as HTMLElement;
+  if (!input('walkControls').contains(target)) return update();
+  if (target.id === 'phase') {
+    phase = input('phase').valueAsNumber / 1000;
+    playing = false;
+    playback();
+  }
+  motionLabels();
+  if (moving() && !playing) drawStride();
+});
+resize();
+update();

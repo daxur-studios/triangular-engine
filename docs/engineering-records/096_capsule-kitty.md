@@ -1,0 +1,105 @@
+---
+type: EngineeringRecord
+title: "Parametric capsule kitty study"
+description: "Dated decisions, findings and evidence for Parametric capsule kitty study."
+timestamp: 2026-12-12T00:00:00Z
+tags: [engineering-records]
+record_id: er-096
+scope_history_schema: 1
+plans:
+  - /docs/plans/096_capsule-kitty.md
+performance: []
+---
+
+# Engineering Record 096: Parametric capsule kitty study
+
+Plan: [PLAN-096](/docs/plans/096_capsule-kitty.md).
+
+## 2026-12-12 — Starting
+
+**Goal.** Make a new adjustable cat that can be compared with the reference in the same pose.
+
+**Open decisions and assumptions.** See the current scoped review in [the plan](/docs/plans/096_capsule-kitty.md).
+
+**Checks.** CAD, assembly, rendering and export checks are recorded below.
+
+## History
+
+**[decision]** Keep the rounded head independent from the torso. Use a common pose and attachment layout for the bare and equipped versions. Check the appearance before replacing any existing cat.
+
+**[action]** Added an [offline study](/projects/brep-poc/studies/capsule-kitty/README.md) with a CAD torso, head, ears, paws, visor and tanks. Procedural limbs, tail, face and harness share the layout. The two poses are static. Coat changes use material masks.
+
+**[finding]** In the first captures a front paw hid behind the chest and the wide torso clipped the collar. Extended the stride and moved the head and collar forward with girth. Adjusted the framing after checking the largest combination.
+
+**[verification]** The part verifier reported a valid solid with the expected bounds and volume 9,632,400 mm³ at default girth. All seven torsos and five shared parts passed solid and tessellation bounds checks. Three layout and assembly tests, strict study type checking and the library build passed. The repository records check separately flagged existing issues in plans 081, 087 and 088.
+
+**[verification]** Headless Chromium exercised the sliders, coat, kit, view reset and PNG download. Inspected the bare, equipped, slim and wide renders. Local evidence only in `artifacts/capsule-kitty/`, regenerate with `node projects/brep-poc/studies/capsule-kitty/build.mjs` followed by `node projects/brep-poc/studies/capsule-kitty/capture.mjs`. Visual approval remains with the owner.
+
+**[debrief]** Review the face and silhouette before animation. [Listen (0:43)](file:///D:/code/triangular-workspace/artifacts/speech/er-096-debrief.m4a) · [wav](file:///D:/code/triangular-workspace/artifacts/speech/er-096-debrief.wav). Local only, regenerate with `ae speech generate "<script>" --engine kokoro --voice af_heart --out artifacts/speech/er-096-debrief.wav` and encode as AAC with ffmpeg.
+
+<details><summary>Script</summary>
+
+> As of December twelfth, twenty twenty six, this is a first look at the new capsule kitty. I used the third picture as the main reference, with the big round eyes, pink nose, white paws and orange jetpack. You can turn the cat around, take off the space kit, switch between standing and running poses, and change the colour. Try moving the belly slider while keeping the overall size fixed. The face stays the same while the body gets wider and the harness moves with it. The decision for you is whether the face and silhouette feel like your original cat. I would settle that before working on the walk. One detail worth knowing is that these are two still poses. The existing game character is untouched, so we can keep adjusting this one without disrupting anything else.
+
+</details>
+
+## 2026-12-12 — Continuous silhouette
+
+**[decision]** The owner clarified that the unbroken noodle silhouette in the full concept sheet is essential. This supersedes the independent head decision. Use the uncovered peach cat for silhouette review and keep the running tuxedo as an equipped variation.
+
+**[action]** Replaced both shapes with one angled loft from rump to nose. The face is now an attachment frame. Repositioned the eyes, mouth, ears, visor and belt. Added a rounded bare leg profile and independent muzzle control. The default view shows the peach cat with the kit off.
+
+**[verification]** The default part passed the BRep verifier as a manifold solid with one face and volume 13,401,491 mm³. The build checks for a single face across the full length at all seven girths and validates all eleven parts and their tessellations. Four tests, strict type checking and the library build passed.
+
+**[finding]** The raised front boot crossed the visor on slimmer builds. Changed the stride and checked the leg and boot vertices against the spherical visor cap and main rim in both poses at every girth. Local views include `peach.png`, `side.png`, `slim.png`, `wide.png` and `orbit.png` in the same evidence directory. Owner visual review remains open.
+
+## 2026-12-12 — Leg transitions
+
+**[decision]** Keep the single capsule loft as the shape guide. The owner liked the continuous head but flagged the visible leg seams. Join the legs to the sampled CAD surface in the display mesh, keeping boots optional.
+
+**[action]** Sampled transverse rings on the seven CAD meshes and extended the edges of four openings down to the feet. Catmull-Clark subdivision blends the hips and shoulders. The coat markings follow the new surface. The preview now allows inspection from below.
+
+**[finding]** A fixed attachment pinched the raised front leg in stride. The openings now follow the pose, and the planted bare paws stay flat. Mesh connectivity varies between poses. Animation needs a separate rigging decision.
+
+**[verification]** Five tests and strict type checks passed. All 28 combinations have one connected closed skin, opposing edge pairs and smooth normals at the joins. Inspected the standing profile, slim and wide builds, running cat, boots and both underside views. Headless preview controls and PNG export passed. Local evidence includes `peach.png`, `side.png`, `belly.png`, `belly-run.png` and `orbit.png` in the same evidence directory.
+
+**[finding]** The standing blue-grey cat showed a bulge just above the back socks. The upper leg widened by 9 mm in radius and sat 5 mm behind the paw axis, causing a sudden change of slope.
+
+**[action]** Reduced the widening to 2.5 mm and aligned the rear leg rings closer to the paw. Preserved the front legs, belly openings, paw positions and sock boundaries.
+
+**[verification]** Six study tests passed. The new test measures the rear outline at three heights on both standing hind legs for all seven girths. The low three-quarter blue-grey view is reproducible as `hind-legs.png` in the local capture set.
+
+## 2026-12-12 — Walking prototype
+
+**[decision]** The owner asked to proceed with the walk and add googly eye movement. Deform the standing skin continuously and retain the existing running pose as a still.
+
+**[action]** Bound the standing mesh to four paw tracks and a moving upper body. The girth controls step length, cadence, body roll and belly movement. Local rest coordinates hold the markings in place. The gear restrains the extra belly movement. Pupil highlights travel with the pupils, with a different periodic spring response on each side. The owner can pause, scrub, slow down or turn off pupil movement.
+
+**[finding]** At 80% and 90% belly the raised front boots intersected the visor rim. Shifted the boot tracks rearward and lowered the lift for those two builds while preserving ground velocity.
+
+**[verification]** Ten tests and strict type checking passed. The tests cover the walking cadence and contact, continuity across the cycle, flat soles, smooth leg transitions, boot clearance, pupil travel and return to rest. Inspected the slim, regular, heavy and equipped poses. The walk is procedural and in place. Locomotion across terrain and an animated run are outside this study.
+
+**[verification]** The headless browser exercised pause, scrubbing, motion sliders, face view, pose switches and PNG export. The library build passed. The narrated comparison is local under `artifacts/videos/capsule-kitty/run-WGxRBA/demo.mp4` (15 seconds). Rebuild with the recipe in the study README. Records validation still flags unrelated plans 081, 087 and 088.
+
+**[adjustment]** Reduced the default pupil jiggle from 100% to 75% after visual feedback. Both pupils now travel about a quarter less at peak displacement. The slider still covers 0–150%. Future recordings use this default in all three shots.
+
+## 2026-12-12 — Bounding run
+
+**[decision]** Add a second continuous gait on the standing skin. Preserve the original still running pose and the gentler 75% pupil setting.
+
+**[action]** Staggered the two front contacts and the two hind contacts. The cat pitches forward onto its paws and pushes into a suspended stretch. Heavier builds spend longer on the ground and take shorter, lower bounds. The paws and boots tilt in the air and level out for contact. The run shares playback controls with the walk.
+
+**[finding]** When the paws came together, the slim equipped cat folded at the underside. Distributed the compression over a longer section of the belly and adjusted the timing of the bare belly rebound. Shifted the slimmer cats' front boot tracks away from the rim.
+
+**[verification]** Eleven study tests and strict type checking passed. The tests sample all seven girths for footfall order, ground speed and flight. They also check the boot clearance, planted soles and smoothness of the moving skin on representative builds. The headless browser exercised gait changes, pause, scrubbing and export. Inspected the side views in `artifacts/capsule-kitty/run-*.png`. The two movement cycles are still in place and separate from the production actor.
+
+**[verification]** The library build passed. The narrated run comparison is local at `artifacts/videos/capsule-kitty/run-2PdeNg/demo.mp4` (17.8 seconds). It shows the peach cat, the heavy cat at half playback speed and the equipped tuxedo. Records validation still reports unrelated plans 081, 087 and 088.
+
+**[decision]** The developer approved the current look after reviewing the run. Keep the continuous silhouette, leg blends and 75% pupil jiggle as the visual reference for future work.
+
+## Scope history
+
+<!-- tri:scope-history -->
+<!-- tri:scope-baseline state="unconfirmed" -->
+<!-- /tri:scope-baseline -->
+<!-- /tri:scope-history -->
