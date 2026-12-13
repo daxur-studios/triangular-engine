@@ -45,6 +45,60 @@ Plan: [PLAN-101](/docs/plans/101_capsule-human-silhouette.md).
 
 **[visual review]** The final headless capture passed. Front and three-quarter views show a soft highlight above the nose tip and slight shade below. The side views show a single small ear partly covered by the dark locks and more exposed below the pigtails. The eyes conceal the nose in exact profile.
 
+## 2026-12-13 — Ear angle
+
+**[decision]** Set each ear at 45° about its vertical axis, mirrored across the head. Thin the cup so that its front edge disappears into the temple while the rear rim remains visible. The previous cup was almost round in plan view, which limited the effect of rotation.
+
+**[verification]** All five tests and strict TypeScript passed. Side rays on each ear of both pairs check that the front edge sits below the skin and the back rim projects at least 4 mm.
+
+## 2026-12-13 — Shaggy’s hair
+
+**[decision]** Sweep the fringe from an off-centre part and vary the length and direction of the locks down to the nape. Keep a gap around each ear. The first pass had sharp tips, so the last few millimetres now round off with a softer highlight. Both profiles use the same hair. Orange Pigtails retains the original taper.
+
+**[verification]** Inspected the front, three-quarter, side and back renders in `artifacts/capsule-human/shaggy-hair.png`. The fringe overlaps part of one eyebrow and leaves both eyes clear. All six geometry tests, strict TypeScript and the library build passed. Tests compare lock bounds between profiles, check eye clearance and sample the visible ear rims from the sides.
+
+## 2026-12-13 — Orange Pigtails
+
+**[decision]** Sweep eight rounded curls out of each tie and turn their ends back into the bunch. Stagger the two tie heights and rotate the bunches in opposite directions. Overlap the sections down the part and sweep the fringe across the forehead. Keep the geometry identical across the neck profiles. Widen the face framing for this style on narrow screens.
+
+**[visual review]** The first pass left a gap in one bunch and partly hid the ties. Moved the bunches out and added a low curl. The four-angle sheet in `artifacts/capsule-human/pigtails-hair.png` shows both ties and the overlapping locks at the back. In profile the lower curls cover part of the nearer ear.
+
+**[verification]** Seven geometry tests, strict TypeScript and the library build passed. The hair clearance test now covers both characters. The study remains static.
+
+## 2026-12-13 — Idle comparison
+
+**[decision]** Keep both neck profiles available and drive them with the same timing. Preserve the original reference pose for stills. Animate the display assembly without changing the CAD solids.
+
+**[implementation]** The ten-second loop moves the chest about the hips and the head about the collar. The gaze leads the turn. A shared curved opening on each eye masks the pupil and glint as the lids close. The fringe and curls pivot from their roots with delayed motion. Contact shadows follow their parent groups. Pause holds a pose during camera changes. Reset returns to the still comparison.
+
+**[verification]** A loop test exposed a small residual hair angle at rest. Restricting the delay to the intentional turns restored the reference pose. All ten tests, strict TypeScript and the library build passed. Checked both profiles for matching movement, fixed soles, eye clearance and moving eye shadows at sampled times. A software capture timed out during the build. The final idle and static capture runs both passed in headless Chrome with D3D11, including reduced motion, reset and mobile layout.
+
+**[visual review]** Reviewed the blinks, side views and tilted heads alongside the 14.27-second narrated comparison in `artifacts/videos/capsule-human/run-8Rc62t/demo.mp4`. The short neck keeps the chin distinct during the tilt. Both profiles remain available for review.
+
+**[debrief]** Both astronauts now move in sync across the two neck designs. [▶ Listen (0:44)](file:///D:/code/triangular-workspace/artifacts/speech/er-101-debrief.m4a) · [wav](file:///D:/code/triangular-workspace/artifacts/speech/er-101-debrief.wav)
+
+<details><summary>Script</summary>
+
+> As of December thirteenth, twenty twenty six, both astronauts have their first idle animation. Shaggy and Orange Pigtails each have two versions. On the left the face flows straight into the suit. On the right there is a short neck. Both sides move in sync, so you can judge the shape during exactly the same head turn. Watch the eyes glance first, then the little bounce as the hair settles. The boots stay planted while the shoulders rise and fall. I prefer the short neck because the chin stays easy to see when the head tips towards the shoulder. Both choices are still open. One thing worth trying is to pause halfway through a tilt and drag the pair round to the side. Reset pose takes you back to the original still comparison. I would try a friendly wave next.
+
+</details>
+
+## 2026-12-13 — Companions
+
+**[request]** Show the [cats from ER 096](/docs/engineering-records/096_capsule-kitty.md) following the humans, moving together and reacting to one another. Use the short neck for staging while keeping the profile comparison available.
+
+**[implementation]** The offline `artifacts/capsule-human/companions.html` stages three six-second scenes. Shaggy and the peach cat alternate with Orange Pigtails and the tuxedo space cat. Both pairs trace a scripted curve, with the cat delayed and offset for visibility. Distance drives the stride cycles. The greeting includes a wave, excited response, staggered jumps and a happy sit. Cat face and shadow calculations use the inverse world transform so expressions remain attached during travel. Free navigation and obstacle avoidance remain outside the study.
+
+**[verification]** Corrected the hip caps and head framing during the hop. A motion test led to a higher wave with separate wrist and palm rotation. Passed 28 cat tests, 10 human tests, 4 shared scene tests, strict TypeScript and the library build. Headless Chrome checked both pairs, sound toggle, scrubbing, pause, resume, reduced motion and the loop across desktop and phone layouts. The stance check measures travel along the path. Small lateral slip on curves remains possible.
+
+**[visual review]** Inspected the staged poses and the narrated recording. Trimmed stray frames at the scene changes and the return to the first pair from the recorded sequence. The 17.6-second cut with narration and cat calls lives at `artifacts/videos/capsule-human/run-iHSoMS/moon-buddies.mp4`. The [study guide](/projects/brep-poc/studies/capsule-human/README.md) covers replay and capture.
+
+## 2026-12-13 — External motion
+
+The study accepts optional arm angles and boot and paw offsets in each model's rest space. A host can place the jump arc on the root and supply just the airborne pose. Both clay shaders support logarithmic depth. The human shader now scales its shadow radii and foot shading with the character. The original offline timelines still use their authored gait.
+
+All 15 human and companion tests passed, including release of the external limb pose, paw ordering, metre-scale occlusion and original stride and wave checks. Strict TypeScript and the library build passed.
+
 ## Scope history
 
 <!-- tri:scope-history -->

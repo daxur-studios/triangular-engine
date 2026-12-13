@@ -1,0 +1,146 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+import { Box3, Mesh, Vector3 } from 'three';
+import { human, solid, type Data } from './human.ts';
+import { motion } from './action.ts';
+import { catSize, length, take } from './trail.ts';
+import { kitty } from '../capsule-kitty/kitty.ts';
+import { runFrame, walkFrame } from '../capsule-kitty/walk.ts';
+
+test('each cat traces the turns its astronaut took, a few steps behind', () => {
+  for (const [start, lag] of [
+    [0, 3.02],
+    [6, 1.23],
+  ]) {
+    for (let i = 0; i < 28; i++) {
+      const t = start + i / 10;
+      const { hero } = take(t);
+      const { cat } = take(t + lag);
+      assert.ok(Math.hypot(cat.x - hero.x, cat.z - 225 - hero.z) < 0.001);
+      assert.ok(Math.abs(cat.yaw - hero.yaw) < 0.0001);
+    }
+  }
+  assert.deepEqual(take(length), take(0));
+});
+
+test('stance travels backwards at trail speed for both gaits and both actors', () => {
+  for (const [offset, speed, sample] of [
+    [0, 113, walkFrame],
+    [6, 336, runFrame],
+  ] as const) {
+    let boots = 0,
+      paws = 0;
+    for (let i = 0; i < 125; i++) {
+      const t = offset + i / 40;
+      const a = take(t),
+        b = take(t + 0.001);
+      const u = motion(a.action),
+        v = motion(b.action);
+      for (const s of [-1, 1]) {
+        const p = u.legs(s),
+          q = v.legs(s);
+        if (!p.rise && !q.rise) {
+          assert.ok(Math.abs(q.z - p.z + speed * 0.001) < 0.001);
+          boots++;
+        }
+      }
+      const current = sample(a.phase, 1, 1);
+      const next = sample(b.phase, 1, 1);
+      current.offsets.forEach((p, j) => {
+        const q = next.offsets[j];
+        if (!p.y && !q.y) {
+          assert.ok(Math.abs((q.z - p.z) * catSize + speed * 0.001) < 0.001);
+          paws++;
+        }
+      });
+    }
+    assert.ok(boots > 60 && paws > 90);
+  }
+});
+
+test('the wave clears the eyes, the cat jumps in reply and both actors settle', () => {
+  const data = JSON.parse(
+    readFileSync('artifacts/capsule-human/parts.json', 'utf8'),
+  );
+  const actor = human(data, 'pigtails', 'neck');
+  const find = (name: string) => actor.root.getObjectsByProperty('name', name);
+  const soles = find('sole');
+  const glove = find('glove')[0];
+  const eye = find('eye')[0];
+  for (let i = 0; i <= 40; i++) {
+    const time = 12 + i * 0.06;
+    actor.update(time, take(time).action);
+    const hand = glove.getWorldPosition(new Vector3());
+    const centre = eye.getWorldPosition(new Vector3());
+    assert.ok(hand.distanceTo(centre) > 48);
+    if (i === 20) assert.ok(hand.y > 290);
+  }
+  assert.equal(take(13.6).emotion, 'excited');
+  actor.update(15.1, take(15.1).action);
+  assert.equal(take(15.1).gait, 'jump');
+  for (const foot of soles)
+    assert.ok(new Box3().setFromObject(foot, true).min.y > 55);
+  actor.update(17.8, take(17.8).action);
+  assert.equal(take(17.8).seat, 1);
+  assert.equal(take(17.8).emotion, 'happy');
+  for (const foot of soles)
+    assert.ok(Math.abs(new Box3().setFromObject(foot, true).min.y) < 0.01);
+  actor.update();
+  assert.ok(glove.getWorldPosition(new Vector3()).y < 160);
+});
+
+test('a moving cat still shades its eyes and face in the same local coordinates', () => {
+  const data: Record<string, Data['boot']> = JSON.parse(
+    readFileSync('artifacts/capsule-kitty/parts.json', 'utf8'),
+  );
+  const parts = Object.fromEntries(
+    ['body10', 'ear'].map((k) => [k, solid(data[k])]),
+  );
+  const cat = kitty(parts, {
+    girth: 1,
+    fur: '#f1b180',
+    size: catSize,
+    tux: false,
+    muzzle: false,
+    running: false,
+    gear: false,
+  });
+  const targets = [2, 7, 12, 18].map(y => ({y, z: -y}));
+  assert.deepEqual(cat.pose(0, 1, .75, 'idle', 0, false, undefined, targets)!
+    .offsets.map(v => v.y), [2, 7, 12, 18]);
+  for (const t of [1, 8, 13, 17]) {
+    const shot = take(t);
+    cat.position.set(shot.cat.x, 0, shot.cat.z);
+    cat.rotation.y = shot.cat.yaw;
+    cat.pose(shot.phase, 1, 0.75, shot.gait, shot.seat, false, {
+      emotion: shot.emotion,
+      seconds: shot.age,
+    });
+    const p = new Vector3(0, 204, 147);
+    cat.traverse((o) => {
+      if (o instanceof Mesh) {
+        const world = cat.localToWorld(p.clone());
+        assert.ok(
+          world.applyMatrix4(o.material.uniforms.toCat.value).distanceTo(p) <
+            0.001,
+        );
+      }
+    });
+  }
+});
+
+test('uniform metre scale preserves shadow radii and an external leg drive releases cleanly', () => {
+  const actor = human(JSON.parse(readFileSync('artifacts/capsule-human/parts.json','utf8')), 'shaggy', 'neck');
+  const sole = actor.root.getObjectByName('sole') as Mesh;
+  const radius = () => (sole.material as import('three').ShaderMaterial).uniforms.shade.value[0].w;
+  actor.update();
+  const r = radius();
+  actor.root.scale.setScalar(.004);
+  const limb = {rise: 35, z: 20, swing: .5, elbow: -.45};
+  actor.update(0, {...take(0).action, limbs:[limb, limb]});
+  assert.ok(Math.abs(radius() - r * .004) < 1e-6);
+  assert.ok(new Box3().setFromObject(sole, true).min.y > .13);
+  actor.update();
+  assert.ok(Math.abs(new Box3().setFromObject(sole, true).min.y) < .001);
+});

@@ -127,6 +127,17 @@ describe('Bay clipmap', () => {
     expect(s.stats.geometryMeasured).toBeGreaterThan(0);
     expect(s.stats.geometryMeasured < s.stats.leaves / 4).toBeTrue();
   });
+  it('refines beneath a stationary camera when a pad rises', () => {
+    const s = create();
+    let ground = 100;
+    s.groundHeight = () => ground;
+    s.select(view(0, 0, 151));
+    const level = s.stats.deepestLevel;
+    ground += 24;
+    s.select(view(0, 0, 151));
+    expect(s.stats.deepestLevel).toBeGreaterThan(level);
+  });
+
   it('resolves ground-level geometry above raised land and preserves a still view', () => {
     const s = create();
     s.groundHeight = () => 2000;

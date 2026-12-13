@@ -11,6 +11,7 @@ nav{padding:18px 0 4px}footer{padding:12px 0 18px}
 button{border:1px solid #52302126;background:#fff9ed91;color:inherit;cursor:pointer;font:inherit;border-radius:20px;padding:8px 15px}
 button:hover{border-color:#cd6a32}
 button[aria-pressed=true]{background:#483630;color:#fff7ed}
+#play{min-width:5.5em}
 main{position:relative;flex:1;width:100%;min-height:0}
 canvas{display:block;touch-action:none;cursor:grab}
 canvas:active{cursor:grabbing}
@@ -19,10 +20,10 @@ section span{width:50%}
 input{accent-color:#ca5a22;max-width:32vw}
 .still nav,.still footer{display:none}
 .still section{padding-bottom:24px}
-@media(max-width:550px){button{font-size:13px;padding:7px 10px}footer{max-width:340px}}
+@media(max-width:550px){button{font-size:13px;padding:7px 10px}footer{max-width:340px}nav{max-width:295px}}
 @media(max-aspect-ratio:4/5){body{justify-content:center}main{max-height:91vw}body.close main{max-height:53vw}}
 </style>
-<nav><button id="shaggy">Shaggy</button><button id="pigtails">Orange Pigtails</button><button id="close">Face</button></nav>
+<nav><button id="shaggy">Shaggy</button><button id="pigtails">Orange Pigtails</button><button id="close">Face</button><button id="play">Idle</button><button id="rest">Reset pose</button></nav>
 <main><canvas aria-label="Drag to rotate both astronauts"></canvas></main>
 <section><span>Capsule</span><span>Short neck</span></section>
 <footer><button data-angle="0">Front</button><button data-angle="35">¾</button><button data-angle="90">Side</button><button data-angle="180">Back</button>

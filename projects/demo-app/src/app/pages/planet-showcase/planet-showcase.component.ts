@@ -1,10 +1,12 @@
+import { TestRunnerComponent, describeRendererGpu, type TestRunAdapter, type TestContext } from 'triangular-engine/testing';
+import { morphSuites, type MorphCase } from './morph-tests';
 import { BayClipmap } from './bay-clipmap';
 import { findOutpost, type Outpost } from './outpost';
 import { uniform } from 'three/tsl';
 import { CloudShade } from './cloud-shade';
 import { CLOUD_HEIGHT, CloudFlight, WEATHER_SCALE, WEATHER_DRIFT } from './cloud-flight';
 import { CellBorders } from './borders';
-import { Component, DestroyRef, computed, inject, signal, viewChild } from '@angular/core';
+import { Component, DestroyRef, computed, inject, isDevMode, signal, viewChild } from '@angular/core';
 import { AmbientLight, DirectionalLight, PerspectiveCamera, Vector3, Vector4 } from 'three';
 import { EngineModule, EngineService } from 'triangular-engine';
 import { PlanetCloudsComponent } from 'triangular-engine/cloud-volumes';
@@ -77,14 +79,14 @@ function regionTarget({ side, texels, layout }: BakedHeights, rivers: Uint8Array
 
 @Component({
   selector: 'app-planet-showcase',
-  imports: [EngineModule, PlanetComponent, PlanetSurfaceDetailComponent, PlanetTerrainComponent, PlanetAtmosphereComponent, PlanetCloudsComponent],
+  imports: [TestRunnerComponent, EngineModule, PlanetComponent, PlanetSurfaceDetailComponent, PlanetTerrainComponent, PlanetAtmosphereComponent, PlanetCloudsComponent],
   providers: [EngineService.provide({ showFPS: true, gpuTiming: true, preferredRenderer: 'webgpu',
     webGpuRendererParameters: { antialias: false, trackTimestamp: true, reversedDepthBuffer: true } })],
   host: { class: 'flex-page' },
   template: `
     <scene [showFps]="true">
       <planet #body [morph]="morph()" [radius]="radius" [sunDirection]="sun" [world]="world" [bake]="bake">
-        <planetTerrain #land [grade]="graded() ? base()?.grade : undefined" [detailNoise]="0" />
+        <planetTerrain #land [grade]="base()?.grade" [detailNoise]="0" />
         <planetSurfaceDetail [surface]="surfaces()[0]" [layers]="layers" />
         <planetAtmosphere [haze]="false" preset="earth" [surfaces]="surfaces()" />
         <planetClouds [layered]="layered()" [enabled]="clouds() && morph() < 1" [altitude]="cloudHeight" [scale]="weatherScale" [coverage]="0.395 * (1 - morph())" [softness]="0.21" [drift]="weatherDrift" />
@@ -95,11 +97,10 @@ function regionTarget({ side, texels, layout }: BakedHeights, rivers: Uint8Array
           [heights]="rig()?.heights" [material]="rig()?.material ?? fresh" />
       }
       <ng-template portalTarget="overlay" lane="bottomStart">
-        <section>
+        <section [attr.inert]="busy() ? true : null">
           <strong>{{ generated ? 'Generated Earth' : 'Caldera Bay' }}</strong> · {{ ready() ? 'Seed ' + world.seed : 'Building shoreline…' }}
-          @if (!generated) {
-            <button [attr.aria-pressed]="rings()" (click)="rings.set(!rings())">Clipmap {{ activeRings() ? 'active' : rings() ? 'standby' : 'off' }}</button>
-          }
+          <button [attr.aria-pressed]="rings()" (click)="rings.set(!rings())">Clipmap {{ activeRings() ? 'active' : rings() ? 'standby' : 'off' }}</button>
+          @if (!generated && !testing && dev) { <a href="?testSuite=bay-morph&amp;testVersion=1">Tests</a> }
           <div>World
             <button [attr.aria-pressed]="!generated" (click)="loadWorld()">Caldera Bay</button>
             @for (seed of seeds; track seed) {
@@ -112,7 +113,12 @@ function regionTarget({ side, texels, layout }: BakedHeights, rivers: Uint8Array
           @if (base()) {
             <button [attr.aria-pressed]="pose() === 'Base'" (click)="go('Base')">Base</button>
             <button [attr.aria-pressed]="graded()" (click)="toggleGrade()">Grade</button>
-            <button [attr.aria-pressed]="built()" (click)="toggleBuildings()">Buildings</button>
+            <button [disabled]="!graded()" [attr.aria-pressed]="graded() && built()" (click)="toggleBuildings()">Buildings</button>
+            <div><label>Pad height <input type="range" min="-24" max="24" step="0.5"
+              [value]="offsetM()" [disabled]="!graded()" (input)="editPad(+$any($event.target).value)" />
+              {{offsetM()}} m</label>
+              <button (click)="editPad(0)">Reset height</button>
+            </div>
           }
           @if (!generated) { <button [attr.aria-pressed]="town()" (click)="toggleTown()">Town</button> }
           <button [attr.aria-pressed]="clouds()" (click)="toggleSky()">Sky</button>
@@ -129,9 +135,18 @@ function regionTarget({ side, texels, layout }: BakedHeights, rivers: Uint8Array
           }</div>
         </section>
       </ng-template>
+      @if (testing) {
+        <ng-template portalTarget="rightSidebar" lane="content">
+          <aside>
+            <tri-test-runner [suites]="suites" [adapter]="adapter" [available]="testReady()"
+              [allowAutoStart]="true" (progressChange)="busy.set(!!$event)" (completed)="result = $event" />
+          </aside>
+        </ng-template>
+      }
     </scene>
   `,
   styles: `
+    aside { max-height:90vh; overflow:auto } a { color:#86e6d6 }
     section { pointer-events:auto; color:#d2e7ec; font:13px system-ui; padding:14px; background:#071820de; border-radius:14px }
     strong { color:white; font-size:17px } div { margin-top:9px }
     button { cursor:pointer; margin-left:5px; border:0; padding:6px 9px; border-radius:7px; background:#23404d; color:white }
@@ -145,25 +160,30 @@ export class PlanetShowcaseComponent {
   private normal?: LodSelector;
   private clip?: BayClipmap;
 
-  // Keep the original selector and its stretch metric intact for morphs and orbital views.
+  // Without the stretch metric the body unbends the camera and disables globe-only
+  // frustum tests during projection. The GPU still receives the real camera.
   private chooseTerrain(): void {
     const body = this.land()?.terrain();
-    if (!body || this.generated) return;
+    if (!body) return;
     if (body.selector !== this.clip && body.selector !== this.normal) {
       this.normal = body.selector;
       this.clip = undefined;
     }
-    const { x, y, z } = this.engine.camera.position;
-    const active = this.rings() && !this.morph()
-      && Math.hypot(x, y, z) < this.radius * 1.35 && body.settings.leafCap >= 4096;
+    const active = this.rings() && body.settings.leafCap >= 4096;
     this.activeRings.set(active);
     if (active) {
       if (!this.clip) {
         this.clip = new BayClipmap(body.selector.settings, 2);
         this.clip.groundHeight = body.source.heightAt.bind(body.source);
       }
-      body.selector = this.clip;
-    } else if (this.normal) body.selector = this.normal;
+      if (body.selector !== this.clip) {
+        body.setMorphMetric(false);
+        body.selector = this.clip;
+      }
+    } else if (this.normal && body.selector !== this.normal) {
+      body.selector = this.normal;
+      body.setMorphMetric(true);
+    }
   }
 
   private readonly land = viewChild<PlanetTerrainComponent>('land');
@@ -231,11 +251,13 @@ export class PlanetShowcaseComponent {
     const camera = this.engine.camera;
     this.place(views[this.pose()]);
     const start = camera.quaternion.clone();
-    const zoom = 1 - (1 - amount) ** 4;
+    // Start the turn while the horizon is still wide enough to see from a low,
+    // oblique preset. A linear retreat can leave the globe below the viewport.
+    const zoom = amount * amount * (3 - 2 * amount);
     camera.position.lerp(new Vector3(0, 0, 3140000), zoom);
     camera.up.set(0, 1, 0);
     camera.lookAt(0, 0, 0);
-    camera.quaternion.slerp(start, 1 - zoom);
+    camera.quaternion.slerp(start, (1 - amount) ** 8);
     if (camera instanceof PerspectiveCamera) {
       camera.far = 6000000;
       camera.updateProjectionMatrix();
@@ -279,8 +301,17 @@ export class PlanetShowcaseComponent {
   readonly graded = signal(true);
   readonly built = signal(true);
 
+  readonly offsetM = signal(0);
+
+  editPad(offset: number): void {
+    this.base()?.grade.control?.set(offset, this.graded());
+    this.offsetM.set(offset);
+    this.syncBase();
+  }
+
   toggleGrade(): void {
     this.graded.update(on => !on);
+    this.base()?.grade.control?.set(this.offsetM(), this.graded());
     this.syncBase();
   }
 
@@ -295,8 +326,9 @@ export class PlanetShowcaseComponent {
       this.pad.value.w = 0;
       return;
     }
-    base.visible = this.built() && !this.morph();
-    this.pad.value.set(...base.position.toArray(), this.graded() ? base.grade.radiusM : 0);
+    base.position.copy(base.upAxis).multiplyScalar(RADIUS + base.grade.heightM + this.offsetM());
+    base.visible = this.graded() && this.built() && !this.morph();
+    this.pad.value.set(...base.position.toArray(), this.graded() ? base.grade.radiusM : -150);
   }
 
   private region?: Vector3;
@@ -310,6 +342,7 @@ export class PlanetShowcaseComponent {
         this.base()?.release();
         const base = this.region && findOutpost(baked, rivers, this.sun, this.region);
         this.base.set(base);
+        base?.grade.control?.set(this.offsetM(), this.graded());
         if (base) this.engine.scene.add(base);
         this.syncBase();
         if (this.pose() === 'Region' || this.pose() === 'Base') this.flatten(this.morph());
@@ -333,6 +366,27 @@ export class PlanetShowcaseComponent {
   private readonly destroyRef = inject(DestroyRef);
 
   constructor() {
+    if (this.testing) {
+      // The bake marks ready before the first land upload. Let outstanding startup
+      // timestamp queries drain before the runner switches materials and camera.
+      let populatedFrames = 0;
+      const renders = this.engine.renderComplete$.subscribe(() => {
+        this.renderCount++;
+        const canvas = this.engine.renderer.domElement;
+        if (this.testReady()) return;
+        if (this.ready() && this.land()?.terrain()?.stats.drawn && canvas.isConnected && canvas.clientWidth && canvas.clientHeight) {
+          if (++populatedFrames >= 90) this.testReady.set(true);
+        } else populatedFrames = 0;
+      });
+      const errors = this.engine.error$.subscribe(event => {
+        if (!this.busy()) return;
+        // Missing timestamps invalidate performance evidence, but the render
+        // still completed. Keep checking the actual terrain and camera.
+        if (event.phase === 'gpuTiming') this.timingError = String(event.error);
+        else this.testError = String(event.error);
+      });
+      this.destroyRef.onDestroy(() => { renders.unsubscribe(); errors.unsubscribe(); });
+    }
     const light = new DirectionalLight(0xfff3df, 3);
     light.position.set(...this.sun);
     this.engine.scene.add(this.limb, light, light.target, new AmbientLight(0xbad6ff, 0.68));
@@ -360,6 +414,125 @@ export class PlanetShowcaseComponent {
       this.fresh.dispose();
     });
   }
+
+  readonly dev = isDevMode();
+  readonly testing = this.dev && !this.generated && new URLSearchParams(location.search).has('testSuite');
+  readonly suites = morphSuites;
+  readonly busy = signal(false);
+  readonly testReady = signal(false);
+  result?: unknown;
+  private renderCount = 0;
+  private testError = '';
+  private timingError = '';
+
+  private async rendered(context: TestContext): Promise<void> {
+    const target = this.renderCount + 2;
+    while (this.renderCount < target) {
+      if (this.testError) throw Error(this.testError);
+      await context.wait(10);
+    }
+  }
+
+  private setLayers(state: Pick<MorphCase, 'rings' | 'trees' | 'town' | 'clouds' | 'grid'> & { water: Water }): void {
+    this.rings.set(state.rings);
+    this.water(state.water);
+    if (state.trees !== this.trees()) this.toggleForest();
+    if (state.town !== this.town()) this.toggleTown();
+    if (state.clouds !== this.clouds()) this.toggleSky();
+    if (state.grid !== this.grid()) this.toggleGrid();
+  }
+
+  readonly adapter: TestRunAdapter<MorphCase, {
+    pose: View; amount: number; water: Water; rings: boolean; trees: boolean; town: boolean; clouds: boolean; grid: boolean;
+  }> = {
+    capture: () => ({
+      pose: this.pose(), amount: this.morph(), water: this.mode(), rings: this.rings(),
+      trees: this.trees(), town: this.town(), clouds: this.clouds(), grid: this.grid(),
+    }),
+    apply: ({ settings }) => {
+      this.testError = '';
+      this.timingError = '';
+      if (settings.seed !== this.world.seed) throw Error('Unexpected world seed');
+      this.setLayers(settings);
+      this.go(settings.pose);
+    },
+    ready: async (context, { settings }) => {
+      await this.rendered(context);
+      // Exercise projection and pole-fan pipelines before the timing window.
+      this.flatten(0.5);
+      await this.rendered(context);
+      this.flatten(0);
+      await this.rendered(context);
+      if (!this.land()?.terrain()?.stats.drawn || this.activeRings() !== settings.rings) throw Error('Terrain unavailable');
+    },
+    measure: async ({ settings, durationMs }, context) => {
+      const body = this.land()!.terrain()!;
+      const sampler = this.engine.fpsController.frameSampler;
+      if (sampler.isActive) throw Error('Frame sampler in use');
+      const samples: number[] = [];
+      let wrongSelector = 0;
+      let emptyFrames = 0;
+      let firstEmptyMorph = -1;
+      let peakLeaves = 0;
+      let reachedMap = false;
+      let returned = false;
+      const start = performance.now();
+      sampler.start();
+      const frames = this.engine.renderComplete$.subscribe(() => {
+        if (context.signal.aborted || returned) return;
+        const stats = body.selector.stats;
+        samples.push(body.selectionMs);
+        if ((body.selector === this.clip) !== settings.rings) wrongSelector++;
+        peakLeaves = Math.max(peakLeaves, stats.leaves);
+        if (!stats.drawn) {
+          if (!emptyFrames) firstEmptyMorph = body.surface.morphState.morph;
+          emptyFrames++;
+        }
+        const amount = body.surface.morphState.morph;
+        if (amount === 1) reachedMap = true;
+        if (reachedMap && amount === 0) returned = true;
+        const t = Math.min(1, (performance.now() - start) / durationMs);
+        // Hold each endpoint long enough to render it even on slow frames.
+        this.flatten(Math.min(1, 2.2 * Math.min(t, 1 - t)));
+      });
+      let summary;
+      try {
+        await context.wait(durationMs);
+        await this.rendered(context);
+        if (this.testError) throw Error(this.testError);
+      } finally {
+        frames.unsubscribe();
+        summary = sampler.stop();
+      }
+      return {
+        metrics: [{ name: 'landCpu', unit: 'ms', source: 'Land selection and upload per render', samples }],
+        checks: [
+          { name: 'Requested selector stayed active', passed: !wrongSelector && samples.length > 2 },
+          { name: 'Land patches drawn every frame', passed: !emptyFrames },
+          // Stock reserves extra entries for forced neighbour splits. Rings have a hard cap.
+          { name: settings.rings ? 'Within clipmap leaf budget' : 'Within quadtree buffer capacity',
+            passed: peakLeaves <= (settings.rings ? body.settings.leafCap : body.selector.leaves.length) },
+          { name: 'Rendered the full map and returned to the globe', passed: reachedMap && returned },
+        ],
+        details: { wrongSelector, emptyFrames, firstEmptyMorph, peakLeaves, frames: summary.frames, wallMedianMs: summary.wallMedianMs, wallP95Ms: summary.wallP95Ms,
+          gpuMedianMs: this.timingError ? null : summary.gpuMedianMs, gpuSamples: summary.gpuSamples, verdict: summary.verdict },
+        validityIssues: [...summary.invalidReasons, ...(this.timingError ? [this.timingError] : [])],
+        limitations: ['Atmosphere and ground material remain enabled. Clouds off. Inspect pole and seam appearance separately.'],
+      };
+    },
+    restore: async (snapshot, context) => {
+      if (this.destroyRef.destroyed) return;
+      this.testError = '';
+      this.setLayers(snapshot);
+      this.pose.set(snapshot.pose);
+      this.flatten(snapshot.amount);
+      await this.rendered(context);
+    },
+    environment: () => {
+      const canvas = this.engine.renderer.domElement;
+      return { ...describeRendererGpu(this.engine.renderer as Parameters<typeof describeRendererGpu>[0]), canvas: canvas.width + 'x' + canvas.height, page: 'planet-showcase' };
+    },
+  };
 
   private flight = 0;
 
@@ -399,8 +572,9 @@ export class PlanetShowcaseComponent {
     const base = this.base();
     if (base && view === views.Base) {
       camera.up.copy(base.upAxis);
-      camera.position.set(68, 57, 96).applyQuaternion(base.quaternion).add(base.position);
-      camera.lookAt(base.position);
+      const centre = base.upAxis.clone().multiplyScalar(RADIUS + base.grade.heightM);
+      camera.position.set(102, 96, 144).applyQuaternion(base.quaternion).add(centre);
+      camera.lookAt(centre);
     } else if (this.generated && view === views.Globe) {
       camera.up.set(0, 1, 0);
       camera.lookAt(0, 0, 0);

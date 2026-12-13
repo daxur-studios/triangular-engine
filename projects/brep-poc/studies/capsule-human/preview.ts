@@ -1,5 +1,13 @@
-import { Mesh, OrthographicCamera, PlaneGeometry, Scene, ShaderMaterial, WebGLRenderer } from 'three';
+import {
+  Mesh,
+  OrthographicCamera,
+  PlaneGeometry,
+  Scene,
+  ShaderMaterial,
+  WebGLRenderer,
+} from 'three';
 import { human, type Data, type Style } from './human.ts';
+import { period } from './idle.ts';
 
 const id = (name: string) => document.getElementById(name)!;
 const params = new URLSearchParams(location.search);
@@ -12,8 +20,14 @@ const renderer = new WebGLRenderer({ canvas, alpha: true, antialias: true });
 renderer.setPixelRatio(Math.min(2, devicePixelRatio));
 const camera = new OrthographicCamera(-1, 1, 1, -1, 1, 2500);
 const store = new Map<Style, ReturnType<typeof pair>>();
-let style: Style = 'shaggy',
+let style: Style = params.get('style') === 'pigtails' ? 'pigtails' : 'shaggy',
   close = false;
+let elapsed = 0;
+let playing =
+  !params.has('still') &&
+  !matchMedia('(prefers-reduced-motion: reduce)').matches;
+let last: number | undefined;
+let frame = 0;
 function pair(style: Style) {
   return (['capsule', 'neck'] as const).map((profile) => {
     const model = human(data, style, profile);
@@ -46,13 +60,17 @@ function pair(style: Style) {
   });
 }
 function draw() {
-  document.body.classList.toggle('close', close);
   const width = main.clientWidth,
     height = main.clientHeight;
   if (!width || !height) return;
   const w = width / 2;
-  renderer.setSize(width, height);
-  const h = Math.max(close ? 270 : 562, ((close ? 250 : 350) * height) / w);
+  if (canvas.clientWidth !== width || canvas.clientHeight !== height)
+    renderer.setSize(width, height);
+  const faceWidth = style === 'pigtails' ? 370 : 272;
+  const h = Math.max(
+    close ? 280 : 562,
+    ((close ? faceWidth : 370) * height) / w,
+  );
   const y = close ? 379 : 251;
   camera.position.set(0, y + 95, 1000);
   camera.lookAt(0, y, 0);
@@ -65,30 +83,64 @@ function draw() {
   if (!store.has(style)) store.set(style, pair(style));
   store.get(style)!.forEach(({ scene, root, update }, i) => {
     root.rotation.y = (Number(slider.value) * Math.PI) / 180;
-    update();
+    update(elapsed);
     renderer.setViewport(i * w, 0, w, height);
     renderer.setScissor(i * w, 0, w, height);
     renderer.render(scene, camera);
   });
-  for (const name of ['shaggy', 'pigtails', 'close'])
-    id(name).setAttribute('aria-pressed', String(name === 'close' ? close : name === style));
-  for (const b of document.querySelectorAll('button[data-angle]'))
-    b.setAttribute('aria-pressed', String((b as HTMLElement).dataset['angle'] === slider.value));
 }
+function controls() {
+  document.body.classList.toggle('close', close);
+  id('play').textContent = playing ? 'Pause' : elapsed ? 'Resume' : 'Idle';
+  for (const name of ['shaggy', 'pigtails', 'close'])
+    id(name).setAttribute(
+      'aria-pressed',
+      String(name === 'close' ? close : name === style),
+    );
+  for (const b of document.querySelectorAll('button[data-angle]'))
+    b.setAttribute(
+      'aria-pressed',
+      String((b as HTMLElement).dataset['angle'] === slider.value),
+    );
+  draw();
+}
+function tick(now: number) {
+  if (last !== undefined) elapsed = (elapsed + (now - last) / 1000) % period;
+  last = now;
+  draw();
+  frame = requestAnimationFrame(tick);
+}
+function playback(play: boolean) {
+  cancelAnimationFrame(frame);
+  playing = play;
+  last = undefined;
+  controls();
+  if (playing) frame = requestAnimationFrame(tick);
+}
+document.onvisibilitychange = () => {
+  last = undefined;
+};
+id('play').onclick = () => playback(!playing);
+id('rest').onclick = () => {
+  elapsed = 0;
+  playback(false);
+};
 for (const name of ['shaggy', 'pigtails'] as const)
   id(name).onclick = () => {
     style = name;
-    draw();
+    controls();
   };
 id('close').onclick = () => {
   close = !close;
-  draw();
+  controls();
 };
-slider.oninput = draw;
-for (const b of document.querySelectorAll<HTMLButtonElement>('button[data-angle]'))
+slider.oninput = controls;
+for (const b of document.querySelectorAll<HTMLButtonElement>(
+  'button[data-angle]',
+))
   b.onclick = () => {
     slider.value = b.dataset['angle']!;
-    draw();
+    controls();
   };
 let start = 0;
 canvas.onpointerdown = (e) => {
@@ -98,7 +150,7 @@ canvas.onpointerdown = (e) => {
 canvas.onpointermove = (e) => {
   if (!canvas.hasPointerCapture(e.pointerId)) return;
   slider.value = String(((start + e.clientX * 0.6 + 540) % 360) - 180);
-  draw();
+  controls();
 };
 new ResizeObserver(draw).observe(main);
-draw();
+playback(playing);

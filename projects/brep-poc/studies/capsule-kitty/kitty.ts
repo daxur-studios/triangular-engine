@@ -24,7 +24,7 @@ const vector = (p: Point) => new T.Vector3(...p);
 export function kitty(parts: Parts, { girth, size, fur, tux, muzzle, running, gear }: Options) {
   const root = new T.Group();
   const { width, height, middle, faceOrigin, legs } = layout(girth, running);
-  const { paint, block, glass, blockers } = studio(size, tux, girth);
+  const { paint, block, glass, blockers, toCat } = studio(size, tux, girth);
   const coat = paint(fur, 0, .028);
   const ivory = paint('#fff5e6');
   const ink = paint('#181519', 0, .035);
@@ -333,11 +333,19 @@ export function kitty(parts: Parts, { girth, size, fur, tux, muzzle, running, ge
     return seatSkin ??= bindSeat(surface.geometry, skin(body,girth,false,gear,'sit'), middle,gear);
   }
   function pose(phase: number | null, wobble = 1, eyes = .75, gait: Gait = 'walk', seat = 0, wake = false,
-    reaction: Reaction = { emotion: 'neutral', seconds: 0 }) {
+    reaction: Reaction = { emotion: 'neutral', seconds: 0 },
+    paws?: readonly { y: number; z: number }[]) {
     const sample = { walk: walkFrame, run: runFrame, jump: jumpFrame, idle: idleFrame }[gait];
+    root.updateWorldMatrix(true, false);
+    toCat.copy(root.matrixWorld).invert();
     const frame = phase === null || running ? null : sample(phase, girth, wobble, gear);
     if (seat < 0) reaction = {emotion:'neutral',seconds:0};
     if (frame && gait === 'idle') reactBody(frame,reaction);
+    // External paw offsets in rest units, ordered +X fore/hind then -X fore/hind.
+    if (frame && paws && !seat) {
+      paws.forEach(({y,z}, i) => frame.offsets[i].set(0,y,z));
+      frame.ankle.fill(0);
+    }
     const sitting = frame && gait === 'idle' && seat > 0 ? sitMotion(seat,girth,wobble,frame) : null;
     const loaf = frame && gait === 'idle' && seat < 0 ? loafMotion(-seat,phase!,girth,gear,wobble,frame,wake) : null;
     const stretch = loaf?.stretch ?? 0;

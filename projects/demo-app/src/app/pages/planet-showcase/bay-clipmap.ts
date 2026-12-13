@@ -38,7 +38,7 @@ export class BayClipmap extends LodSelector {
   private readonly outer = rectangles();
   private readonly hole = rectangles();
   private readonly neighbour = { root: 0, i: 0, j: 0 };
-  private readonly point: Vec3 = [0, 0, 0];
+  private readonly cubeCentre: Vec3 = [0, 0, 0];
   private readonly centreM: Vec3 = [0, 0, 0];
   private readonly axis: Vec3 = [0, 0, 0];
   private readonly heights: [number, number] = [0, 0];
@@ -47,14 +47,19 @@ export class BayClipmap extends LodSelector {
   private readonly hiddenEdges = new Uint8Array(this.settings.leafCap);
   private readonly lastCamera = new Float64Array(3);
   private readonly lastPlanes = new Float64Array(12);
+  private lastGround = NaN;
   private lastAngle = -1;
   groundHeight?: (x: number, y: number, z: number) => number;
 
   override select(view: SelectorView): void {
     const { domain, patchCells, cellPixels, leafCap } = this.settings;
     const [x, y, z] = view.camera;
+    const distance = Math.hypot(x, y, z);
+    const scale = domain.sizeM / distance;
+    const ground = this.groundHeight?.(scale * x, scale * y, scale * z) ?? 0;
     this.stats.geometryMeasured = 0;
     if (
+      ground === this.lastGround &&
       view.pixelAngle === this.lastAngle &&
       x === this.lastCamera[0] &&
       y === this.lastCamera[1] &&
@@ -65,6 +70,7 @@ export class BayClipmap extends LodSelector {
         if (view.frustum[h] !== this.lastPlanes[h]) same = false;
       if (same) return;
     }
+    this.lastGround = ground;
     this.lastAngle = view.pixelAngle;
     this.lastCamera.set(view.camera);
     this.lastPlanes.set(view.frustum);
@@ -72,9 +78,6 @@ export class BayClipmap extends LodSelector {
     const focus = FACE_FRAMES[hit.face];
     const u = unwarpCoordinate(hit.s, domain.warp);
     const v = unwarpCoordinate(hit.t, domain.warp);
-    const distance = Math.hypot(x, y, z);
-    const scale = domain.sizeM / distance;
-    const ground = this.groundHeight?.(scale * x, scale * y, scale * z) ?? 0;
     const altitude = Math.max(1, distance - domain.sizeM - Math.max(0, ground));
     const ideal = Math.log2(
       (domain.sizeM * Math.PI) /
@@ -104,7 +107,7 @@ export class BayClipmap extends LodSelector {
       const n = 1 << level;
       const x0 = Math.round(u * n) - n / 2,
         y0 = Math.round(v * n) - n / 2;
-      const p = this.point;
+      const p = this.cubeCentre;
       for (let k = 0; k < 3; k++)
         p[k] = (focus.n[k] * n) / 2 + focus.u[k] * x0 + focus.v[k] * y0;
       for (let face = 0; face < 6; face++) {

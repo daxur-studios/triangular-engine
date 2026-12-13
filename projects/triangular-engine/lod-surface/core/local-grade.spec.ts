@@ -1,6 +1,6 @@
 import { createHeightSource } from './lod-height';
 import { LodTerrainBody, TERRAIN_DEFAULTS } from './lod-terrain-body';
-import { localGrade, type LocalGrade } from './local-grade';
+import { GradeControl, localGrade, type LocalGrade } from './local-grade';
 
 const radius = 600000;
 const domain = { kind: 'sphere', sizeM: radius, warp: 'equal-angle' } as const;
@@ -22,6 +22,22 @@ describe('Local spherical grade', () => {
     body.configure(settings);
     expect(body.groundAt([0, 0, radius]).heightM).toBe(original);
     body.dispose();
+  });
+
+  it('retains bounds through cut, fill and bypass without rebuilding', () => {
+    const control = new GradeControl(24);
+    const source = localGrade(domain, { ...grade, control }).apply(createHeightSource('flat', 'sphere'));
+    const bound = source.boundM;
+    for (const delta of [-24, 24, 0]) {
+      control.set(delta);
+      expect(source.heightAt(0, 0, radius)).toBe(123 + delta);
+      expect(source.heightAt(120, 0, radius)).toBe(0);
+      expect(source.boundM).toBe(bound);
+    }
+    control.set(24, false);
+    expect(source.heightAt(0, 0, radius)).toBe(0);
+    expect(() => control.set(25)).toThrow();
+    expect(() => control.set(NaN)).toThrow();
   });
 
   it('blends through the shoulder and widens local selector ranges only', () => {

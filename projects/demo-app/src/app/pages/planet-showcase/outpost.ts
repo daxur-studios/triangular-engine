@@ -1,5 +1,5 @@
 import { BoxGeometry, Group, InstancedMesh, Matrix4, MeshStandardMaterial, Vector3, Color } from 'three';
-import { domainPoint, type BakedHeights, type LocalGrade, type Vec3 } from 'triangular-engine/lod-surface/core';
+import { GradeControl, domainPoint, type BakedHeights, type LocalGrade, type Vec3 } from 'triangular-engine/lod-surface/core';
 
 /** Seek a dry sunlit hillside between four samples, preferring a 10% grade near the river camera. */
 export function findOutpost({ side, layout, texels }: BakedHeights, rivers: Uint8Array, sun: Vec3, region: Vector3) {
@@ -29,7 +29,7 @@ export function findOutpost({ side, layout, texels }: BakedHeights, rivers: Uint
       }
     }
   }
-  return site && new Outpost(site, r);
+  return site && new Outpost({ ...site, control: new GradeControl(24) }, r);
 }
 
 /** Local Y is the pad normal. One draw for the hangar, control tower, apron and solar racks. */

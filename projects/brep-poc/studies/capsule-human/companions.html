@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Moon buddies · Capsule Doodle</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #62689f;
+        color: #392b37;
+        font:
+          600 15px system-ui,
+          sans-serif;
+      }
+      canvas {
+        position: fixed;
+        inset: 0;
+        display: block;
+        width: 100%;
+        height: 100%;
+      }
+      header,
+      footer {
+        position: fixed;
+        left: 0;
+        right: 0;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 20px clamp(14px, 3vw, 48px);
+      }
+      header {
+        top: 0;
+        color: #fff6dc;
+      }
+      h1 {
+        font-size: clamp(20px, 3vw, 32px);
+        letter-spacing: -1px;
+        margin: 0;
+        line-height: 1.12;
+      }
+      small {
+        display: block;
+        letter-spacing: 2.4px;
+        text-transform: uppercase;
+        font-size: 10px;
+        font-weight: 800;
+        margin-bottom: 3px;
+      }
+      footer {
+        bottom: 0;
+        flex-direction: column;
+      }
+      nav,
+      .bar {
+        display: flex;
+        gap: 4px;
+        align-items: center;
+        justify-content: center;
+        background: #fff6e6ef;
+        border: 1px solid #fff8ea;
+        padding: 5px;
+        border-radius: 28px;
+        box-shadow: 0 4px 16px #613b4220;
+      }
+      button {
+        border: 0;
+        background: transparent;
+        font: inherit;
+        color: inherit;
+        padding: 9px 17px;
+        border-radius: 24px;
+        cursor: pointer;
+      }
+      button:hover {
+        background: #fbe1c9;
+      }
+      button[aria-pressed="true"],
+      #play {
+        color: #fff9ed;
+        background: #453444;
+      }
+      #cast {
+        background: #fff6e6;
+        color: #453444;
+        box-shadow: 0 3px 14px #382d4422;
+      }
+      input {
+        accent-color: #d66532;
+        cursor: pointer;
+        width: clamp(80px, 22vw, 300px);
+      }
+      #play,
+      #sound {
+        min-width: 85px;
+      }
+      .clean header,
+      .clean footer {
+        display: none;
+      }
+      @media (max-width: 540px), (max-height: 580px) {
+        header,
+        footer {
+          padding: 10px;
+        }
+        button {
+          font-size: 13px;
+          padding: 8px 11px;
+        }
+        footer {
+          gap: 5px;
+        }
+        .bar,
+        nav {
+          padding: 3px;
+        }
+        #play,
+        #sound {
+          min-width: 65px;
+        }
+      }
+      @media (max-height: 540px) {
+        header h1 {
+          display: none;
+        }
+        footer {
+          flex-direction: row;
+          justify-content: center;
+        }
+        input {
+          width: 14vw;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <canvas
+      aria-label="Two astronauts take turns exploring a little moon with their cats"
+    ></canvas>
+    <header>
+      <h1><small>Capsule Doodle</small>Moon buddies</h1>
+      <button id="cast" aria-label="Switch pair">Switch pair ↻</button>
+    </header>
+    <footer>
+      <nav aria-label="Scenes">
+        <button>Stroll</button><button>Zoomies</button><button>Hello!</button>
+      </nav>
+      <div class="bar">
+        <button id="play">Pause</button
+        ><input
+          aria-label="Scene time"
+          type="range"
+          min="0"
+          max="17.999"
+          step="0.001"
+          value="0"
+        /><button id="sound" aria-pressed="false">Sound</button>
+      </div>
+    </footer>
+    <script type="application/json" id="parts">
+      <!-- parts -->
+    </script>
+    <script>
+      <!-- bundle -->
+    </script>
+  </body>
+</html>

@@ -3,6 +3,8 @@ import { Color, Matrix4, ShaderMaterial, Vector4 } from 'three';
 // A few spheres approximate the volumes that block the broad studio lights.
 // All positions are in the cat's rest units so changing scale preserves shading.
 export function studio(scale: number, tux: boolean, girth: number) {
+  // Keep the eye planes, mouth and shadow volumes in the cat's local space.
+  const toCat = new Matrix4().makeScale(1/scale,1/scale,1/scale);
   const blockers = Array.from({ length: 36 }, () => new Vector4(0, 0, 0, 0));
   let count = 0;
   function block(x: number, y: number, z: number, r: number) {
@@ -13,7 +15,7 @@ export function studio(scale: number, tux: boolean, girth: number) {
       defines: pattern === 1 ? { WALK_SKIN: 1 } : {},
       uniforms: {
         base: { value: new Color(colour) }, bib: { value: new Color('#fff4e5') },
-        gloss: { value: gloss }, blockers: { value: blockers }, scale: { value: scale },
+        gloss: { value: gloss }, blockers: { value: blockers }, toCat: { value: toCat },
         pattern: { value: tux || pattern >= 3 ? pattern : 0 }, girth: { value: girth },
         ...(pattern === 1 && {
           toFace: { value: new Matrix4() }, yawn: { value: 0 },
@@ -27,20 +29,22 @@ export function studio(scale: number, tux: boolean, girth: number) {
   }
   const glass = new ShaderMaterial({
     transparent: true, depthWrite: false, vertexShader: vertex, fragmentShader: visor,
-    uniforms: { scale: { value: scale } },
+    uniforms: { toCat: { value: toCat } },
   });
-  return { block, paint, glass, blockers: () => blockers.slice(0, count) };
+  return { block, paint, glass, toCat, blockers: () => blockers.slice(0, count) };
 }
 
 const vertex = /* glsl */ `
+  #include <common>
+  #include <logdepthbuf_pars_vertex>
   attribute float limb;
   attribute vec3 coatPosition;
   varying float leg;
-  uniform float scale;
+  uniform mat4 toCat;
   varying vec3 p, n, v, local;
   void main() {
     vec4 world = modelMatrix * vec4(position, 1.);
-    p = world.xyz / scale;
+    p = (toCat * world).xyz;
     v = cameraPosition - world.xyz;
     n = (vec4(normalMatrix * normal, 0.) * viewMatrix).xyz;
     #ifdef WALK_SKIN
@@ -50,10 +54,12 @@ const vertex = /* glsl */ `
     #endif
     leg = limb;
     gl_Position = projectionMatrix * viewMatrix * world;
+    #include <logdepthbuf_vertex>
   }
 `;
 
 const clay = /* glsl */ `
+  #include <logdepthbuf_pars_fragment>
   varying float leg;
   uniform vec3 base, bib;
   uniform vec4 lid, outward;
@@ -61,6 +67,7 @@ const clay = /* glsl */ `
   uniform float blink, sleepy, slope;
   uniform vec3 fur;
   uniform vec4 blockers[36];
+  uniform mat4 toCat;
   uniform float gloss, girth;
   uniform int pattern;
   #ifdef WALK_SKIN
@@ -103,9 +110,12 @@ const clay = /* glsl */ `
   }
 
   void main() {
+    #include <logdepthbuf_fragment>
     vec3 N = normalize(n);
     vec3 V = normalize(v);
     vec3 L = normalize(vec3(.5, 1., .39));
+    vec3 localLight = normalize(mat3(toCat)*L);
+    vec3 localNormal = normalize(mat3(toCat)*N);
     float ambient = 1.;
     float lit = 1.;
     for (int i=0; i<36; ++i) {
@@ -114,9 +124,9 @@ const clay = /* glsl */ `
       float inv = inversesqrt(dot(delta, delta) + .001);
       vec3 dir = delta * inv;
       float spread = min(1., radius * inv);
-      float horizon = smoothstep(-.28*spread, .85, dot(N,dir));
+      float horizon = smoothstep(-.28*spread, .85, dot(localNormal,dir));
       ambient *= 1. - .88*horizon*spread*spread;
-      lit *= 1. - .93*horizon*smoothstep(.32-.48*spread,1.-.36*spread,dot(L,dir))*min(1.,spread*2.1);
+      lit *= 1. - .93*horizon*smoothstep(.32-.48*spread,1.-.36*spread,dot(localLight,dir))*min(1.,spread*2.1);
     }
     float ground = smoothstep(-6., 55., p.y);
     float ao = (.08 + .92*ambient)*(.61+.39*ground);
@@ -131,7 +141,7 @@ const clay = /* glsl */ `
       // The same lid plane clips both the pupil and its glint.
       float h = dot(lid,vec4(p,1.));
       // Curve the sleeping seam down in the middle of the globe.
-      h += sleepy * (7. * pow(max(0.,dot(N,normalize(vec3(.19,.15,1.)))),2.) - 4.);
+      h += sleepy * (7. * pow(max(0.,dot(localNormal,normalize(vec3(.19,.15,1.)))),2.) - 4.);
       float border = abs(h+3.*blink) - 39.*(1.-blink);
       float lateral = dot(outward,vec4(p,1.));
       // Bring the half-lidded eye to a single curved seam during a wink.
@@ -224,8 +234,10 @@ const clay = /* glsl */ `
 `;
 
 const visor = /* glsl */ `
+  #include <logdepthbuf_pars_fragment>
   varying vec3 n, v, local;
   void main() {
+    #include <logdepthbuf_fragment>
     if (local.z < -109.) discard;
     vec3 N = normalize(n);
     vec3 V = normalize(v);

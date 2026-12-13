@@ -32,7 +32,9 @@ export const inletLayers = (water: ShelfWater, canopyEnabled: ForestFloor["enabl
     const relative = vec4(context.bodyFixedLocal, 1).xyz;
     const face = normalize(cross(dFdx(relative), dFdy(relative)));
     const upright = dot(face, normalize(p)).abs();
-    const cliff = float(1).sub(smoothstep(0.86, 0.982, upright));
+    // A graded bank is exposed soil. Avoid classifying its individual triangles as mountain cliffs.
+    const slope = float(1).sub(smoothstep(0.86, 0.982, upright));
+    const cliff = pad ? slope.mul(smoothstep(pad.w.add(60), pad.w.add(76), length(p.sub(pad.xyz)))) : slope;
     const strata = broad.mul(0.55).add(patch.mul(0.32)).add(grain.mul(0.24)).add(0.5).clamp();
     const granite = mix(color('#384049'), color('#aba795'), strata);
     const basalt = mix(color('#37282b'), color('#946049'), strata);
@@ -82,10 +84,17 @@ export const inletLayers = (water: ShelfWater, canopyEnabled: ForestFloor["enabl
     let stream = mix(fringe, current, channel);
     if (pad) {
       const local = p.sub(pad.xyz);
-      const distance = length(local);
-      const grit = mx_noise_float(local.mul(0.57));
+      // Keep the ground pattern anchored as the pad moves vertically.
+      const rise = dot(local, up);
+      const planar = local.sub(up.mul(rise.clamp(-150, 150)));
+      const distance = length(planar);
+      const grit = mx_noise_float(planar.mul(0.57));
       const dirt = mix(color('#78593d'), color('#c5ac7c'), grit.mul(0.4).add(0.48));
-      const edgeNoise = mx_noise_float(local.mul(0.13)).mul(5);
+      const edgeNoise = mx_noise_float(planar.mul(0.13)).mul(5);
+      const bank = float(1).sub(smoothstep(pad.w.add(20), pad.w.add(55), distance.add(edgeNoise)));
+      const bare = bank.mul(smoothstep(0.8, 10, rise.abs().add(edgeNoise.mul(0.7))));
+      const earth = mix(color('#513321'), color('#9a754b'), grit.mul(0.35).add(edgeNoise.mul(0.04)).add(0.5));
+      stream = mix(stream, earth, bare.mul(0.94));
       const cover = float(1).sub(smoothstep(pad.w.sub(6), pad.w.add(12), distance.add(edgeNoise)));
       stream = mix(stream, dirt, cover);
     }

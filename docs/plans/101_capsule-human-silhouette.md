@@ -25,6 +25,12 @@ Compare the straight capsule in the second reference with a short neck inspired 
 
 - **profiles** — Show Shaggy and Orange Pigtails in an adjustable paired view. Acceptance: check the CAD solids, matched landmarks and controls. Inspect both silhouettes from the front, oblique, profile and back.
 - **features** — Soften the nose and simplify the ears on both pairs. Acceptance: check the continuous nose surface and ear placement, then compare front, oblique and side views with the turnaround.
+- **hair** — Give Shaggy the uneven fringe, lifted crown and overlapping tufts of the turnaround. Acceptance: inspect the front, oblique, profile and back views, keep both eyes and ears clear and match the hair between profiles.
+- **curls** — Give Orange Pigtails softer curved bunches and sweep the hair into each tie. Acceptance: inspect four angles, check eye and ear clearance and keep the curls identical between neck profiles.
+- **idle** — Animate breathing, blinks, small head tilts and hair movement. Acceptance: compare both profiles in sync, check fixed boots, loop continuity, moving shadows and hair clearance, and retain a still view.
+- **companions** — Put the astronauts and cats on a shared trail. Acceptance: inspect both pairs walking, running, jumping and exchanging a wave and an expressive response. Check following, foot contact, playback and the original studies.
+
+- **retarget** — Reuse the pair with external motion. Acceptance: preserve clay shading at metre scale and accept optional boot, arm and paw targets while retaining the authored gait.
 
 ## Relationships
 
@@ -37,14 +43,23 @@ The [kitty study](/docs/plans/096_capsule-kitty.md) supplies the visual directio
 | -------- | ------- |
 | profiles | done |
 | features | done |
+| hair | done |
+| curls | done |
+| idle | done |
+| companions | done |
+| retarget | done |
 
-<!-- tri:review version="1" scope-hash="ee8d7a607c55e077eb45911d4e55ec7a78d8ea491e9cb6fef15bf5cefecc8c7f" reviewed="2026-12-13" reviewer="agent" -->
+<!-- tri:review version="1" scope-hash="b6fb9fe20a3eb6af7b62abf439bc12264d4d2d032067f2d2d449c33d9f6b61a0" reviewed="2026-12-13" reviewer="agent" -->
 <!-- /tri:review -->
 
 ## Delivery progress
 
 - [x] 2026-12-13 — Built both matched pairs, inspected four angles and face crops, and checked turning, switching styles and mobile layout. Recorded geometry and browser results in ER 101.
 - [x] 2026-12-13 — Blended the nose into the rendered face and simplified both ears. Checked three close-up angles for each pair.
+- [x] 2026-12-13 — Reshaped Shaggy’s hair and inspected the four-angle comparison across both neck profiles.
+- [x] 2026-12-13 — Reshaped Orange Pigtails and inspected both profiles at four angles. Verified the controls and mobile framing for the wider curls.
+- [x] 2026-12-13 — Animated both paired views, checked pose reset, loop continuity, shadows and clearance, then recorded the comparison.
+- [x] 2026-12-13 — Staged both pairs on a shared trail. Checked walking, running, greeting, jumping, sitting and playback. Recorded the short in ER 101.
 
 Scope history in the Engineering Record is append-only. Confirm a specific baseline only after
 explicit developer confirmation; document review and checked boxes do not imply confirmation.
