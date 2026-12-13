@@ -174,6 +174,44 @@ Move the 3D billows with the weather, flatten the base and estimate light attenu
 
 Exclusive Chrome WebGPU 1920x1080 seed 3 clock 120 s, 200 frames per state (grid.log vs sunlit.log in artifacts/094). Median GPU ms old/new Inside 1.7/2.0, Above 2.6/2.8, Below 2.0/2.2, Port 2.1/2.1. Three paired 361-frame sweeps with Volume on/off had median GPU 2.8-2.9/2.4 ms and frame interval 6.1 ms median, p95 12.1-12.2/12.1 ms, worst 36.4/24.3 ms. Pacing still unresolved. Sky, morph shadow strength and flight cancellation passed.
 
+## Distance-based cloud handoff
+
+Use a 192 x 108 grid, 3.85 km billows and a narrower shell edge. Between 32 and 64 km along each ray the shell gains opacity as the march loses extinction. The original shell fade still protects the inside/outside crossing. Volume off or globe morph resets localVolumeRange to zero. The first sharper trial (crisp) showed obvious steps and fragmented wisps. The retained version (banked) still has soft edges and thin distant clouds near the horizon.
+
+Exclusive Chrome WebGPU 1920x1080 seed 3 clock 120 s, 200 frames per pose, artifacts/094/entry.log vs banked.log. Median GPU ms Bay 3.3/3.3, 45 km 3.0/3.3, 24 km 2.5/2.9, 17 km 2.8/2.9, 11.5 km 2.0/2.3. Three 361-frame descents from 32 to 6 km gave median GPU 2.6-2.9 vs 2.9-3.0 ms. Median frame interval 6.1 ms both, worst 24.2 vs 30.4 ms. Cloud suite 43/43 isolated after a parallel WebGL bake timeout. Sky, shadow, map and flight control checks passed.
+
+### Distant cloud thickness and horizon lighting
+
+The showcase integrates 16 samples along shallow cloud-band crossings beyond 32 km on the flight grid. The shell gives way by ray angle and restores full coverage by 245 km altitude or when Volume is off. Heights shade the cloud base and crown separately, with local sun elevation for dusk and a warmer atmospheric rim. A below-band angular fade keeps distant weather off the foreground forest but can clear too much sky. It does not read terrain depth.
+
+Local artifacts/094/rimold and rimsoft captures and logs, seed 3, clock 120 s, 1080p WebGPU, 200 frames per view. Median GPU ms before/after Bay 3.3/3.3, Globe 2.3/2.3, Dusk 2.3/2.8, 45 km 3.3/3.2, 24 km 2.8/2.9, 17 km 2.8/2.9, 11.5 km 2.3/2.3, 6 km 2.3/2.4, Map 2.3/2.4. Three 32 to 6 km descents held 6.1 ms median intervals, GPU 3.0-3.2 before and 3.2 after. Worst interval 12.1 before and 54.5 after, cause unknown. Investigate pacing and terrain depth before treating as production-ready.
+
+## Terrain depth during descent
+
+Testing the band entry depth (ridge) left a cloud across the volcano because the summit reaches inside the band. Project the opacity-weighted distance of the integrated cloud using the camera projection and test it against scene depth. Fade in the returning downward rays over 1.2 km below the base. One depth per grid vertex is approximate where mountains cut through multiple layers. A small hard edge remains on the high summit.
+
+Local artifacts/094/rimsoft vs crest, 1080p WebGPU, fixed clock 120 s. Same median GPU ms at Bay 3.3, Globe 2.3, Dusk 2.8, 6 km 2.4. Short descents 3.2-3.3 ms vs prior 3.2. Shadow and flight control checks passed. Four longer 1441-frame descents in pacecheck (on/off/off/on) measured 3.1/2.7/2.7/3.2 ms median GPU, 6.1 ms median interval, p95 at most 6.2 ms. One interval above 15 ms (18.4). The prior 54.5 ms stall did not recur. No long task observed.
+
+## 2026-12-12 - Future worlds
+
+**[action]** Added Moon, Mars and Venus as follow-up candidates after the Earth-like showcase. Plan 049 already covers atmosphere profiles. The proposed order tests removing Earth-specific layers first, then adding dust, then dense clouds. Current acceptance scope is unchanged.
+
+## 2026-12-12 - Earth adoption
+
+**[finding]** The demo modifies baked heights after generation, including a fixed bay and drainage cuts. A consumer grading bases against generated elevation can disagree with the visible result. Keep the first trial opt-in and verify ground agreement before recommending adoption.
+
+**[verification]** Cloud silhouette pass (crest to tower, seed 3, weather 120 s, 1080p Chrome WebGPU). Taller dense lobes, tighter opacity and distance haze. Close banks remain soft. Bay median GPU 3.3 ms both. Three volume descents 2.9/3.2/3.2 ms median GPU, p95 frame interval up to 6.2 ms, worst 12.2 ms. One 72.6 ms frame in volume-off control. Shadow and flight controls passed. No gameplay workload.
+
+**[verification]** Generated Earth at /planet-showcase?seed=3, 17 and 42 (600 km radius). The default still includes Caldera Bay. Seeded runs skip bay terrain, drainage exclusion, shelf override, ground decals, town and forest meshes. Region now scores sunlit lowland river outlets across six faces because the old seed 3 camera landed over ocean. The generated globe fits in frame. Three drainage cases passed via the lightweight runner including the +Z centre regression. Live build passed. Browser checks in artifacts/094/earth.cjs and survey.cjs verified world selection and captured globe, region, half morph and map. River mouths still end abruptly and polar water shows cyan bands.
+
+**[measurement]** Chrome WebGPU 1080p, fixed weather, 200 frames per view. Survey median GPU ms (globe / region / half / map) for seed 3 was 1.8 / 3.6 / 2.1 / 2.0, seed 17 was 4.7 / 5.7 / 1.8 / 5.9, seed 42 was 1.8 / 3.3 / 2.1 / 2.0. Median frame intervals ranged 6.1 to 12.6 ms and p95 reached 15 ms. Seed 17 map reported 2.0 ms GPU in the earlier run. Repeat before attributing cost to seeds. Navigation to ready took 11-13 s including page reload. No gameplay or collision workload. Still demo-only, with one radius and no agreement test between generated relief, graded ground and contacts.
+
+**[verification]** Shared Earth terrain, 2026-12-12. Both routes consume shapeEarthTerrain from lod-surface/core. Start from a fresh sphere bake. Sculpt before drainage, grade after river cuts, rebuild selection bounds, and use the returned terrain for createTextureHeightSource and groundAt. Caldera Bay and its reserved drainage area stay in the demo. Source probes returned by the original worker still describe unshaped generation, so they cannot establish final ground agreement.
+
+The local esbuild harness ran runBake with cellPlanetFor at k=9 for seed 3 (600 km) and 17 (300 km). Every 73rd texel across six faces gave 21,631 samples per world, including 262 and 243 bank samples (mask 51..179). Maximum absolute groundAt height difference from final texels was 0 m, with a broad +Z cap at 123 m. Four focused specs passed via the local harness, covering independent drainage, exclusions, repeatability, grading order, bounds and ground. The source bundle imported no Angular modules. No package build, GPU readback or collision contact measured.
+
+A global grid cannot guarantee a small pad. At k=10, 600 km radius and equal-angle mapping, face-centre spacing is roughly 920 m. Preserve fine local edits in the renderer and collider after sampling the shaped surface. Test a pad centred between lattice points and compare contacts after a rebuild and origin shift. The grade callback is appropriate only for footprints resolved by the bake. Body transforms remain the caller's responsibility.
+
 <!-- tri:scope-history -->
 <!-- tri:scope-baseline state="unconfirmed" -->
 <!-- /tri:scope-baseline -->

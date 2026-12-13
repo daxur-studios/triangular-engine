@@ -11,7 +11,7 @@ export class ShelfWater extends MeshBasicNodeMaterial {
 
   private readonly scale = uniform(1);
 
-  constructor(private readonly sun: Vec3, readonly borders: CellBorders, readonly shade: CloudShade) {
+  constructor(private readonly sun: Vec3, readonly borders: CellBorders, readonly shade: CloudShade, private readonly includeBay: boolean) {
     super();
     this.shelf.minFilter = this.shelf.magFilter = LinearFilter;
     this.shelf.needsUpdate = true;
@@ -62,7 +62,8 @@ export class ShelfWater extends MeshBasicNodeMaterial {
     const view = normalize(vec3(nodes.position).negate());
     const sun = vec3(new Vector3(...this.sun));
     const floor = this.sample(up);
-    const depth = mix(floor.r.mul(7).min(1), floor.r, smoothstep(0.92, 0.975, up.z));
+    const shelf = floor.r.mul(7).min(1);
+    const depth = this.includeBay ? mix(shelf, floor.r, smoothstep(0.92, 0.975, up.z)) : shelf;
     const river = floor.g;
     const sea = mix(color('#40ccbd'), color('#007ea9'), smoothstep(0, 0.34, depth));
     const ocean = mix(sea, color('#073564'), smoothstep(0.34, 1, depth));

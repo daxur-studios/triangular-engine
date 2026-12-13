@@ -18,6 +18,7 @@ export * from './lod-leaf-pack';
 export * from './lod-height';
 export * from './lod-canyon';
 export * from './lod-height-bake';
+export * from './earth-terrain';
 export * from './lod-height-noise';
 export * from './lod-height-terrain';
 export * from './lod-height-bake-client';

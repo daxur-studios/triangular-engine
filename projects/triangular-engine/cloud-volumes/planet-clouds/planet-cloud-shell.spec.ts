@@ -223,6 +223,20 @@ describe('PlanetCloudShell', () => {
     const covered = await coveredPixels();
     expect(covered).toBeGreaterThan(1000);
 
+    // Every visible point lies inside half the 8-unit range. Disabling
+    // local rendering must restore the original image without a rebuild.
+    shell.localVolumeRange = 8;
+    expect(await coveredPixels()).toBe(0);
+    shell.localVolumeRange = 0;
+    expect(await coveredPixels()).toBe(covered);
+
+    shell.horizonVolumeWeight = 1;
+    const centreOnly = await coveredPixels();
+    expect(centreOnly).toBeGreaterThan(covered * 0.8);
+    expect(centreOnly).toBeLessThan(covered);
+    shell.horizonVolumeWeight = 0;
+    expect(await coveredPixels()).toBe(covered);
+
     target.dispose();
     shell.dispose();
   }, 60000);

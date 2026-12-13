@@ -4,3 +4,6 @@ export * from './core/demo-trail';
 export * from './core/demo-overlay';
 export * from './core/demo-kit';
 export * from './core/demo-framing';
+export * from './core/demo-visibility';
+export * from './core/demo-shot';
+export * from './core/demo-follow';

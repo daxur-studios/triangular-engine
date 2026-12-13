@@ -7,7 +7,7 @@ import { RADIUS } from './inlet';
 import type { ShelfWater } from './shelf-water';
 
 /** Blend the authored bay into the generated biomes using the same rock and grain at both scales. */
-export const inletLayers = (water: ShelfWater, floor: ForestFloor, paving: TownFloor, biomes: import('three').DataTexture): PlanetSurfaceDetailLayer[] => [{
+export const inletLayers = (water: ShelfWater, canopyEnabled: ForestFloor["enabled"], bay: { floor: ForestFloor, paving: TownFloor } | undefined, biomes: import('three').DataTexture): PlanetSurfaceDetailLayer[] => [{
   id: 'calderaGround',
   layer: (context, below) => {
     const p = modelWorldMatrix.mul(vec4(context.bodyFixedLocal, 1)).xyz;
@@ -41,24 +41,27 @@ export const inletLayers = (water: ShelfWater, floor: ForestFloor, paving: TownF
     const ground = mix(shore, rock, exposed);
     const snow = smoothstep(6200, 7800, altitude.add(grain.mul(850)).sub(volcanic.mul(5400)));
     const tint = mix(ground, color('#e5e9e6'), snow.mul(float(1).sub(cliff.mul(0.7))));
-    const uv = normalize(p).xy.mul(RADIUS / forestExtent).add(0.5);
-    const cover = texture(floor.map, uv).r.mul(floor.enabled);
-    const far = smoothstep(135000, canopyDistance, length(cameraPosition.sub(p)));
-    const shaded = mix(tint.mul(0.19), color('#174e30'), far);
-    const wooded = mix(tint, shaded, cover.mul(far.mul(0.48).add(0.95)).min(1));
-    const townUv = normalize(p).xy.mul(RADIUS).sub(vec2(townBounds.west, townBounds.south))
-      .div(vec2(townBounds.width, townBounds.height));
-    const town = texture(paving.map, townUv).rg.mul(paving.enabled);
-    const gravel = mix(color('#967848'), color('#777973'), smoothstep(0.45, 0.95, town.r)).mul(grain.mul(0.48).add(1));
-    const streets = mix(wooded, gravel, town.r).mul(float(1).sub(town.g.mul(0.88)));
+    const streets = () => {
+      const { floor, paving } = bay!;
+      const uv = normalize(p).xy.mul(RADIUS / forestExtent).add(0.5);
+      const cover = texture(floor.map, uv).r.mul(floor.enabled);
+      const far = smoothstep(135000, canopyDistance, length(cameraPosition.sub(p)));
+      const shaded = mix(tint.mul(0.19), color('#174e30'), far);
+      const wooded = mix(tint, shaded, cover.mul(far.mul(0.48).add(0.95)).min(1));
+      const townUv = normalize(p).xy.mul(RADIUS).sub(vec2(townBounds.west, townBounds.south))
+        .div(vec2(townBounds.width, townBounds.height));
+      const town = texture(paving.map, townUv).rg.mul(paving.enabled);
+      const gravel = mix(color('#967848'), color('#777973'), smoothstep(0.45, 0.95, town.r)).mul(grain.mul(0.48).add(1));
+      return mix(wooded, gravel, town.r).mul(float(1).sub(town.g.mul(0.88)));
+    };
     const up = normalize(p);
-    const mask = smoothstep(547000, 582000, up.z.mul(RADIUS));
+    const mask = bay ? smoothstep(547000, 582000, up.z.mul(RADIUS)) : float(0);
     // Sample a roughly 11 km footprint against cells averaging 67 km across.
     const offset = vec2(broad, patch).mul(0.002);
     const biome = texture(biomes, context.uv.add(offset)).level(float(1.6));
     const light = broad.mul(0.48).add(patch.mul(0.31)).add(0.83);
     const grove = smoothstep(0.38, 0.65, biome.a.mul(0.78).add(broad.mul(0.53)).add(patch.mul(0.55)).add(grain.mul(0.24)));
-    const trees = grove.mul(floor.enabled).mul(float(1).sub(smoothstep(1500, 3200, altitude)));
+    const trees = grove.mul(canopyEnabled).mul(float(1).sub(smoothstep(1500, 3200, altitude)));
     const canopy = mix(color('#10462f'), color('#578431'), patch.add(0.42));
     const soil = mix(mix(biome.rgb, meadow, 0.12), canopy, trees).mul(light);
     const latitude = smoothstep(0.48, 0.96, up.y.abs());
@@ -75,7 +78,7 @@ export const inletLayers = (water: ShelfWater, floor: ForestFloor, paving: TownF
     const current = mix(color('#19605b'), color('#064157'), smoothstep(0.57, 0.97, river))
       .mul(patch.mul(0.28).add(1));
     const stream = mix(fringe, current, channel);
-    return { ...below, albedo: water.borders.paint(up, mix(stream, streets, mask).mul(grain.mul(0.23).add(1)).mul(water.shade.at(up))),
+    return { ...below, albedo: water.borders.paint(up, (bay ? mix(stream, streets(), mask) : stream).mul(grain.mul(0.23).add(1)).mul(water.shade.at(up))),
       roughness: mix(float(0.93), float(0.36), channel.mul(float(1).sub(mask))) };
   },
 }];

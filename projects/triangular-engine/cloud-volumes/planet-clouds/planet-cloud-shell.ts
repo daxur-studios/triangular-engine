@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { BackSide, Camera, FrontSide, Mesh, Object3D, SphereGeometry, Vector3 } from 'three';
 import { NodeMaterial } from 'three/webgpu';
-import { clamp, dot, float, Fn, If, int, max, mix, mx_fractal_noise_float, normalize, positionGeometry, smoothstep, sqrt, uniform, varying, vec3, vec4 } from 'three/tsl';
+import { cameraPosition, clamp, distance, dot, float, Fn, If, int, max, mix, mx_fractal_noise_float, normalize, positionGeometry, positionWorld, smoothstep, sqrt, uniform, varying, vec3, vec4 } from 'three/tsl';
 import type { IPlanetMorphUniforms } from 'triangular-engine/planet-material';
 import { cloudShellBendPosition } from './planet-cloud-bend';
 
@@ -89,6 +89,29 @@ export class PlanetCloudShell {
   /** Sample a shallow cloud band near the globe for parallax and self-shading. Off by default. */
   layered = false;
   private readonly uDepth = uniform(0);
+  private readonly uLocalRange = uniform(0);
+  private readonly uHorizon = uniform(0);
+
+  /** Fraction of the grazing part of the globe rendered by a separate cloud volume. */
+  set horizonVolumeWeight(weight: number) {
+    this.uHorizon.value = Math.min(1, Math.max(0, weight));
+  }
+
+  /** Companion volume's blend weight from the absolute ray/normal cosine at shell crossing. */
+  horizonWeight(cosine: any): any {
+    return float(1).sub(smoothstep(0.14, 0.34, cosine)).mul(this.uHorizon);
+  }
+
+  /** End of the local volume in world units. Zero restores the full shell. */
+  set localVolumeRange(range: number) {
+    this.uLocalRange.value = Math.max(0, range);
+  }
+
+  /** Fade from a separate local volume to this shell over the outer half of its range. */
+  distantWeight(rayDistance: any): any {
+    const range = this.uLocalRange.max(0.001);
+    return this.uLocalRange.greaterThan(0).select(smoothstep(range.mul(0.5), range, rayDistance), float(1));
+  }
   private readonly uLocalEye = uniform(new Vector3());
 
   private readonly geometry: SphereGeometry;
@@ -334,9 +357,12 @@ export class PlanetCloudShell {
     const colour = max(lit.add(ambient), vec3(0, 0, 0));
 
     return Fn(() => {
+      const cosine = dot(normalize(cameraPosition.sub(positionWorld)), n).abs();
+      const far = float(this.distantWeight(distance(cameraPosition, positionWorld)))
+        .mul(float(1).sub(this.horizonWeight(cosine)));
       const result = vec4(colour, alpha).toVar();
       const edge = smoothstep(threshold.sub(0.055), threshold, density);
-      If(this.uDepth.greaterThan(0).and(edge.greaterThan(0)), () => {
+      If(this.uDepth.greaterThan(0).and(edge.greaterThan(0)).and(far.greaterThan(0)), () => {
         // Intersect the local tangent slab at three heights. Limit the grazing offset
         // so the far horizon doesn't split into visible copies of the same cloud.
         const view = normalize(this.uLocalEye.sub(n));
@@ -357,7 +383,7 @@ export class PlanetCloudShell {
         const shaded = tint.mul(sunset).mul(light).add(scatter);
         result.assign(mix(result, vec4(shaded, opacity), this.uDepth.mul(edge)));
       });
-      return vec4(result.rgb, result.a.mul(this.uOpacity));
+      return vec4(result.rgb, result.a.mul(this.uOpacity).mul(far));
     })();
   }
 }

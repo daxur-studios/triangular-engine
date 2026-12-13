@@ -68,6 +68,27 @@ Provisional target for planning only: 60 fps at 1920 × 1080, pixel ratio 1 on a
     <!-- /tri:item -->
     <!-- /tri:review -->
 
+## First playable trial (proposed follow-up)
+
+Report Earth as ready to try in a separate game once the following checks pass. Keep the authored bay as a regression scene. The trial can use simple buildings while procedural city art evolves.
+
+- [x] Separate generated terrain from Caldera Bay in the showcase. Compare `/planet-showcase?seed=3`, `?seed=17` and `?seed=42` at 600 km radius without bay relief, drainage exclusion, water override or local props. Keep the original route as the authored reference.
+- [x] Share Earth relief and river carving through the engine. Check body-local ground against final texels on two generated worlds and repeat grading on a fresh bake.
+- [ ] An opt-in engine entry point accepts the caller's seed, radius, cell data and body transform. Demonstrate two seeds and two radii without importing demo code.
+- [ ] Generate relief and river cuts before applying the caller's base grading. Compare rendered ground, placement height and collision contacts at a slope, a bank and a small graded pad centred between global texels. Record the maximum error against the game's contact tolerance, including after a terrain rebuild.
+- [ ] Place a city footprint and a base by cell and surface coordinates. Reload, move the origin and switch globe to map and back. Check ownership, picking, footprints and surface alignment. Keep gameplay coordinates stable through the visual morph.
+- [ ] Compare the current and proposed paths with physics running. Measure bake time, GPU time, p95 frame interval and worst hitch on descent and base placement. Verify that disabling the trial restores the existing path.
+
+## Later worlds (proposed follow-up)
+
+Keep the Earth-like bay as the visual and performance baseline. Reuse the same cell ownership, picking, border overlay, sphere-to-map morph and camera controls. As layers change, keep radius, relief, surface materials and sky settings configurable. Allow a world to omit water, drainage, vegetation, settlements and weather without generating their data or paying their render cost. Reuse the atmosphere work in [Plan 049](049_morphing_planet_atmosphere.md).
+
+1. **Moon** - Start with an airless world. Test overlapping impact craters across cells, raised rims, ejecta and dark plains under low sunlight. Check that depressions below the reference radius stay dry and the limb has no glow.
+2. **Mars** - Add dusty plains, an escarpment, dry channels and polar caps. Reuse channel carving independently of flowing water. Check thin haze and a blue sunset from the surface.
+3. **Venus** - Show continuous bright cloud cover from orbit, a diffuse amber descent and volcanic plains below the deck. Check that dense haze obscures distant terrain without losing nearby relief. Measure the cost of the descent separately.
+
+For each world capture orbit, regional, surface and flat map views. Replay a fixed descent scaled to radius and compare GPU time, p95 frame interval and peak memory on the same hardware. Switch back to the bay and check for leaked layers or changed lighting.
+
 ## Delivery progress
 
 Record dated milestones, evidence and material changes in the linked Engineering Record.

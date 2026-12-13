@@ -340,6 +340,12 @@
           >
             Follow human</button
           ><button
+            [attr.aria-pressed]="view() === 'auto'"
+            (click)="act('camera', 'auto')"
+            [disabled]="testBusy()"
+          >
+            Auto follow</button
+          ><button
             [attr.aria-pressed]="view() === 'tower'"
             (click)="act('camera', 'tower')"
             [disabled]="testBusy()"

@@ -30,7 +30,7 @@ import {
   Vector3,
 } from 'three';
 import { EngineModule, EngineService, OrbitControlsComponent } from 'triangular-engine';
-import { interpolateDemoCameraPose, projectDemoBoundsPx, type DemoCameraPose } from 'triangular-engine/demo-kit';
+import { DemoFollowCamera, DemoSightLines, interpolateDemoCameraPose, projectDemoBoundsPx, type DemoCameraPose } from 'triangular-engine/demo-kit';
 import { ALL_CAPSULE_CHARACTER_PRESETS } from 'triangular-engine/characters';
 import {
   CapsuleCatActor,
@@ -56,7 +56,17 @@ import {
   type CatSource,
 } from './moon-boop-game';
 
-type CameraView = 'overview' | 'collector' | 'tower' | 'care';
+type CameraView = 'overview' | 'collector' | 'tower' | 'care' | 'auto';
+const FOLLOW_VIEWS = [
+  { angle: 'profile', yawDeg: -87, distanceM: 5 },
+  { angle: 'left', yawDeg: -107, distanceM: 5 },
+  { angle: 'right', yawDeg: -67, distanceM: 5 },
+  { angle: 'quarter', yawDeg: -47, distanceM: 5 },
+  { angle: 'lift', yawDeg: -87, distanceM: 5.4, elevationDeg: 29 },
+  { angle: 'front', yawDeg: -16, distanceM: 5.1, elevationDeg: 13 },
+  { angle: 'raised', yawDeg: -131, distanceM: 5.2, elevationDeg: 45 },
+] as const;
+type FollowAngle = typeof FOLLOW_VIEWS[number]['angle'];
 type CheckKind =
   | 'collection'
   | 'pause'
@@ -90,6 +100,7 @@ interface TargetBounds {
 interface PageSnapshot {
   game: ReturnType<MoonBoopGame['snapshot']>;
   view: CameraView;
+  angle: FollowAngle;
   selected: string;
   highlights: boolean;
   camera: [number, number, number];
@@ -101,7 +112,12 @@ export interface MoonBoopDemo {
   read(): ReturnType<MoonBoopGame['snapshot']>['state'];
   selection(): string;
   /** A settled view and canvas-relative percentage bounds from the rendered frame. */
-  shot(): { view: CameraView; moving: boolean; focus: TargetBounds | null };
+  shot(): {
+    view: CameraView;
+    moving: boolean;
+    focus: TargetBounds | null;
+    auto: { angle: FollowAngle; visibility: number; profileVisibility: number } | null;
+  };
   act(action: GameAction, value?: string): boolean;
   targets(): readonly TargetBounds[];
   actions: readonly GameAction[];
@@ -191,6 +207,10 @@ export class CatSpaceProgramPageComponent {
   private readonly reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   private move?: { start: number; from: DemoCameraPose; follow?: Vector3 };
   private settling = 0;
+  private readonly sight = new DemoSightLines();
+  private readonly landmarks = Array.from({ length: 5 }, () => new Vector3());
+  private readonly follow = new DemoFollowCamera(FOLLOW_VIEWS);
+  private autoFrame: ReturnType<MoonBoopDemo['shot']>['auto'] = null;
   readonly highlight = signal<TargetBounds | null>(null);
   readonly viewport = signal({ width: 800, height: 600 });
   readonly counts = signal({ calls: 0, triangles: 0 });
@@ -242,6 +262,7 @@ export class CatSpaceProgramPageComponent {
       view: this.view(),
       moving: !!this.move || this.settling > 0,
       focus: this.highlight(),
+      auto: this.view() === 'auto' ? this.autoFrame : null,
     }),
     act: (action, value) => this.act(action, value),
     targets: () =>
@@ -325,6 +346,7 @@ export class CatSpaceProgramPageComponent {
     capture: () => this.snapshot(),
     apply: (scenario) => {
       const kind = scenario.settings.kind;
+      this.follow.reset();
       this.game.reset(
         kind === 'nursery'
           ? 'kittens'
@@ -418,7 +440,15 @@ export class CatSpaceProgramPageComponent {
           const r = this.engine.renderer.info.render;
           this.counts.set({ calls: r.calls, triangles: r.triangles });
         }
-        if (this.highlights()) this.highlight.set(this.bounds(this.selected()));
+        if (this.view() === 'auto') {
+          this.autoFrame = {
+            angle: this.follow.angle,
+            visibility: this.collectorVisibility(this.engine.camera.position),
+            profileVisibility: this.followScore('profile'),
+          };
+        }
+        const hidden = this.view() === 'auto' && this.selected() === 'collector' && this.autoFrame?.visibility === 0;
+        if (this.highlights() && !hidden) this.highlight.set(this.bounds(this.selected()));
         else if (this.highlight()) this.highlight.set(null);
       });
     this.engine.mousedown$
@@ -497,7 +527,7 @@ export class CatSpaceProgramPageComponent {
       if (!value || !this.objects.has(value)) return false;
       this.selected.set(value);
     } else if (action === 'camera') {
-      if (!['overview', 'collector', 'tower', 'care'].includes(value ?? ''))
+      if (!['overview', 'collector', 'tower', 'care', 'auto'].includes(value ?? ''))
         return false;
       this.setCamera(value as CameraView, true);
     } else if (action === 'highlights') this.highlights.set(!this.highlights());
@@ -526,7 +556,7 @@ export class CatSpaceProgramPageComponent {
     this.game.advance(step);
     this.animationTime += this.game.state.paused ? 0 : step;
     this.syncActors(step);
-    if (this.move || this.view() === 'collector') this.frameCamera();
+    if (this.move || this.view() === 'collector' || this.view() === 'auto') this.frameCamera();
     this.uiElapsed += step;
     if (this.uiElapsed >= 0.1) {
       this.uiElapsed = 0;
@@ -554,6 +584,10 @@ export class CatSpaceProgramPageComponent {
         if (this.selected() === `cat-${id}`) this.selected.set('tower');
       }
     }
+    // The game deposits at the tower centre. Draw the courier on its far
+    // edge instead of inside the cats. Fade out at the lift and supply pads.
+    const c = s.collector;
+    const courierZ = c.z - 1.1 * Math.max(0, 1 - Math.abs(c.x) / 0.85) * Math.max(0, c.z / 2.4);
     let towerIndex = 0,
       carriedIndex = 0;
     for (const cat of s.cats) {
@@ -618,7 +652,7 @@ export class CatSpaceProgramPageComponent {
         actor.root.position.set(
           s.collector.x,
           1.55 + index * 0.43,
-          s.collector.z,
+          courierZ,
         );
         actor.root.rotation.y = this.human.root.rotation.y + Math.PI / 2;
       } else {
@@ -658,12 +692,11 @@ export class CatSpaceProgramPageComponent {
       disc.visible = cat.place === 'departing';
       disc.position.copy(actor.root.position).add(new Vector3(0, -0.04, 0));
     }
-    const c = s.collector;
     const dx = c.x - this.human.root.position.x,
-      dz = c.z - this.human.root.position.z;
+      dz = courierZ - this.human.root.position.z;
     if (Math.hypot(dx, dz) > 0.0001)
       this.human.root.rotation.y = Math.atan2(dx, dz);
-    this.human.root.position.set(c.x, c.y, c.z);
+    this.human.root.position.set(c.x, c.y, courierZ);
     const caring = [
       'approaching',
       'ascending',
@@ -679,7 +712,7 @@ export class CatSpaceProgramPageComponent {
         : undefined,
     );
     this.lift.visible = caring;
-    this.lift.position.set(c.x, c.y - 0.03, c.z);
+    this.lift.position.set(c.x, c.y - 0.03, courierZ);
     const walking =
       c.phase === 'outbound' ||
       c.phase === 'returning' ||
@@ -973,19 +1006,65 @@ export class CatSpaceProgramPageComponent {
     }
   }
   private setCamera(view: CameraView, animate = false): void {
+    this.beginMove(animate);
+    this.view.set(view);
+    this.follow.reset();
+    this.autoFrame = null;
+    if (view === 'auto') {
+      this.prepareSight();
+      this.follow.update(this.game.state.time, a => this.followScore(a));
+    }
+    this.frameCamera();
+  }
+
+  private beginMove(animate: boolean): void {
     const orbit = this.controls()?.orbitControls();
-    const { x, y, z } = this.game.state.collector;
+    const { x, y, z } = this.human.root.position;
     this.move = animate && !this.reducedMotion.matches ? {
       start: performance.now(),
       from: {
         positionM: orbit?.object.position.toArray() ?? this.cameraPosition(),
         targetM: orbit?.target.toArray() ?? this.cameraTarget(),
       },
-      follow: this.view() === 'collector' ? new Vector3(x, y, z) : undefined,
+      follow: this.view() === 'collector' || this.view() === 'auto' ? new Vector3(x, y, z) : undefined,
     } : undefined;
-    this.view.set(view);
     this.settling = 2;
-    this.frameCamera();
+  }
+
+  private prepareSight(): void {
+    const { x, y, z } = this.human.root.position;
+    this.landmarks[0].set(x, y + 1.35, z);
+    this.landmarks[1].set(x, y + 0.85, z);
+    this.landmarks[2].set(x, y + 0.4, z);
+    // Only nearby props and actors. Exclude the human and the invisible tower proxy.
+    const blockers = [];
+    for (const [id, object] of this.objects) {
+      if (id === 'collector' || id === 'tower' || id === 'moon') continue;
+      if (object.position.distanceToSquared(this.landmarks[1]) < 49) blockers.push(object);
+    }
+    this.sight.prepare(blockers);
+  }
+
+  private followPose(angle: FollowAngle): DemoCameraPose {
+    const { x, y, z } = this.human.root.position;
+    const targetM: [number, number, number] = [x, y + 0.8, z];
+    const [dx, dy, dz] = this.follow.offsetM(angle);
+    return { positionM: [x + dx, targetM[1] + dy, z + dz], targetM };
+  }
+
+  private collectorVisibility(eye: Vector3): number {
+    // Centre rays can miss a cat covering half the face. Sample the
+    // silhouette across the head in the screen-right direction of this eye.
+    const head = this.landmarks[0];
+    const dx = eye.x - head.x, dz = eye.z - head.z;
+    const scale = 0.24 / (Math.hypot(dx, dz) || 1);
+    this.landmarks[3].set(head.x + dz * scale, head.y, head.z - dx * scale);
+    this.landmarks[4].set(head.x - dz * scale, head.y, head.z + dx * scale);
+    return this.sight.visibility(eye, this.landmarks);
+  }
+
+  private followScore(angle: FollowAngle): number {
+    return this.collectorVisibility(new Vector3(...this.followPose(angle).positionM));
   }
 
   private destination(): DemoCameraPose {
@@ -993,9 +1072,14 @@ export class CatSpaceProgramPageComponent {
       case 'overview': return { positionM: [15, 12, 19], targetM: [0, 4.3, 0] };
       case 'tower': return { positionM: [8, 8, 17], targetM: [0, 5.7, 2.4] };
       case 'care': return { positionM: [5.2, 4.8, 10], targetM: [0, 2, 2.4] };
-      case 'collector': {
-        const { x, y, z } = this.game.state.collector;
-        return { positionM: [x - 1.35, y + 1.95, z + 4.75], targetM: [x, y + 0.8, z] };
+      case 'collector': return this.followPose('front');
+      case 'auto': {
+        this.prepareSight();
+        if (!this.move && !this.settling) {
+          const { transition } = this.follow.update(this.game.state.time, a => this.followScore(a));
+          if (transition !== 'hold') this.beginMove(transition === 'glide');
+        }
+        return this.followPose(this.follow.angle);
       }
     }
   }
@@ -1004,7 +1088,7 @@ export class CatSpaceProgramPageComponent {
     let pose = this.destination();
     if (this.move) {
       const { start, from, follow } = this.move;
-      const { x, y, z } = this.game.state.collector;
+      const { x, y, z } = this.human.root.position;
       const progress = this.reducedMotion.matches ? 1 : (performance.now() - start) / 1200;
       pose = interpolateDemoCameraPose(from, pose, progress,
         follow ? new Vector3(x, y, z).sub(follow).toArray() : undefined);
@@ -1069,6 +1153,7 @@ export class CatSpaceProgramPageComponent {
     return {
       game: this.game.snapshot(),
       view: this.view(),
+      angle: this.follow.angle,
       selected: this.selected(),
       highlights: this.highlights(),
       camera: [...this.cameraPosition()],
@@ -1080,6 +1165,8 @@ export class CatSpaceProgramPageComponent {
     this.settling = 2;
     this.game.restore(snapshot.game);
     this.view.set(snapshot.view);
+    this.follow.reset(snapshot.angle);
+    this.autoFrame = null;
     this.selected.set(snapshot.selected);
     this.highlights.set(snapshot.highlights);
     this.cameraPosition.set(snapshot.camera);

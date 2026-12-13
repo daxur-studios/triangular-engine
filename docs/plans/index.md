@@ -60,7 +60,11 @@ tags: [plans, index]
 | [Agent tools bridge](/docs/plans/092_agent-tools-bridge.md) | planned | [ER 092](/docs/engineering-records/092_agent-tools-bridge.md) |
 | [Ribcage lab: consumer-side rocket filming](/docs/plans/093_ribcage-lab.md) | planned | [ER 093](/docs/engineering-records/093_ribcage-lab.md) |
 | [Planet Showcase](/docs/plans/094_planet-showcase.md) | planned | [ER 094](/docs/engineering-records/094_planet-showcase.md) |
-| [DemoKit camera moves and tracking in Moon Boop](/docs/plans/095_demo-kit-moon-boop.md) | planned | [ER 095](/docs/engineering-records/095_demo-kit-moon-boop.md) |
+| [DemoKit camera moves and tracking in Moon Boop](/docs/plans/095_demo-kit-moon-boop.md) | done | [ER 095](/docs/engineering-records/095_demo-kit-moon-boop.md) |
 | [Parametric capsule kitty study](/docs/plans/096_capsule-kitty.md) | done | [ER 096](/docs/engineering-records/096_capsule-kitty.md) |
+| [Occlusion-aware demo cameras](/docs/plans/097_demo-camera-visibility.md) | done | [ER 097](/docs/engineering-records/097_demo-camera-visibility.md) |
+| [Forecast camera visibility and composition](/docs/plans/098_forecast-camera.md) | done | [ER 098](/docs/engineering-records/098_forecast-camera.md) |
+| [Live camera tracking in Moon Boop](/docs/plans/099_live-camera.md) | done | [ER 099](/docs/engineering-records/099_live-camera.md) |
+| [Preferred cinematic follow camera](/docs/plans/100_preferred-camera.md) | in_progress | [ER 100](/docs/engineering-records/100_preferred-camera.md) |
 
 Convention: [Plans and Engineering Records](/docs/plans-and-runbooks.md).

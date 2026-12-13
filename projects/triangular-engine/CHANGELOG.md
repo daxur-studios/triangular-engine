@@ -1,5 +1,12 @@
 # Changelog
 
+- `triangular-engine/lod-surface/core` adds opt-in `shapeEarthTerrain` for shared relief, drainage and final base grading.
+
+- `triangular-engine/cloud-volumes` adds optional distance and grazing-angle fades for combining local and horizon volumes with the planet shell.
+
+- `triangular-engine/demo-kit` adds `DemoFollowCamera` for ordered live views, limited elevation, brief obstruction tolerance and automatic return.
+- `triangular-engine/demo-kit` adds `chooseDemoShot` for per-subject forecasts and composition preferences.
+- `triangular-engine/demo-kit` adds `DemoSightLines` and `chooseDemoAngle` for sampled occlusion and stable camera selection.
 - `triangular-engine/demo-kit` adds `interpolateDemoCameraPose` and `projectDemoBoundsPx`. The default focus box now has a sharp border and solid name tag.
 
 - `triangular-engine/cloud-volumes` adds optional `layered` shading to the planet cloud shell and Angular component. Nearby clouds gain parallax and warmer dusk lighting.

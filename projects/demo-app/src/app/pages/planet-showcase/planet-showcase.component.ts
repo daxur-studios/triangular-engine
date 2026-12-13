@@ -1,3 +1,4 @@
+import { uniform } from 'three/tsl';
 import { CloudShade } from './cloud-shade';
 import { CLOUD_HEIGHT, CloudFlight, WEATHER_SCALE, WEATHER_DRIFT } from './cloud-flight';
 import { CellBorders } from './borders';
@@ -7,7 +8,7 @@ import { EngineModule, EngineService } from 'triangular-engine';
 import { PlanetCloudsComponent } from 'triangular-engine/cloud-volumes';
 import { PlanetAtmosphereComponent } from 'triangular-engine/atmosphere';
 import { PlanetComponent, PlanetSurfaceDetailComponent, PlanetTerrainComponent, TerrainPlanetMaterial } from 'triangular-engine/lod-surface';
-import { cellPlanetFor, type BakeClient, type Vec3 } from 'triangular-engine/lod-surface/core';
+import { cellPlanetFor, texelPoint, type BakedHeights, type BakeClient, type Vec3 } from 'triangular-engine/lod-surface/core';
 import { bakeInWorker } from '../lod-surface-lab/lod-height-bake-client';
 import { createWaterLodSpikeSphereScene } from '../../water-lod-spike/core/create-water-lod-spike-sphere-scene';
 import { waterLodSpikeSphereQuality } from '../../water-lod-spike/core/water-lod-spike-quality';
@@ -15,7 +16,7 @@ import { makeLimb } from './limb';
 import { TownFloor } from './town-floor';
 import { biomeMap } from './biomes';
 import { inletLayers } from './ground';
-import { RADIUS, shapeBay } from './inlet';
+import { RADIUS, shapeEarth } from './inlet';
 import { BayForest, ForestFloor } from './forest';
 import { ShelfWater } from './shelf-water';
 
@@ -43,6 +44,34 @@ const views = {
 type View = keyof typeof views;
 type Water = 'Off' | 'Existing' | 'Fresh';
 
+/** Prefer a sunlit lowland river with nearby open water. Fall back to dry land on arid seeds. */
+function regionTarget({ side, texels, layout }: BakedHeights, rivers: Uint8Array, sun: Vec3): Vector3 | undefined {
+  const point: Vec3 = [0, 0, 0];
+  let best = -Infinity;
+  let target: Vector3 | undefined;
+  const margin = 16;
+  for (let face = 0; face < 6; face++) {
+    for (let y = margin; y < side - margin; y += 4) {
+      for (let x = margin; x < side - margin; x += 4) {
+        const i = (face * side + y) * side + x;
+        const h = texels[i];
+        if (h <= 0) continue;
+        texelPoint(layout, face, x, y, point);
+        const light = (point[0] * sun[0] + point[1] * sun[1] + point[2] * sun[2]) / RADIUS;
+        if (light < 0.3) continue;
+        const coast = Math.min(texels[i - margin], texels[i + margin],
+          texels[i - side * margin], texels[i + side * margin]) <= 0;
+        const score = light + rivers[i] / 255 + (coast ? 0.35 : 0) - Math.abs(h - 250) / 4000;
+        if (score > best) {
+          best = score;
+          target = new Vector3(...point).setLength(RADIUS + h);
+        }
+      }
+    }
+  }
+  return target;
+}
+
 @Component({
   selector: 'app-planet-showcase',
   imports: [EngineModule, PlanetComponent, PlanetSurfaceDetailComponent, PlanetTerrainComponent, PlanetAtmosphereComponent, PlanetCloudsComponent],
@@ -55,7 +84,7 @@ type Water = 'Off' | 'Existing' | 'Fresh';
         <planetTerrain #land [detailNoise]="0" />
         <planetSurfaceDetail [surface]="surfaces()[0]" [layers]="layers" />
         <planetAtmosphere [haze]="false" preset="earth" [surfaces]="surfaces()" />
-        <planetClouds [layered]="layered()" [enabled]="clouds() && morph() < 1" [altitude]="cloudHeight" [scale]="weatherScale" [coverage]="0.415 * (1 - morph())" [softness]="0.30" [drift]="weatherDrift" />
+        <planetClouds [layered]="layered()" [enabled]="clouds() && morph() < 1" [altitude]="cloudHeight" [scale]="weatherScale" [coverage]="0.395 * (1 - morph())" [softness]="0.21" [drift]="weatherDrift" />
       </planet>
       @if (mode() !== 'Off' && ready()) {
         <planetTerrain [radius]="radius" [planetMorph]="body.morphUniforms" [detailNoise]="0"
@@ -64,17 +93,23 @@ type Water = 'Off' | 'Existing' | 'Fresh';
       }
       <ng-template portalTarget="overlay" lane="bottomStart">
         <section>
-          <strong>Caldera Bay</strong> · {{ ready() ? 'Seed ' + world.seed : 'Building shoreline…' }}
+          <strong>{{ generated ? 'Generated Earth' : 'Caldera Bay' }}</strong> · {{ ready() ? 'Seed ' + world.seed : 'Building shoreline…' }}
+          <div>World
+            <button [attr.aria-pressed]="!generated" (click)="loadWorld()">Caldera Bay</button>
+            @for (seed of seeds; track seed) {
+              <button [attr.aria-pressed]="generated && world.seed === seed" (click)="loadWorld(seed)">Earth {{seed}}</button>
+            }
+          </div>
           <div>View @for (v of names; track v) {
             <button [attr.aria-pressed]="pose() === v" (click)="go(v)">{{v}}</button>
           }</div>
-          <button [attr.aria-pressed]="town()" (click)="toggleTown()">Town</button>
+          @if (!generated) { <button [attr.aria-pressed]="town()" (click)="toggleTown()">Town</button> }
           <button [attr.aria-pressed]="clouds()" (click)="toggleSky()">Sky</button>
           <button [disabled]="!clouds() || morph() >= 0.2" [attr.aria-pressed]="layered()" (click)="layered.set(!layered())">Depth</button>
           <button [disabled]="!clouds() || morph() === 1" [attr.aria-pressed]="shadows()" (click)="toggleShadows()">Shadows</button>
-          <button (click)="descend()">Descend</button>
+          @if (!generated) { <button (click)="descend()">Descend</button> }
           <button [disabled]="!clouds() || morph() > 0" [attr.aria-pressed]="volume()" (click)="volume.set(!volume())">Volume</button>
-          <button [attr.aria-pressed]="trees()" (click)="toggleForest()">Forests</button>
+          <button [attr.aria-pressed]="trees()" (click)="toggleForest()">{{ generated ? 'Canopy tint' : 'Forests' }}</button>
           <button [attr.aria-pressed]="grid()" (click)="toggleGrid()">Borders</button>
           <div><label>Globe <input type="range" min="0" max="1" step="0.01" [value]="morph()"
             (input)="flatten(+$any($event.target).value)" /> Map</label></div>
@@ -100,7 +135,17 @@ export class PlanetShowcaseComponent {
     return surface instanceof TerrainPlanetMaterial ? [surface] : [];
   });
   readonly radius = RADIUS;
-  readonly world = cellPlanetFor(RADIUS);
+  private readonly seed = new URLSearchParams(location.search).get('seed');
+  readonly generated = this.seed !== null && /^\d+$/.test(this.seed) && Number(this.seed) <= 0xffffffff;
+  readonly world = this.generated ? { ...cellPlanetFor(RADIUS), seed: Number(this.seed) } : cellPlanetFor(RADIUS);
+  readonly seeds = [...new Set([3, 17, 42, this.world.seed])];
+
+  loadWorld(seed?: number): void {
+    const url = new URL(location.href);
+    if (seed === undefined) url.searchParams.delete('seed');
+    else url.searchParams.set('seed', String(seed));
+    location.assign(url);
+  }
   readonly sun: Vec3 = [-0.6, -0.48, 0.64];
   readonly tier = waterLodSpikeSphereQuality('ultra');
   private readonly atlas = biomeMap(this.world);
@@ -108,12 +153,12 @@ export class PlanetShowcaseComponent {
   private readonly sky = viewChild.required(PlanetCloudsComponent);
   readonly shadows = signal(true);
   private readonly shade = new CloudShade(() => this.sky().shell());
-  readonly fresh = new ShelfWater(this.sun, this.borders, this.shade);
-  private readonly floor = new ForestFloor();
-  private readonly paving = new TownFloor();
-  readonly layers = inletLayers(this.fresh, this.floor, this.paving, this.atlas.map);
+  readonly fresh = new ShelfWater(this.sun, this.borders, this.shade, !this.generated);
+  private readonly bay = this.generated ? undefined : { floor: new ForestFloor(), paving: new TownFloor() };
+  private readonly canopyEnabled = this.bay?.floor.enabled ?? uniform(1);
+  readonly layers = inletLayers(this.fresh, this.canopyEnabled, this.bay, this.atlas.map);
   readonly rig = signal<ReturnType<typeof createWaterLodSpikeSphereScene> | undefined>(undefined);
-  readonly names = Object.keys(views) as View[];
+  readonly names: View[] = this.generated ? ['Globe', 'Cells', 'Region', 'Dusk'] : Object.keys(views) as View[];
   readonly modes: Water[] = ['Off', 'Existing', 'Fresh'];
   readonly mode = signal<Water>('Fresh');
   readonly pose = signal<View>('Bay');
@@ -178,7 +223,7 @@ export class PlanetShowcaseComponent {
 
   toggleTown(): void {
     this.town.update(on => !on);
-    this.paving.enabled.value = this.town() ? 1 : 0;
+    if (this.bay) this.bay.paving.enabled.value = this.town() ? 1 : 0;
     if (this.harbour) this.harbour.visible = this.town() && !this.morph();
   }
 
@@ -186,26 +231,33 @@ export class PlanetShowcaseComponent {
 
   toggleForest(): void {
     this.trees.update(on => !on);
-    this.floor.enabled.value = this.trees() ? 1 : 0;
+    this.canopyEnabled.value = this.trees() ? 1 : 0;
     if (this.forest) this.forest.visible = this.trees() && !this.morph();
   }
 
   readonly ready = signal(false);
+  private region?: Vector3;
   readonly bake: BakeClient = async (...args) => {
     const result = await bakeInWorker(...args);
-    const { terrain: baked, rivers } = shapeBay(result.baked);
+    const { terrain: baked, rivers } = shapeEarth(result.baked, !this.generated);
     if (!this.destroyRef.destroyed) {
       this.fresh.setFloor(baked, rivers);
-      this.forest?.release();
-      this.harbour?.release();
-      this.forest = new BayForest(baked, this.floor, inTown);
-      this.harbour = new Harbour(baked, this.paving);
-      this.harbour.visible = this.town() && !this.morph();
-      this.harbour.updateDistance(this.engine.camera.position);
-      this.engine.scene.add(this.harbour);
-      this.forest.visible = this.trees() && !this.morph();
-      this.forest.updateDistance(this.engine.camera.position);
-      this.engine.scene.add(this.forest);
+      if (this.generated) {
+        this.region = regionTarget(baked, rivers, this.sun);
+        if (this.pose() === 'Region') this.flatten(this.morph());
+      }
+      if (this.bay) {
+        this.forest?.release();
+        this.harbour?.release();
+        this.forest = new BayForest(baked, this.bay.floor, inTown);
+        this.harbour = new Harbour(baked, this.bay.paving);
+        this.harbour.visible = this.town() && !this.morph();
+        this.harbour.updateDistance(this.engine.camera.position);
+        this.engine.scene.add(this.harbour);
+        this.forest.visible = this.trees() && !this.morph();
+        this.forest.updateDistance(this.engine.camera.position);
+        this.engine.scene.add(this.forest);
+      }
       this.ready.set(true);
     }
     return { ...result, baked };
@@ -216,7 +268,7 @@ export class PlanetShowcaseComponent {
     const light = new DirectionalLight(0xfff3df, 3);
     light.position.set(...this.sun);
     this.engine.scene.add(this.limb, light, light.target, new AmbientLight(0xbad6ff, 0.68));
-    this.go('Bay');
+    this.go(this.generated ? 'Globe' : 'Bay');
     this.engine.scene.add(this.band.mesh);
     const frame = this.engine.beforeRender$.subscribe(() =>
       this.band.update(this.engine.camera.position, this.clouds() && this.volume() && !this.morph()));
@@ -232,8 +284,8 @@ export class PlanetShowcaseComponent {
       this.limb.material.dispose();
       this.atlas.map.dispose();
       this.borders.dispose();
-      this.floor.map.dispose();
-      this.paving.map.dispose();
+      this.bay?.floor.map.dispose();
+      this.bay?.paving.map.dispose();
       this.fresh.dispose();
     });
   }
@@ -266,14 +318,25 @@ export class PlanetShowcaseComponent {
     this.flatten(0);
   }
 
-  private place([x, y, altitude, tx, ty]: readonly number[]): void {
+  private place(view: readonly number[]): void {
+    const [x, y, altitude, tx, ty] = view;
     const point = (a: number, b: number) => new Vector3(a, b, Math.sqrt(600 ** 2 - a ** 2 - b ** 2)).multiplyScalar(1000);
     const camera = this.engine.camera;
     camera.position.copy(point(x, y)).setLength(RADIUS + altitude * 1000);
     this.forest?.updateDistance(camera.position);
     this.harbour?.updateDistance(camera.position);
-    camera.up.copy(camera.position).normalize();
-    camera.lookAt(point(tx, ty));
+    if (this.generated && view === views.Globe) {
+      camera.up.set(0, 1, 0);
+      camera.lookAt(0, 0, 0);
+    } else if (this.region && view === views.Region) {
+      camera.up.copy(this.region).normalize();
+      const south = new Vector3(0, -1, 0).projectOnPlane(camera.up).normalize();
+      camera.position.copy(this.region).addScaledVector(south, 30000).setLength(RADIUS + altitude * 1000);
+      camera.lookAt(this.region);
+    } else {
+      camera.up.copy(camera.position).normalize();
+      camera.lookAt(point(tx, ty));
+    }
     if (camera instanceof PerspectiveCamera) {
       camera.near = 5;
       camera.far = 3000000;

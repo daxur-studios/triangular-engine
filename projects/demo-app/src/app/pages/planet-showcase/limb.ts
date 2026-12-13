@@ -14,9 +14,12 @@ export function makeLimb(sun: Vector3) {
   const height = length(nearest).sub(RADIUS).max(0);
   const horizon = float(1).sub(smoothstep(0, 43000, height));
   const overhead = smoothstep(0, 0.55, dot(ray, up));
-  const sky = mix(color('#172949'), mix(color('#88bfea'), color('#285ba1'), overhead), daylight);
+  const rim = float(1).sub(smoothstep(0, 21000, height)).mul(float(1).sub(overhead));
+  const sky = mix(color('#172949'), mix(color('#649fdc'), color('#285ba1'), overhead), daylight);
+  const air = mix(sky, color('#d6edff'), rim.mul(daylight).mul(0.61));
   const twilight = float(1).sub(smoothstep(0, 0.24, elevation.abs()));
-  material.colorNode = mix(sky, color('#ff945f'), twilight.mul(horizon).mul(0.85));
+  const sunset = mix(color('#ce5350'), color('#ffbe71'), rim);
+  material.colorNode = mix(air, sunset, twilight.mul(horizon).mul(0.91));
   material.opacityNode = horizon.mul(horizon).mul(0.88);
   const mesh = new Mesh(new SphereGeometry(RADIUS + 52000, 128, 64), material);
   mesh.renderOrder = -1;

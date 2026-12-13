@@ -64,3 +64,7 @@ Records `001`–`042` keep their historical formats; new work uses reciprocal pl
 | [Planet Showcase](/docs/engineering-records/094_planet-showcase.md) | [PLAN-094](/docs/plans/094_planet-showcase.md) |
 | [DemoKit camera moves and tracking in Moon Boop](/docs/engineering-records/095_demo-kit-moon-boop.md) | [PLAN-095](/docs/plans/095_demo-kit-moon-boop.md) |
 | [Parametric capsule kitty study](/docs/engineering-records/096_capsule-kitty.md) | [PLAN-096](/docs/plans/096_capsule-kitty.md) |
+| [Occlusion-aware demo cameras](/docs/engineering-records/097_demo-camera-visibility.md) | [PLAN-097](/docs/plans/097_demo-camera-visibility.md) |
+| [Forecast camera visibility and composition](/docs/engineering-records/098_forecast-camera.md) | [PLAN-098](/docs/plans/098_forecast-camera.md) |
+| [Live camera tracking in Moon Boop](/docs/engineering-records/099_live-camera.md) | [PLAN-099](/docs/plans/099_live-camera.md) |
+| [Preferred cinematic follow camera](/docs/engineering-records/100_preferred-camera.md) | [PLAN-100](/docs/plans/100_preferred-camera.md) |

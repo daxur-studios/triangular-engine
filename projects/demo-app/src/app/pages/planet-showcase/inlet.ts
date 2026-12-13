@@ -1,5 +1,4 @@
-import { drainage } from './drainage';
-import { buildPyramid, texelPoint, type BakedHeights, type Vec3 } from 'triangular-engine/lod-surface/core';
+import { shapeEarthTerrain, texelPoint, type BakedHeights, type Vec3 } from 'triangular-engine/lod-surface/core';
 
 export const RADIUS = 600_000;
 const saturate = (x: number) => Math.max(0, Math.min(1, x));
@@ -95,69 +94,9 @@ function valley(bank: number, y: number): number {
   return bed + floodplain + shoulders + 38 * Math.max(0, y - 85) ** 2;
 }
 
-/** Round cell steps before placing the bay. Leave shared cube samples identical on both faces. */
-function softenCells({ layout, side, faces, texels }: BakedHeights): void {
-  const point: Vec3 = [0, 0, 0];
-  const radius = 10;
-  const width = radius * 2 + 1;
-  const horizontal = new Float32Array(side * side);
-  const blurred = new Float32Array(side * side);
-  for (let face = 0; face < faces; face++) {
-    const start = face * side * side;
-    for (let y = 0; y < side; y++) {
-      const row = y * side;
-      let sum = 0;
-      for (let x = 0; x < side; x++) {
-        sum += texels[start + row + x];
-        if (x >= width) sum -= texels[start + row + x - width];
-        if (x >= width - 1) horizontal[row + x - radius] = sum / width;
-      }
-    }
-    for (let x = radius; x < side - radius; x++) {
-      let sum = 0;
-      for (let y = 0; y < side; y++) {
-        sum += horizontal[y * side + x];
-        if (y >= width) sum -= horizontal[(y - width) * side + x];
-        if (y >= width - 1) blurred[(y - radius) * side + x] = sum / width;
-      }
-    }
-    // Bend contours a few texels, then interpolate so fractional shifts do not staircase.
-    const pad = radius + 6;
-    const vertical = new Float64Array(side);
-    for (let x = pad; x < side - pad; x++) vertical[x] = 3 * Math.cos(x / 11 + face) + 1.6 * Math.sin(x / 4);
-    for (let y = pad; y < side - pad; y++) {
-      const shift = 3 * Math.sin(y / 8 + face) + 1.4 * Math.cos(y / 3);
-      for (let x = pad; x < side - pad; x++) {
-        const u = x + shift, v = y + vertical[x];
-        const k = Math.floor(v) * side + Math.floor(u);
-        const a = u - Math.floor(u), b = v - Math.floor(v);
-        const h = (blurred[k] * (1 - a) + blurred[k + 1] * a) * (1 - b)
-          + (blurred[k + side] * (1 - a) + blurred[k + side + 1] * a) * b;
-        const t = saturate((Math.min(x, y, side - 1 - x, side - 1 - y) - pad) / 18);
-        const index = start + y * side + x;
-        const base = texels[index] + (h - texels[index]) * t;
-        texels[index] = base;
-        if (base <= 300) continue;
-        // Fold elevated cells into ranges. Low coasts and the authored bay keep their profiles.
-        texelPoint(layout, face, x, y, point);
-        const east = point[0] / 1000, north = point[1] / 1000, z = point[2] / 1000;
-        const along = east + north * 0.52 - z * 0.73;
-        const across = north - east * 0.38 + z * 0.81;
-        const warp = 12 * Math.sin(across / 16) + 7 * Math.cos(z / 13 + east / 9);
-        const field = Math.sin((along + warp) / 15) + Math.cos((across - warp) / 12)
-          + 0.48 * Math.sin((along + across) / 6) + 0.23 * Math.cos((along - across) / 3);
-        const ridge = 1 / (1 + 2.8 * field * field);
-        const crest = 0.55 + 0.25 * Math.sin(across / 11 + z / 22) + 0.2 * Math.cos(along / 8);
-        texels[index] += t * saturate((base - 300) / 1100) * ridge * crest * 5100;
-      }
-    }
-  }
-}
-/** Place the bay over the softened planet and rebuild selection bounds. */
-export function shapeBay(baked: BakedHeights) {
+function stampBay(baked: Pick<BakedHeights, 'layout' | 'side' | 'texels'>) {
   const channels = new Uint8Array(baked.side ** 2);
-  softenCells(baked);
-  const { side, texels, layout, faces } = baked;
+  const { side, texels, layout } = baked;
   const point: Vec3 = [0, 0, 0];
   for (let j = 0; j < side; j++) {
     for (let i = 0; i < side; i++) {
@@ -173,11 +112,19 @@ export function shapeBay(baked: BakedHeights) {
       texels[index] += (inlet(x, y, bank) - texels[index]) * t * t * (3 - 2 * t);
     }
   }
-  const rivers = drainage(baked);
-  const bay = 4 * side * side;
+  return channels;
+}
+
+/** Only the authored route reserves the front catchment and paints its estuary. */
+export function shapeEarth(baked: BakedHeights, includeBay: boolean) {
+  if (!includeBay) return shapeEarthTerrain(baked);
+  let channels!: Uint8Array;
+  const result = shapeEarthTerrain(baked, {
+    sculpt: surface => { channels = stampBay(surface); },
+    reserved: (face, u, v) => face === 4 && Math.hypot(u - 0.5, v - 0.5) < 0.19,
+  });
+  const bay = 4 * baked.side ** 2;
+  const { rivers } = result;
   for (let i = 0; i < channels.length; i++) rivers[bay + i] = Math.max(rivers[bay + i], channels[i]);
-  const pyramid = buildPyramid(texels, layout.k, faces);
-  const minM = Math.min(...pyramid.min[layout.k]);
-  const maxM = Math.max(...pyramid.max[layout.k]);
-  return { rivers, terrain: { ...baked, pyramid, minM, maxM, boundM: Math.max(-minM, maxM) } };
+  return result;
 }

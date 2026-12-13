@@ -13,7 +13,7 @@ performance: []
 
 # Plan 095: DemoKit camera moves and tracking in Moon Boop
 
-Status: **active**. Evidence and decisions: [ER 095](/docs/engineering-records/095_demo-kit-moon-boop.md).
+Status: **done**. Evidence and decisions: [ER 095](/docs/engineering-records/095_demo-kit-moon-boop.md).
 
 <!-- tri:scope -->
 
@@ -34,14 +34,14 @@ Track a moving character with a readable tag and smooth, interruptible camera ch
 
 | Phase    | State   |
 | -------- | ------- |
-| integration | in_progress |
+| integration | done |
 
 <!-- tri:review version="1" scope-hash="d7d4afc255d722094c7b4352dc037561c1a087c22c231b45b5416e7f1c9370f0" reviewed="2026-12-12" reviewer="agent" -->
 <!-- /tri:review -->
 
 ## Delivery progress
 
-2026-12-12 — Reviewed the existing game and rover camera paths.
+2026-12-12 — Both scenes use the shared public helpers. The headless checks and narrated game recording passed. See the paired record for verification limits.
 
 Scope history in the Engineering Record is append-only. Confirm a specific baseline only after
 explicit developer confirmation; document review and checked boxes do not imply confirmation.

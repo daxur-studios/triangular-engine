@@ -122,6 +122,57 @@ try {
     .click();
   await act("reset", "petting");
   await act("pause");
+  const waitForAngle = (view) =>
+    page.waitForFunction((name) => {
+      const shot = window.moonBoopDemo.shot();
+      return shot.view === name && !shot.moving;
+    }, view);
+  const shot = () => page.evaluate(() => window.moonBoopDemo.shot());
+  await act("select", "collector");
+  await page.getByRole("button", { name: "Auto follow", exact: true }).click();
+  await waitForAngle("auto");
+  const recovered = await shot();
+  assert.ok(recovered.auto.profileVisibility < 1);
+  assert.equal(recovered.auto.visibility, 1);
+  assert.equal(recovered.focus.id, "collector");
+  await act("camera", "care");
+  await waitForAngle("care");
+  assert.equal((await shot()).auto, null);
+  await act("reset", "garden");
+  await act("pause");
+  await act("camera", "auto");
+  await waitForAngle("auto");
+  assert.equal((await shot()).auto.angle, "profile");
+  assert.equal((await shot()).auto.visibility, 1);
+  evidence.checks.push(
+    "Auto follow clears the cat tower, respects manual control and keeps a clear profile",
+  );
+  // The garden leaves obscure the legs several times on each trip.
+  const route = await page.evaluate(async () => {
+    const demo = window.moonBoopDemo;
+    demo.act("select", "collector");
+    demo.act("pause");
+    demo.act("collector");
+    const dips = [false, false];
+    const deadline = performance.now() + 30000;
+    while (performance.now() < deadline) {
+      await new Promise(requestAnimationFrame);
+      const { collector, cats } = demo.read();
+      const { auto, moving, focus } = demo.shot();
+      if (auto.angle !== "profile" || moving) throw new Error("Unexpected garden switch");
+      if (auto.visibility < 1) dips[Number(cats[0].place === "stacked")] = true;
+      if (cats[1].place === "carried" && collector.phase === "returning" &&
+          auto.visibility === 1 && focus?.id === "collector") return dips;
+    }
+    throw new Error("Second garden pickup did not finish");
+  });
+  assert.deepEqual(route, [true, true]);
+  evidence.checks.push(
+    "Auto follow stays in profile through brief cover on two garden trips",
+  );
+  await act("reset", "petting");
+  await act("pause");
+  await waitForAngle("care");
   const careCanvas = await page.locator("scene canvas").boundingBox();
   const catTarget = await page.evaluate(() =>
     window.moonBoopDemo.targets().find((t) => t.id === "cat-4"),
@@ -197,6 +248,39 @@ try {
   );
   evidence.checks.push(
     "A middle departure removes only Cat 4 and preserves ordered tower membership",
+  );
+  // Five stacked cats block the preferred shot. A small yaw clears them.
+  await act("pause");
+  await act("select", "collector");
+  await act("camera", "auto");
+  await waitForAngle("auto");
+  const escape = await shot();
+  assert.ok(["left", "right", "quarter"].includes(escape.auto.angle), JSON.stringify(escape));
+  assert.equal(escape.auto.visibility, 1);
+  assert.ok(escape.auto.profileVisibility < 1);
+  const returned = await page.evaluate(async (fallback) => {
+    const demo = window.moonBoopDemo;
+    demo.act("pause");
+    demo.act("collector");
+    let clearSince, switchAt;
+    const deadline = performance.now() + 15000;
+    while (performance.now() < deadline) {
+      await new Promise(requestAnimationFrame);
+      const { time } = demo.read();
+      const { auto, moving, focus } = demo.shot();
+      if (auto.angle === fallback) {
+        clearSince = auto.profileVisibility === 1 ? clearSince ?? time : undefined;
+      } else {
+        if (auto.angle !== "profile") throw new Error("Unexpected fallback: " + auto.angle);
+        switchAt ??= time;
+        if (!moving && auto.visibility === 1 && focus?.id === "collector") return switchAt - clearSince;
+      }
+    }
+    throw new Error("Camera did not return to profile");
+  }, escape.auto.angle);
+  assert.ok(returned >= 1.94 && returned < 2.2, String(returned));
+  evidence.checks.push(
+    "Auto follow turns sideways at the tower and returns after two clear seconds",
   );
   await act("reset", "treats");
   await page.getByTestId("buy-gun").click();

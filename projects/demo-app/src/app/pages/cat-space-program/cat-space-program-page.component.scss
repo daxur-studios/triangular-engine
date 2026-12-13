@@ -466,6 +466,8 @@ scene {
 }
 .camera-controls {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
   gap: 4px;
   background: #142033cc;
   padding: 5px;

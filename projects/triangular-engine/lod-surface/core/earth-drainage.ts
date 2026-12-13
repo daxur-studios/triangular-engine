@@ -1,8 +1,8 @@
-import type { BakedHeights } from 'triangular-engine/lod-surface/core';
+import type { BakedHeights } from './lod-height-bake';
 
 /** Route inland samples to the sea on a coarse grid, then cut valleys and return the bank mask.
- * Each face drains independently. Keep the shared edge and the authored bay clear. */
-export function drainage({ side, texels }: Pick<BakedHeights, 'side' | 'texels'>): Uint8Array {
+ * Each face drains independently. Keep the shared edge and reserved areas clear. */
+export function drainage({ side, texels }: Pick<BakedHeights, 'side' | 'texels'>, reserved?: (face: number, u: number, v: number) => boolean): Uint8Array {
   const mask = new Uint8Array(texels.length);
   const step = 4, n = (side - 1) / step + 1;
   const count = n * n;
@@ -31,7 +31,7 @@ export function drainage({ side, texels }: Pick<BakedHeights, 'side' | 'texels'>
       const x = i % n, y = Math.floor(i / n);
       height[i] = texels[base + step * (y * side + x)];
       if (!x || !y || x === n - 1 || y === n - 1 ||
-          (face === 4 && Math.hypot(x - n / 2, y - n / 2) < n * 0.19)) {
+          reserved?.(face, x / n, y / n)) {
         cost[i] = -1;
         continue;
       }

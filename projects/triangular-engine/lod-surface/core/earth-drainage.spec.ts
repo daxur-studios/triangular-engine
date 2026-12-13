@@ -1,6 +1,6 @@
-import { drainage } from './drainage';
+import { drainage } from './earth-drainage';
 
-describe('showcase river valleys', () => {
+describe('Earth river valleys', () => {
   const side = 257;
   const size = side * side;
 
@@ -34,6 +34,21 @@ describe('showcase river valleys', () => {
     }
     expect(seen.subarray(155 * side).some(Boolean)).toBeTrue();
     expect(mask.every((value, i) => value < fullyWet || seen[i] === 1)).toBeTrue();
+  });
+
+  it('routes through the centre of +Z unless the authored bay reserves it', () => {
+    const texels = new Float32Array(size * 6);
+    const centre = 4 * size + 128 * side + 128;
+    for (let y = -128; y <= 128; y++) {
+      for (let x = -128; x <= 128; x++) {
+        texels[centre + y * side + x] = y < -100 ? -5 : 1000 + 8 * y + 30 * Math.abs(x);
+      }
+    }
+    const reserved = drainage({ side, texels: texels.slice() }, (face, u, v) => face === 4 && Math.hypot(u - 0.5, v - 0.5) < 0.19);
+    const generated = drainage({ side, texels });
+    const crosses = (mask: Uint8Array) => mask.subarray(centre - 12, centre + 13).some(Boolean);
+    expect(crosses(reserved)).toBeFalse();
+    expect(crosses(generated)).toBeTrue();
   });
 
   it('leaves a dry face with no outlet unchanged', () => {
