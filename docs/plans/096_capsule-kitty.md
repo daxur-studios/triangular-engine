@@ -13,7 +13,7 @@ performance: []
 
 # Plan 096: Parametric capsule kitty study
 
-Status: **done**. Evidence and decisions: [ER 096](/docs/engineering-records/096_capsule-kitty.md).
+Status: **in_progress**. Evidence and decisions: [ER 096](/docs/engineering-records/096_capsule-kitty.md).
 
 <!-- tri:scope -->
 
@@ -36,6 +36,14 @@ Build a fresh standalone study from the supplied cat art. Judge the continuous s
 
 - **loaf** — Add a sleepy loaf to the resting poses. Acceptance: inspect the tucked feet, curved tail, closing eyes and slow breathing at different girths, with and without equipment. Verify playback and reversal.
 
+- **stretch** — Wake from a full loaf with a long reach, high hips and a soft recovery. Acceptance: check body continuity, paw contact and equipment fit at both girth extremes, inspect playback, replay and mid-stretch reversal.
+
+- **yawn** — Give the wake-up stretch a sleepy yawn and a little pink tongue. Acceptance: check the expression, timing, close-up framing and return to the original face with both muzzle styles and the helmet.
+
+- **reactions** — Create fresh Excited, Awe, Angry, Happy and Goofy expressions with their own cat sounds. Acceptance: inspect the five faces with both muzzle styles and the helmet, check playback, mute, replay and returning to neutral, and verify the offline sounds.
+
+- **attitude** — Add Scared, Suspicious and Smug. Acceptance: inspect the three gestures, asymmetric eyelids, mouth shapes and calls, including the equipped cat, and check replay, mute and neutral.
+
 ## Relationships
 
 - builds-on: [BRep proof of concept](/docs/plans/089_brepjs_poc.md)
@@ -54,8 +62,12 @@ Build a fresh standalone study from the supplied cat art. Judge the continuous s
 | rest | done |
 | transition | done |
 | loaf | done |
+| stretch | done |
+| yawn | done |
+| reactions | done |
+| attitude | in_progress |
 
-<!-- tri:review version="1" scope-hash="e0ecf78238f621ce65917fcf8ba834f1af96dec04d822e3b3461773af0ea6676" reviewed="2026-12-13" reviewer="agent" -->
+<!-- tri:review version="1" scope-hash="90368cc2979a519755e54a12f12e9c3d526ee22df4da5dca108a8653c7952d7b" reviewed="2026-12-13" reviewer="agent" -->
 <!-- /tri:review -->
 
 ## Delivery progress
@@ -73,6 +85,12 @@ Build a fresh standalone study from the supplied cat art. Judge the continuous s
 - [x] 2026-12-12 — Connected Idle and Sit with a reversible move. Checked planted support, intermediate folds, the return to standing, fitted gear, timeline controls and reversing during playback.
 
 - [x] 2026-12-13 — Added Loaf and checked the tuck, sleepy eyelids, breathing, return to standing, boot clearance and playback in both directions.
+
+- [x] 2026-12-13 — Added the wake-up stretch. Verified rolling paw contact, smooth shoulders, equipment clearance, sleepy eyes, recovery and replay. Inspected the slim and heavy builds and the equipped silhouette.
+
+- [x] 2026-12-13 — Added the sleepy yawn. Checked that the tongue stays attached, the cheeks lift, the eyes reopen after the tongue retracts and the original expression returns. Inspected both muzzle styles and the helmet in Face view.
+
+- [x] 2026-12-13 — Added Excited, Awe, Angry, Happy and Goofy. Reviewed their calls, both muzzle styles, eye contrast and helmet clearance. Checked mute, replay, neutral and sleep transitions.
 
 Scope history in the Engineering Record is append-only. Confirm a specific baseline only after
 explicit developer confirmation; document review and checked boxes do not imply confirmation.

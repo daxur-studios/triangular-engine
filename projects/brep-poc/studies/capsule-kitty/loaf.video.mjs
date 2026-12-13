@@ -29,7 +29,7 @@ export default defineVideo({
       await shot(page, {girth:10, gear:true, wobble:100, fur:'#302d31'},'reset');
       await video.hold(2700);
       await select(page,'idle');
-      await video.hold(3150);
+      await video.hold(5650);
     });
   },
 });

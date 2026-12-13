@@ -6,14 +6,15 @@ export const url = pathToFileURL(resolve('artifacts/capsule-kitty/kitty.html')).
 
 // Clean shots of the actual viewer. Switch presets between shots without
 // showing the control panel or simulating pointer input.
-export async function shot(page, settings, view) {
-  await page.evaluate(({settings,view}) => {
+export async function shot(page, settings, ...views) {
+  await page.evaluate(({settings,views}) => {
     for (const [key, value] of Object.entries(settings)) {
       document.getElementById(key)[typeof value === 'boolean' ? 'checked' : 'value'] = value;
     }
     document.querySelector('aside').dispatchEvent(new Event('input'));
-    document.getElementById(view).click();
-  }, {settings,view});
+    // Apply the pose and camera together before recording the next frame.
+    for (const view of views) document.getElementById(view).click();
+  }, {settings,views});
   await page.waitForFunction(() => document.getElementById('play').textContent === 'Pause');
 }
 

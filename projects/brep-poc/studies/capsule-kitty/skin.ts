@@ -1,6 +1,7 @@
 import { MathUtils, BufferGeometry, DoubleSide, Float32BufferAttribute, Ray, Vector3, Vector4 } from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
 import { loafDrop } from './loaf.ts';
+import { reach, stretchPoint } from './stretch.ts';
 import { layout, seatedPoint } from './layout.ts';
 
 // The fourth component carries the coat coordinate from belly (0) through
@@ -83,7 +84,9 @@ function sample(body: BufferGeometry) {
 }
 const samples = new WeakMap<BufferGeometry, ReturnType<typeof sample>>();
 
-export function skin(body: BufferGeometry, girth: number, running: boolean, gear: boolean, sitting = false, loaf = false) {
+export function skin(body: BufferGeometry, girth: number, running: boolean, gear: boolean,
+  posture: 'stand' | 'sit' | 'loaf' | 'stretch' = 'stand') {
+  const sitting = posture==='sit', loaf = posture==='loaf', stretch = posture==='stretch';
   const { middle, legs } = layout(girth, running, sitting);
   const guide = samples.get(body) ?? sample(body);
   samples.set(body, guide);
@@ -98,12 +101,12 @@ export function skin(body: BufferGeometry, girth: number, running: boolean, gear
   const ids = new Map<number, number>();
   // Slide the same openings along the loft and around the hips. Matching
   // vertex order lets the idle skin fold without cutting a new set of holes.
-  function seatedSample(j: number, k: number) {
+  function shiftedSample(j: number, k: number) {
     const { smoothstep } = MathUtils;
     const a = Math.min(k, sides-k);
-    const hip = smoothstep(j,0,3) * (1-smoothstep(j,7,11));
-    const advance = (smoothstep(j,0,3) + smoothstep(j,7,11))
-      * (1-smoothstep(j,15,20)) * (1-smoothstep(a,5,12));
+    const hip = sitting ? smoothstep(j,0,3) * (1-smoothstep(j,7,11)) : 0;
+    const advance = (sitting ? smoothstep(j,0,3) + smoothstep(j,7,11) : 3*smoothstep(j,7,11))
+      * (1-smoothstep(j,15,sitting ? 20 : 23)) * (1-smoothstep(a,5,12));
     const angle = k + Math.sign(16-k) * hip * Math.min(a,1) * 3 * (1-smoothstep(a,5,15));
     const z = j + advance;
     const i = Math.floor(angle), row = Math.floor(z);
@@ -113,7 +116,7 @@ export function skin(body: BufferGeometry, girth: number, running: boolean, gear
   function at(j: number, i: number) {
     const k = (i + sides) % sides;
     const key = j * sides + k;
-    if (!ids.has(key)) ids.set(key, add(sitting ? seatedSample(j,k) : guide.rings[j][k]));
+    if (!ids.has(key)) ids.set(key, add(sitting || (stretch && !gear) ? shiftedSample(j,k) : guide.rings[j][k]));
     return ids.get(key)!;
   }
   // Leave four openings in the underside. Only allocate vertices referenced
@@ -137,6 +140,12 @@ export function skin(body: BufferGeometry, girth: number, running: boolean, gear
     }
   }
   const torso = points.length;
+  if (stretch) for (const p of points) {
+    const q = stretchPoint(new Vector3(p.x,p.y+middle,p.z),middle,gear);
+    // Round the underside of the chest above the extended forelegs.
+    const d = gear ? 0 : Math.max(0,103-q.y);
+    p.set(q.x,q.y+d*d/166-middle,q.z,p.w);
+  }
   for (const { root, paw, front, side, start: j, bottom } of windows) {
     let rim: number[] = [];
     for (let i = 0; i < 4; i++) rim.push(at(j, side * (bottom + i)));
@@ -167,6 +176,10 @@ export function skin(body: BufferGeometry, girth: number, running: boolean, gear
       faces.push(side===1 ? rim : rim.reverse());
       continue;
     }
+    if (stretch) {
+      stretchPoint(new Vector3(...root),middle,gear).toArray(root);
+      if (front) reach(side,gear).add(new Vector3(...paw)).toArray(paw);
+    }
     const axis = new Vector3(...root).sub(new Vector3(...paw));
     const length = axis.length();
     const tilt = running && paw[1] > 29 ? Math.atan2(axis.z, axis.y) : 0;
@@ -178,6 +191,16 @@ export function skin(body: BufferGeometry, girth: number, running: boolean, gear
       const next = rim.map((_, i) => {
         const a = ((i - 2) * Math.PI) / 8;
         const dz = -radius * Math.cos(a);
+        if (stretch && front && !gear) {
+          // Rotate the loops along the reaching forearm. Flatten the sole
+          // on the floor and preserve the two white sock boundaries.
+          const y = 26 + .99*dz + Math.max(up,0)*.06;
+          return add(new Vector3(
+            paw[0]+side*radius*Math.sin(a)-side*Math.max(0,up)*.12,
+            Math.max(0,y)-middle,
+            paw[2]-up+.29*dz,
+          ),coat);
+        }
         if (fold) {
           // Round the haunch out from the side opening and turn toward
           // the floor before the small white sock.
@@ -208,7 +231,10 @@ export function skin(body: BufferGeometry, girth: number, running: boolean, gear
     }
     // Let the rump supply the flare. Keep the hind leg centred over the
     // paw so the narrowing above the sock follows one continuous slope.
-    if (sitting && !front) {
+    if (stretch && front && !gear) {
+      ring(148,30,0,.79);
+      ring(84,27,0,1);
+    } else if (sitting && !front) {
       ring(48, 59, -52, .79, .84);
       ring(17, 43, -36, 1, .28);
     } else if (sitting) {
@@ -247,16 +273,24 @@ export function skin(body: BufferGeometry, girth: number, running: boolean, gear
     const d = Math.max(0,30-Math.abs(y));
     p.y = Math.max(0,y)+d*d/120-middle;
   }
-  if (sitting || loaf) {
+  if (sitting || loaf || (stretch && !gear)) {
     // Relax the skin where each folded limb changes direction. Keep the
     // paw pads, back and face fixed.
     const neighbours = points.map(() => [] as number[]);
     for (const face of faces) face.forEach((id,i) => neighbours[id].push(face[(i+1)%face.length]));
-    const weights = points.map((p,i) => loaf
+    const weights: number[] = points.map((p,i) => loaf
       ? (i>=torso ? .58 : neighbours[i].some(j=>j>=torso) ? .42 : 0)
       : p.w > 1.2 ? 0 : i >= torso ? (p.w < 1 ? .4 : .3)
       : neighbours[i].some(j => j>=torso) ? .68 : 0);
-    for (let k = 0; k < 7; k++) {
+    if (stretch) {
+      // The loops turn nearly ninety degrees under the chin. Spread the
+      // bend over an extra row on the chest, particularly on slim cats.
+      const rim = weights.slice(0,torso);
+      for (let i=0;i<torso;i++) {
+        if (points[i].z>0 && neighbours[i].some(j=>rim[j])) weights[i] ||= .44;
+      }
+    }
+    for (let k = 0; k < (stretch ? 10 : 7); k++) {
       const smoothed = points.map((p,i) => {
         if (!weights[i]) return p;
         const avg = new Vector4(0,0,0,0);

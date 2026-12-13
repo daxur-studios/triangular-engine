@@ -1,4 +1,6 @@
+import { expressionAt, reactBody, type Reaction } from './reaction.ts';
 import { bindLoaf, loafMotion } from './loaf.ts';
+import { bow, stretchPoint } from './stretch.ts';
 import { bindSeat, sitMotion } from './sit.ts';
 import { bindSkin, expression, idleFrame, gaze, jumpFrame, runFrame, walkFrame, type Gait } from './walk.ts';
 import { skin } from './skin.ts';
@@ -57,6 +59,7 @@ export function kitty(parts: Parts, { girth, size, fur, tux, muzzle, running, ge
   const surface = put(skin(body, girth, running, gear), paint(fur, 1, .028), [0, middle, 0]);
   const deform = bindSkin(surface.geometry, middle, gear, legs);
   let loafSkin: ReturnType<typeof bindLoaf> | undefined;
+  let extended: T.BufferGeometry | undefined;
   let seatSkin: ReturnType<typeof bindSeat> | undefined;
   const seated = layout(girth,false,true);
   const faceTravel = vector(seated.faceOrigin).sub(vector(faceOrigin));
@@ -133,7 +136,7 @@ export function kitty(parts: Parts, { girth, size, fur, tux, muzzle, running, ge
     tip.position.copy(points[points.length-1]);
     lastCurl = key;
   }
-  const pupils: { pivot: T.Group; eye: T.Group; ear: T.Mesh; side: number; lids: T.ShaderMaterial[] }[] = [];
+  const pupils: { pivot: T.Group; eye: T.Group; ear: T.Mesh; iris: T.Mesh; glint: T.Mesh; fleck: T.Mesh; side: number; lids: T.ShaderMaterial[] }[] = [];
   const forward = new T.Vector3(0, 0, 1);
   travel.set(block(...tail[1],20), vector(tucked[1]).sub(vector(tail[1])));
 
@@ -142,6 +145,20 @@ export function kitty(parts: Parts, { girth, size, fur, tux, muzzle, running, ge
   travel.set(face,faceTravel);
   face.position.set(...faceOrigin);
   face.rotation.set(-.15, .19, 0, 'YXZ');
+  const smile = new T.Group();
+  face.add(smile);
+  const cheeks: T.Mesh[] = [];
+  // A shallow central groove on the rounded tip, fading into the root.
+  const tongueShape = ball.clone();
+  const points = tongueShape.attributes.position;
+  for (let i=0;i<points.count;i++) {
+    const x = points.getX(i), y = points.getY(i), z = points.getZ(i);
+    points.setZ(i,z-.13*Math.exp(-32*x*x)*Math.max(0,z)*T.MathUtils.smoothstep(y,-.55,.55));
+  }
+  tongueShape.computeVertexNormals();
+  const tongue = put(tongueShape,paint('#ff8498',0,.095),[0,0,0],face);
+  tongue.name = 'tongue';
+  tongue.visible = false;
   const faceBlock = (point: Point, r: number) => {
     const p = vector(point).applyQuaternion(face.quaternion).add(face.position);
     travel.set(block(p.x, p.y, p.z, r),faceTravel);
@@ -149,7 +166,8 @@ export function kitty(parts: Parts, { girth, size, fur, tux, muzzle, running, ge
   travel.set(block(...faceOrigin, 96),faceTravel);
   for (const s of [-1, 1]) {
     const ear = put(parts.ear, paint(fur, 3, .023), [57*s, 56, 10], face);
-    ear.scale.set(s * .84, .85, .81);
+    // Leave room inside the glass as the sleepy ears turn outward.
+    ear.scale.set(s * .84, gear ? .76 : .85, .81);
     ear.rotation.y = s * .13;
     faceBlock([59*s, 89, 1], 25);
     const eye: Point = [56*s, 13, 90];
@@ -163,14 +181,18 @@ export function kitty(parts: Parts, { girth, size, fur, tux, muzzle, running, ge
     const pivot = new T.Group();
     pivot.quaternion.setFromUnitVectors(forward, gaze(0, s, 0));
     globe.add(pivot);
-    pupils.push({ pivot, eye: globe, ear, side: s, lids });
-    oval(lids[1], [0, 0, 32], [10.2, 10.4, 4.3], pivot);
-    oval(lids[2], [0, 3, 35.7], [1.25, 1.25, 1.25], pivot);
+    const iris = oval(lids[1], [0, 0, 32], [10.2, 10.4, 4.3], pivot);
+    const glint = oval(lids[2], [0, 3, 35.7], [1.25, 1.25, 1.25], pivot);
+    const fleck = oval(lids[2], [0,0,0], [1,1,1], pivot);
+    fleck.visible = false;
+    pupils.push({ pivot, eye: globe, ear, iris, glint, fleck, side: s, lids });
     if (muzzle) {
-      oval(ivory, [13*s, -26, 99], [18, 19, 13], face).rotation.z = s*.36;
+      const cheek = oval(ivory, [13*s, -26, 99], [18, 19, 13], face);
+      cheek.rotation.z = s*.36;
+      cheeks.push(cheek);
       faceBlock([13*s, -24, 99], 16);
     } else {
-      curve(ink, 2.1, [[0, -18, 105], [0, -27, 103], [9*s, -33, 100], [17*s, -30, 100]], face);
+      curve(ink, 2.1, [[0, -18, 105], [0, -27, 103], [9*s, -33, 100], [17*s, -30, 100]], smile);
     }
     for (const j of [0, 1]) {
       curve(wire, muzzle ? 1.55 : 2.35, [[36*s, -25-8*j, 85], [54*s, -25-13*j, 100], [84*s, -27-22*j, 109]], face);
@@ -182,9 +204,38 @@ export function kitty(parts: Parts, { girth, size, fur, tux, muzzle, running, ge
   nose.bezierCurveTo(-12, 12, 12, 12, 12, 4);
   nose.bezierCurveTo(12, 1, 4, -8, 0, -8);
   nose.bezierCurveTo(-4, -8, -12, 1, -12, 4);
-  put(new T.ExtrudeGeometry(nose, { depth: 3, bevelSegments: 6, bevelThickness: 4, bevelSize: 1 }),
-    muzzle ? paint('#ed91a1') : ink, [0, -15, muzzle ? 109 : 103], face).scale.setScalar(.9);
+  const snout = put(new T.ExtrudeGeometry(nose, { depth: 3, bevelSegments: 6, bevelThickness: 4, bevelSize: 1 }),
+    muzzle ? paint('#ed91a1') : ink, [0, -15, muzzle ? 109 : 103], face);
+  snout.scale.setScalar(.9);
   faceBlock([0, -15, 105], 10);
+
+  function expressionPose(open: number, tip: number, mood: ReturnType<typeof expressionAt>) {
+    const uniforms = (surface.material as T.ShaderMaterial).uniforms;
+    uniforms.yawn.value = open;
+    const {grin,round,scowl,blep} = mood;
+    uniforms.mouth.value.set(grin,round,scowl,muzzle ? 1 : 0);
+    if (open || grin || round || scowl) uniforms.toFace.value.compose(face.position,face.quaternion,face.scale).invert();
+    const lift = Math.max(open,grin,round,scowl);
+    snout.position.y = -15+4*lift;
+    for (const cheek of cheeks) {
+      cheek.position.y = -26+6*lift;
+      cheek.scale.y = 19-4*lift;
+    }
+    smile.position.y = 4*lift;
+    smile.visible = !scowl;
+    tongue.visible = tip > 0 || blep > 0;
+    tongue.rotation.z = .28*blep;
+    if (blep) {
+      tongue.position.set(6+5*blep,-32-13*blep,95);
+      tongue.rotation.x = .24;
+      tongue.scale.set(8*blep,15*blep,9*blep);
+    } else if (tip) {
+      // Keep the root inside even the slim, stretched chin.
+      tongue.position.set(0,-44-16*tip,76+8*tip);
+      tongue.rotation.x = .35-.38*tip;
+      tongue.scale.set(12*tip,15*tip,11*tip);
+    }
+  }
 
   if (gear) {
     helmet = new T.Group();
@@ -251,8 +302,14 @@ export function kitty(parts: Parts, { girth, size, fur, tux, muzzle, running, ge
   const point = new T.Vector3();
   const axis = new T.Vector3(1,0,0);
   const belt = new T.Vector3();
-  function fit(o: T.Object3D | T.Vector4, rest: T.Vector3, fold: number, sink: number) {
+  const extendedPoint = new T.Vector3();
+  function fit(o: T.Object3D | T.Vector4, rest: T.Vector3, fold: number, sink: number, stretch: number) {
     point.copy(rest);
+    if (stretch) {
+      point.lerp(stretchPoint(extendedPoint.copy(rest),middle,gear),stretch);
+      point.y -= sink;
+      return point;
+    }
     if (packParts.has(o)) return point.sub(beltCentre).applyAxisAngle(axis,-seatAngle*fold).add(belt);
     point.y -= sink;
     const delta = travel.get(o);
@@ -262,13 +319,17 @@ export function kitty(parts: Parts, { girth, size, fur, tux, muzzle, running, ge
     return point;
   }
   function prepareSeat() {
-    return seatSkin ??= bindSeat(surface.geometry, skin(body,girth,false,gear,true), middle,gear);
+    return seatSkin ??= bindSeat(surface.geometry, skin(body,girth,false,gear,'sit'), middle,gear);
   }
-  function pose(phase: number | null, wobble = 1, eyes = .75, gait: Gait = 'walk', seat = 0) {
+  function pose(phase: number | null, wobble = 1, eyes = .75, gait: Gait = 'walk', seat = 0, wake = false,
+    reaction: Reaction = { emotion: 'neutral', seconds: 0 }) {
     const sample = { walk: walkFrame, run: runFrame, jump: jumpFrame, idle: idleFrame }[gait];
     const frame = phase === null || running ? null : sample(phase, girth, wobble, gear);
+    if (seat < 0) reaction = {emotion:'neutral',seconds:0};
+    if (frame && gait === 'idle') reactBody(frame,reaction);
     const sitting = frame && gait === 'idle' && seat > 0 ? sitMotion(seat,girth,wobble,frame) : null;
-    const loaf = frame && gait === 'idle' && seat < 0 ? loafMotion(-seat,phase!,girth,gear,wobble,frame) : null;
+    const loaf = frame && gait === 'idle' && seat < 0 ? loafMotion(-seat,phase!,girth,gear,wobble,frame,wake) : null;
+    const stretch = loaf?.stretch ?? 0;
     const sink = loaf?.sink ?? 0;
     const fold = sitting?.fold ?? 0;
     belt.lerpVectors(beltCentre,seatBelt,fold);
@@ -282,8 +343,9 @@ export function kitty(parts: Parts, { girth, size, fur, tux, muzzle, running, ge
       motion.setPosition(point.copy(pivot).applyQuaternion(rotation).negate().add(pivot).add(frame.shift));
     }
     if (frame && loaf) {
-      loafSkin ??= bindLoaf(surface.geometry,middle,gear ? null : skin(body,girth,false,false,false,true));
-      loafSkin(frame,motion,loaf);
+      loafSkin ??= bindLoaf(surface.geometry,middle,gear ? null : skin(body,girth,false,false,'loaf'));
+      if (wake) extended ??= skin(body,girth,false,gear,'stretch');
+      loafSkin(frame,motion,loaf,extended);
     } else if (frame && sitting) {
       prepareSeat()(frame,motion,sitting);
     } else {
@@ -292,8 +354,9 @@ export function kitty(parts: Parts, { girth, size, fur, tux, muzzle, running, ge
     }
     curlTail(fold,loaf?.fold ?? 0,sink);
     for (const { o, position, rotation: rest } of fittings) {
-      o.position.copy(fit(o,position,fold,sink)).applyMatrix4(motion);
+      o.position.copy(fit(o,position,fold,sink,stretch)).applyMatrix4(motion);
       o.quaternion.copy(rest);
+      if (stretch) o.rotateOnWorldAxis(axis,bow(gear)*stretch);
       if (packParts.has(o)) o.rotateOnWorldAxis(axis,-seatAngle*fold);
       if (o === helmet) o.rotateX(-.29*fold);
       o.quaternion.premultiply(rotation);
@@ -302,19 +365,42 @@ export function kitty(parts: Parts, { girth, size, fur, tux, muzzle, running, ge
       tailPivot.rotateY(frame.tailYaw * (1-.55*fold));
       tailPivot.rotateX(frame.tailPitch);
     }
-    for (const { pivot, side, ear, eye, lids } of pupils) {
+    expressionPose(loaf?.yawn ?? 0,loaf?.tongue ?? 0,expressionAt(reaction,1));
+    for (const { pivot, side, ear, eye, iris, glint, fleck, lids } of pupils) {
+      const mood = expressionAt(reaction,side);
+      const active = reaction.emotion !== 'neutral';
       const idle = frame && gait === 'idle' ? expression(phase!,side) : null;
-      const sleepy = loaf?.sleepy ?? 0;
-      const earTurn = (idle?.ear ?? 0)*(1-.77*sleepy)+.43*sleepy;
+      const sleepy = Math.max(loaf?.sleepy ?? 0,loaf?.yawn ?? 0);
+      const earTurn = active ? mood.ear : (idle?.ear ?? 0)*(1-.77*sleepy)+.43*sleepy;
+      // A flattened ear sweeps across the narrowest part of the dome.
+      if (gear) ear.scale.y = .76-.04*T.MathUtils.smoothstep(earTurn,.6,1.4);
       ear.rotation.set(-.12*earTurn, side*.13, -.32*side*earTurn);
       const up = new T.Vector3(0,1,0).applyQuaternion(face.quaternion);
+      const outward = new T.Vector3(side,0,0).applyQuaternion(face.quaternion);
       const centre = point.copy(eye.position).applyQuaternion(face.quaternion).add(face.position);
       for (const m of lids) {
-        m.uniforms.blink.value = Math.max(idle?.blink ?? 0,loaf?.blink ?? 0);
+        m.uniforms.blink.value = Math.max(active ? mood.joy : idle?.blink ?? 0,loaf?.blink ?? 0);
+        m.uniforms.expression.value.set(mood.joy,mood.scowl);
+        m.uniforms.outward.value.set(outward.x,outward.y,outward.z,-outward.dot(centre));
         m.uniforms.sleepy.value = sleepy;
         m.uniforms.lid.value.set(up.x,up.y,up.z,-up.dot(centre));
       }
-      pivot.quaternion.setFromUnitVectors(forward, gaze(phase ?? 0, side, frame ? eyes*(1-(loaf?.fold ?? 0)) : 0, gait));
+      const direction = gaze(phase ?? 0, side, frame ? eyes*(1-(loaf?.fold ?? 0)) : 0, gait);
+      if (active) {
+        const jitter = reaction.emotion === 'excited' ? .45 : .08;
+        direction.set(mood.x+jitter*(direction.x-.52*side),mood.y+jitter*(direction.y-.08),.85).normalize();
+      }
+      pivot.quaternion.setFromUnitVectors(forward,direction);
+      // Sink the larger pupil into the globe, keeping both catchlights on its cap.
+      const r = mood.pupil, shine = mood.sparkle;
+      const depth = 4.3+7*(r-1);
+      iris.scale.set(10.2*r*(1-.45*mood.scowl),10.4*r,depth);
+      iris.position.z = 36.3-depth;
+      glint.position.set(-4*r*shine,3*r-5*mood.scowl,35.7-.14*depth*shine);
+      glint.scale.setScalar(1.25+4*shine);
+      fleck.visible = shine > 0;
+      fleck.position.set(4*r,-3*r,36-.13*depth);
+      fleck.scale.setScalar(2.5*shine);
     }
     for (const [i, boot] of boots.entries()) {
       boot.rotation.x = frame?.ankle[i] ?? 0;
@@ -323,7 +409,7 @@ export function kitty(parts: Parts, { girth, size, fur, tux, muzzle, running, ge
       if (frame) boot.position.add(frame.offsets[i]);
     }
     for (const { b, rest, leg } of lights) {
-      fit(b,rest,fold,sink).applyMatrix4(motion);
+      fit(b,rest,fold,sink,stretch).applyMatrix4(motion);
       if (leg && frame) point.lerp(rest, leg.weight).addScaledVector(frame.offsets[leg.index], leg.weight);
       b.set(point.x, point.y, point.z, b.w);
     }

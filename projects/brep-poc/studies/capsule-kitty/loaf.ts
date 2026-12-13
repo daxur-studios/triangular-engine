@@ -1,5 +1,6 @@
 import { BufferGeometry, MathUtils, Matrix4, Vector3 } from 'three';
 import { layout } from './layout.ts';
+import { wakeMotion, wakePose } from './stretch.ts';
 import type { idleFrame } from './walk.ts';
 
 const { smoothstep } = MathUtils;
@@ -10,16 +11,19 @@ export const loafFold = (progress: number) => smoothstep(progress,.04,.78);
 // Keep the boots rigid and leave room between the chin, visor and floor.
 export const loafDrop = (gear: boolean) => gear ? 39 : 74;
 
-export function loafMotion(t: number, phase: number, girth: number, gear: boolean, wobble: number, frame: Frame) {
-  const fold = loafFold(t);
-  const awake = 1-fold;
+export function loafMotion(t: number, phase: number, girth: number, gear: boolean, wobble: number, frame: Frame, wake = false) {
+  const u = 1-t;
+  const bow = wake ? wakePose(u) : null;
+  const stretch = bow?.stretch ?? 0;
+  const fold = bow?.tuck ?? loafFold(t);
+  const awake = 1-fold-stretch;
   const breath = Math.sin(2*Math.PI*phase);
-  const sleepy = smoothstep(t,.33,1);
-  const blink = .57 * smoothstep(t,.18,.48) - .32 * smoothstep(t,.48,.63) + .75 * smoothstep(t,.63,.97);
+  const sleepy = bow ? fold+stretch : smoothstep(t,.33,1);
+  const blink = bow?.squint ?? (.57 * smoothstep(t,.18,.48) - .32 * smoothstep(t,.48,.63) + .75 * smoothstep(t,.63,.97));
   const drop = loafDrop(gear);
   const sink = drop * fold;
   const { legs } = layout(girth,false);
-  const tuck = smoothstep(t,.02,.7);
+  const tuck = bow ? fold : smoothstep(t,.02,.7);
   for (const [i,{front,side,paw}] of legs.entries()) {
     const x = front ? side * (gear ? 43 : 41) : paw[0]*.81;
     const z = front ? (gear ? 30 : 86) : (gear ? -119 : -108);
@@ -32,7 +36,10 @@ export function loafMotion(t: number, phase: number, girth: number, gear: boolea
   frame.bellyY *= awake;
   frame.tailYaw *= awake;
   frame.tailPitch *= awake;
-  return { fold, sink, sleepy, blink, breath: breath*wobble*fold };
+  const tucked = stretch && gear ? frame.offsets.map(p => p.clone()) : frame.offsets;
+  if (bow) wakeMotion(u,girth,gear,wobble,frame);
+  return { fold, sink, sleepy, blink, stretch, tucked, breath: breath*wobble*fold,
+    yawn: bow?.yawn ?? 0, tongue: bow?.tongue ?? 0 };
 }
 
 /** Lower the upper loft as one piece. The legs fold under it, with a
@@ -44,7 +51,7 @@ export function bindLoaf(geometry: BufferGeometry, middle: number, curled: Buffe
   const drop = loafDrop(true);
   const weights = new Float32Array(rest.count*6);
   const foot = new Uint8Array(rest.count);
-  const p = new Vector3(), q = new Vector3();
+  const p = new Vector3(), q = new Vector3(), origin = new Vector3();
   for (let i=0; i<rest.count; i++) {
     const x = rest.getX(i), y = rest.getY(i)+middle, z = rest.getZ(i);
     foot[i] = (x>0 ? 0 : 2) + (z>0 ? 0 : 1);
@@ -61,8 +68,10 @@ export function bindLoaf(geometry: BufferGeometry, middle: number, curled: Buffe
     const belt = gear ? 1-smoothstep(Math.abs(z+58),13,44) : 0;
     weights.set([sink+(drop-sink)*belt,tuck*(1-belt),smoothstep(y,18,111),flank,belly,belt],i*6);
   }
-  return (frame: Frame, motion: Matrix4, {fold,breath}: ReturnType<typeof loafMotion>) => {
+  return (frame: Frame, motion: Matrix4, {fold,breath,stretch,tucked}: ReturnType<typeof loafMotion>, extended?: BufferGeometry) => {
+    const bow = extended?.attributes.position;
     geometry.setAttribute('coatPosition',rest);
+    let frontFloor = Infinity;
     for (let i=0; i<rest.count; i++) {
       const j = i*6;
       p.fromBufferAttribute(rest,i);
@@ -72,13 +81,25 @@ export function bindLoaf(geometry: BufferGeometry, middle: number, curled: Buffe
         p.y += middle;
       } else {
         p.y += middle-weights[j]*fold;
-        p.addScaledVector(frame.offsets[foot[i]],weights[j+1]);
+        p.addScaledVector(tucked[foot[i]],weights[j+1]);
+      }
+      if (bow && stretch) {
+        q.fromBufferAttribute(bow,i).sub(origin.fromBufferAttribute(rest,i));
+        p.addScaledVector(q,stretch);
       }
       q.copy(p).applyMatrix4(motion);
       const upper = weights[j+2];
       p.lerp(q,target ? smoothstep(p.y,18,111) : upper+(1-upper)*weights[j+5]*fold);
       if (!gear) p.y += frame.bellyY * weights[j+4]*weights[j+2];
+      if (stretch && !gear && foot[i]%2===0) frontFloor = Math.min(frontFloor,p.y);
       position.setXYZ(i,p.x,p.y-middle,p.z);
+    }
+    // The contact rolls from pad to toe as the paws turn forward. Remove
+    // the small gap between those two contact points during interpolation.
+    if (Number.isFinite(frontFloor)) for (let i=0;i<rest.count;i++) {
+      if (foot[i]%2) continue;
+      const y = position.getY(i);
+      position.setY(i,y-frontFloor*(1-smoothstep(y+middle,10,52)));
     }
     position.needsUpdate = true;
     geometry.computeVertexNormals();

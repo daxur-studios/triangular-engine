@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { BufferGeometry, Float32BufferAttribute, Mesh, TorusGeometry, Vector3 } from 'three';
+import { BufferGeometry, Float32BufferAttribute, Mesh, Raycaster, TorusGeometry, Vector3 } from 'three';
 import { OcctKernel } from 'occt-wasm';
 import { mesh, OcctWasmAdapter, registerKernel, withScope } from 'brepjs';
 import capsule from './body.brep.ts';
@@ -9,7 +9,10 @@ import { skin } from './skin.ts';
 import { kitty, type Options } from './kitty.ts';
 import { cadence, expression, idleFrame, gaze, jumpFrame, runFrame, walkFrame } from './walk.ts';
 import { loafMotion } from './loaf.ts';
+import { wakePose } from './stretch.ts';
 import { layout } from './layout.ts';
+import { emotions, expressionAt } from './reaction.ts';
+import { voice, rate } from './voice.ts';
 
 const parts = Object.fromEntries(
   ['ear', 'paw', 'tank', 'visor', ...Array.from({ length: 7 }, (_, i) => 'body' + (i + 8))].map((k) => [
@@ -37,6 +40,72 @@ const settings: Options = {
   running: true,
   gear: true,
 };
+
+test('each voice starts and finishes quietly, plays once and has its own contour', () => {
+  const durations = new Set<number>();
+  for (const id of emotions) {
+    if (id === 'neutral') continue;
+    const pcm = voice(id);
+    assert.deepEqual(pcm,voice(id));
+    assert.ok(pcm.length > .5*rate && pcm.length < 2*rate);
+    assert.ok(pcm.every(x => Math.abs(x)<.65));
+    assert.equal(pcm[0],0);
+    assert.ok(Math.abs(pcm.at(-1)!)<.002);
+    assert.ok(pcm.some(x => Math.abs(x)>.4));
+    durations.add(pcm.length);
+  }
+  assert.equal(durations.size,5);
+});
+
+test('the reactions start at neutral and retain their distinct poses after the call', () => {
+  const sample = (emotion: typeof emotions[number],seconds=3,side=1) => expressionAt({emotion,seconds},side);
+  for (const emotion of emotions) assert.deepEqual(sample(emotion,0),sample('neutral'));
+  assert.ok(sample('excited',.19).lift>sample('excited',.36).lift+8);
+  assert.ok(sample('excited',.56).lift>sample('excited',.36).lift+8);
+  assert.ok(sample('awe').pupil>sample('excited').pupil && sample('awe').round>0);
+  assert.ok(sample('angry').scowl>.8 && sample('angry').ear>2);
+  assert.equal(sample('happy').joy,1);
+  assert.ok(sample('happy').grin>.3);
+  assert.equal(sample('goofy',.25).blep,0);
+  assert.equal(sample('goofy').blep,1);
+  assert.ok(sample('goofy').y*sample('goofy',3,-1).y<0);
+});
+
+test('reactions keep ears inside the helmet and restore the original face for sleep and neutral', () => {
+  const ear = withScope(scope => {
+    const { vertices } = mesh(scope.register(solids.ear()),{tolerance:.12,angularTolerance:.14});
+    return new BufferGeometry().setAttribute('position',new Float32BufferAttribute(vertices,3)).rotateX(-Math.PI/2);
+  });
+  for (const girth of [.8,1.4]) {
+    const cat = kitty({...parts,ear},{...settings,running:false,girth,muzzle:girth>1});
+    const visor = cat.children.find(c => c.children.some(o => o instanceof Mesh && o.geometry===parts.visor))!;
+    const tongue = cat.getObjectByName('tongue')!;
+    const ears = tongue.parent!.children.filter(o => o instanceof Mesh && o.geometry===ear);
+    assert.equal(ears.length,2);
+    const point = new Vector3();
+    for (const seat of [0,.55,1]) {
+      cat.pose(.12,1,.75,'idle',seat);
+      const rest = ears.map(e => e.quaternion.clone());
+      for (const emotion of emotions) for (const seconds of [.07,.19,.56,1.2]) {
+        cat.pose(.12,1,.75,'idle',seat,false,{emotion,seconds});
+        cat.updateMatrixWorld();
+        for (const e of ears) {
+          const transform = visor.matrixWorld.clone().invert().multiply(e.matrixWorld);
+          for (let j=0;j<ear.attributes.position.count;j++) {
+            point.fromBufferAttribute(ear.attributes.position,j).applyMatrix4(transform);
+            assert.ok(point.length()<166,emotion+' ear crosses glass at '+seat+' girth '+girth);
+          }
+        }
+      }
+      assert.ok(tongue.visible);
+      cat.pose(.12,1,.75,'idle',seat);
+      assert.equal(tongue.visible,false);
+      ears.forEach((e,i) => assert.ok(e.quaternion.angleTo(rest[i])<1e-6));
+    }
+    cat.pose(.12,1,.75,'idle',-1,false,{emotion:'goofy',seconds:1});
+    assert.equal(tongue.visible,false);
+  }
+});
 
 test('every belly has two grounded paws in stride and four at rest', () => {
   for (let i = 8; i <= 14; i++) {
@@ -88,7 +157,7 @@ test('one closed surface runs through all four legs standing, running and seated
   for (let i = 8; i <= 14; i++)
     for (const [running,sitting] of [[false,false],[true,false],[false,true]])
       for (const gear of [false, true]) {
-        const g = skin(parts['body' + i], i / 10, running, gear, sitting);
+        const g = skin(parts['body' + i], i / 10, running, gear, sitting ? 'sit' : 'stand');
         const { position, normal, limb } = g.attributes;
         const count = position.count;
         const edges = new Set<number>();
@@ -322,7 +391,7 @@ test('seated rump rests on the floor and the four paws stay planted while lookin
     const cat = kitty(parts,{...settings,running:false,gear:false,girth});
     const body = cat.children.find(c => c instanceof Mesh && c.geometry.hasAttribute('limb')) as Mesh;
     const {position,limb,rest} = body.geometry.attributes;
-    const seated = skin(parts['body'+Math.round(10*girth)],girth,false,false,true);
+    const seated = skin(parts['body'+Math.round(10*girth)],girth,false,false,'sit');
     assert.deepEqual(seated.index!.array,body.geometry.index!.array);
     const fixed = seated.attributes.position;
     const ears: Mesh[] = [];
@@ -367,9 +436,11 @@ test('front boots clear the visor and its rim during all gaits', () => {
       if (o instanceof Mesh && o.geometry === paw && o.position.z > 0) boots.push(o);
     });
     assert.equal(boots.length,2);
-    for (const gait of ['walk','run','jump','idle'] as const) for (let k=0;k<32;k++) {
-      if (posture && gait !== 'idle') continue;
-      cat.pose(k/32,1.5,.75,gait,posture * Math.min(1,k/24));
+    for (const gait of ['walk','run','jump','idle','stretch'] as const) for (let k=0;k<32;k++) {
+      const wake = gait==='stretch';
+      if (wake && posture !== -1) continue;
+      if (posture && gait !== 'idle' && !wake) continue;
+      cat.pose(k/32,1.5,.75,wake ? 'idle' : gait,posture * Math.min(1,k/24),wake);
       cat.updateMatrixWorld();
       for (const boot of boots) {
         const local = visor.matrixWorld.clone().invert().multiply(boot.matrixWorld);
@@ -537,5 +608,108 @@ test('loaf lowers the back, keeps paws grounded and wakes up along the same path
       }
     }
     assert.deepEqual(position.array,standing.array);
+  }
+});
+
+test('wake-up reaches forward with closed eyes and a weight-sensitive recovery', () => {
+  function sample(u: number, girth: number, wobble: number) {
+    const frame = idleFrame(.25,girth,wobble);
+    const motion = loafMotion(1-u,.25,girth,false,wobble,frame,true);
+    return { ...motion, frame };
+  }
+  assert.ok(sample(.16,1,1).blink < .5);
+  const bow = sample(.53,1,1);
+  assert.equal(bow.blink,1);
+  assert.equal(bow.stretch,1);
+  assert.ok(bow.frame.offsets[0].z>140 && bow.frame.offsets[2].z>140);
+  assert.equal(sample(1,1,1).blink,0);
+  assert.ok(sample(.91,1.4,1).frame.bellyY < sample(.91,.8,1).frame.bellyY);
+  assert.ok(sample(.91,1.4,0).frame.bellyY===0);
+});
+
+test('the yawn follows the reach and the tongue retracts before the eyes open', () => {
+  assert.equal(wakePose(.6).yawn,0);
+  assert.equal(wakePose(.83).tongue,1);
+  assert.equal(wakePose(.83).squint,1);
+  assert.equal(wakePose(.96).yawn,0);
+  for (let i=0;i<=100;i++) {
+    const {yawn,tongue,squint} = wakePose(i/100);
+    assert.ok(0<=tongue && tongue<=yawn && yawn<=1);
+    if (tongue>0) assert.equal(squint,1);
+  }
+});
+
+test('reversing the wake-up restores the same face and clears the yawn outside the stretch', () => {
+  for (const muzzle of [false,true]) {
+    const cat = kitty(parts,{...settings,running:false,muzzle,gear:muzzle,girth:muzzle ? 1.4 : .8});
+    const tongue = cat.getObjectByName('tongue')!;
+    const face = tongue.parent!;
+    const snapshot = () => face.children.filter(c=>c.visible).map(c=>{
+      c.updateMatrix();
+      return [...c.matrix.elements];
+    });
+    cat.pose(0,1,.75,'idle');
+    const closed = snapshot();
+    assert.equal(tongue.visible,false);
+    cat.pose(0,1,.75,'idle',-.17,true);
+    const open = snapshot();
+    assert.ok(tongue.visible);
+    // A side view revealed the tongue could float in front of a slim chin.
+    // Cast along its local depth and require the root to cross the coat.
+    const skin = cat.children.find(c=>c instanceof Mesh && c.geometry.hasAttribute('limb')) as Mesh;
+    cat.updateMatrixWorld();
+    const ray = new Raycaster(tongue.localToWorld(new Vector3(0,0,3)),
+      new Vector3(0,0,-1).transformDirection(tongue.matrixWorld));
+    const hit = ray.intersectObject(skin,false)[0];
+    assert.ok(hit && Math.abs(tongue.worldToLocal(hit.point).z)<1);
+    cat.pose(0,1,.75,'idle',-.07,true);
+    assert.ok(!tongue.visible);
+    cat.pose(0,1,.75,'idle',-.17,true);
+    assert.deepEqual(snapshot(),open);
+    cat.pose(0,1,.75,'idle',-.17,false);
+    assert.ok(!tongue.visible);
+    cat.pose(0,1,.75,'idle');
+    assert.deepEqual(snapshot(),closed);
+  }
+});
+
+test('the stretch joins loaf to idle with grounded feet and continuous shoulders', () => {
+  for (const girth of [.8,1,1.4]) for (const gear of [false,true]) {
+    const cat = kitty(parts,{...settings,girth,gear,running:false});
+    const body = cat.children.find(c=>c instanceof Mesh && c.geometry.hasAttribute('limb')) as Mesh;
+    const {position,normal,rest} = body.geometry.attributes;
+    const ix = body.geometry.index!.array;
+    const a = new Vector3(), b = new Vector3();
+    const sample = (t: number,wake = true) => cat.pose(.75,1.5,.75,'idle',t-1,wake)!;
+    sample(0,false);
+    const sleeping = position.clone();
+    sample(0);
+    assert.deepEqual(position.array,sleeping.array);
+    sample(.32);
+    const midway = position.clone();
+    for (const t of [.1,.24,.32,.42,.53,.67,.78,.85,.91,.96]) {
+      const frame = sample(t);
+      assert.ok(frame.offsets.every(o=>o.y===0));
+      const soles = [Infinity,Infinity,Infinity,Infinity];
+      for (let i=0;i<position.count;i++) {
+        const j = (rest.getX(i)>0 ? 0 : 2)+(rest.getZ(i)>0 ? 0 : 1);
+        soles[j] = Math.min(soles[j],position.getY(i)+body.position.y);
+      }
+      for (const y of soles) assert.ok(gear ? y>0 : Math.abs(y)<.01);
+      for (let i=0;i<ix.length;i++) {
+        const u = ix[i], v = ix[i%3===2 ? i-2 : i+1];
+        if (a.fromBufferAttribute(normal,u).dot(b.fromBufferAttribute(normal,v)) < .75) {
+          assert.fail('stretch crease at '+t+' for girth '+girth+' gear '+gear);
+        }
+      }
+    }
+    sample(.32);
+    assert.deepEqual(position.array,midway.array);
+    sample(.99999);
+    const awake = position.clone();
+    sample(1,false);
+    for (let i=0;i<position.count;i++) {
+      assert.ok(a.fromBufferAttribute(position,i).distanceTo(b.fromBufferAttribute(awake,i))<.01);
+    }
   }
 });

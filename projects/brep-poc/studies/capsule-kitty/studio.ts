@@ -1,4 +1,4 @@
-import { Color, ShaderMaterial, Vector4 } from 'three';
+import { Color, Matrix4, ShaderMaterial, Vector2, Vector4 } from 'three';
 
 // A few spheres approximate the volumes that block the broad studio lights.
 // All positions are in the cat's rest units so changing scale preserves shading.
@@ -15,6 +15,8 @@ export function studio(scale: number, tux: boolean, girth: number) {
         base: { value: new Color(colour) }, bib: { value: new Color('#fff4e5') },
         gloss: { value: gloss }, blockers: { value: blockers }, scale: { value: scale },
         pattern: { value: tux || pattern >= 3 ? pattern : 0 }, girth: { value: girth },
+        ...(pattern === 1 && { toFace: { value: new Matrix4() }, yawn: { value: 0 }, mouth: { value: new Vector4() } }),
+        outward: { value: new Vector4() }, expression: { value: new Vector2() },
         lid: { value: new Vector4() }, blink: { value: 0 }, sleepy: { value: 0 }, fur: { value: new Color() },
       },
       vertexShader: vertex, fragmentShader: clay,
@@ -51,12 +53,18 @@ const vertex = /* glsl */ `
 const clay = /* glsl */ `
   varying float leg;
   uniform vec3 base, bib;
-  uniform vec4 lid;
+  uniform vec4 lid, outward;
+  uniform vec2 expression;
   uniform float blink, sleepy;
   uniform vec3 fur;
   uniform vec4 blockers[36];
   uniform float gloss, girth;
   uniform int pattern;
+  #ifdef WALK_SKIN
+    uniform mat4 toFace;
+    uniform float yawn;
+    uniform vec4 mouth;
+  #endif
   varying vec3 p, n, v, local;
 
   float edge(float x) {
@@ -115,20 +123,67 @@ const clay = /* glsl */ `
     float rim = pow(1.-clamp(dot(N,V),0.,1.), 2.);
     vec3 fill = vec3(.72,.81,1.)*max(0.,dot(N,normalize(vec3(-.93,.32,.15))));
     vec3 pigment = coat();
-    if (blink > 0.) {
+    if (blink > 0. || expression.y > 0.) {
       // The same lid plane clips both the pupil and its glint.
       float h = dot(lid,vec4(p,1.));
       // Curve the sleeping seam down in the middle of the globe.
       h += sleepy * (7. * pow(max(0.,dot(N,normalize(vec3(.19,.15,1.)))),2.) - 4.);
       float border = abs(h+3.*blink) - 39.*(1.-blink);
-      if (pattern == 5 && border >= 0.) discard;
-      float seam = smoothstep(.0,2.,abs(border));
+      float lateral = dot(outward,vec4(p,1.));
+      // A raised crescent for joy and a low inward corner for a glare.
+      if (expression.x > 0.) border = abs(h - 4. + .016*lateral*lateral) - 40.*(1.-expression.x);
+      if (expression.y > 0.) border = h - .59*lateral - 2. - 39.*(1.-expression.y);
+      if (pattern == 5 && (expression.x >= .999 || border >= 0.)) discard;
+      float seam = smoothstep(.0,2.+2.*expression.x,abs(border));
       pigment = mix(pigment, fur*(.14+.86*seam), edge(border+1.5));
+      if (expression.x > 0. || expression.y > 0.) {
+        vec3 line = mix(vec3(.008,.004,.007),vec3(.7,.56,.45),1.-smoothstep(.04,.14,length(fur)));
+        pigment = mix(line,pigment,smoothstep(1.05,2.65,abs(border)));
+      }
       shine *= 1.-edge(border);
     }
     vec3 c = pigment * (bounce*ao + (vec3(.77,.73,.68)*diffuse*lit + fill*.23)*sqrt(ao));
     c += vec3(1.,.93,.82)*shine*lit*ao + fill*.025*ao;
     c += rim * (.047 + .04*N.y) * ao;
+    #ifdef WALK_SKIN
+      // Project the opening onto the bent chin so the edge stays flush
+      // even when a slim cat stretches its neck away from the paws.
+      if (mouth.x + mouth.y + mouth.z > 0.) {
+        vec3 f = (toFace * vec4(p,1.)).xyz;
+        float x = f.x;
+        float y = f.y + 34. + 4.*mouth.w;
+        float mask;
+        vec3 lip = vec3(.018,.004,.009);
+        if (mouth.x > 0.) {
+          float span = 21.+10.*mouth.x;
+          float u = x/span;
+          float height = 9.+16.*mouth.x;
+          float top = y-5.*u*u-3.*(1.-mouth.w);
+          mask = min(-top,top+height*(1.-u*u));
+          float tip = edge(1.-length(vec2(x/16.,(y+height+2.)/(height*.52))));
+          lip = mix(lip,vec3(.92,.21,.29),tip);
+          lip *= .64+.36*smoothstep(0.,4.,mask);
+        } else if (mouth.y > 0.) {
+          float radius = 6.+6.*mouth.y;
+          mask = radius-length(vec2(x,(y+radius+5.)*.82));
+        } else {
+          float arch = y + .023*x*x;
+          if (mouth.w < .5 && length(base) < .13) lip = vec3(.54,.38,.33);
+          mask = 2.6-length(vec2(max(0.,abs(x)-19.),arch));
+        }
+        c = mix(c,lip,edge(mask)*step(45.,f.z)*smoothstep(0.,.38,mouth.x+mouth.y+mouth.z));
+      }
+      if (yawn > 0.) {
+        vec3 f = (toFace * vec4(p,1.)).xyz;
+        float depth = 20.*yawn;
+        vec2 uv = vec2(f.x/(12.+10.*yawn), (f.y+29.+depth)/(1.+depth));
+        uv.x *= 1.-.16*uv.y;
+        float lip = length(uv);
+        vec3 inside = mix(vec3(.012,.003,.006),vec3(.16,.025,.032),smoothstep(-.3,.95,-uv.y));
+        inside *= 1.-.7*smoothstep(.77,1.,lip);
+        c = mix(c,inside, smoothstep(0.,.14,yawn)*edge((1.-lip)*depth)*step(45.,f.z));
+      }
+    #endif
     gl_FragColor = vec4(c, 1.);
     #include <colorspace_fragment>
   }

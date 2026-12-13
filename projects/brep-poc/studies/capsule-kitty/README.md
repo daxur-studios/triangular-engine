@@ -2,7 +2,11 @@
 
 Open the generated `artifacts/capsule-kitty/kitty.html` in a WebGL 2 browser. The uncovered peach cat walks in place by default. Choose **Run** for a bounding gait, or open the file with `?run` to start there. Choose **Jump** or use `?jump` for a repeating crouch, leap and landing. Use **Pause** or drag the timeline to inspect a pose. Try the jump at 50% speed and 140% belly to see the delayed rebound. **Face view** zooms in on the eyes. Set **Googly eyes** to zero to lock the pupils. **Speed** changes the playback rate, **Belly** changes the stride length and cadence, and **Wobble** adjusts the sway and secondary motion. The reduced-motion preference starts the cycle paused. **Stand** restores the original resting shape. For the running tuxedo, choose Charcoal, White markings, Puffy muzzle, Space kit and **Run**. **Run pose** keeps the original still for comparison. Drag to orbit, scroll to zoom and use **Save portrait** for a PNG. The file includes its own meshes, scripts and controls. It runs offline. This study leaves the existing actor and demo routes unchanged.
 
+Choose **Face view** and tap an expression. **Excited** chirps twice, **Awe** looks up with huge pupils, **Angry** pins its ears and growls, **Happy** squints and purrs, and **Goofy** goes crosswise with a little tongue out. Each press plays one synthesized call. Press again to replay, use **Sound on** to mute or choose **Neutral** to restore the original face. While paused, a selection shows the finished face. The voice and expression keep their own time when changing gait speed. **Idle** and **Sit** add body gestures. **Loaf** and **Stretch** clear the expression for sleep. Choosing an expression during sleep brings the kitty straight to **Idle**.
+
 Choose **Idle** (`?idle`) for a standing cat with slow breathing, two blinks, asymmetric ear flicks and a glance to either side. Choose **Sit** (`?sit`) for the same idle behaviour on folded haunches with a curled tail. During playback, switch between **Idle** and **Sit** to sit down or stand back up. Switch again mid-move to reverse it. Choose **Loaf** (`?loaf`) for a cat that tucks its paws and tail, fights sleep for a moment and dozes off. The eyes stay closed while it breathes. Switch to **Idle** to wake it up. To move between **Loaf** and **Sit**, the cat stands first. Drag **Loaf · Stand · Sit** to freeze the move at any point. Play resumes towards the selected pose. When paused, selecting a resting pose jumps to its endpoint. The static **Stand** button and other gaits still switch immediately. Scrub near 16% or 72% in **Face view** to inspect the closed lids.
+
+After a full nap, **Idle** or **Sit** wakes the kitty with a stretch. Interrupt the tuck early for a quick return. **Stretch** replays the whole wake-up from sleep and finishes in **Idle**. Open with `?stretch` to start there. If paused, **Stretch** shows the deepest bow. Choose **Face view** to follow the chin through the stretch and yawn. To freeze the little pink tongue, pause, choose **Stretch**, then drag the posture slider about four fifths of the way from Loaf to Stand. Press Play to finish.
 
 ## Rebuild from the workspace root
 
@@ -11,6 +15,7 @@ node_modules/.bin/brep.cmd verify projects/brep-poc/studies/capsule-kitty/body.b
 node --test projects/brep-poc/studies/capsule-kitty/kitty.spec.ts
 node projects/brep-poc/studies/capsule-kitty/build.mjs
 node projects/brep-poc/studies/capsule-kitty/capture.mjs
+node projects/brep-poc/studies/capsule-kitty/reactions.capture.mjs
 ```
 
 Use the machine's test queue for the headless capture. The build requires one continuous CAD face per capsule, validates each BRep solid and checks that the triangle mesh covers the CAD bounds on all three axes. The capture exercises the controls and writes local portraits beside the HTML. After editing only the preview, use `build.mjs --preview-only` to reuse the last local mesh cache.
@@ -33,5 +38,11 @@ ae queue run --parallel --gpu --label "triangular capsule kitty walkthrough" '--
 For the run or jump, use `run.video.mjs` or `jump.video.mjs` in the same command. Each shows the peach cat at full speed, the heaviest build at half speed and the space kit at full speed.
 
 Use `idle.video.mjs` for the standing idle, seated heavy cat and seated space cat. Use `sit.video.mjs` for the move in both directions, including the heaviest cat at half speed. Use `loaf.video.mjs` for falling asleep, breathing and waking up in the space kit.
+
+Use `stretch.video.mjs` for the wake-up, including a heavy cat at 65% speed and a shallow bow in the suit. `stretch.ts` times the sleepy squint, forward reach and rebound. The bare cat's front leg openings move along the chest and the paw loops turn forward. The helmet limits how low the equipped version can bow.
+
+Use `yawn.video.mjs` for a full wake-up followed by close-ups of the heavy cat and space kitty. The mouth follows the chin surface in face coordinates. The nose, cheeks and rounded tongue move with the wake-up, including when scrubbing backwards.
+
+Use `reactions.video.mjs` for the five expressions. The recipe pairs a spoken label with the same 24 kHz mono call the preview plays. It uses local FFmpeg to mix them because the recorder captures the narration track separately from browser sound.
 
 See [Plan 096](/docs/plans/096_capsule-kitty.md) and [ER 096](/docs/engineering-records/096_capsule-kitty.md).

@@ -141,6 +141,40 @@ Plan: [PLAN-096](/docs/plans/096_capsule-kitty.md).
 
 **[verification]** All 19 tests, strict type checking, the headless browser capture and the library build passed. Checked the sleep cycle, support, strap and visor clearance, and compared the skin at matching points in both directions. Inspected the profiles, slim and heavy cats, and the largest equipped cat in `artifacts/capsule-kitty/loaf*.png`. Reviewed the narrated `artifacts/videos/capsule-kitty/run-lRgPoV/demo.mp4` (21.37 seconds, 398 source frames). The workspace records check still reports unrelated issues in 081, 087 and 088.
 
+## 2026-12-13 — Wake-up stretch
+
+**[decision]** Give the full loaf a stretching wake-up and keep the short return for an interrupted nap. Make the stretch replayable in the viewer.
+
+**[action]** The Stretch button replays the wake-up from the loaf, or holds full extension if paused. During playback, waking after a complete nap follows the same path. Selecting Loaf partway rewinds the stretch. The tail unwraps as the hips lift, the eyes squeeze closed and the torso settles after the front feet draw back.
+
+**[finding]** Extending the front legs from their standing openings pinched the underside of the chin. Moving both openings forward along the sampled loft and rotating the leg loops into the new direction fixed the fold. The paws roll onto the toes, so the contact height is corrected throughout the blend. The bare cat reaches 168 mm forward. The suited cat reaches 34 mm with a shallower bow to clear the helmet rim. The ears tuck slightly inside the glass.
+
+**[verification]** All 21 tests, strict type checking and the library build passed. Reviewed the profiles and equipment in `artifacts/capsule-kitty/stretch*.png`. The first headless capture reached the replay check, where the slider rounded to zero before Idle became active. Re-ran the browser controls with the check waiting for Idle and asserting the final slider value and button states. Reversal, pause, scrub, recovery and portrait export passed. Sampled the ear tips against the visor during the stretch. Reviewed the narrated `artifacts/videos/capsule-kitty/run-aVNDjY/demo.mp4` (21.03 seconds, 417 source frames). The records check still reports unrelated issues in 081, 087 and 088.
+
+## 2026-12-13 — Sleepy yawn
+
+**[decision]** Time the yawn to the wake-up stretch so it can be replayed, paused and reversed with the paws.
+
+**[action]** Open the mouth as the paws draw back and the chin lifts. Raise the nose and cheeks, hold the eyes closed, then retract the tongue before opening the eyes. Project the dark opening onto the continuous skin in face coordinates. Face view follows the chin through the bow and rise.
+
+**[finding]** The first tongue looked attached from the front but floated clear of the slim chin in profile. Set the root deeper into the chin, added a shallow central groove and checked the surface crossing with a ray through the tongue. The timing test caught the tongue staying fully extended just as the mouth started to close. Both now begin to retract together.
+
+**[verification]** Passed all 23 study tests, strict TypeScript checks, the headless playback and export checks, and the library build. Inspected the close-ups and profile in `artifacts/capsule-kitty/yawn*.png` and reviewed the narrated `artifacts/videos/capsule-kitty/run-EZWN3d/demo.mp4` (22.83 seconds, 363 source frames). The workspace records check still reports issues in unrelated plans 081, 087 and 088.
+
+## 2026-12-13 — Expressive faces and cat voices
+
+**[decision]** Bruno requested five fresh reactions. Layer these onto the approved kitty in the standalone viewer. Generate a short voice locally per reaction and start audio only on a deliberate button press. Keep the original expression available and let sleep and yawning have the face to themselves.
+
+**[implementation]** The existing eye globes carry two movable catchlights, changing pupil sizes and angled or curved lids. Animated mouth shapes follow the chin. Goofy uses the yawn tongue with a smaller, off-centre pose. The expression clock is independent of gait speed. Idle and Sit add body motion. A 24 kHz synthesizer produces short calls from a pitched source, filtered noise, three moving resonances and amplitude pulses. Web Audio starts on selection and stops the previous call on replay.
+
+**[finding]** The smiling lids were hard to see on the charcoal coat. They now use a lighter seam on dark fur. The first voice pass sounded whistle-like, so the calls gained more harmonics and a slower vowel opening. In the initial video, rebuilding each cat after its narration started made the face late. Preparing each change before the next label keeps the expression and call together.
+
+**[verification]** A vertex check caught the flattened ears crossing the visor by up to 2 mm. The ears now tuck slightly as they flatten inside the dome. All 26 study tests passed, along with strict TypeScript, the two headless preview checks and the library build. Reviewed the five calls and faces in `artifacts/videos/capsule-kitty/run-1hi10U/demo.mp4` (21.33 seconds, 441 source frames). The workspace records check still flags unrelated plans 081, 087 and 088.
+
+## 2026-12-13 — Scared, Suspicious and Smug
+
+**[decision]** Expand the expression controls in the same offline study. Use a startle, a sideways glance and a wink to distinguish the three even with the sound muted. Keep the earlier reactions and unposed face available.
+
 ## Scope history
 
 <!-- tri:scope-history -->
