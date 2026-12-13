@@ -1,4 +1,4 @@
-import { Color, Matrix4, ShaderMaterial, Vector2, Vector4 } from 'three';
+import { Color, Matrix4, ShaderMaterial, Vector4 } from 'three';
 
 // A few spheres approximate the volumes that block the broad studio lights.
 // All positions are in the cat's rest units so changing scale preserves shading.
@@ -15,8 +15,11 @@ export function studio(scale: number, tux: boolean, girth: number) {
         base: { value: new Color(colour) }, bib: { value: new Color('#fff4e5') },
         gloss: { value: gloss }, blockers: { value: blockers }, scale: { value: scale },
         pattern: { value: tux || pattern >= 3 ? pattern : 0 }, girth: { value: girth },
-        ...(pattern === 1 && { toFace: { value: new Matrix4() }, yawn: { value: 0 }, mouth: { value: new Vector4() } }),
-        outward: { value: new Vector4() }, expression: { value: new Vector2() },
+        ...(pattern === 1 && {
+          toFace: { value: new Matrix4() }, yawn: { value: 0 },
+          mouth: { value: new Vector4() }, corners: { value: new Vector4() },
+        }),
+        outward: { value: new Vector4() }, expression: { value: new Vector4() }, slope: { value: 0 },
         lid: { value: new Vector4() }, blink: { value: 0 }, sleepy: { value: 0 }, fur: { value: new Color() },
       },
       vertexShader: vertex, fragmentShader: clay,
@@ -54,8 +57,8 @@ const clay = /* glsl */ `
   varying float leg;
   uniform vec3 base, bib;
   uniform vec4 lid, outward;
-  uniform vec2 expression;
-  uniform float blink, sleepy;
+  uniform vec4 expression;
+  uniform float blink, sleepy, slope;
   uniform vec3 fur;
   uniform vec4 blockers[36];
   uniform float gloss, girth;
@@ -64,6 +67,7 @@ const clay = /* glsl */ `
     uniform mat4 toFace;
     uniform float yawn;
     uniform vec4 mouth;
+    uniform vec4 corners;
   #endif
   varying vec3 p, n, v, local;
 
@@ -123,20 +127,27 @@ const clay = /* glsl */ `
     float rim = pow(1.-clamp(dot(N,V),0.,1.), 2.);
     vec3 fill = vec3(.72,.81,1.)*max(0.,dot(N,normalize(vec3(-.93,.32,.15))));
     vec3 pigment = coat();
-    if (blink > 0. || expression.y > 0.) {
+    if (blink > 0. || expression.y > 0. || expression.z > 0.) {
       // The same lid plane clips both the pupil and its glint.
       float h = dot(lid,vec4(p,1.));
       // Curve the sleeping seam down in the middle of the globe.
       h += sleepy * (7. * pow(max(0.,dot(N,normalize(vec3(.19,.15,1.)))),2.) - 4.);
       float border = abs(h+3.*blink) - 39.*(1.-blink);
       float lateral = dot(outward,vec4(p,1.));
+      // Bring the half-lidded eye to a single curved seam during a wink.
+      if (expression.z > 0.) {
+        float top = 39.-expression.z+slope*lateral;
+        float bottom = -39.+expression.w+.008*lateral*lateral;
+        float wink = 4.-.016*lateral*lateral;
+        border = max(h-mix(top,wink,expression.x),mix(bottom,wink,expression.x)-h);
+      }
       // A raised crescent for joy and a low inward corner for a glare.
-      if (expression.x > 0.) border = abs(h - 4. + .016*lateral*lateral) - 40.*(1.-expression.x);
+      else if (expression.x > 0.) border = abs(h - 4. + .016*lateral*lateral) - 40.*(1.-expression.x);
       if (expression.y > 0.) border = h - .59*lateral - 2. - 39.*(1.-expression.y);
       if (pattern == 5 && (expression.x >= .999 || border >= 0.)) discard;
       float seam = smoothstep(.0,2.+2.*expression.x,abs(border));
       pigment = mix(pigment, fur*(.14+.86*seam), edge(border+1.5));
-      if (expression.x > 0. || expression.y > 0.) {
+      if (expression.x > 0. || expression.y > 0. || expression.z > 0.) {
         vec3 line = mix(vec3(.008,.004,.007),vec3(.7,.56,.45),1.-smoothstep(.04,.14,length(fur)));
         pigment = mix(line,pigment,smoothstep(1.05,2.65,abs(border)));
       }
@@ -148,13 +159,36 @@ const clay = /* glsl */ `
     #ifdef WALK_SKIN
       // Project the opening onto the bent chin so the edge stays flush
       // even when a slim cat stretches its neck away from the paws.
-      if (mouth.x + mouth.y + mouth.z > 0.) {
+      float strength = mouth.x+mouth.y+mouth.z+dot(corners,vec4(1.));
+      if (strength > 0.) {
         vec3 f = (toFace * vec4(p,1.)).xyz;
         float x = f.x;
         float y = f.y + 34. + 4.*mouth.w;
         float mask;
         vec3 lip = vec3(.018,.004,.009);
-        if (mouth.x > 0.) {
+        if (corners.x > 0.) {
+          // A trembling bean-shaped opening with two tiny upper teeth.
+          float arch = y+13.+.017*x*x;
+          mask = 22.-length(vec2(x,arch/(.26+.32*corners.x)));
+          float tooth = min(4.-abs(abs(x)-12.),arch-1.5-1.6*abs(abs(x)-12.));
+          lip = mix(lip,bib,edge(tooth));
+        } else if (corners.y > 0.) {
+          float u = (x-3.)/26.;
+          float curl = y+9.-corners.y*(9.*u+10.*u*u);
+          mask = 3.-length(vec2(max(0.,abs(x-3.)-26.),curl));
+          if (mouth.w < .5 && length(base) < .13) lip = vec3(.54,.38,.33);
+        } else if (corners.z > 0.) {
+          float pout = y+9.+.024*x*x+6.*(.84-corners.z);
+          mask = 3.-length(vec2(max(0.,abs(x)-18.),pout));
+          if (mouth.w < .5 && length(base) < .13) lip = vec3(.54,.38,.33);
+        } else if (corners.w > 0.) {
+          // One canine on the high side of a broad, lopsided grin.
+          float u = x/32.;
+          float top = y+6.-6.*u-9.*u*u;
+          mask = min(-top,top+(9.+12.*corners.w)*(1.-u*u));
+          float tooth = min(5.-abs(x-15.),top+13.-2.4*abs(x-15.));
+          lip = mix(lip,bib,edge(tooth));
+        } else if (mouth.x > 0.) {
           float span = 21.+10.*mouth.x;
           float u = x/span;
           float height = 9.+16.*mouth.x;
@@ -171,7 +205,7 @@ const clay = /* glsl */ `
           if (mouth.w < .5 && length(base) < .13) lip = vec3(.54,.38,.33);
           mask = 2.6-length(vec2(max(0.,abs(x)-19.),arch));
         }
-        c = mix(c,lip,edge(mask)*step(45.,f.z)*smoothstep(0.,.38,mouth.x+mouth.y+mouth.z));
+        c = mix(c,lip,edge(mask)*step(45.,f.z)*smoothstep(0.,.38,strength));
       }
       if (yawn > 0.) {
         vec3 f = (toFace * vec4(p,1.)).xyz;

@@ -13,7 +13,7 @@ performance: []
 
 # Plan 096: Parametric capsule kitty study
 
-Status: **in_progress**. Evidence and decisions: [ER 096](/docs/engineering-records/096_capsule-kitty.md).
+Status: **done**. Evidence and decisions: [ER 096](/docs/engineering-records/096_capsule-kitty.md).
 
 <!-- tri:scope -->
 
@@ -44,6 +44,8 @@ Build a fresh standalone study from the supplied cat art. Judge the continuous s
 
 - **attitude** — Add Scared, Suspicious and Smug. Acceptance: inspect the three gestures, asymmetric eyelids, mouth shapes and calls, including the equipped cat, and check replay, mute and neutral.
 
+- **personality** — Add Curious, Sad and Mischievous. Acceptance: distinguish the three expressions in motion and at rest, listen to each voice and verify the bare and helmeted faces, expression controls and return to neutral.
+
 ## Relationships
 
 - builds-on: [BRep proof of concept](/docs/plans/089_brepjs_poc.md)
@@ -65,9 +67,10 @@ Build a fresh standalone study from the supplied cat art. Judge the continuous s
 | stretch | done |
 | yawn | done |
 | reactions | done |
-| attitude | in_progress |
+| attitude | done |
+| personality | done |
 
-<!-- tri:review version="1" scope-hash="90368cc2979a519755e54a12f12e9c3d526ee22df4da5dca108a8653c7952d7b" reviewed="2026-12-13" reviewer="agent" -->
+<!-- tri:review version="1" scope-hash="c0a5858c208e713c7f88e276469dc3bf84717e5859c918926039ac4e4de63dd6" reviewed="2026-12-13" reviewer="agent" -->
 <!-- /tri:review -->
 
 ## Delivery progress
@@ -91,6 +94,10 @@ Build a fresh standalone study from the supplied cat art. Judge the continuous s
 - [x] 2026-12-13 — Added the sleepy yawn. Checked that the tongue stays attached, the cheeks lift, the eyes reopen after the tongue retracts and the original expression returns. Inspected both muzzle styles and the helmet in Face view.
 
 - [x] 2026-12-13 — Added Excited, Awe, Angry, Happy and Goofy. Reviewed their calls, both muzzle styles, eye contrast and helmet clearance. Checked mute, replay, neutral and sleep transitions.
+
+- [x] 2026-12-13 — Added Scared, Suspicious and Smug. Inspected both muzzle styles, helmet clearance, the flinch, glance and wink. Verified the three calls, replay, mute and neutral.
+
+- [x] 2026-12-13 — Added Curious, Sad and Mischievous. Checked the tilt, tear, grin and three voices, including replay, mute, reset and space kit fit. Reviewed the recorded gestures and adjusted the soundtrack to match.
 
 Scope history in the Engineering Record is append-only. Confirm a specific baseline only after
 explicit developer confirmation; document review and checked boxes do not imply confirmation.

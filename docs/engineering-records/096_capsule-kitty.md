@@ -175,6 +175,18 @@ Plan: [PLAN-096](/docs/plans/096_capsule-kitty.md).
 
 **[decision]** Expand the expression controls in the same offline study. Use a startle, a sideways glance and a wink to distinguish the three even with the sound muted. Keep the earlier reactions and unposed face available.
 
+**[implementation]** Scared pulls the pupils in, folds both ears, trembles and shows two small teeth during a high squeak. Suspicious follows a target across the face in two beats with uneven lids and a rising second note. Smug lifts its chin, closes one eye and reopens it to a half-lidded smile while the meow fades into a purr. Both lids share a curved seam during the wink. The highlights drop with the upper lids to keep them visible.
+
+**[verification]** All 27 study tests, strict TypeScript, the headless expression capture and the library build passed. Inspected the two face variants and listened to all three calls. The recorder captured the screen later than the audio cue. For `artifacts/videos/capsule-kitty/run-dwdB3l/reactions.mp4` (13.73 seconds, 285 source frames), remixed the three narration tracks at 425, 4810 and 9575 ms to match the observed motion, keeping the recorded video intact. The records check flags unrelated plans 081, 087 and 088.
+
+## 2026-12-13 — Curious, Sad and Mischievous
+
+**[decision]** Extend the offline study with a listening tilt, a teary pout and a little fang peeking out of a grin. Give each a call and a readable held pose for portraits.
+
+**[implementation]** Curious looks up and follows an imaginary target in two beats. The rising trill follows the eyes. Sad lowers its ears, raises the inner corners of its eyelids and grows a single bead at the edge of one eye during a descending meow. Mischievous darts a glance sideways and breaks into a one-fang grin. The jaw and body pulse to three notes. The preview includes all eleven expressions plus Neutral.
+
+**[verification]** All 28 study tests, strict TypeScript and headless expression checks passed. Reviewed the bare and helmeted portraits and moved the tear just above the whisker. The three audio cues in `artifacts/videos/capsule-kitty/run-L4er14/reactions.mp4` (13.73 seconds, 273 source frames) start at 320, 4840 and 9540 ms to follow the captured motion. Reviewed the frames and listened to the final mix. The workspace records check still flags unrelated plans 081, 087 and 088.
+
 ## Scope history
 
 <!-- tri:scope-history -->

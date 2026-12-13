@@ -9,6 +9,12 @@ const calls: Record<Voice, Note[]> = {
   angry: [[.025,1.23,[148,195,218,205,219,212,186,145,97]]],
   happy: [[.02,1.93,[116,130,125,113,110,126,128,112]], [.07,.48,[293,340,515,494,417,328]]],
   goofy: [[.29,.6,[315,360,440,456,368,242,201,189,258]]],
+  scared: [[.018,.53,[513,856,1020,987,905,745,647,490,403]]],
+  suspicious: [[.11,.34,[199,231,229,190]], [.61,.55,[211,212,233,322,415,468]]],
+  smug: [[.04,1.37,[137,158,151,123,114,110]], [.27,.72,[419,487,455,385,304,293,240]]],
+  curious: [[.07,.21,[328,378,365,342]], [.49,.5,[321,342,373,440,588,679,733]]],
+  sad: [[.07,1.63,[521,597,585,544,532,501,497,448,420,349,320,253,231,217]]],
+  mischievous: [[.4,.15,[326,523,378,269]], [.6,.15,[384,542,446,284]], [.79,.29,[454,555,520,359,280,223]]],
 };
 
 // A gliding, buzzing throat source through moving vocal resonances. The
@@ -22,8 +28,9 @@ export function voice(emotion: Voice) {
   const tau = 2*Math.PI;
   const angry = emotion === 'angry';
   for (const [start,duration,pitches] of notes) {
-    const purr = emotion === 'happy' && duration > 1;
-    const trill = purr ? 25 : angry ? 31 : emotion === 'excited' ? 29 : 0;
+    const purr = (emotion === 'happy' || emotion === 'smug') && duration > 1;
+    const trill = purr ? 25 : angry ? 31 : emotion === 'excited' ? 29 : emotion === 'suspicious' ? 21 :
+      emotion === 'curious' ? 27 : emotion === 'mischievous' ? 37 : 0;
     let cycle = 0, flutter = 0, breath = 0, rumble = 0;
     const filters = Array.from({length:3}, () => {
       let a = 0, b = 0;
@@ -43,7 +50,7 @@ export function voice(emotion: Voice) {
       rumble += .048*(breath-rumble);
       flutter += trill*(1+.055*Math.sin(9*t)+.09*breath)/rate;
       const pulse = .5+.5*Math.sin(tau*flutter);
-      const jitter = (angry ? .28 : .069)*breath + .012*Math.sin(39*t);
+      const jitter = (angry ? .28 : .069)*breath + (emotion === 'sad' ? .039 : .012)*Math.sin(39*t);
       cycle += pitch*(1+jitter+(angry ? .13 : .015)*(pulse-.5))/rate;
       const f = cycle % 1;
       const reed = Math.sin(f*tau)*Math.exp(-(purr ? 4 : 8)*f);
@@ -52,11 +59,12 @@ export function voice(emotion: Voice) {
       const source = reed+air+(angry||purr ? 0 : buzz);
       const open = Math.sin(Math.PI*Math.pow(u,1.45))**1.6;
       const low = purr ? 320 : angry ? 560 : 710;
-      const high = emotion === 'awe' ? 575 : emotion === 'goofy' ? 475 : 690;
+      const high = emotion === 'suspicious' ? 245 : emotion === 'awe' ? 575 : emotion === 'goofy' ? 475 : 690;
       const nasal = filters[0](source,low+high*open*(purr ? .07 : 1),purr ? 200 : 270);
       const vowel = filters[1](source, (angry ? 1460 : 2880)-1620*u*u,320);
       const rasp = filters[2](source,4250-810*u,580);
-      const amp = purr ? .27+.73*pulse*pulse : angry ? .62+.38*pulse : .92+.08*pulse;
+      const amp = purr ? .27+.73*pulse*pulse : angry ? .62+.38*pulse :
+        emotion === 'mischievous' ? .41+.59*pulse : emotion === 'curious' ? .66+.34*pulse : .92+.08*pulse;
       const attack = Math.min(1,t/(purr ? .16 : .044));
       const release = Math.min(1,(duration-t)/(duration*.29));
       const level = attack*release*amp*(.6+.4*open);

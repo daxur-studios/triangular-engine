@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Capsule Doodle · Humans</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;height:100dvh;background:radial-gradient(ellipse at 52% 42%,#fff6e4,#f3e5ce);color:#47362e;font:600 15px system-ui;display:flex;flex-direction:column;align-items:center}
+nav,footer,section{display:flex;justify-content:center;align-items:center;gap:6px;flex-wrap:wrap}
+nav{padding:18px 0 4px}footer{padding:12px 0 18px}
+button{border:1px solid #52302126;background:#fff9ed91;color:inherit;cursor:pointer;font:inherit;border-radius:20px;padding:8px 15px}
+button:hover{border-color:#cd6a32}
+button[aria-pressed=true]{background:#483630;color:#fff7ed}
+main{position:relative;flex:1;width:100%;min-height:0}
+canvas{display:block;touch-action:none;cursor:grab}
+canvas:active{cursor:grabbing}
+section{width:100%;text-align:center;font-size:clamp(14px,2vw,21px);gap:0}
+section span{width:50%}
+input{accent-color:#ca5a22;max-width:32vw}
+.still nav,.still footer{display:none}
+.still section{padding-bottom:24px}
+@media(max-width:550px){button{font-size:13px;padding:7px 10px}footer{max-width:340px}}
+@media(max-aspect-ratio:4/5){body{justify-content:center}main{max-height:91vw}body.close main{max-height:53vw}}
+</style>
+<nav><button id="shaggy">Shaggy</button><button id="pigtails">Orange Pigtails</button><button id="close">Face</button></nav>
+<main><canvas aria-label="Drag to rotate both astronauts"></canvas></main>
+<section><span>Capsule</span><span>Short neck</span></section>
+<footer><button data-angle="0">Front</button><button data-angle="35">¾</button><button data-angle="90">Side</button><button data-angle="180">Back</button>
+<input aria-label="Turn both astronauts" type="range" min="-180" max="180" value="26"></footer>
+<script type="application/json" id="data"><!-- parts --></script>
+<script><!-- bundle --></script>
+</html>

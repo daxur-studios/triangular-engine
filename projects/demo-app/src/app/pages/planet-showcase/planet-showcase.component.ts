@@ -1,3 +1,4 @@
+import { BayClipmap } from './bay-clipmap';
 import { findOutpost, type Outpost } from './outpost';
 import { uniform } from 'three/tsl';
 import { CloudShade } from './cloud-shade';
@@ -9,7 +10,7 @@ import { EngineModule, EngineService } from 'triangular-engine';
 import { PlanetCloudsComponent } from 'triangular-engine/cloud-volumes';
 import { PlanetAtmosphereComponent } from 'triangular-engine/atmosphere';
 import { PlanetComponent, PlanetSurfaceDetailComponent, PlanetTerrainComponent, TerrainPlanetMaterial } from 'triangular-engine/lod-surface';
-import { cellPlanetFor, texelPoint, type BakedHeights, type BakeClient, type Vec3 } from 'triangular-engine/lod-surface/core';
+import { cellPlanetFor, texelPoint, type BakedHeights, type BakeClient, type LodSelector, type Vec3 } from 'triangular-engine/lod-surface/core';
 import { bakeInWorker } from '../lod-surface-lab/lod-height-bake-client';
 import { createWaterLodSpikeSphereScene } from '../../water-lod-spike/core/create-water-lod-spike-sphere-scene';
 import { waterLodSpikeSphereQuality } from '../../water-lod-spike/core/water-lod-spike-quality';
@@ -96,6 +97,9 @@ function regionTarget({ side, texels, layout }: BakedHeights, rivers: Uint8Array
       <ng-template portalTarget="overlay" lane="bottomStart">
         <section>
           <strong>{{ generated ? 'Generated Earth' : 'Caldera Bay' }}</strong> · {{ ready() ? 'Seed ' + world.seed : 'Building shoreline…' }}
+          @if (!generated) {
+            <button [attr.aria-pressed]="rings()" (click)="rings.set(!rings())">Clipmap {{ activeRings() ? 'active' : rings() ? 'standby' : 'off' }}</button>
+          }
           <div>World
             <button [attr.aria-pressed]="!generated" (click)="loadWorld()">Caldera Bay</button>
             @for (seed of seeds; track seed) {
@@ -136,6 +140,32 @@ function regionTarget({ side, texels, layout }: BakedHeights, rivers: Uint8Array
 })
 export class PlanetShowcaseComponent {
   private readonly engine = inject(EngineService);
+  readonly rings = signal(new URLSearchParams(location.search).get('terrain') === 'clipmap');
+  readonly activeRings = signal(false);
+  private normal?: LodSelector;
+  private clip?: BayClipmap;
+
+  // Keep the original selector and its stretch metric intact for morphs and orbital views.
+  private chooseTerrain(): void {
+    const body = this.land()?.terrain();
+    if (!body || this.generated) return;
+    if (body.selector !== this.clip && body.selector !== this.normal) {
+      this.normal = body.selector;
+      this.clip = undefined;
+    }
+    const { x, y, z } = this.engine.camera.position;
+    const active = this.rings() && !this.morph()
+      && Math.hypot(x, y, z) < this.radius * 1.35 && body.settings.leafCap >= 4096;
+    this.activeRings.set(active);
+    if (active) {
+      if (!this.clip) {
+        this.clip = new BayClipmap(body.selector.settings, 2);
+        this.clip.groundHeight = body.source.heightAt.bind(body.source);
+      }
+      body.selector = this.clip;
+    } else if (this.normal) body.selector = this.normal;
+  }
+
   private readonly land = viewChild<PlanetTerrainComponent>('land');
   readonly surfaces = computed(() => {
     const surface = this.land()?.surface();
@@ -308,8 +338,10 @@ export class PlanetShowcaseComponent {
     this.engine.scene.add(this.limb, light, light.target, new AmbientLight(0xbad6ff, 0.68));
     this.go(this.generated ? 'Globe' : 'Bay');
     this.engine.scene.add(this.band.mesh);
-    const frame = this.engine.beforeRender$.subscribe(() =>
-      this.band.update(this.engine.camera.position, this.clouds() && this.volume() && !this.morph()));
+    const frame = this.engine.beforeRender$.subscribe(() => {
+      this.chooseTerrain();
+      this.band.update(this.engine.camera.position, this.clouds() && this.volume() && !this.morph());
+    });
     this.destroyRef.onDestroy(() => {
       frame.unsubscribe();
       this.base()?.release();

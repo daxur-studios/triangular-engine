@@ -216,6 +216,21 @@ A global grid cannot guarantee a small pad. At k=10, 600 km radius and equal-ang
 
 1080p WebGPU, 200 intervals per condition, 6.1-6.2 ms p95. Reported GPU medians 0.7 ms ungraded, 1.9-2.1 ms graded, 2.4-2.5 ms on re-enable. Short timing windows and material recompilation make the exact cost uncertain. Local evidence in artifacts/094 (surface and depth scripts, surface captures, probe PNGs). This tests one automatic site and a visual base. Physics contacts, origin shifts, saved placement, multiple pads and map representation remain open.
 
+### 2026-12-13 - Camera-centred terrain rings
+
+Opt in at /planet-showcase?terrain=clipmap. BayClipmap replaces only land selection inside the central +Z region below 0.35 radii altitude. A uniform level 3 cube supports snapped square rings, folded 2:1 edges, cached bounds in circular slots and narrower rings as the budget approaches 4096. The existing GPU instance pack, terrain material, atmosphere and independent water selector remain. This tests CPU selection, not GPU-driven streaming. The adapter allocates a second selector pool. Static height source only. The stock selector handles other regions, generated worlds, map morphs and orbit. Do not use ring slots as persistent physics addresses.
+
+Replay with ae queue run --exclusive --label "triangular terrain clipmap replay" -- node tools/planet-clipmap-check.cjs on the live demo. WebGPU Chrome 1920x1080, 4 px target, clouds off. Two 480-frame routes after 90 warm-up frames each, tree/rings/rings/tree, one camera pose per frame. All samples classified noisy. Times below are medians in ms, with frame p95 in brackets.
+
+| Route | Land selection + upload | Whole CPU | Whole GPU | Frame [p95] |
+| --- | --- | --- | --- | --- |
+| Coast tree | 1.3 / 1.4 | 4.6 / 5.5 | 1.73 / 1.70 | 6.4 [7.7] / 6.5 [11.6] |
+| Coast rings | 0.3 / 0.2 | 4.2 / 4.7 | 1.62 / 1.64 | 6.1 [7.8] / 6.0 [7.3] |
+| Climb tree | 1.4 / 1.1 | 6.2 / 4.8 | 2.14 / 2.36 | 6.9 [20.3] / 6.0 [7.6] |
+| Climb rings | 0.2 / 0.2 | 3.6 / 4.5 | 2.17 / 2.28 | 6.0 [7.5] / 6.1 [7.5] |
+
+Median drawn patches changed from 967-968 to 665 on the coast and 1126 to 672 on the climb. Different geometry distributions, not a matched triangle count. Similar stills at Quay, Crater and Bay (artifacts/094/terrain). Morph fallback passed. Three isolated specs exercised area, edge balance, cache reuse and raised ground. Further tests needed for motion shimmer, horizon fidelity, transitions across faces, real-scale landings and edit invalidation. Keep experimental.
+
 <!-- tri:scope-history -->
 <!-- tri:scope-baseline state="unconfirmed" -->
 <!-- /tri:scope-baseline -->

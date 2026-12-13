@@ -159,6 +159,13 @@ export function kitty(parts: Parts, { girth, size, fur, tux, muzzle, running, ge
   const tongue = put(tongueShape,paint('#ff8498',0,.095),[0,0,0],face);
   tongue.name = 'tongue';
   tongue.visible = false;
+  // A bead clinging to the outside of the right eye, with its own catchlight.
+  const tear = new T.Group();
+  tear.name = 'tear';
+  tear.visible = false;
+  face.add(tear);
+  oval(paint('#83cef1',0,.35),[0,-4,0],[7,10,6],tear);
+  oval(ivory,[-2,-3,5],[1.6,2.5,1.3],tear);
   const faceBlock = (point: Point, r: number) => {
     const p = vector(point).applyQuaternion(face.quaternion).add(face.position);
     travel.set(block(p.x, p.y, p.z, r),faceTravel);
@@ -212,17 +219,21 @@ export function kitty(parts: Parts, { girth, size, fur, tux, muzzle, running, ge
   function expressionPose(open: number, tip: number, mood: ReturnType<typeof expressionAt>) {
     const uniforms = (surface.material as T.ShaderMaterial).uniforms;
     uniforms.yawn.value = open;
-    const {grin,round,scowl,blep} = mood;
+    const {grin,round,scowl,blep,alarm,smirk,pout,fang} = mood;
     uniforms.mouth.value.set(grin,round,scowl,muzzle ? 1 : 0);
-    if (open || grin || round || scowl) uniforms.toFace.value.compose(face.position,face.quaternion,face.scale).invert();
-    const lift = Math.max(open,grin,round,scowl);
+    uniforms.corners.value.set(alarm,smirk,pout,fang);
+    tear.visible = mood.tear>0;
+    tear.position.set(77,-4-5*mood.tear,105);
+    tear.scale.setScalar(mood.tear);
+    const lift = Math.max(open,grin,round,scowl,alarm,smirk,pout,fang);
+    if (lift) uniforms.toFace.value.compose(face.position,face.quaternion,face.scale).invert();
     snout.position.y = -15+4*lift;
     for (const cheek of cheeks) {
       cheek.position.y = -26+6*lift;
       cheek.scale.y = 19-4*lift;
     }
     smile.position.y = 4*lift;
-    smile.visible = !scowl;
+    smile.visible = !(scowl || alarm || smirk || pout || fang);
     tongue.visible = tip > 0 || blep > 0;
     tongue.rotation.z = .28*blep;
     if (blep) {
@@ -380,7 +391,8 @@ export function kitty(parts: Parts, { girth, size, fur, tux, muzzle, running, ge
       const centre = point.copy(eye.position).applyQuaternion(face.quaternion).add(face.position);
       for (const m of lids) {
         m.uniforms.blink.value = Math.max(active ? mood.joy : idle?.blink ?? 0,loaf?.blink ?? 0);
-        m.uniforms.expression.value.set(mood.joy,mood.scowl);
+        m.uniforms.expression.value.set(mood.joy,mood.scowl,mood.upper,mood.lower);
+        m.uniforms.slope.value = mood.slope;
         m.uniforms.outward.value.set(outward.x,outward.y,outward.z,-outward.dot(centre));
         m.uniforms.sleepy.value = sleepy;
         m.uniforms.lid.value.set(up.x,up.y,up.z,-up.dot(centre));
@@ -393,10 +405,10 @@ export function kitty(parts: Parts, { girth, size, fur, tux, muzzle, running, ge
       pivot.quaternion.setFromUnitVectors(forward,direction);
       // Sink the larger pupil into the globe, keeping both catchlights on its cap.
       const r = mood.pupil, shine = mood.sparkle;
-      const depth = 4.3+7*(r-1);
+      const depth = Math.max(1.9,4.3+7*(r-1));
       iris.scale.set(10.2*r*(1-.45*mood.scowl),10.4*r,depth);
       iris.position.z = 36.3-depth;
-      glint.position.set(-4*r*shine,3*r-5*mood.scowl,35.7-.14*depth*shine);
+      glint.position.set(-4*r*shine,3*r-5*mood.scowl-.14*mood.upper,35.7-.14*depth*shine);
       glint.scale.setScalar(1.25+4*shine);
       fleck.visible = shine > 0;
       fleck.position.set(4*r,-3*r,36-.13*depth);

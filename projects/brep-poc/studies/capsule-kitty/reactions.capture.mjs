@@ -37,16 +37,18 @@ try {
       await page.screenshot({path:resolve(folder,id+(gear ? '-helmet' : '')+'.png')});
     }
   }
-  assert.equal(await page.evaluate(() => window.voices.length),10);
+  assert.equal(await page.evaluate(() => window.voices.length),2*(emotions.length-1));
   await page.goto(url+'?idle');
-  await page.locator('#goofy').click();
-  await page.locator('#goofy').click();
+  assert.ok(await page.locator('#moods').evaluate(grid =>
+    grid.scrollWidth<=grid.clientWidth && [...grid.children].every(btn=>btn.scrollWidth<=btn.clientWidth)));
+  await page.locator('#curious').click();
+  await page.locator('#curious').click();
   await page.locator('#sound').click();
-  await page.locator('#awe').click();
+  await page.locator('#sad').click();
   assert.equal(await page.evaluate(() => window.voices.length),2);
   await page.locator('#stretch').click();
   assert.equal(await page.locator('#neutral').getAttribute('aria-pressed'),'true');
-  await page.locator('#happy').click();
+  await page.locator('#mischievous').click();
   assert.equal(await page.locator('#seat').inputValue(),'0');
   await page.screenshot({path:resolve(folder,'reaction-controls.png')});
   await page.locator('#sound').click();

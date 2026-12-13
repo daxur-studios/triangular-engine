@@ -66,5 +66,6 @@ tags: [plans, index]
 | [Forecast camera visibility and composition](/docs/plans/098_forecast-camera.md) | done | [ER 098](/docs/engineering-records/098_forecast-camera.md) |
 | [Live camera tracking in Moon Boop](/docs/plans/099_live-camera.md) | done | [ER 099](/docs/engineering-records/099_live-camera.md) |
 | [Preferred cinematic follow camera](/docs/plans/100_preferred-camera.md) | done | [ER 100](/docs/engineering-records/100_preferred-camera.md) |
+| [Capsule human silhouette study](/docs/plans/101_capsule-human-silhouette.md) | planned | [ER 101](/docs/engineering-records/101_capsule-human-silhouette.md) |
 
 Convention: [Plans and Engineering Records](/docs/plans-and-runbooks.md).

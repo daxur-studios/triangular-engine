@@ -54,7 +54,7 @@ test('each voice starts and finishes quietly, plays once and has its own contour
     assert.ok(pcm.some(x => Math.abs(x)>.4));
     durations.add(pcm.length);
   }
-  assert.equal(durations.size,5);
+  assert.equal(durations.size,emotions.length-1);
 });
 
 test('the reactions start at neutral and retain their distinct poses after the call', () => {
@@ -71,6 +71,40 @@ test('the reactions start at neutral and retain their distinct poses after the c
   assert.ok(sample('goofy').y*sample('goofy',3,-1).y<0);
 });
 
+test('a startle settles, both suspicious eyes track together and only one smug eye winks', () => {
+  const pose = (emotion: typeof emotions[number],seconds: number,side=1) => expressionAt({emotion,seconds},side);
+  const startle = pose('scared',.145);
+  assert.ok(startle.lift>10 && startle.pupil<.6 && startle.alarm>.85);
+  assert.ok(pose('scared',1.2).lift<0 && pose('scared',1.2).alarm>.6);
+  for (const side of [-1,1]) {
+    assert.ok(pose('suspicious',.28,side).x>.5);
+    assert.ok(pose('suspicious',.8,side).x<-.5);
+  }
+  assert.ok(pose('suspicious',1).upper>pose('suspicious',1,-1).upper);
+  assert.equal(pose('smug',.8).joy,1);
+  assert.equal(pose('smug',.8,-1).joy,0);
+  assert.equal(pose('smug',1.2).joy,0);
+  assert.equal(pose('smug',1.2).smirk,1);
+});
+
+test('curiosity follows a target, sadness wells up and mischief breaks into three chatters', () => {
+  const pose = (emotion: typeof emotions[number], seconds: number, side=1) => expressionAt({emotion,seconds},side);
+  for (const side of [-1,1]) {
+    assert.ok(pose('curious',.3,side).x>.3 && pose('curious',.68,side).x<-.3);
+    assert.ok(pose('sad',1.2,side).slope<0 && pose('mischievous',1.2,side).slope>0);
+  }
+  assert.ok(pose('curious',.3).tilt<-.1 && pose('curious',1.2).tilt>.2);
+  assert.equal(pose('sad',.5).tear,0);
+  assert.ok(pose('sad',.8).tear>0 && pose('sad',.8).tear<1);
+  assert.equal(pose('sad',1.2).tear,1);
+  assert.ok(pose('sad',3).pout>.8 && pose('sad',3).lift<0);
+  assert.equal(pose('mischievous',.27).fang,0);
+  for (const beat of [.49,.69,.9]) {
+    assert.ok(pose('mischievous',beat).fang>pose('mischievous',beat-.08).fang);
+  }
+  assert.ok(pose('mischievous',3).fang>.8);
+});
+
 test('reactions keep ears inside the helmet and restore the original face for sleep and neutral', () => {
   const ear = withScope(scope => {
     const { vertices } = mesh(scope.register(solids.ear()),{tolerance:.12,angularTolerance:.14});
@@ -80,6 +114,7 @@ test('reactions keep ears inside the helmet and restore the original face for sl
     const cat = kitty({...parts,ear},{...settings,running:false,girth,muzzle:girth>1});
     const visor = cat.children.find(c => c.children.some(o => o instanceof Mesh && o.geometry===parts.visor))!;
     const tongue = cat.getObjectByName('tongue')!;
+    const tear = cat.getObjectByName('tear')!;
     const ears = tongue.parent!.children.filter(o => o instanceof Mesh && o.geometry===ear);
     assert.equal(ears.length,2);
     const point = new Vector3();
@@ -88,6 +123,7 @@ test('reactions keep ears inside the helmet and restore the original face for sl
       const rest = ears.map(e => e.quaternion.clone());
       for (const emotion of emotions) for (const seconds of [.07,.19,.56,1.2]) {
         cat.pose(.12,1,.75,'idle',seat,false,{emotion,seconds});
+        assert.equal(tear.visible,emotion==='sad' && seconds>.54);
         cat.updateMatrixWorld();
         for (const e of ears) {
           const transform = visor.matrixWorld.clone().invert().multiply(e.matrixWorld);
@@ -97,9 +133,11 @@ test('reactions keep ears inside the helmet and restore the original face for sl
           }
         }
       }
+      cat.pose(.12,1,.75,'idle',seat,false,{emotion:'goofy',seconds:1});
       assert.ok(tongue.visible);
       cat.pose(.12,1,.75,'idle',seat);
       assert.equal(tongue.visible,false);
+      assert.equal(tear.visible,false);
       ears.forEach((e,i) => assert.ok(e.quaternion.angleTo(rest[i])<1e-6));
     }
     cat.pose(.12,1,.75,'idle',-1,false,{emotion:'goofy',seconds:1});

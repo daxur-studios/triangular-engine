@@ -15,8 +15,19 @@ const cast = {
   angry: { fur:'#a95737', girth:14, muzzle:false, tux:false, gear:false },
   happy: { fur:'#8090a5', girth:13, muzzle:true, tux:true, gear:false },
   goofy: { fur:'#f0b589', girth:10, muzzle:false, tux:false, gear:false },
+  scared: { fur:'#302d31', girth:10, muzzle:true, tux:true, gear:true },
+  suspicious: { fur:'#8090a5', girth:12, muzzle:false, tux:true, gear:false },
+  smug: { fur:'#f0b589', girth:10, muzzle:false, tux:false, gear:false },
+  curious: { fur:'#f0b589', girth:10, muzzle:false, tux:false, gear:false },
+  sad: { fur:'#8090a5', girth:12, muzzle:true, tux:true, gear:false },
+  mischievous: { fur:'#302d31', girth:10, muzzle:true, tux:true, gear:true },
 };
-const segments = emotions.slice(1).map(id => ({id,narration:id[0].toUpperCase()+id.slice(1)+'.'}));
+const reels = {
+  attitude: ['scared','suspicious','smug'],
+  personality: ['curious','sad','mischievous'],
+};
+const selection = reels[process.env.KITTY_REEL] ?? emotions.slice(1);
+const segments = selection.map(id => ({id,narration:id[0].toUpperCase()+id.slice(1)+'.'}));
 const calls = segments.map(({id}) => Buffer.from(voice(id).buffer));
 
 // Stop Motion UI records narration separately from the page. Mix the
@@ -47,7 +58,7 @@ export default defineVideo({
   async ready(page) {
     await page.goto(url+'?still');
     // The mix already contains the calls. Avoid opening an audio device during capture.
-    await shot(page,cast.excited,'sound','idle','face');
+    await shot(page,cast[selection[0]],'sound','idle','face');
     await page.waitForFunction(() => document.getElementById('phase').valueAsNumber>30);
   },
   async run({page,video}) {
@@ -55,7 +66,7 @@ export default defineVideo({
       await video.segment(id, async () => {
         await video.hold(delay);
         await page.evaluate(id => document.getElementById(id).click(),id);
-        await video.hold(id==='happy' || id==='goofy' ? 2460 : 1790);
+        await video.hold(['happy','goofy','suspicious','smug',...reels.personality].includes(id) ? 2460 : 1790);
         // Finish the next mesh before its narration clock starts.
         const next = segments[index+1];
         if (next) await shot(page,cast[next.id],'neutral','face');
