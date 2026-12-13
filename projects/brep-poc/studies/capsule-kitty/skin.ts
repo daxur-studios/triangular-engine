@@ -1,6 +1,6 @@
-import { BufferGeometry, DoubleSide, Float32BufferAttribute, Ray, Vector3, Vector4 } from 'three';
+import { MathUtils, BufferGeometry, DoubleSide, Float32BufferAttribute, Ray, Vector3, Vector4 } from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
-import { layout } from './layout.ts';
+import { layout, seatedPoint } from './layout.ts';
 
 // The fourth component carries the coat coordinate from belly (0) through
 // leg (1) to sock (2). Subdivision interpolates it across exactly the same edges.
@@ -82,22 +82,37 @@ function sample(body: BufferGeometry) {
 }
 const samples = new WeakMap<BufferGeometry, ReturnType<typeof sample>>();
 
-export function skin(body: BufferGeometry, girth: number, running: boolean, gear: boolean) {
-  const { middle, legs } = layout(girth, running);
+export function skin(body: BufferGeometry, girth: number, running: boolean, gear: boolean, sitting = false) {
+  const { middle, legs } = layout(girth, running, sitting);
   const guide = samples.get(body) ?? sample(body);
   samples.set(body, guide);
   const windows = legs.map((leg) => ({
     ...leg,
+    bottom: 1,
     start: leg.front ? (!running ? 11 : leg.side > 0 ? 9 : 12) : running && leg.side > 0 ? 1 : 3,
   }));
   const points: Vector4[] = [];
   const faces: number[][] = [];
   const add = (p: Vector3, coat = 0) => points.push(new Vector4(p.x, p.y, p.z, coat)) - 1;
   const ids = new Map<number, number>();
+  // Slide the same openings along the loft and around the hips. Matching
+  // vertex order lets the idle skin fold without cutting a new set of holes.
+  function seatedSample(j: number, k: number) {
+    const { smoothstep } = MathUtils;
+    const a = Math.min(k, sides-k);
+    const hip = smoothstep(j,0,3) * (1-smoothstep(j,7,11));
+    const advance = (smoothstep(j,0,3) + smoothstep(j,7,11))
+      * (1-smoothstep(j,15,20)) * (1-smoothstep(a,5,12));
+    const angle = k + Math.sign(16-k) * hip * Math.min(a,1) * 3 * (1-smoothstep(a,5,15));
+    const z = j + advance;
+    const i = Math.floor(angle), row = Math.floor(z);
+    const around = (r: number) => guide.rings[r][i].clone().lerp(guide.rings[r][(i+1)%sides], angle-i);
+    return around(row).lerp(around(Math.min(row+1,stations.length-1)), z-row);
+  }
   function at(j: number, i: number) {
     const k = (i + sides) % sides;
     const key = j * sides + k;
-    if (!ids.has(key)) ids.set(key, add(guide.rings[j][k]));
+    if (!ids.has(key)) ids.set(key, add(sitting ? seatedSample(j,k) : guide.rings[j][k]));
     return ids.get(key)!;
   }
   // Leave four openings in the underside. Only allocate vertices referenced
@@ -106,9 +121,8 @@ export function skin(body: BufferGeometry, girth: number, running: boolean, gear
     for (let i = -sides / 2; i < sides / 2; i++) {
       const a = Math.abs(i + 0.5);
       if (
-        a > 1 &&
-        a < 5 &&
-        windows.some((w) => w.side === Math.sign(i + 0.5) && j >= w.start && j < w.start + 4)
+        windows.some((w) => a > w.bottom && a < w.bottom + 4 &&
+          w.side === Math.sign(i + 0.5) && j >= w.start && j < w.start + 4)
       )
         continue;
       faces.push([at(j, i), at(j, i + 1), at(j + 1, i + 1), at(j + 1, i)]);
@@ -121,12 +135,13 @@ export function skin(body: BufferGeometry, girth: number, running: boolean, gear
       faces.push(end ? face : face.reverse());
     }
   }
-  for (const { root, paw, front, side, start: j } of windows) {
+  const torso = points.length;
+  for (const { root, paw, front, side, start: j, bottom } of windows) {
     let rim: number[] = [];
-    for (let i = 0; i < 4; i++) rim.push(at(j, side * (1 + i)));
-    for (let i = 0; i < 4; i++) rim.push(at(j + i, side * 5));
-    for (let i = 0; i < 4; i++) rim.push(at(j + 4, side * (5 - i)));
-    for (let i = 0; i < 4; i++) rim.push(at(j + 4 - i, side));
+    for (let i = 0; i < 4; i++) rim.push(at(j, side * (bottom + i)));
+    for (let i = 0; i < 4; i++) rim.push(at(j + i, side * (bottom + 4)));
+    for (let i = 0; i < 4; i++) rim.push(at(j + 4, side * (bottom + 4 - i)));
+    for (let i = 0; i < 4; i++) rim.push(at(j + 4 - i, side * bottom));
     const axis = new Vector3(...root).sub(new Vector3(...paw));
     const length = axis.length();
     const tilt = running && paw[1] > 29 ? Math.atan2(axis.z, axis.y) : 0;
@@ -134,10 +149,20 @@ export function skin(body: BufferGeometry, girth: number, running: boolean, gear
       s = Math.sin(tilt);
     // Rings are measured up from the paw. The first ring shares its upper
     // edges with the torso and flares out before turning toward the ankle.
-    function ring(up: number, radius: number, forward: number, coat: number) {
+    function ring(up: number, radius: number, forward: number, coat: number, fold = 0) {
       const next = rim.map((_, i) => {
         const a = ((i - 2) * Math.PI) / 8;
         const dz = -radius * Math.cos(a);
+        if (fold) {
+          // Round the haunch out from the side opening and turn toward
+          // the floor before the small white sock.
+          const across = radius * Math.sin(a);
+          return add(new Vector3(
+            paw[0] + side * (across * Math.cos(fold) - 6 * fold),
+            paw[1] - middle + up + across * Math.sin(fold) + dz * .54 * fold,
+            paw[2] + forward + dz * (1 + .32 * fold),
+          ), coat);
+        }
         const t = Math.max(0, up / length);
         const toe = Math.min(0, up);
         return add(
@@ -158,8 +183,16 @@ export function skin(body: BufferGeometry, girth: number, running: boolean, gear
     }
     // Let the rump supply the flare. Keep the hind leg centred over the
     // paw so the narrowing above the sock follows one continuous slope.
-    ring(length * 0.39, front ? 31 : 27.5, front ? -2 : -1.5, 0.79);
-    ring(length * 0.23, 25, front ? -2 : -1, 1);
+    if (sitting && !front) {
+      ring(48, 59, -52, .79, .84);
+      ring(17, 43, -36, 1, .28);
+    } else if (sitting) {
+      ring(45, 33, 12, .79);
+      ring(23, 26, 5, 1);
+    } else {
+      ring(length * 0.39, front ? 31 : 27.5, front ? -2 : -1.5, 0.79);
+      ring(length * 0.23, 25, front ? -2 : -1, 1);
+    }
     if (gear) {
       ring(0, 25, 0, 1);
     } else {
@@ -171,9 +204,47 @@ export function skin(body: BufferGeometry, girth: number, running: boolean, gear
     }
     faces.push(side === 1 ? rim : rim.reverse());
   }
+  const geometry = new BufferGeometry();
+  if (sitting) {
+    // Subdivide the original coat coordinates using the same connectivity
+    // as the posed cage. The blaze and bib follow the bent spine.
+    let neutral = { points, faces };
+    for (let i = 0; i < 3; i++) neutral = subdivide(neutral);
+    geometry.setAttribute('coat', new Float32BufferAttribute(neutral.points.flatMap(p => [p.x,p.y,p.z]),3));
+    for (const p of points.slice(0,torso)) {
+      const q = seatedPoint(new Vector3(p.x,p.y+middle,p.z),middle);
+      p.set(q.x, Math.max(0,q.y)-middle, q.z, p.w);
+    }
+  }
+  if (sitting) {
+    // Relax the skin where each folded limb changes direction. Keep the
+    // paw pads, back and face fixed.
+    const neighbours = points.map(() => [] as number[]);
+    for (const face of faces) face.forEach((id,i) => neighbours[id].push(face[(i+1)%face.length]));
+    const weights = points.map((p,i) => p.w > 1.2 ? 0 : i >= torso ? (p.w < 1 ? .4 : .3)
+      : neighbours[i].some(j => j>=torso) ? .68 : 0);
+    for (let k = 0; k < 7; k++) {
+      const smoothed = points.map((p,i) => {
+        if (!weights[i]) return p;
+        const avg = new Vector4(0,0,0,0);
+        for (const j of neighbours[i]) avg.add(points[j]);
+        avg.divideScalar(neighbours[i].length);
+        avg.w = p.w;
+        return p.clone().lerp(avg,weights[i]);
+      });
+      points.splice(0,points.length,...smoothed);
+    }
+  }
   let cage = { points, faces };
   for (let i = 0; i < 3; i++) cage = subdivide(cage);
-  const geometry = new BufferGeometry();
+  // A wide rump spans several samples. Restore the small contact patch
+  // softened by subdivision without changing the soles or the leg folds.
+  if (sitting) for (const p of cage.points) {
+    if (p.y + middle < 20) {
+      p.y -= (p.y + middle) * (1-MathUtils.smoothstep(p.y+middle,0,20))
+        * (1-MathUtils.smoothstep(p.w,0,.5)) * MathUtils.smoothstep(-p.z,20,70);
+    }
+  }
   geometry.setAttribute(
     'position',
     new Float32BufferAttribute(

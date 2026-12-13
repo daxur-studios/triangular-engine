@@ -13,7 +13,7 @@ performance: []
 
 # Plan 096: Parametric capsule kitty study
 
-Status: **done**. Evidence and decisions: [ER 096](/docs/engineering-records/096_capsule-kitty.md).
+Status: **in_progress**. Evidence and decisions: [ER 096](/docs/engineering-records/096_capsule-kitty.md).
 
 <!-- tri:scope -->
 
@@ -28,6 +28,11 @@ Build a fresh standalone study from the supplied cat art. Judge the continuous s
 - **legs** — Blend all four legs into the belly in the rendered study. Acceptance: check that one closed skin connects the capsule and legs, then inspect the profile, underside, running pose and both girth extremes.
 - **walk** — Animate the continuous skin with a weight-sensitive walk and independently bouncing pupils. Acceptance: check contact and continuity through a stride, inspect the slim and heavy builds and exercise the playback and jiggle controls.
 - **run** — Add a bounding run with staggered landings, an airborne stretch and weight-sensitive rebound. Acceptance: check the loop, planted paws, leg blends and gear clearance, then inspect the bare and equipped run in the viewer.
+- **jump** — Add an in-place jump with a crouch, lift, landing and delayed belly wobble. Acceptance: check planted paws, the airborne arc, landing recovery, smooth skin and helmet clearance, then inspect the slim, heavy and equipped cats in the viewer.
+
+- **rest** — Give the cat standing and seated idle loops. Acceptance: check breathing, blinks, ear flicks, gaze, planted paws and the folded rear silhouette at both girth extremes and with the kit.
+
+- **transition** — Animate the move between Idle and Sit in both directions. Acceptance: inspect the paw tuck, settling motion, continuous skin, fitted space kit and playback behaviour including reversal and pause.
 
 ## Relationships
 
@@ -43,8 +48,11 @@ Build a fresh standalone study from the supplied cat art. Judge the continuous s
 | legs | done |
 | walk | done |
 | run | done |
+| jump | done |
+| rest | done |
+| transition | in_progress |
 
-<!-- tri:review version="1" scope-hash="e03647533178324c808b18d61d38cfc2ecd2155f4ec54ef69553e8fa3bdba63c" reviewed="2026-12-12" reviewer="agent" -->
+<!-- tri:review version="1" scope-hash="b8382931b00d77aa5dc18c5bc132d79d7401f4372dd0f9ddb50463300520205f" reviewed="2026-12-13" reviewer="agent" -->
 <!-- /tri:review -->
 
 ## Delivery progress
@@ -55,6 +63,9 @@ Build a fresh standalone study from the supplied cat art. Judge the continuous s
 
 - [x] 2026-12-12 — Added a walk cycle, belly wobble, tail follow-through and independent pupil jiggle. Checked paw contact, helmet clearance, the slim and chunky silhouettes and motion controls.
 - [x] 2026-12-12 — Added the bounding run. Checked staggered paw contact, suspension, boot clearance and the bare and equipped silhouettes.
+- [x] 2026-12-12 — Added a jump. Checked the flight arc, paw contacts, belly rebound, eye motion and space kit fit. Inspected the slim, heavy and equipped cats through the cycle.
+
+- [x] 2026-12-12 — Added Idle and Sit. Checked blinks, glances, independent ear flicks, breathing, seat and paw contact, the folded leg blend and the fit of the helmet.
 
 Scope history in the Engineering Record is append-only. Confirm a specific baseline only after
 explicit developer confirmation; document review and checked boxes do not imply confirmation.

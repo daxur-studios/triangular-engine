@@ -1,8 +1,9 @@
-import { bindSkin, gaze, runFrame, walkFrame, type Gait } from './walk.ts';
+import { bindSeat, sitMotion } from './sit.ts';
+import { bindSkin, expression, idleFrame, gaze, jumpFrame, runFrame, walkFrame, type Gait } from './walk.ts';
 import { skin } from './skin.ts';
 import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { layout, type Point } from './layout.ts';
+import { layout, seatedPoint, seatAngle, type Point } from './layout.ts';
 import { studio } from './studio.ts';
 
 export type Parts = Record<string, T.BufferGeometry>;
@@ -23,7 +24,6 @@ export function kitty(parts: Parts, { girth, size, fur, tux, muzzle, running, ge
   const { paint, block, glass, blockers } = studio(size, tux, girth);
   const coat = paint(fur, 0, .028);
   const ivory = paint('#fff5e6');
-  const eyes = paint('#fffaf1', 0, .12);
   const ink = paint('#181519', 0, .035);
   const wire = paint(tux ? '#eee2ce' : '#62483d');
   const orange = paint('#f68635', 0, .08);
@@ -46,18 +46,34 @@ export function kitty(parts: Parts, { girth, size, fur, tux, muzzle, running, ge
   }
   function curve(m: T.Material, radius: number, path: Point[], parent = root) {
     const line = new T.CatmullRomCurve3(path.map(vector));
-    put(new T.TubeGeometry(line, 48, radius, 28), m, [0, 0, 0], parent);
-    for (const p of [path[0], path[path.length - 1]]) oval(m, p, [radius, radius, radius], parent);
+    const tube = put(new T.TubeGeometry(line, 48, radius, 28), m, [0, 0, 0], parent);
+    oval(m, path[0], [radius, radius, radius], parent);
+    const tip = oval(m, path[path.length-1], [radius, radius, radius], parent);
+    return { tube, tip };
   }
 
   const body = parts['body' + Math.round(10 * girth)];
   const surface = put(skin(body, girth, running, gear), paint(fur, 1, .028), [0, middle, 0]);
   const deform = bindSkin(surface.geometry, middle, gear, legs);
+  let seatSkin: ReturnType<typeof bindSeat> | undefined;
+  const seated = layout(girth,false,true);
+  const faceTravel = vector(seated.faceOrigin).sub(vector(faceOrigin));
+  const travel = new Map<T.Object3D | T.Vector4,T.Vector3>();
+  let helmet: T.Group | undefined;
+  let strap: T.Mesh | undefined;
+  const packParts = new Set<T.Object3D | T.Vector4>();
+  const beltCentre = new T.Vector3(0,middle,-58);
+  const seatBelt = seatedPoint(new T.Vector3(0,middle,-29),middle);
   const boots: T.Group[] = [];
   const legShadows = new Map<T.Vector4, { index: number; weight: number }>();
-  for (const z of [-96, -18, 46]) block(0, middle, z, Math.min(width, height) * .92);
+  for (const z of [-96, -18, 46]) {
+    const p = new T.Vector3(0, middle, z);
+    travel.set(block(p.x,p.y,p.z,Math.min(width,height)*.92), seatedPoint(p.clone(),middle).sub(p));
+  }
   for (const [index, { bend, paw, front, side }] of legs.entries()) {
-    legShadows.set(block(...bend, 23), { index, weight: .5 });
+    const knee = block(...bend, 23);
+    legShadows.set(knee, { index, weight: .5 });
+    travel.set(knee,vector(seated.legs[index].root).sub(vector(legs[index].root)));
     legShadows.set(block(...paw, 24), { index, weight: 1 });
     if (!gear) continue;
     const boot = new T.Group();
@@ -71,40 +87,70 @@ export function kitty(parts: Parts, { girth, size, fur, tux, muzzle, running, ge
     sole.rotation.copy(foot.rotation);
     sole.translateY(-23);
   }
+  const tucked: Point[] = [
+    [0, 57, -160], [39, 40, -210], [133, 58, -224],
+    [166, 146, -231], [210, 186, -228], [245, 175, -213],
+  ];
   const tail: Point[] = [[0, middle + 16, -169], [0, middle + 40, -229],
     [-3, middle + 119, -259], [0, middle + 162, -291], [5, middle + 172, -327], [8, middle + 164, -352]];
   const tailPivot = new T.Group();
   root.add(tailPivot);
   tailPivot.position.set(...tail[0]);
-  curve(coat, 19, tail.map(p => vector(p).sub(tailPivot.position).toArray()), tailPivot);
-  const pupils: { pivot: T.Group; side: number }[] = [];
+  travel.set(tailPivot,vector(tucked[0]).sub(vector(tail[0])));
+  const path = tail.map(p => vector(p).sub(vector(tail[0])));
+  const curled = tucked.map(p => vector(p).sub(vector(tucked[0])));
+  const {tube,tip} = curve(coat, 19, path.map(p => p.toArray()), tailPivot);
+  let lastCurl = 0;
+  function curlTail(fold: number) {
+    if (lastCurl === fold) return;
+    const points = path.map((p,i) => {
+      const q = p.clone().lerp(curled[i],fold);
+      // Swing the tip out behind the rump while the base turns.
+      q.z -= 55 * 4*fold*(1-fold) * i/(path.length-1);
+      return q;
+    });
+    const shape = new T.TubeGeometry(new T.CatmullRomCurve3(points),48,19,28);
+    for (const key of ['position','normal']) {
+      const attribute = tube.geometry.getAttribute(key);
+      attribute.array.set(shape.getAttribute(key).array);
+      attribute.needsUpdate = true;
+    }
+    tip.position.copy(points[points.length-1]);
+    lastCurl = fold;
+  }
+  const pupils: { pivot: T.Group; eye: T.Group; ear: T.Mesh; side: number; lids: T.ShaderMaterial[] }[] = [];
   const forward = new T.Vector3(0, 0, 1);
-  block(...tail[1], 20);
+  travel.set(block(...tail[1],20), vector(tucked[1]).sub(vector(tail[1])));
 
   const face = new T.Group();
   root.add(face);
+  travel.set(face,faceTravel);
   face.position.set(...faceOrigin);
   face.rotation.set(-.15, .19, 0, 'YXZ');
   const faceBlock = (point: Point, r: number) => {
     const p = vector(point).applyQuaternion(face.quaternion).add(face.position);
-    block(p.x, p.y, p.z, r);
+    travel.set(block(p.x, p.y, p.z, r),faceTravel);
   };
-  block(...faceOrigin, 96);
+  travel.set(block(...faceOrigin, 96),faceTravel);
   for (const s of [-1, 1]) {
     const ear = put(parts.ear, paint(fur, 3, .023), [57*s, 56, 10], face);
     ear.scale.set(s * .84, .85, .81);
     ear.rotation.y = s * .13;
     faceBlock([59*s, 89, 1], 25);
     const eye: Point = [56*s, 13, 90];
-    oval(eyes, eye, [33, 34, 33], face);
+    const globe = new T.Group();
+    globe.position.set(...eye);
+    face.add(globe);
+    const lids = [paint('#fffaf1',4,.12),paint('#181519',5,.035),paint('#fffaf1',5,.12)];
+    lids[0].uniforms.fur.value.set(fur);
+    oval(lids[0], [0,0,0], [33, 34, 33], globe);
     faceBlock(eye, 33);
     const pivot = new T.Group();
-    pivot.position.set(...eye);
     pivot.quaternion.setFromUnitVectors(forward, gaze(0, s, 0));
-    face.add(pivot);
-    pupils.push({ pivot, side: s });
-    oval(ink, [0, 0, 32], [10.2, 10.4, 4.3], pivot);
-    oval(eyes, [0, 3, 35.7], [1.25, 1.25, 1.25], pivot);
+    globe.add(pivot);
+    pupils.push({ pivot, eye: globe, ear, side: s, lids });
+    oval(lids[1], [0, 0, 32], [10.2, 10.4, 4.3], pivot);
+    oval(lids[2], [0, 3, 35.7], [1.25, 1.25, 1.25], pivot);
     if (muzzle) {
       oval(ivory, [13*s, -26, 99], [18, 19, 13], face).rotation.z = s*.36;
       faceBlock([13*s, -24, 99], 16);
@@ -126,11 +172,13 @@ export function kitty(parts: Parts, { girth, size, fur, tux, muzzle, running, ge
   faceBlock([0, -15, 105], 10);
 
   if (gear) {
-    const helmet = new T.Group();
+    helmet = new T.Group();
     helmet.position.copy(face.position);
     helmet.position.y += 16;
     helmet.position.z += 29;
     helmet.rotation.x = -.42;
+    const helmetTravel = faceTravel.clone().add(new T.Vector3(0,13,-17));
+    travel.set(helmet,helmetTravel);
     helmet.scale.setScalar(.92 + Math.max(0, girth-1)*.27);
     root.add(helmet);
     put(parts.visor, glass, [0, 0, 0], helmet);
@@ -139,12 +187,16 @@ export function kitty(parts: Parts, { girth, size, fur, tux, muzzle, running, ge
     put(new T.RingGeometry(87, 119, 128), dark, [0, 0, -119], helmet).rotation.y = Math.PI;
     for (const s of [-1, 1]) {
       const contact = new T.Vector3(s*103, 0, -110).applyQuaternion(helmet.quaternion).add(helmet.position);
-      block(contact.x, contact.y, contact.z, 26);
+      const folded = new T.Vector3(s*103,0,-110).applyAxisAngle(new T.Vector3(1,0,0),-.71);
+      travel.set(block(contact.x,contact.y,contact.z,26), folded.add(helmet.position).add(helmetTravel).sub(contact));
     }
     for (const [z, r, t, m] of [[-108, 124, 12, metal], [-118, 117, 10, dark], [-101, 131, 4, dark]] as const) {
       put(new T.TorusGeometry(r, t, 36, 128), m, [0, 0, z], helmet);
     }
+    const packStart = root.children.length;
+    const shadowStart = blockers().length;
     const belt = put(new T.TorusGeometry(1, .055, 24, 128), orange, [0, middle, -58]);
+    strap = belt;
     belt.scale.set(width+2, height+2, 228);
     const pack = middle + height + 42;
     for (const s of [-1, 1]) {
@@ -170,6 +222,8 @@ export function kitty(parts: Parts, { girth, size, fur, tux, muzzle, running, ge
       box(dark, [s*(side+13), middle+8, -58], [3, 15, 18], 1.5);
       box(orange, [s*(side+15), middle+8, -58], [2, 10, 14], 1);
     }
+    for (const o of root.children.slice(packStart)) packParts.add(o);
+    for (const b of blockers().slice(shadowStart)) packParts.add(b);
   }
   root.scale.setScalar(size);
   // Keep the rigid fittings in the same moving frame as the upper skin.
@@ -180,9 +234,27 @@ export function kitty(parts: Parts, { girth, size, fur, tux, muzzle, running, ge
   const motion = new T.Matrix4();
   const rotation = new T.Quaternion();
   const point = new T.Vector3();
-  function pose(phase: number | null, wobble = 1, eyes = .75, gait: Gait = 'walk') {
-    const sample = gait === 'run' ? runFrame : walkFrame;
+  const axis = new T.Vector3(1,0,0);
+  const belt = new T.Vector3();
+  function fit(o: T.Object3D | T.Vector4, rest: T.Vector3, fold: number) {
+    point.copy(rest);
+    if (packParts.has(o)) return point.sub(beltCentre).applyAxisAngle(axis,-seatAngle*fold).add(belt);
+    const delta = travel.get(o);
+    if (delta) point.addScaledVector(delta,fold);
+    // The smallest helmet rim passes close to the sleeve at half tuck.
+    if (o === helmet) point.y += 16 * fold * (1-fold) * Math.max(0,(1-girth)*5);
+    return point;
+  }
+  function prepareSeat() {
+    return seatSkin ??= bindSeat(surface.geometry, skin(body,girth,false,gear,true), middle,gear);
+  }
+  function pose(phase: number | null, wobble = 1, eyes = .75, gait: Gait = 'walk', seat = 0) {
+    const sample = { walk: walkFrame, run: runFrame, jump: jumpFrame, idle: idleFrame }[gait];
     const frame = phase === null || running ? null : sample(phase, girth, wobble, gear);
+    const sitting = frame && gait === 'idle' && seat > 0 ? sitMotion(seat,girth,wobble,frame) : null;
+    const fold = sitting?.fold ?? 0;
+    belt.lerpVectors(beltCentre,seatBelt,fold);
+    if (strap) strap.scale.y = (height+2) * (1-.28*fold*(1-fold));
     motion.identity();
     rotation.identity();
     if (frame) {
@@ -190,17 +262,34 @@ export function kitty(parts: Parts, { girth, size, fur, tux, muzzle, running, ge
       motion.makeRotationFromQuaternion(rotation);
       motion.setPosition(point.copy(pivot).applyQuaternion(rotation).negate().add(pivot).add(frame.shift));
     }
-    deform(frame, motion, gait);
+    if (frame && sitting) {
+      prepareSeat()(frame,motion,sitting);
+    } else {
+      surface.geometry.setAttribute('coatPosition',surface.geometry.getAttribute('rest'));
+      deform(frame, motion, gait);
+    }
+    curlTail(fold);
     for (const { o, position, rotation: rest } of fittings) {
-      o.position.copy(position).applyMatrix4(motion);
-      o.quaternion.multiplyQuaternions(rotation, rest);
+      o.position.copy(fit(o,position,fold)).applyMatrix4(motion);
+      o.quaternion.copy(rest);
+      if (packParts.has(o)) o.rotateOnWorldAxis(axis,-seatAngle*fold);
+      if (o === helmet) o.rotateX(-.29*fold);
+      o.quaternion.premultiply(rotation);
     }
     if (frame) {
-      tailPivot.rotateY(frame.tailYaw);
+      tailPivot.rotateY(frame.tailYaw * (1-.55*fold));
       tailPivot.rotateX(frame.tailPitch);
     }
-    for (const { pivot, side } of pupils) {
-      pivot.quaternion.setFromUnitVectors(forward, gaze(phase ?? 0, side, frame ? eyes : 0));
+    for (const { pivot, side, ear, eye, lids } of pupils) {
+      const idle = frame && gait === 'idle' ? expression(phase!,side) : null;
+      ear.rotation.set(-.12 * (idle?.ear ?? 0), side * .13, -.32 * side * (idle?.ear ?? 0));
+      const up = new T.Vector3(0,1,0).applyQuaternion(face.quaternion);
+      const centre = point.copy(eye.position).applyQuaternion(face.quaternion).add(face.position);
+      for (const m of lids) {
+        m.uniforms.blink.value = idle?.blink ?? 0;
+        m.uniforms.lid.value.set(up.x,up.y,up.z,-up.dot(centre));
+      }
+      pivot.quaternion.setFromUnitVectors(forward, gaze(phase ?? 0, side, frame ? eyes : 0, gait));
     }
     for (const [i, boot] of boots.entries()) {
       boot.rotation.x = frame?.ankle[i] ?? 0;
@@ -209,11 +298,11 @@ export function kitty(parts: Parts, { girth, size, fur, tux, muzzle, running, ge
       if (frame) boot.position.add(frame.offsets[i]);
     }
     for (const { b, rest, leg } of lights) {
-      point.copy(rest).applyMatrix4(motion);
+      fit(b,rest,fold).applyMatrix4(motion);
       if (leg && frame) point.lerp(rest, leg.weight).addScaledVector(frame.offsets[leg.index], leg.weight);
       b.set(point.x, point.y, point.z, b.w);
     }
     return frame;
   }
-  return Object.assign(root, { pose });
+  return Object.assign(root, { pose, prepareSeat });
 }

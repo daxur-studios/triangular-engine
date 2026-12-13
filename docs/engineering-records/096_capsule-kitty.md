@@ -97,6 +97,36 @@ Plan: [PLAN-096](/docs/plans/096_capsule-kitty.md).
 
 **[decision]** The developer approved the current look after reviewing the run. Keep the continuous silhouette, leg blends and 75% pupil jiggle as the visual reference for future work.
 
+## 2026-12-12 — Jump
+
+**[decision]** Add a separate in-place jump to the approved study. Keep the standing shape, existing gaits and default eye setting. Use a lower arc and more belly movement for heavier builds.
+
+**[action]** Matched the push and catch speeds to a parabolic arc. The front paws lift first and touch down first. The belly, tail and pupils settle after the feet stop moving. The cycle returns to the standing pose. Choosing Jump starts at the beginning and respects paused playback.
+
+**[finding]** At full tuck the belt hung below the slim belly. The skin beneath the strap now follows the tank assembly during the jump. An extra allowance for large cats keeps the helmet in the clean frame. The paw tracks return to exact zero to avoid residual toe rotation on contact.
+
+**[verification]** Fourteen study tests, strict type checking and headless capture passed. The tests cover the arc, contact order, return to rest, pupil response, belt fit, paw clearance and leg smoothness. Inspected the bare crouch, push, apex, catch, heavy rebound, slim boots and largest equipped build in `artifacts/capsule-kitty/jump-*.png`. The viewer remains separate from the production actor.
+
+**[verification]** The library build passed. The narrated comparison is local at `artifacts/videos/capsule-kitty/run-i4jPv7/demo.mp4` (18.8 seconds, 360 captured frames). The records check still reports unrelated issues in plans 081, 087 and 088.
+
+## 2026-12-12 — Idle and sit
+
+**[decision]** Keep the still poses available and add separate standing and seated idle loops. Preserve the uninterrupted profile and the quieter pupil movement.
+
+**[action]** Bend the sampled loft through a circular arc so the seated muzzle stays level. Move the rear openings around the sides of the body, relax the folded leg rings and retain the original coat coordinates. Move the jetpack forward and tilt the helmet to match the raised chest. The two poses share an idle cycle with breathing, small turns, a tail sweep, separate ear flicks and two blinks. The eyelids cover the eye surface and clip the pupils and glints. Switching to the seated mesh is immediate.
+
+**[finding]** The first seated fold pinched above the socks. Moving the hip opening forward and broadening the folded thigh removed the sharp reversals. A floor-contact test caught the breathing motion pushing the rump through the floor. The breath now fades out over the planted region.
+
+**[verification]** All 16 tests passed, including connectivity and normal checks on 42 combinations of pose, gear and girth. Strict type checking and headless viewer capture passed. Inspected the standing blink, seated face, folded legs, largest equipped build and slim helmet fit. The narrated comparison is local at `artifacts/videos/capsule-kitty/run-Ipeduq/demo.mp4`.
+
+## 2026-12-12 — Sitting down and getting up
+
+**[decision]** Connect the approved standing and seated loops in the viewer. Preserve the idle expression and support changing direction during the move. Keep paused pose selection immediate.
+
+**[action]** Resampled the curved loft around the hips to keep standing and seated vertex order identical. The torso and the coat interpolate together, with a volume correction midway under the belt. Front and rear steps alternate. The back paws move under the body, the tail sweeps to one side and the belly rebounds after touchdown. The posture slider pauses independently of the idle phase.
+
+**[finding]** Early versions pinched the skin between the front legs and let the largest rump float above the floor. Fading the paw correction across the centreline and restoring the contact patch after subdivision fixed those issues. The slim cat needed extra helmet clearance midway through the fold.
+
 ## Scope history
 
 <!-- tri:scope-history -->

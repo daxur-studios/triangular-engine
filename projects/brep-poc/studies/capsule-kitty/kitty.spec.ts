@@ -7,7 +7,7 @@ import capsule from './body.brep.ts';
 import { parts as solids } from './parts.ts';
 import { skin } from './skin.ts';
 import { kitty, type Options } from './kitty.ts';
-import { cadence, gaze, runFrame, walkFrame } from './walk.ts';
+import { cadence, expression, idleFrame, gaze, jumpFrame, runFrame, walkFrame } from './walk.ts';
 import { layout } from './layout.ts';
 
 const parts = Object.fromEntries(
@@ -83,11 +83,11 @@ test('the face rides the end of the same capsule at every girth', () => {
   }
 });
 
-test('one closed surface runs through all four legs in both poses, bare and booted', () => {
+test('one closed surface runs through all four legs standing, running and seated, bare and booted', () => {
   for (let i = 8; i <= 14; i++)
-    for (const running of [false, true])
+    for (const [running,sitting] of [[false,false],[true,false],[false,true]])
       for (const gear of [false, true]) {
-        const g = skin(parts['body' + i], i / 10, running, gear);
+        const g = skin(parts['body' + i], i / 10, running, gear, sitting);
         const { position, normal, limb } = g.attributes;
         const count = position.count;
         const edges = new Set<number>();
@@ -117,7 +117,7 @@ test('one closed surface runs through all four legs in both poses, bare and boot
         );
         assert.equal(count - ix.length / 2 + ix.length / 3, 2, 'one closed genus-zero skin');
         assert.ok(minDot > 0.75, 'no sharp reversals in shading');
-        const { middle, legs } = layout(i / 10, running);
+        const { middle, legs } = layout(i / 10, running, sitting);
         const distances = legs.map(() => Infinity);
         for (let j = 0; j < count; j++) {
           if (limb.getX(j) < 0.95) continue;
@@ -253,14 +253,112 @@ test('a bounding stride lands in order, drives back at constant speed and has a 
   assert.ok(cadence(1.4,'run') < cadence(.8,'run'));
 });
 
-test('front boots clear the visor and its rim during both gaits', () => {
+test('jump crouches, pushes off the back feet, catches on the front and settles to rest', () => {
+  for (let i=8; i<=14; i++) {
+    const sample = (phase: number) => jumpFrame(phase, i/10, 1);
+    assert.deepEqual(sample(0), sample(1));
+    assert.equal(sample(0).shift.length(), 0);
+    assert.ok(sample(.19).shift.y < -15);
+    const events: number[] = [];
+    for (let k=1; k<=500; k++) {
+      const frame = sample(k/500);
+      const prev = sample((k-1)/500);
+      frame.offsets.forEach((p,j) => {
+        assert.ok(p.y >= 0);
+        const planted = p.y < 1e-8;
+        if (planted !== (prev.offsets[j].y < 1e-8)) events.push((planted ? -1 : 1) * (j+1));
+        if (planted) assert.ok(p.length() < 1e-8 && Math.abs(frame.ankle[j]) < 1e-8);
+      });
+    }
+    assert.deepEqual(events, [1,3,2,4,-1,-3,-2,-4]);
+    const peak = sample(.41);
+    assert.ok(peak.shift.y > 100 && peak.offsets.every(p => p.y > peak.shift.y));
+    assert.ok(Math.abs(sample(.33).shift.y - sample(.49).shift.y) < 1e-8);
+    assert.ok(sample(.62).shift.y < -14 && sample(.665).bellyY < 0 && sample(.795).bellyY > 0);
+    assert.ok(jumpFrame(.665, i/10, 0).bellyY === 0);
+    assert.deepEqual(sample(.99), sample(0));
+  }
+  assert.ok(jumpFrame(.41, 1.4, 1).shift.y < jumpFrame(.41, .8, 1).shift.y);
+  assert.ok(jumpFrame(.665, 1.4, 1).bellyY < jumpFrame(.665, .8, 1).bellyY);
+  assert.ok(cadence(1.4,'jump') < cadence(.8,'jump'));
+});
+
+test('pupils react to jump impulses then come to rest', () => {
+  for (const side of [-1,1]) {
+    const rest = gaze(0,side,0);
+    for (const t of [0,.16,.95,1]) assert.deepEqual(gaze(t,side,.75,'jump'),rest);
+    for (const t of [.25,.6]) {
+      assert.deepEqual(gaze(t,side,0,'jump'),rest);
+      const angle = gaze(t,side,.75,'jump').angleTo(rest);
+      assert.ok(angle > .08 && angle < .2);
+    }
+  }
+});
+
+test('idle breath, blinks and asymmetric ear flicks loop without moving the paws', () => {
+  for (const girth of [.8,1,1.4]) {
+    const sample = (t: number) => idleFrame(t,girth,1);
+    assert.deepEqual(sample(0),sample(1));
+    assert.ok(sample(.125).shift.y > sample(.375).shift.y);
+    for (let k=0;k<100;k++) assert.ok(sample(k/100).offsets.every(p => !p.length()));
+  }
+  for (const s of [-1,1]) {
+    assert.deepEqual(expression(0,s),expression(1,s));
+    assert.equal(expression(.16,s).blink,1);
+    assert.equal(expression(.72,s).blink,1);
+    assert.equal(expression(.31,s).blink,0);
+    assert.deepEqual(gaze(.31,s,0,'idle'),gaze(0,s,0));
+    assert.ok(gaze(.31,s,.75,'idle').x < gaze(.61,s,.75,'idle').x);
+  }
+  assert.ok(expression(.216,-1).ear > expression(.216,1).ear);
+  assert.ok(expression(.484,1).ear > expression(.484,-1).ear);
+});
+
+test('seated rump rests on the floor and the four paws stay planted while looking around', () => {
+  for (const girth of [.8,1,1.4]) {
+    const {middle,legs,faceOrigin} = layout(girth,false,true);
+    assert.ok(faceOrigin[1] > layout(girth,false).faceOrigin[1]+18);
+    const cat = kitty(parts,{...settings,running:false,gear:false,girth});
+    const body = cat.children.find(c => c instanceof Mesh && c.geometry.hasAttribute('limb')) as Mesh;
+    const {position,limb,rest} = body.geometry.attributes;
+    const seated = skin(parts['body'+Math.round(10*girth)],girth,false,false,true);
+    assert.deepEqual(seated.index!.array,body.geometry.index!.array);
+    const fixed = seated.attributes.position;
+    const ears: Mesh[] = [];
+    cat.traverse(o => { if (o instanceof Mesh && o.geometry === parts.ear) ears.push(o); });
+    const neutral = ears.map(o => o.quaternion.clone());
+    for (const t of [0,.16,.216,.31,.484,.61,.72,.88]) {
+      cat.pose(t,1.5,.75,'idle',1);
+      let seat = Infinity;
+      const soles = new Set<number>();
+      for (let j=0;j<position.count;j++) {
+        const h = position.getY(j) + middle;
+        assert.ok(h >= -.001);
+        if (limb.getX(j) < .1 && position.getZ(j)<-50) seat = Math.min(seat,h);
+        if (h > .01 || limb.getX(j) < 1.9) continue;
+        assert.equal(position.getX(j),fixed.getX(j));
+        assert.equal(position.getZ(j),fixed.getZ(j));
+        legs.forEach(({paw},i) => {
+          if (Math.hypot(position.getX(j)-paw[0],position.getZ(j)-paw[2]) < 30) soles.add(i);
+        });
+      }
+      assert.equal(soles.size,4);
+      assert.ok(seat < 1);
+    }
+    cat.pose(null);
+    ears.forEach((o,i) => assert.ok(o.quaternion.angleTo(neutral[i]) < 1e-6));
+    assert.deepEqual(position.array,rest.array);
+  }
+});
+
+test('front boots clear the visor and its rim during all gaits', () => {
   const paw = withScope(scope => {
     const boot = scope.register(solids.paw());
     const {vertices} = mesh(boot, {tolerance: .12, angularTolerance: .14});
     return new BufferGeometry().setAttribute('position', new Float32BufferAttribute(vertices,3)).rotateX(-Math.PI/2);
   });
   const point = new Vector3();
-  for (const girth of [.8,.9,1,1.4]) {
+  for (const girth of [.8,.9,1,1.4]) for (const sitting of [true,false]) {
     const cat = kitty({...parts,paw}, {...settings, girth, running:false});
     const boots: Mesh[] = [];
     const visor = cat.children.find(c => c.children.some(o => o instanceof Mesh && o.geometry === parts.visor))!;
@@ -268,8 +366,9 @@ test('front boots clear the visor and its rim during both gaits', () => {
       if (o instanceof Mesh && o.geometry === paw && o.position.z > 0) boots.push(o);
     });
     assert.equal(boots.length,2);
-    for (const gait of ['walk','run'] as const) for (let k=0;k<32;k++) {
-      cat.pose(k/32,1.5,.75,gait);
+    for (const gait of ['walk','run','jump','idle'] as const) for (let k=0;k<32;k++) {
+      if (sitting && gait !== 'idle') continue;
+      cat.pose(k/32,1.5,.75,gait,sitting ? Math.min(1,k/24) : 0);
       cat.updateMatrixWorld();
       for (const boot of boots) {
         const local = visor.matrixWorld.clone().invert().multiply(boot.matrixWorld);
@@ -283,7 +382,30 @@ test('front boots clear the visor and its rim during both gaits', () => {
   }
 });
 
-test('both gaits keep planted soles flat and restore the exact standing shape', () => {
+test('the skin under the belt follows the space kit through a jump', () => {
+  for (const girth of [.8,1,1.4]) {
+    const cat = kitty(parts, {...settings, girth, running:false});
+    const body = cat.children.find(c => c instanceof Mesh && c.geometry.hasAttribute('limb')) as Mesh;
+    const belt = cat.children.find(c => c instanceof Mesh && c.geometry instanceof TorusGeometry)!;
+    const {position,rest} = body.geometry.attributes;
+    const point = new Vector3();
+    for (const phase of [.2,.25,.41,.57,.62]) {
+      cat.pose(phase,1.5,.75,'jump');
+      const inverse = belt.quaternion.clone().invert();
+      let samples = 0;
+      for (let i=0; i<rest.count; i++) {
+        if (Math.abs(rest.getZ(i)+58) > 12 || rest.getY(i) > 0) continue;
+        point.fromBufferAttribute(position,i).add(body.position).sub(belt.position).applyQuaternion(inverse);
+        point.z -= 58;
+        assert.ok(point.distanceTo(new Vector3().fromBufferAttribute(rest,i)) < .001);
+        samples++;
+      }
+      assert.ok(samples > 0);
+    }
+  }
+});
+
+test('all gaits keep planted soles flat and restore the exact standing shape', () => {
   for (const girth of [.8,1,1.4]) {
     const cat = kitty(parts, {...settings, girth, gear:false, running:false});
     const body = cat.children.find(c => c instanceof Mesh && c.geometry.hasAttribute('limb')) as Mesh;
@@ -291,7 +413,7 @@ test('both gaits keep planted soles flat and restore the exact standing shape', 
     const { middle } = layout(girth, false);
     const ix = body.geometry.index!.array;
     const a = new Vector3(), b = new Vector3();
-    for (const gait of ['walk','run'] as const) for (let k=0; k<16; k++) {
+    for (const gait of ['walk','run','jump','idle'] as const) for (let k=0; k<16; k++) {
       const frame = cat.pose(k/16,1.5,1.5,gait)!;
       const feet = [Infinity,Infinity,Infinity,Infinity];
       for (let i=0; i<position.count; i++) {
@@ -311,5 +433,43 @@ test('both gaits keep planted soles flat and restore the exact standing shape', 
     }
     cat.pose(null);
     assert.deepEqual(position.array,rest.array);
+  }
+});
+
+
+test('sitting down and standing up keep support, smooth folds and a repeatable path', () => {
+  for (const girth of [.8,1,1.4]) for (const gear of [true,false]) {
+    const cat = kitty(parts,{...settings,running:false,girth,gear});
+    const body = cat.children.find(c => c instanceof Mesh && c.geometry.hasAttribute('limb')) as Mesh;
+    const {position,rest,normal,limb} = body.geometry.attributes;
+    const ix = body.geometry.index!.array;
+    const a = new Vector3(), b = new Vector3();
+    const {middle} = layout(girth,false);
+    cat.pose(.31,1.5,.75,'idle');
+    const standing = position.clone();
+    let midpoint: typeof position | undefined;
+    for (const t of [.1,.22,.32,.4,.5,.58,.67,.74,.82,.91,1,.5,0]) {
+      const frame = cat.pose(.31,1.5,.75,'idle',t)!;
+      assert.ok(frame.offsets.filter(o => o.y === 0).length >= 2);
+      if (t === .5) {
+        if (!midpoint) midpoint = position.clone();
+        else assert.deepEqual(position.array,midpoint.array);
+      }
+      for (let i=0; i<position.count; i++) {
+        const y = position.getY(i)+middle;
+        assert.ok(y >= -.001);
+        if (limb.getX(i)<1.9 || rest.getY(i)+middle > .01) continue;
+        const paw = (rest.getX(i)>0 ? 0 : 2) + (rest.getZ(i)>0 ? 0 : 1);
+        a.fromBufferAttribute(position,i).sub(b.fromBufferAttribute(rest,i));
+        assert.ok(a.distanceTo(frame.offsets[paw]) < .01,'soles follow their paw tracks');
+      }
+      for (let i=0; i<ix.length; i++) {
+        const u = ix[i], v = ix[i%3===2 ? i-2 : i+1];
+        if (a.fromBufferAttribute(normal,u).dot(b.fromBufferAttribute(normal,v)) < .75) {
+          assert.fail('fold at ' + t + ' for girth ' + girth + ' gear ' + gear);
+        }
+      }
+    }
+    assert.deepEqual(position.array,standing.array);
   }
 });

@@ -14,7 +14,8 @@ export function studio(scale: number, tux: boolean, girth: number) {
       uniforms: {
         base: { value: new Color(colour) }, bib: { value: new Color('#fff4e5') },
         gloss: { value: gloss }, blockers: { value: blockers }, scale: { value: scale },
-        pattern: { value: tux || pattern === 3 ? pattern : 0 }, girth: { value: girth },
+        pattern: { value: tux || pattern >= 3 ? pattern : 0 }, girth: { value: girth },
+        lid: { value: new Vector4() }, blink: { value: 0 }, fur: { value: new Color() },
       },
       vertexShader: vertex, fragmentShader: clay,
     });
@@ -28,7 +29,7 @@ export function studio(scale: number, tux: boolean, girth: number) {
 
 const vertex = /* glsl */ `
   attribute float limb;
-  attribute vec3 rest;
+  attribute vec3 coatPosition;
   varying float leg;
   uniform float scale;
   varying vec3 p, n, v, local;
@@ -38,7 +39,7 @@ const vertex = /* glsl */ `
     v = cameraPosition - world.xyz;
     n = (vec4(normalMatrix * normal, 0.) * viewMatrix).xyz;
     #ifdef WALK_SKIN
-      local = rest;
+      local = coatPosition;
     #else
       local = position;
     #endif
@@ -50,6 +51,9 @@ const vertex = /* glsl */ `
 const clay = /* glsl */ `
   varying float leg;
   uniform vec3 base, bib;
+  uniform vec4 lid;
+  uniform float blink;
+  uniform vec3 fur;
   uniform vec4 blockers[36];
   uniform float gloss, girth;
   uniform int pattern;
@@ -110,7 +114,17 @@ const clay = /* glsl */ `
     float shine = pow(max(0.,dot(N,H)), 16.) * gloss * 1.45;
     float rim = pow(1.-clamp(dot(N,V),0.,1.), 2.);
     vec3 fill = vec3(.72,.81,1.)*max(0.,dot(N,normalize(vec3(-.93,.32,.15))));
-    vec3 c = coat() * (bounce*ao + (vec3(.77,.73,.68)*diffuse*lit + fill*.23)*sqrt(ao));
+    vec3 pigment = coat();
+    if (blink > 0.) {
+      // The same lid plane clips both the pupil and its glint.
+      float h = dot(lid,vec4(p,1.));
+      float border = abs(h+3.*blink) - 39.*(1.-blink);
+      if (pattern == 5 && border >= 0.) discard;
+      float seam = smoothstep(.0,2.,abs(border));
+      pigment = mix(pigment, fur*(.14+.86*seam), edge(border+1.5));
+      shine *= 1.-edge(border);
+    }
+    vec3 c = pigment * (bounce*ao + (vec3(.77,.73,.68)*diffuse*lit + fill*.23)*sqrt(ao));
     c += vec3(1.,.93,.82)*shine*lit*ao + fill*.025*ao;
     c += rim * (.047 + .04*N.y) * ao;
     gl_FragColor = vec4(c, 1.);

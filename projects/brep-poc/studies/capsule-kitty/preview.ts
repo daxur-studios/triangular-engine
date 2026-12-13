@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { kitty, type Parts } from './kitty.ts';
+import { seatFold } from './sit.ts';
 import { cadence } from './walk.ts';
 import { layout } from './layout.ts';
 
@@ -30,8 +31,16 @@ controls.enablePan = false;
 controls.maxPolarAngle = .94 * Math.PI;
 controls.minDistance = 720;
 controls.maxDistance = 5000;
+const modes = ['walk', 'run', 'jump', 'idle', 'sit', 'stand', 'running'] as const;
+type Mode = typeof modes[number];
+let mode: Mode = query.has('still') ? 'stand' : query.has('idle') ? 'idle' : query.has('sit') ? 'sit' : query.has('jump') ? 'jump' : query.has('run') ? 'run' : 'walk';
+let seat = mode === 'sit' ? 1 : 0;
+const resting = () => mode === 'idle' || mode === 'sit';
+const fold = () => seatFold(seat);
+const moving = () => mode !== 'stand' && mode !== 'running';
+const jumpRoom = () => mode === 'jump' ? 60 * input('size').valueAsNumber / 100 : 0;
 function focusHeight() {
-  return 177 + Math.max(0, input('size').valueAsNumber-100)*2.15;
+  return 177 + 31 * fold() + jumpRoom() + Math.max(0, input('size').valueAsNumber-100)*2.15;
 }
 function focusDepth() {
   return -34 + 2 * Math.max(0, input('girth').valueAsNumber-10)
@@ -49,10 +58,12 @@ controls.addEventListener('change', render);
 input('reset').onclick = () => { reset(); render(); };
 input('face').onclick = () => {
   const scale = input('size').valueAsNumber / 100;
-  const {faceOrigin} = layout(input('girth').valueAsNumber/10, false);
-  controls.target.set(...faceOrigin).multiplyScalar(scale);
+  const g = input('girth').valueAsNumber/10;
+  controls.target.set(...layout(g,false).faceOrigin)
+    .lerp(new T.Vector3(...layout(g,false,true).faceOrigin),fold()).multiplyScalar(scale);
+  controls.target.y += jumpRoom();
   camera.position.set(.22, .12, 1).normalize()
-    .multiplyScalar(185 * scale / Math.tan(T.MathUtils.degToRad(camera.fov / 2))).add(controls.target);
+    .multiplyScalar((185 * scale + jumpRoom()) / Math.tan(T.MathUtils.degToRad(camera.fov / 2))).add(controls.target);
   controls.update();
   render();
 };
@@ -79,26 +90,37 @@ function shadow(parent: T.Group, x: number, z: number, w: number, d: number, opa
 function resize() {
   const { clientWidth: w, clientHeight: h } = canvas;
   renderer.setSize(w,h,false);
-  camera.aspect = w/h;
-  const span = Math.max(535, (query.has('still') ? 815 : 778)/camera.aspect) * (query.has('still') ? 1 : 1.2);
+  frameCamera(w/h);
+  render();
+}
+function frameCamera(aspect: number) {
+  camera.aspect = aspect;
+  const clean = query.has('still');
+  const extra = mode === 'jump' ? Math.max(0, input('size').valueAsNumber - 100) * 4.6
+    : fold() * Math.max(0, input('size').valueAsNumber - 100) * 8.4;
+  const span = Math.max(535 + 1.9 * jumpRoom() + extra, (clean ? 815 : 778)/camera.aspect) * (clean ? 1 : 1.2);
   camera.fov = T.MathUtils.radToDeg(2*Math.atan(span/4000));
   camera.updateProjectionMatrix();
-  render();
 }
 new ResizeObserver(resize).observe(canvas);
 let previousHeight = focusHeight(), previousDepth = focusDepth();
-const modes = ['walk', 'run', 'stand', 'running'] as const;
-type Mode = typeof modes[number];
-let mode: Mode = query.has('still') ? 'stand' : query.has('run') ? 'run' : 'walk';
-const moving = () => mode === 'walk' || mode === 'run';
+
 let playing = !matchMedia('(prefers-reduced-motion: reduce)').matches;
 let phase = 0;
 let previous = 0;
 let request = 0;
 let drawStride: () => void;
 function animate(time: number) {
-  if (previous) phase = (phase + Math.min(.1, (time-previous)/1000)
-    * cadence(input('girth').valueAsNumber/10, mode === 'run' ? 'run' : 'walk') * input('speed').valueAsNumber/100) % 1;
+  if (mode === 'stand' || mode === 'running') return;
+  if (previous) {
+    const dt = Math.min(.1, (time-previous)/1000) * input('speed').valueAsNumber/100;
+    const girth = input('girth').valueAsNumber/10;
+    phase = (phase + dt * cadence(girth, mode === 'sit' ? 'idle' : mode)) % 1;
+    if (resting()) {
+      const duration = (mode === 'sit' ? 1.12 : .94) + (girth-1)*.45;
+      seat = T.MathUtils.clamp(seat + (mode === 'sit' ? dt : -dt)/duration,0,1);
+    }
+  }
   previous = time;
   input('phase').valueAsNumber = Math.round(phase * 1000);
   drawStride();
@@ -112,12 +134,41 @@ function playback() {
 }
 for (const id of modes) {
   input(id).onclick = () => {
-    if (mode === id) return;
+    if (mode === id && (!resting() || playing)) return;
+    const wasResting = resting();
+    const still = mode === 'stand' && query.has('still');
     mode = id;
+    if (wasResting && resting()) {
+      if (!playing) {
+        seat = mode === 'sit' ? 1 : 0;
+        input('phase').valueAsNumber = phase = 0;
+      }
+      selectMode();
+      drawStride();
+      return;
+    }
+    seat = mode === 'sit' && (!playing || still) ? 1 : 0;
+    if (mode === 'jump' || mode === 'idle' || mode === 'sit') input('phase').valueAsNumber = phase = 0;
     update();
   };
 }
 input('play').onclick = () => { playing = !playing; playback(); };
+function selectMode() {
+  for (const id of modes) input(id).setAttribute('aria-pressed', String(mode === id));
+  input('walkControls').hidden = !moving();
+  input('posture').hidden = !resting();
+}
+function follow() {
+  const dy = focusHeight() - previousHeight;
+  const dz = focusDepth() - previousDepth;
+  previousHeight = focusHeight();
+  previousDepth = focusDepth();
+  camera.position.z += dz;
+  controls.target.z += dz;
+  camera.position.y += dy;
+  controls.target.y += dy;
+  frameCamera(camera.aspect);
+}
 function update() {
   scene.traverse(mesh => {
     if (mesh instanceof T.Mesh) {
@@ -129,26 +180,25 @@ function update() {
   const size = input('size').valueAsNumber/100;
   const girth = input('girth').valueAsNumber/10;
   const running = mode === 'running';
-  for (const id of modes) input(id).setAttribute('aria-pressed', String(mode === id));
-  input('walkControls').hidden = !moving();
+  selectMode();
   const fur = input('fur').value;
-  const dy = focusHeight() - previousHeight;
-  const dz = focusDepth() - previousDepth;
-  previousHeight = focusHeight();
-  previousDepth = focusDepth();
-  camera.position.z += dz;
-  controls.target.z += dz;
-  camera.position.y += dy;
-  controls.target.y += dy;
+  follow();
   const model = kitty(parts, { size, girth, running, fur, tux: input('tux').checked, muzzle: input('muzzle').checked, gear: input('gear').checked });
+  if (resting()) model.prepareSeat();
   scene.add(model);
   const trunk = shadow(model,0,0,365*girth,695,.29);
   const head = shadow(model,0,139,300,350,.13);
+  const rump = shadow(model,0,-80,300*girth,300,0);
   const feet = layout(girth, running).legs.map(({paw: [x,y,z]}) =>
     ({ x, z, blob: shadow(model,x,z,112+y,118+y, .58 * (29/y)**2) }));
   drawStride = () => {
-    if (mode !== 'walk' && mode !== 'run') return;
-    const frame = model.pose(phase, input('wobble').valueAsNumber/100, input('eyes').valueAsNumber/100, mode)!;
+    if (mode === 'stand' || mode === 'running') return;
+    if (resting()) {
+      input('seat').valueAsNumber = Math.round(seat*1000);
+      rump.material.opacity = .6 * fold() ** 3;
+      if (focusHeight() !== previousHeight) follow();
+    }
+    const frame = model.pose(phase, input('wobble').valueAsNumber/100, input('eyes').valueAsNumber/100, mode === 'sit' ? 'idle' : mode, seat)!;
     trunk.position.x = frame.shift.x;
     head.position.x = frame.shift.x + 139 * frame.yaw;
     const lift = Math.max(0, frame.shift.y) / 165;
@@ -194,8 +244,9 @@ motionLabels();
 document.querySelector('aside')!.addEventListener('input', event => {
   const target = event.target as HTMLElement;
   if (!input('walkControls').contains(target)) return update();
-  if (target.id === 'phase') {
-    phase = input('phase').valueAsNumber / 1000;
+  if (target.id === 'phase' || target.id === 'seat') {
+    if (target.id === 'seat') seat = input('seat').valueAsNumber / 1000;
+    else phase = input('phase').valueAsNumber / 1000;
     playing = false;
     playback();
   }
