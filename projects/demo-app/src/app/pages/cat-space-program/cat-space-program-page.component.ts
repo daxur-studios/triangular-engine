@@ -6,6 +6,7 @@ import {
   inject,
   isDevMode,
   signal,
+  viewChild,
 } from '@angular/core';
 import { DecimalPipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
@@ -28,7 +29,8 @@ import {
   Vector2,
   Vector3,
 } from 'three';
-import { EngineModule, EngineService } from 'triangular-engine';
+import { EngineModule, EngineService, OrbitControlsComponent } from 'triangular-engine';
+import { interpolateDemoCameraPose, projectDemoBoundsPx, type DemoCameraPose } from 'triangular-engine/demo-kit';
 import { ALL_CAPSULE_CHARACTER_PRESETS } from 'triangular-engine/characters';
 import {
   CapsuleCatActor,
@@ -98,6 +100,8 @@ export interface MoonBoopDemo {
   ready(): boolean;
   read(): ReturnType<MoonBoopGame['snapshot']>['state'];
   selection(): string;
+  /** A settled view and canvas-relative percentage bounds from the rendered frame. */
+  shot(): { view: CameraView; moving: boolean; focus: TargetBounds | null };
   act(action: GameAction, value?: string): boolean;
   targets(): readonly TargetBounds[];
   actions: readonly GameAction[];
@@ -183,6 +187,10 @@ export class CatSpaceProgramPageComponent {
   readonly allowAutoStart = isDevMode();
   readonly cameraPosition = signal<[number, number, number]>([15, 12, 19]);
   readonly cameraTarget = signal<[number, number, number]>([0, 4.3, 0]);
+  private readonly controls = viewChild(OrbitControlsComponent);
+  private readonly reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  private move?: { start: number; from: DemoCameraPose; follow?: Vector3 };
+  private settling = 0;
   readonly highlight = signal<TargetBounds | null>(null);
   readonly viewport = signal({ width: 800, height: 600 });
   readonly counts = signal({ calls: 0, triangles: 0 });
@@ -230,6 +238,11 @@ export class CatSpaceProgramPageComponent {
     ready: () => this.ready(),
     read: () => this.game.snapshot().state,
     selection: () => this.selected(),
+    shot: () => ({
+      view: this.view(),
+      moving: !!this.move || this.settling > 0,
+      focus: this.highlight(),
+    }),
     act: (action, value) => this.act(action, value),
     targets: () =>
       [...this.objects.keys()]
@@ -397,11 +410,11 @@ export class CatSpaceProgramPageComponent {
           canvas.height > 1
         )
           this.ready.set(true);
+        if (this.settling) this.settling--;
+        const { clientWidth: width, clientHeight: height } = canvas;
+        if (width !== this.viewport().width || height !== this.viewport().height)
+          this.viewport.set({ width, height });
         if (++this.frames % 10 === 0) {
-          this.viewport.set({
-            width: canvas.clientWidth,
-            height: canvas.clientHeight,
-          });
           const r = this.engine.renderer.info.render;
           this.counts.set({ calls: r.calls, triangles: r.triangles });
         }
@@ -486,7 +499,7 @@ export class CatSpaceProgramPageComponent {
     } else if (action === 'camera') {
       if (!['overview', 'collector', 'tower', 'care'].includes(value ?? ''))
         return false;
-      this.setCamera(value as CameraView);
+      this.setCamera(value as CameraView, true);
     } else if (action === 'highlights') this.highlights.set(!this.highlights());
     else return false;
     this.sync();
@@ -513,13 +526,7 @@ export class CatSpaceProgramPageComponent {
     this.game.advance(step);
     this.animationTime += this.game.state.paused ? 0 : step;
     this.syncActors(step);
-    if (this.view() === 'collector') {
-      const c = this.game.state.collector;
-      if (this.frames % 6 === 0) {
-        this.cameraTarget.set([c.x, c.y + 0.8, c.z]);
-        this.cameraPosition.set([c.x + 5, c.y + 4, c.z + 6]);
-      }
-    }
+    if (this.move || this.view() === 'collector') this.frameCamera();
     this.uiElapsed += step;
     if (this.uiElapsed >= 0.1) {
       this.uiElapsed = 0;
@@ -965,19 +972,51 @@ export class CatSpaceProgramPageComponent {
       this.root.add(star);
     }
   }
-  private setCamera(view: CameraView): void {
+  private setCamera(view: CameraView, animate = false): void {
+    const orbit = this.controls()?.orbitControls();
+    const { x, y, z } = this.game.state.collector;
+    this.move = animate && !this.reducedMotion.matches ? {
+      start: performance.now(),
+      from: {
+        positionM: orbit?.object.position.toArray() ?? this.cameraPosition(),
+        targetM: orbit?.target.toArray() ?? this.cameraTarget(),
+      },
+      follow: this.view() === 'collector' ? new Vector3(x, y, z) : undefined,
+    } : undefined;
     this.view.set(view);
-    if (view === 'overview') {
-      this.cameraPosition.set([15, 12, 19]);
-      this.cameraTarget.set([0, 4.3, 0]);
-    } else if (view === 'tower') {
-      this.cameraPosition.set([8, 8, 17]);
-      this.cameraTarget.set([0, 5.7, 2.4]);
-    } else if (view === 'care') {
-      this.cameraPosition.set([5.2, 4.8, 10]);
-      this.cameraTarget.set([0, 2.0, 2.4]);
+    this.settling = 2;
+    this.frameCamera();
+  }
+
+  private destination(): DemoCameraPose {
+    switch (this.view()) {
+      case 'overview': return { positionM: [15, 12, 19], targetM: [0, 4.3, 0] };
+      case 'tower': return { positionM: [8, 8, 17], targetM: [0, 5.7, 2.4] };
+      case 'care': return { positionM: [5.2, 4.8, 10], targetM: [0, 2, 2.4] };
+      case 'collector': {
+        const { x, y, z } = this.game.state.collector;
+        return { positionM: [x - 1.35, y + 1.95, z + 4.75], targetM: [x, y + 0.8, z] };
+      }
     }
   }
+
+  private frameCamera(): void {
+    let pose = this.destination();
+    if (this.move) {
+      const { start, from, follow } = this.move;
+      const { x, y, z } = this.game.state.collector;
+      const progress = this.reducedMotion.matches ? 1 : (performance.now() - start) / 1200;
+      pose = interpolateDemoCameraPose(from, pose, progress,
+        follow ? new Vector3(x, y, z).sub(follow).toArray() : undefined);
+      if (progress >= 1) {
+        this.move = undefined;
+        this.settling = 2;
+      }
+    }
+    this.cameraPosition.set(pose.positionM);
+    this.cameraTarget.set(pose.targetM);
+  }
+
   private bounds(id: string): TargetBounds | null {
     const object = this.objects.get(id),
       camera = this.engine.camera$.value,
@@ -985,29 +1024,10 @@ export class CatSpaceProgramPageComponent {
     if (!object || !object.visible || !camera || !canvas?.clientWidth)
       return null;
     object.updateWorldMatrix(true, true);
-    const box = new Box3().setFromObject(object),
-      points: Vector3[] = [];
-    if (box.isEmpty()) return null;
-    for (const x of [box.min.x, box.max.x])
-      for (const y of [box.min.y, box.max.y])
-        for (const z of [box.min.z, box.max.z])
-          points.push(new Vector3(x, y, z).project(camera));
-    // Hide targets crossing the clip planes; this rectangle is a focus aid, not an occlusion verdict.
-    if (points.some((p) => p.z < -1 || p.z > 1)) return null;
-    const left = Math.max(0, Math.min(...points.map((p) => (p.x + 1) * 50))),
-      right = Math.min(100, Math.max(...points.map((p) => (p.x + 1) * 50)));
-    const top = Math.max(0, Math.min(...points.map((p) => (1 - p.y) * 50))),
-      bottom = Math.min(100, Math.max(...points.map((p) => (1 - p.y) * 50)));
-    return right > left && bottom > top
-      ? {
-          id,
-          label: this.label(id),
-          x: left,
-          y: top,
-          width: right - left,
-          height: bottom - top,
-        }
-      : null;
+    const rect = projectDemoBoundsPx(new Box3().setFromObject(object), camera, 100, 100);
+    if (!rect) return null;
+    const { x, y, width, height } = rect;
+    return { id, label: this.label(id), x, y, width, height };
   }
   private pick(event: MouseEvent): void {
     const rect = this.engine.canvas.getBoundingClientRect();
@@ -1056,6 +1076,8 @@ export class CatSpaceProgramPageComponent {
     };
   }
   private restore(snapshot: PageSnapshot): void {
+    this.move = undefined;
+    this.settling = 2;
     this.game.restore(snapshot.game);
     this.view.set(snapshot.view);
     this.selected.set(snapshot.selected);

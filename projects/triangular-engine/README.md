@@ -51,6 +51,7 @@ Import optional features from their secondary entry point so applications only s
 | `triangular-engine/cloud-volumes` | [cloud-volumes/README.md](cloud-volumes/README.md) | Planet cloud shells, ground-shadow sampling and bounded cloud volumes | `three` |
 | `triangular-engine/development-map` | [development-map/README.md](development-map/README.md) | Reusable data-driven view for project branches, example pages, plans, scope changes and saved evidence | Angular Common/Core; optional `@daxur-studios/mermaid-runtime` for relationship cards |
 | `triangular-engine/scene-tree` | [scene-tree/README.md](scene-tree/README.md) | Material Scene Tree inspection panel | `@angular/material` |
+| `triangular-engine/demo-kit` | [demo-kit/README.md](demo-kit/README.md) | Camera direction, tracked bounds, trails and telemetry | Three.js |
 | `triangular-engine/testing` | [testing/README.md](testing/README.md) | Browser test runner, launch and result contracts, adapter executor | — |
 | `triangular-engine/rapier` | [rapier/README.md](rapier/README.md) | Rapier rigid bodies, colliders, joints, physics components | `@dimforge/rapier3d-compat` |
 | `triangular-engine/jolt` | [jolt/README.md](jolt/README.md) | Jolt physics, constraints, debug rendering, single-precision positions with a floating-origin helper | `jolt-physics` |

@@ -9,6 +9,7 @@ Import optional features from their secondary entry point so applications only s
 | `triangular-engine/cloud-volumes` | Procedural planet cloud shells, ground-shadow sampling and bounded 3D cloud volumes. See [cloud volumes](../cloud-volumes/README.md). | `three` |
 | `triangular-engine/development-map` | Data-driven development view for example branches, plan readiness, scope history, Mermaid relationship cards and saved evidence. Host apps supply their own normalized model. See [development-map](../development-map/README.md). | Angular Common/Core; optional `@daxur-studios/mermaid-runtime` |
 | `triangular-engine/scene-tree` | Opt-in Material Scene Tree inspection UI; provides its panel to core engine UI. | `@angular/material` |
+| `triangular-engine/demo-kit` | Camera moves, bounds, trails and telemetry. See [demo-kit](../demo-kit/README.md). | Three.js |
 | `triangular-engine/testing` | Standalone repeatable-test panel, versioned launch/result DTOs and application-neutral adapter executor. See [testing](../testing/README.md). | Angular Core/Common/Forms |
 | `triangular-engine/rapier` | Rapier rigid bodies, colliders, joints, and physics components. | `@dimforge/rapier3d-compat` |
 | `triangular-engine/jolt` | Jolt physics, rigid bodies, constraints, debug rendering, terrain/scatter adapters, and single-precision positions with a floating-origin helper. | `jolt-physics` |

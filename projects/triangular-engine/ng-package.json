@@ -19,6 +19,7 @@
       "ignore": ["**/*.spec.mjs"]
     },
     "README.md",
+    "demo-kit/README.md",
     "CHANGELOG.md",
     {
       "glob": "**/*",

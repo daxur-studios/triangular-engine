@@ -20,6 +20,7 @@ In development, `window.moonBoopDemo` exposes:
 - `read()` — cloned plain game state including simulation time, source clocks, cats, collector and victory. Care state includes each cat's `caredAt`, `careBy`, `careCount` and optional departure time/level; human height/phase/target, pending request, gun cooldowns, in-flight shot recipient IDs and pet/hit/departure totals.
 - `selection()` — selected semantic target ID.
 - `actions` and `act(action, value?)` — supported page actions; false indicates refusal.
+- `shot()` — requested view, moving flag and the last rendered focus rectangle (null when hidden). Wait for the requested view and `!moving`. Camera changes work during pause and respect reduced motion.
 - `targets()` — visible projected bounds in normalized viewport percentages (0–100), with stable IDs and labels. These are focus aids, not occlusion or pickability guarantees.
 
 Actions: `stack` (optional cat ID), `collector`, `pet` (optional needy cat ID), `care` (toggle human care), `gun` (buy next), `pause`, `shoes`, `basket`, `food`, `nursery`, `reset` (garden/feast/kittens/petting/departure/treats), `select` (target ID), `camera` (overview/collector/tower/care), `highlights`. Targets include catnip, food, nursery, collector, tower, moon, cat-N and purchased gun-1/gun-2. Buttons and picked scene objects use the same actions. The invisible tower proxy yields to actual scene targets. The test adapter locks all manual/API scene actions and orbit input while running. The surface is removed when the page is destroyed and is absent from production builds. It is demo-owned, not a new engine API.
@@ -67,3 +68,7 @@ npx --no-install stop-motion-ui run tools/scene-tests/moon-boop-care.video.mjs -
 This new installed-package `defineVideo` recipe uses the care fixtures, normal-speed paced pointer input and predeclared cached Daxur narration. It demonstrates the human trip, a safe middle departure, one gun and then two, with actual state assertions. All footage is 1x; short fixtures remove the need for accelerated waits. The original `moon-boop.video.mjs` remains the historical collection/victory walkthrough; its no-upkeep script predates care and is not the acceptance recipe for this expansion. No engine/testing artifact recording integration is claimed.
 
 Care implementation and evidence: [Plan 085](../../../../../../../docs/plans/085_moon-boop-cat-care.md), [ER 085](../../../../../../../docs/engineering-records/085_moon-boop-cat-care.md).
+
+## Camera walkthrough
+
+Run `npx --no-install stop-motion-ui run tools/scene-tests/moon-boop-camera.video.mjs --out artifacts/videos/moon-boop-camera --json` against the shared development app with local Kokoro. The recipe clicks the collector in the scene, follows the lift, waits for human care and transfers focus to Cat 4. Convert target percentages using the canvas bounding rectangle before clicking. The game owns its shot choices and the overlay portal. [DemoKit](../../../../../triangular-engine/demo-kit/README.md) handles Y-up motion and bounds.

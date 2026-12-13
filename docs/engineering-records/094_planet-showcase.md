@@ -162,6 +162,18 @@ Depth enables two low-frequency coverage samples either side of the original she
 
 Exclusive Chrome WebGPU 1920x1080, seed 3, 120 s cloud clock, shadows on, 200 frames per state. Median GPU ms off/on from artifacts/094/wisp.log were Bay 3.1/3.2, Region 2.7/2.8, Mouth 2.3/2.5, Globe 2.2/2.2, Dusk 2.6/2.8. Dusk p95 frame interval spiked to 66.6 ms once. Three more pairs in repeat.log all measured 6.2 ms p95 and 2.6-2.7/2.8 ms median GPU. Cause unresolved.
 
+### Local cloud crossing
+
+Volume fills the shell camera fade with ten samples through a spherical band 8.2 to 14.8 km above sea level, capped at 48 km range. Reuse the moving coverage from the shadow source and add stationary 3D erosion. Descend crosses the band above the bay. Skip the pass entirely on Map, during morph, with Sky off or above 23 km. The terrain is assumed below the base. No scene depth or full scattering. The first sphere grid added 1.1 to 1.6 ms at the three crossing views. Use a 144 by 81 screen grid instead, with some visible horizontal banding and soft edges.
+
+Exclusive Chrome WebGPU 1920x1080, seed 3, clock 120 s, 200 frames per toggle (artifacts/094/grid.log). Median GPU ms off/on Above 2.5/2.6, Inside 1.5/1.7, Below 1.9/2.0, Port 2.0/2.1. Bay 3.8/3.6 with the pass culled indicates run variation. Map 2.0. The 361-frame vertical sweep had 6.1 ms median frame interval, 12.1 p95 and 24.2 max despite reported GPU median 2.3 ms and p95 2.8. Investigate pacing before signing off. Weights summed to one at seven checkpoints. Checked Sky and flight cancellation.
+
+### Cloud shape and self-shadowing near the camera
+
+Move the 3D billows with the weather, flatten the base and estimate light attenuation at 900 and 3100 m toward the sun. Eighteen evenly spaced samples per chord produced visible stripes (artifacts/094/billow-Inside-true.jpg). Fixed 750 m steps anchored to camera distance, clipped at both ends, removed the prominent stripes in this view. Stop below 1% transmission. The far shell and ground shadow still use the broad weather field. Above still looks misty.
+
+Exclusive Chrome WebGPU 1920x1080 seed 3 clock 120 s, 200 frames per state (grid.log vs sunlit.log in artifacts/094). Median GPU ms old/new Inside 1.7/2.0, Above 2.6/2.8, Below 2.0/2.2, Port 2.1/2.1. Three paired 361-frame sweeps with Volume on/off had median GPU 2.8-2.9/2.4 ms and frame interval 6.1 ms median, p95 12.1-12.2/12.1 ms, worst 36.4/24.3 ms. Pacing still unresolved. Sky, morph shadow strength and flight cancellation passed.
+
 <!-- tri:scope-history -->
 <!-- tri:scope-baseline state="unconfirmed" -->
 <!-- /tri:scope-baseline -->

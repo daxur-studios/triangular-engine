@@ -47,9 +47,9 @@ export class DemoOverlay {
     this.#root.style.cssText = 'position:fixed;pointer-events:none;z-index:2147483000;font:600 14px ui-monospace,Consolas,monospace;';
     this.#box = document.createElement('div');
     this.#box.setAttribute('data-demo-kit', 'focus-box');
-    this.#box.style.cssText = 'position:absolute;border:3px solid #39ff14;border-radius:4px;box-shadow:0 0 12px #39ff14;display:none;';
+    this.#box.style.cssText = 'position:absolute;box-sizing:border-box;border:3px solid #a2ff8c;display:none;';
     this.#boxLabel = document.createElement('span');
-    this.#boxLabel.style.cssText = 'position:absolute;left:0;top:-22px;color:#39ff14;white-space:nowrap;text-shadow:0 0 4px #000;';
+    this.#boxLabel.style.cssText = 'position:absolute;left:-3px;bottom:100%;padding:5px 12px;background:#a2ff8c;color:#203324;white-space:nowrap;';
     this.#box.appendChild(this.#boxLabel);
     this.#strip = document.createElement('div');
     this.#strip.setAttribute('data-demo-kit', 'telemetry');

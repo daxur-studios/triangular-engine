@@ -1,5 +1,7 @@
 # Changelog
 
+- `triangular-engine/demo-kit` adds `interpolateDemoCameraPose` and `projectDemoBoundsPx`. The default focus box now has a sharp border and solid name tag.
+
 - `triangular-engine/cloud-volumes` adds optional `layered` shading to the planet cloud shell and Angular component. Nearby clouds gain parallax and warmer dusk lighting.
 
 - `triangular-engine/procedural`: fused BREP cats accept shape-specific leg and tail attachment points for their animation rig.

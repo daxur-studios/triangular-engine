@@ -477,11 +477,18 @@ scene {
   pointer-events: none;
   overflow: visible;
 }
-.focus-overlay rect {
-  fill: #a8dd9010;
-  stroke: #b2e695;
-  stroke-width: 2px;
-  vector-effect: non-scaling-stroke;
+.focus-overlay .frame {
+  fill: none;
+  stroke: #a2ff8c;
+  stroke-width: 3px;
+  shape-rendering: crispEdges;
+}
+.focus-overlay .tag {
+  fill: #a2ff8c;
+}
+.focus-overlay text {
+  fill: #203324;
+  font: 600 13px monospace;
 }
 .victory-banner {
   display: flex;

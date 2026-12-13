@@ -1,5 +1,5 @@
 import { CloudShade } from './cloud-shade';
-import { CLOUD_HEIGHT, CloudFlight } from './cloud-flight';
+import { CLOUD_HEIGHT, CloudFlight, WEATHER_SCALE, WEATHER_DRIFT } from './cloud-flight';
 import { CellBorders } from './borders';
 import { Component, DestroyRef, computed, inject, signal, viewChild } from '@angular/core';
 import { AmbientLight, DirectionalLight, PerspectiveCamera, Vector3 } from 'three';
@@ -55,7 +55,7 @@ type Water = 'Off' | 'Existing' | 'Fresh';
         <planetTerrain #land [detailNoise]="0" />
         <planetSurfaceDetail [surface]="surfaces()[0]" [layers]="layers" />
         <planetAtmosphere [haze]="false" preset="earth" [surfaces]="surfaces()" />
-        <planetClouds [layered]="layered()" [enabled]="clouds() && morph() < 1" [altitude]="cloudHeight" [scale]="18" [coverage]="0.415 * (1 - morph())" [softness]="0.30" [drift]="0.008" />
+        <planetClouds [layered]="layered()" [enabled]="clouds() && morph() < 1" [altitude]="cloudHeight" [scale]="weatherScale" [coverage]="0.415 * (1 - morph())" [softness]="0.30" [drift]="weatherDrift" />
       </planet>
       @if (mode() !== 'Off' && ready()) {
         <planetTerrain [radius]="radius" [planetMorph]="body.morphUniforms" [detailNoise]="0"
@@ -121,6 +121,8 @@ export class PlanetShowcaseComponent {
   readonly clouds = signal(true);
   readonly layered = signal(true);
   readonly cloudHeight = CLOUD_HEIGHT;
+  readonly weatherScale = WEATHER_SCALE;
+  readonly weatherDrift = WEATHER_DRIFT;
   readonly volume = signal(true);
   private readonly band = new CloudFlight(() => this.sky().shell(), new Vector3(...this.sun));
   private readonly limb = makeLimb(new Vector3(...this.sun));

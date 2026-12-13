@@ -370,17 +370,22 @@
             class="focus-overlay"
             [attr.width]="viewport().width"
             [attr.height]="viewport().height"
-            viewBox="0 0 100 100"
-            preserveAspectRatio="none"
             aria-hidden="true"
           >
-            <rect
-              [attr.x]="box.x"
-              [attr.y]="box.y"
-              [attr.width]="box.width"
-              [attr.height]="box.height"
-              rx="0.5"
-            />
+            @let x = box.x * viewport().width / 100;
+            @let y = box.y * viewport().height / 100;
+            @let tag = box.id === 'collector' ? 'COLLECTOR' : box.label.toUpperCase();
+            @let tagWidth = tag.length * 8 + 24;
+            @let w = box.width * viewport().width / 100;
+            @let anchor = box.id === 'collector' ? x + w - tagWidth : (box.id.startsWith('cat-') ? x - tagWidth + 3 : x);
+            @let tagX = anchor < 0 ? 0 : (anchor + tagWidth > viewport().width ? viewport().width - tagWidth : anchor);
+            <rect class="frame" [attr.x]="x" [attr.y]="y"
+              [attr.width]="w"
+              [attr.height]="box.height * viewport().height / 100" />
+            <g [attr.transform]="'translate(' + tagX + ',' + (y < 25 ? y : y - 24) + ')'">
+              <rect class="tag" [attr.width]="tagWidth" height="24" />
+              <text x="12" y="16">{{ tag }}</text>
+            </g>
           </svg>
         }
       </ng-template>

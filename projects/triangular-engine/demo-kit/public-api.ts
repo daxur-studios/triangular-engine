@@ -3,3 +3,4 @@ export * from './core/demo-camera';
 export * from './core/demo-trail';
 export * from './core/demo-overlay';
 export * from './core/demo-kit';
+export * from './core/demo-framing';
