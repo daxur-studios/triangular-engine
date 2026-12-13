@@ -1,5 +1,6 @@
 import { MathUtils, BufferGeometry, DoubleSide, Float32BufferAttribute, Ray, Vector3, Vector4 } from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
+import { loafDrop } from './loaf.ts';
 import { layout, seatedPoint } from './layout.ts';
 
 // The fourth component carries the coat coordinate from belly (0) through
@@ -82,7 +83,7 @@ function sample(body: BufferGeometry) {
 }
 const samples = new WeakMap<BufferGeometry, ReturnType<typeof sample>>();
 
-export function skin(body: BufferGeometry, girth: number, running: boolean, gear: boolean, sitting = false) {
+export function skin(body: BufferGeometry, girth: number, running: boolean, gear: boolean, sitting = false, loaf = false) {
   const { middle, legs } = layout(girth, running, sitting);
   const guide = samples.get(body) ?? sample(body);
   samples.set(body, guide);
@@ -142,6 +143,30 @@ export function skin(body: BufferGeometry, girth: number, running: boolean, gear
     for (let i = 0; i < 4; i++) rim.push(at(j + i, side * (bottom + 4)));
     for (let i = 0; i < 4; i++) rim.push(at(j + 4, side * (bottom + 4 - i)));
     for (let i = 0; i < 4; i++) rim.push(at(j + 4 - i, side * bottom));
+    if (loaf) {
+      // Nest each paw under its own shoulder or hip. Concentric loops
+      // close the original opening while preserving the standing topology.
+      const centre = guide.rings[j+2][(sides+side*3)%sides];
+      const outer = rim.map(id => points[id]);
+      for (const scale of [.85,.71,.57,.44,.31,.19,.09]) {
+        const next = outer.map((p,i) => {
+          const a = (i-2)*Math.PI/8;
+          return add(new Vector3(
+            centre.x + scale*(.45*(p.x-centre.x)+side*19*Math.sin(a)),
+            -middle,
+            centre.z + scale*(.45*(p.z-centre.z)-23*Math.cos(a)),
+          ));
+        });
+        rim.forEach((v,i) => {
+          const k = (i+1)%rim.length;
+          const face = [v,rim[k],next[k],next[i]];
+          faces.push(side===1 ? face : face.reverse());
+        });
+        rim = next;
+      }
+      faces.push(side===1 ? rim : rim.reverse());
+      continue;
+    }
     const axis = new Vector3(...root).sub(new Vector3(...paw));
     const length = axis.length();
     const tilt = running && paw[1] > 29 ? Math.atan2(axis.z, axis.y) : 0;
@@ -216,12 +241,20 @@ export function skin(body: BufferGeometry, girth: number, running: boolean, gear
       p.set(q.x, Math.max(0,q.y)-middle, q.z, p.w);
     }
   }
-  if (sitting) {
+  if (loaf) for (const p of points.slice(0,torso)) {
+    const y = p.y+middle-loafDrop(false);
+    // Flatten a contact patch and ease back into the curved flank.
+    const d = Math.max(0,30-Math.abs(y));
+    p.y = Math.max(0,y)+d*d/120-middle;
+  }
+  if (sitting || loaf) {
     // Relax the skin where each folded limb changes direction. Keep the
     // paw pads, back and face fixed.
     const neighbours = points.map(() => [] as number[]);
     for (const face of faces) face.forEach((id,i) => neighbours[id].push(face[(i+1)%face.length]));
-    const weights = points.map((p,i) => p.w > 1.2 ? 0 : i >= torso ? (p.w < 1 ? .4 : .3)
+    const weights = points.map((p,i) => loaf
+      ? (i>=torso ? .58 : neighbours[i].some(j=>j>=torso) ? .42 : 0)
+      : p.w > 1.2 ? 0 : i >= torso ? (p.w < 1 ? .4 : .3)
       : neighbours[i].some(j => j>=torso) ? .68 : 0);
     for (let k = 0; k < 7; k++) {
       const smoothed = points.map((p,i) => {

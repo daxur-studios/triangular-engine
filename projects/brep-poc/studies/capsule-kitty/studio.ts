@@ -15,7 +15,7 @@ export function studio(scale: number, tux: boolean, girth: number) {
         base: { value: new Color(colour) }, bib: { value: new Color('#fff4e5') },
         gloss: { value: gloss }, blockers: { value: blockers }, scale: { value: scale },
         pattern: { value: tux || pattern >= 3 ? pattern : 0 }, girth: { value: girth },
-        lid: { value: new Vector4() }, blink: { value: 0 }, fur: { value: new Color() },
+        lid: { value: new Vector4() }, blink: { value: 0 }, sleepy: { value: 0 }, fur: { value: new Color() },
       },
       vertexShader: vertex, fragmentShader: clay,
     });
@@ -52,7 +52,7 @@ const clay = /* glsl */ `
   varying float leg;
   uniform vec3 base, bib;
   uniform vec4 lid;
-  uniform float blink;
+  uniform float blink, sleepy;
   uniform vec3 fur;
   uniform vec4 blockers[36];
   uniform float gloss, girth;
@@ -118,6 +118,8 @@ const clay = /* glsl */ `
     if (blink > 0.) {
       // The same lid plane clips both the pupil and its glint.
       float h = dot(lid,vec4(p,1.));
+      // Curve the sleeping seam down in the middle of the globe.
+      h += sleepy * (7. * pow(max(0.,dot(N,normalize(vec3(.19,.15,1.)))),2.) - 4.);
       float border = abs(h+3.*blink) - 39.*(1.-blink);
       if (pattern == 5 && border >= 0.) discard;
       float seam = smoothstep(.0,2.,abs(border));

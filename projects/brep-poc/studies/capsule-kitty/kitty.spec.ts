@@ -8,6 +8,7 @@ import { parts as solids } from './parts.ts';
 import { skin } from './skin.ts';
 import { kitty, type Options } from './kitty.ts';
 import { cadence, expression, idleFrame, gaze, jumpFrame, runFrame, walkFrame } from './walk.ts';
+import { loafMotion } from './loaf.ts';
 import { layout } from './layout.ts';
 
 const parts = Object.fromEntries(
@@ -358,7 +359,7 @@ test('front boots clear the visor and its rim during all gaits', () => {
     return new BufferGeometry().setAttribute('position', new Float32BufferAttribute(vertices,3)).rotateX(-Math.PI/2);
   });
   const point = new Vector3();
-  for (const girth of [.8,.9,1,1.4]) for (const sitting of [true,false]) {
+  for (const girth of [.8,.9,1,1.4]) for (const posture of [-1,0,1]) {
     const cat = kitty({...parts,paw}, {...settings, girth, running:false});
     const boots: Mesh[] = [];
     const visor = cat.children.find(c => c.children.some(o => o instanceof Mesh && o.geometry === parts.visor))!;
@@ -367,8 +368,8 @@ test('front boots clear the visor and its rim during all gaits', () => {
     });
     assert.equal(boots.length,2);
     for (const gait of ['walk','run','jump','idle'] as const) for (let k=0;k<32;k++) {
-      if (sitting && gait !== 'idle') continue;
-      cat.pose(k/32,1.5,.75,gait,sitting ? Math.min(1,k/24) : 0);
+      if (posture && gait !== 'idle') continue;
+      cat.pose(k/32,1.5,.75,gait,posture * Math.min(1,k/24));
       cat.updateMatrixWorld();
       for (const boot of boots) {
         const local = visor.matrixWorld.clone().invert().multiply(boot.matrixWorld);
@@ -467,6 +468,71 @@ test('sitting down and standing up keep support, smooth folds and a repeatable p
         const u = ix[i], v = ix[i%3===2 ? i-2 : i+1];
         if (a.fromBufferAttribute(normal,u).dot(b.fromBufferAttribute(normal,v)) < .75) {
           assert.fail('fold at ' + t + ' for girth ' + girth + ' gear ' + gear);
+        }
+      }
+    }
+    assert.deepEqual(position.array,standing.array);
+  }
+});
+
+test('sleepy lids droop, peek, close and remain closed for a whole breath', () => {
+  const sample = (t: number, phase = 0) => {
+    const frame = idleFrame(phase,1,1);
+    const { blink } = loafMotion(t,phase,1,false,1,frame);
+    return { blink,frame };
+  };
+  assert.equal(sample(0).blink,0);
+  assert.ok(sample(.48).blink > sample(.63).blink);
+  for (let k=0;k<=32;k++) {
+    const { blink,frame } = sample(1,k/32);
+    assert.equal(blink,1);
+    assert.ok(frame.yaw===0 && frame.tailYaw===0);
+  }
+  assert.ok(Math.abs(sample(1).frame.shift.y-sample(1,1).frame.shift.y)<1e-8);
+});
+
+test('loaf lowers the back, keeps paws grounded and wakes up along the same path', () => {
+  for (const girth of [.8,1,1.4]) for (const gear of [false,true]) {
+    const cat = kitty(parts,{...settings,girth,gear,running:false});
+    const body = cat.children.find(c => c instanceof Mesh && c.geometry.hasAttribute('limb')) as Mesh;
+    const {position,normal,rest} = body.geometry.attributes;
+    const ix = body.geometry.index!.array;
+    const a = new Vector3(), b = new Vector3();
+    const {middle} = layout(girth,false);
+    cat.pose(.75,1.5,.75,'idle');
+    const standing = position.clone();
+    let midpoint: typeof position | undefined;
+    for (const t of [.15,.35,.5,.68,.81,1,.5,0]) {
+      const frame = cat.pose(.75,1.5,.75,'idle',-t)!;
+      assert.ok(frame.offsets.every(o => o.y === 0));
+      if (t===.5) {
+        if (!midpoint) midpoint = position.clone();
+        else assert.deepEqual(position.array,midpoint.array);
+      }
+      const soles = [Infinity,Infinity,Infinity,Infinity];
+      let top = -Infinity;
+      for (let i=0;i<position.count;i++) {
+        const j = (rest.getX(i)>0 ? 0 : 2)+(rest.getZ(i)>0 ? 0 : 1);
+        soles[j] = Math.min(soles[j],position.getY(i)+middle);
+        top = Math.max(top,position.getY(i));
+      }
+      for (const y of soles) assert.ok(gear ? y>0 : Math.abs(y)<.01);
+      if (t===1) {
+        if (gear) {
+          const belt = cat.children.find(c => c instanceof Mesh && c.geometry instanceof TorusGeometry
+            && c.geometry.parameters.radius===1)!;
+          assert.ok(belt.position.y - 1.055*belt.scale.y > 0, 'strap stays above ground');
+        }
+        cat.pose(.25,1.5,.75,'idle',-1);
+        body.geometry.computeBoundingBox();
+        const inhale = body.geometry.boundingBox!.max.y;
+        assert.ok(inhale > top+2 && inhale < 155-(gear ? 32 : 62));
+        cat.pose(.75,1.5,.75,'idle',-1);
+      }
+      for (let i=0;i<ix.length;i++) {
+        const u = ix[i], v = ix[i%3===2 ? i-2 : i+1];
+        if (a.fromBufferAttribute(normal,u).dot(b.fromBufferAttribute(normal,v)) < .75) {
+          assert.fail('loaf crease at ' + t + ' for girth ' + girth + ' gear ' + gear);
         }
       }
     }

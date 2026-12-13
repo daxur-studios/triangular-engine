@@ -13,7 +13,7 @@ performance: []
 
 # Plan 096: Parametric capsule kitty study
 
-Status: **in_progress**. Evidence and decisions: [ER 096](/docs/engineering-records/096_capsule-kitty.md).
+Status: **done**. Evidence and decisions: [ER 096](/docs/engineering-records/096_capsule-kitty.md).
 
 <!-- tri:scope -->
 
@@ -34,6 +34,8 @@ Build a fresh standalone study from the supplied cat art. Judge the continuous s
 
 - **transition** — Animate the move between Idle and Sit in both directions. Acceptance: inspect the paw tuck, settling motion, continuous skin, fitted space kit and playback behaviour including reversal and pause.
 
+- **loaf** — Add a sleepy loaf to the resting poses. Acceptance: inspect the tucked feet, curved tail, closing eyes and slow breathing at different girths, with and without equipment. Verify playback and reversal.
+
 ## Relationships
 
 - builds-on: [BRep proof of concept](/docs/plans/089_brepjs_poc.md)
@@ -50,9 +52,10 @@ Build a fresh standalone study from the supplied cat art. Judge the continuous s
 | run | done |
 | jump | done |
 | rest | done |
-| transition | in_progress |
+| transition | done |
+| loaf | done |
 
-<!-- tri:review version="1" scope-hash="b8382931b00d77aa5dc18c5bc132d79d7401f4372dd0f9ddb50463300520205f" reviewed="2026-12-13" reviewer="agent" -->
+<!-- tri:review version="1" scope-hash="e0ecf78238f621ce65917fcf8ba834f1af96dec04d822e3b3461773af0ea6676" reviewed="2026-12-13" reviewer="agent" -->
 <!-- /tri:review -->
 
 ## Delivery progress
@@ -66,6 +69,10 @@ Build a fresh standalone study from the supplied cat art. Judge the continuous s
 - [x] 2026-12-12 — Added a jump. Checked the flight arc, paw contacts, belly rebound, eye motion and space kit fit. Inspected the slim, heavy and equipped cats through the cycle.
 
 - [x] 2026-12-12 — Added Idle and Sit. Checked blinks, glances, independent ear flicks, breathing, seat and paw contact, the folded leg blend and the fit of the helmet.
+
+- [x] 2026-12-12 — Connected Idle and Sit with a reversible move. Checked planted support, intermediate folds, the return to standing, fitted gear, timeline controls and reversing during playback.
+
+- [x] 2026-12-13 — Added Loaf and checked the tuck, sleepy eyelids, breathing, return to standing, boot clearance and playback in both directions.
 
 Scope history in the Engineering Record is append-only. Confirm a specific baseline only after
 explicit developer confirmation; document review and checked boxes do not imply confirmation.

@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { kitty, type Parts } from './kitty.ts';
+import { loafDrop, loafFold } from './loaf.ts';
 import { seatFold } from './sit.ts';
 import { cadence } from './walk.ts';
 import { layout } from './layout.ts';
@@ -31,19 +32,22 @@ controls.enablePan = false;
 controls.maxPolarAngle = .94 * Math.PI;
 controls.minDistance = 720;
 controls.maxDistance = 5000;
-const modes = ['walk', 'run', 'jump', 'idle', 'sit', 'stand', 'running'] as const;
+const modes = ['walk', 'run', 'jump', 'idle', 'sit', 'loaf', 'stand', 'running'] as const;
 type Mode = typeof modes[number];
-let mode: Mode = query.has('still') ? 'stand' : query.has('idle') ? 'idle' : query.has('sit') ? 'sit' : query.has('jump') ? 'jump' : query.has('run') ? 'run' : 'walk';
-let seat = mode === 'sit' ? 1 : 0;
-const resting = () => mode === 'idle' || mode === 'sit';
+let mode: Mode = query.has('still') ? 'stand' : query.has('loaf') ? 'loaf' : query.has('idle') ? 'idle' : query.has('sit') ? 'sit' : query.has('jump') ? 'jump' : query.has('run') ? 'run' : 'walk';
+const destination = () => mode === 'sit' ? 1 : mode === 'loaf' ? -1 : 0;
+let seat = destination();
+const loaf = () => loafFold(-seat);
+const sink = () => loaf() * loafDrop(input('gear').checked);
+const resting = () => mode === 'idle' || mode === 'sit' || mode === 'loaf';
 const fold = () => seatFold(seat);
 const moving = () => mode !== 'stand' && mode !== 'running';
 const jumpRoom = () => mode === 'jump' ? 60 * input('size').valueAsNumber / 100 : 0;
 function focusHeight() {
-  return 177 + 31 * fold() + jumpRoom() + Math.max(0, input('size').valueAsNumber-100)*2.15;
+  return 177 + 31 * fold() - sink()*.72 + jumpRoom() + Math.max(0, input('size').valueAsNumber-100)*2.15;
 }
 function focusDepth() {
-  return -34 + 2 * Math.max(0, input('girth').valueAsNumber-10)
+  return -34 + 42*loaf() + 2 * Math.max(0, input('girth').valueAsNumber-10)
     + .8 * Math.max(0, input('size').valueAsNumber-100);
 }
 function reset() {
@@ -61,7 +65,7 @@ input('face').onclick = () => {
   const g = input('girth').valueAsNumber/10;
   controls.target.set(...layout(g,false).faceOrigin)
     .lerp(new T.Vector3(...layout(g,false,true).faceOrigin),fold()).multiplyScalar(scale);
-  controls.target.y += jumpRoom();
+  controls.target.y += jumpRoom() - sink()*scale;
   camera.position.set(.22, .12, 1).normalize()
     .multiplyScalar((185 * scale + jumpRoom()) / Math.tan(T.MathUtils.degToRad(camera.fov / 2))).add(controls.target);
   controls.update();
@@ -115,10 +119,13 @@ function animate(time: number) {
   if (previous) {
     const dt = Math.min(.1, (time-previous)/1000) * input('speed').valueAsNumber/100;
     const girth = input('girth').valueAsNumber/10;
-    phase = (phase + dt * cadence(girth, mode === 'sit' ? 'idle' : mode)) % 1;
+    phase = (phase + dt * cadence(girth, mode === 'sit' || mode === 'loaf' ? 'idle' : mode)) % 1;
     if (resting()) {
-      const duration = (mode === 'sit' ? 1.12 : .94) + (girth-1)*.45;
-      seat = T.MathUtils.clamp(seat + (mode === 'sit' ? dt : -dt)/duration,0,1);
+      const target = destination();
+      const duration = (seat < 0 || (seat === 0 && target < 0) ? (target < 0 ? 2.65 : 1.55)
+        : target === 1 ? 1.12 : .94) + (girth-1)*.45;
+      const step = dt/duration;
+      seat += T.MathUtils.clamp(target-seat,-step,step);
     }
   }
   previous = time;
@@ -140,15 +147,15 @@ for (const id of modes) {
     mode = id;
     if (wasResting && resting()) {
       if (!playing) {
-        seat = mode === 'sit' ? 1 : 0;
+        seat = destination();
         input('phase').valueAsNumber = phase = 0;
       }
       selectMode();
       drawStride();
       return;
     }
-    seat = mode === 'sit' && (!playing || still) ? 1 : 0;
-    if (mode === 'jump' || mode === 'idle' || mode === 'sit') input('phase').valueAsNumber = phase = 0;
+    seat = !playing || still ? destination() : 0;
+    if (mode === 'jump' || resting()) input('phase').valueAsNumber = phase = 0;
     update();
   };
 }
@@ -189,6 +196,7 @@ function update() {
   const trunk = shadow(model,0,0,365*girth,695,.29);
   const head = shadow(model,0,139,300,350,.13);
   const rump = shadow(model,0,-80,300*girth,300,0);
+  const tail = shadow(model,108*girth+24,-100,98,303,0);
   const feet = layout(girth, running).legs.map(({paw: [x,y,z]}) =>
     ({ x, z, blob: shadow(model,x,z,112+y,118+y, .58 * (29/y)**2) }));
   drawStride = () => {
@@ -196,14 +204,15 @@ function update() {
     if (resting()) {
       input('seat').valueAsNumber = Math.round(seat*1000);
       rump.material.opacity = .6 * fold() ** 3;
+      tail.material.opacity = .43 * loaf() ** 6;
       if (focusHeight() !== previousHeight) follow();
     }
-    const frame = model.pose(phase, input('wobble').valueAsNumber/100, input('eyes').valueAsNumber/100, mode === 'sit' ? 'idle' : mode, seat)!;
+    const frame = model.pose(phase, input('wobble').valueAsNumber/100, input('eyes').valueAsNumber/100, mode === 'sit' || mode === 'loaf' ? 'idle' : mode, seat)!;
     trunk.position.x = frame.shift.x;
     head.position.x = frame.shift.x + 139 * frame.yaw;
     const lift = Math.max(0, frame.shift.y) / 165;
-    trunk.material.opacity = .29 / (1 + lift);
-    head.material.opacity = .13 / (1 + lift);
+    trunk.material.opacity = (.29 + .48*loaf()) / (1 + lift);
+    head.material.opacity = (.13 + .14*loaf()) / (1 + lift);
     trunk.scale.setScalar(1 + lift * .4);
     feet.forEach(({x,z,blob}, i) => {
       const delta = frame.offsets[i];

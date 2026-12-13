@@ -127,6 +127,20 @@ Plan: [PLAN-096](/docs/plans/096_capsule-kitty.md).
 
 **[finding]** Early versions pinched the skin between the front legs and let the largest rump float above the floor. Fading the paw correction across the centreline and restoring the contact patch after subdivision fixed those issues. The slim cat needed extra helmet clearance midway through the fold.
 
+**[verification]** All 17 tests and strict type checking passed. The transition test checks the return to standing, repeatable midpoints, planted paws, floor clearance and surface normals at three girths with and without gear. The first volume correction pinched the slim haunch during the tuck. Keeping the correction on the back and taking up the slack in the strap fixed that fold. Reviewed the updated profile and slim kit in `artifacts/capsule-kitty/tuck-*.png`. The headless browser verified pause, reversal during playback, full travel in both directions and scrubbing. The library build passed. The workspace records check still reports issues outside this study in 081, 087 and 088.
+
+**[verification]** Reviewed both directions on the peach, half-speed heavy and equipped cats in `artifacts/videos/capsule-kitty/run-nsxcfZ/demo.mp4` (20.63 seconds, 394 source frames, narrated).
+
+## 2026-12-13 — Sleepy loaf
+
+**[decision]** Extend the rest controls with a reversible tuck into a sleepy loaf, retaining the continuous capsule and the existing standing and seated poses.
+
+**[action]** Extended the posture slider through standing to a negative endpoint for Loaf. In the bare pose, the seven rings of each leg nest under the corresponding shoulder or hip. They retain the same mesh connectivity during the tuck. The tail comes around to the side. Both eyes droop, peek open briefly and then stay closed. Breathing slows to one cycle per idle loop.
+
+**[finding]** Compressing the standing legs vertically left a pair of flat feet poking out in profile, especially at 140% girth. Nesting the loops into the underside instead preserves the capsule silhouette. The equipped cat uses a shallower 39 mm drop to clear the visor and boots. The skin under the strap follows the pack to prevent a gap.
+
+**[verification]** All 19 tests, strict type checking, the headless browser capture and the library build passed. Checked the sleep cycle, support, strap and visor clearance, and compared the skin at matching points in both directions. Inspected the profiles, slim and heavy cats, and the largest equipped cat in `artifacts/capsule-kitty/loaf*.png`. Reviewed the narrated `artifacts/videos/capsule-kitty/run-lRgPoV/demo.mp4` (21.37 seconds, 398 source frames). The workspace records check still reports unrelated issues in 081, 087 and 088.
+
 ## Scope history
 
 <!-- tri:scope-history -->
