@@ -257,6 +257,26 @@ interface CloudTestSnapshot {
           </button>
         </p>
         <p class="row">
+          <button (click)="setEnhancedLighting(!enhancedLighting())" [class.active]="enhancedLighting()">
+            enhanced scattering + godrays: {{ enhancedLighting() ? 'on' : 'off' }}
+          </button>
+          <button (click)="applyBacklitSunset()">backlit sunset</button>
+        </p>
+        @if (enhancedLighting()) {
+          <label
+            >multi-scattering {{ multiScatter().toFixed(2) }}
+            <input type="range" min="0" max="2" step="0.05" [value]="multiScatter()" (input)="setMultiScatter($event)" />
+          </label>
+          <label
+            >godrays {{ godrayStrength().toFixed(2) }}
+            <input type="range" min="0" max="2.5" step="0.05" [value]="godrayStrength()" (input)="setGodrayStrength($event)" />
+          </label>
+          <label
+            >near fly-through fade {{ nearFade().toFixed(2) }}
+            <input type="range" min="0" max="1" step="0.05" [value]="nearFade()" (input)="setNearFade($event)" />
+          </label>
+        }
+        <p class="row">
           planet spin
           @for (w of warps; track w) {
             <button (click)="setSpinWarp(w)" [class.active]="spinWarp() === w">{{ w === 0 ? 'still' : w + 'x' }}</button>
@@ -525,6 +545,10 @@ export class CloudVolumesLabPageComponent {
   private sky: { model: AtmosphereGpuModel; skyView: AtmosphereSkyViewLut; backdrop: AtmosphereBackdrop; binding: PlanetAtmosphereBinding } | undefined;
   /** Aerial perspective on the clouds (Plan 051 Phase 3b): the froxel table, looked up once per cloud pixel. */
   readonly cloudHaze = signal(false);
+  readonly enhancedLighting = signal(true);
+  readonly multiScatter = signal(1);
+  readonly godrayStrength = signal(1.1);
+  readonly nearFade = signal(1);
   readonly brightPhase = signal(true);
   private readonly hazeStrength = uniform(1);
   private skyProfile: PhysicalAtmosphereProfile | undefined;
@@ -598,6 +622,7 @@ export class CloudVolumesLabPageComponent {
       });
     }
     this.engine.scene.add(this.planet, this.volume.mesh, this.sun, this.hemi);
+    this.applyEnhancedLighting();
     this.applySun();
 
     const camera = this.engine.camera;
@@ -981,6 +1006,8 @@ export class CloudVolumesLabPageComponent {
       volume.uMarchSteps.value = this.steps();
       volume.uJitter.value = this.jitterOn() ? 1 : 0;
       volume.uPhaseFloor.value = this.brightPhase() ? 0.3 : 0;
+      volume.uMultiScatter.value = this.enhancedLighting() ? this.multiScatter() : 0;
+      volume.uNearFade.value = this.enhancedLighting() ? this.nearFade() : 0;
       volume.alwaysRebakeLight = this.rebakeEveryFrame();
       volume.setFetchEnabled(this.fetchOn());
       volume.forceHidden = this.hiddenOn();
@@ -1004,6 +1031,8 @@ export class CloudVolumesLabPageComponent {
     volume.uMarchSteps.value = this.steps();
     volume.uJitter.value = this.jitterOn() ? 1 : 0;
     volume.uPhaseFloor.value = this.brightPhase() ? 0.3 : 0;
+    volume.uMultiScatter.value = this.enhancedLighting() ? this.multiScatter() : 0;
+    volume.uNearFade.value = this.enhancedLighting() ? this.nearFade() : 0;
     volume.alwaysRebakeLight = this.rebakeEveryFrame();
     volume.setFetchEnabled(this.fetchOn());
     volume.forceHidden = this.hiddenOn();
@@ -1188,6 +1217,63 @@ export class CloudVolumesLabPageComponent {
     this.sun.color.setRGB(ground.sun[0], ground.sun[1], ground.sun[2]);
     this.sun.intensity = 3;
     this.hemi.intensity = 0.6 * Math.max(ground.sky, 0.02);
+    if (this.screenPass) {
+      // Warm transmitted sun tint for transmittance-driven godrays.
+      this.screenPass.uGodrayColor.value.set(
+        Math.max(0.25, ground.sun[0]),
+        Math.max(0.2, ground.sun[1]),
+        Math.max(0.15, ground.sun[2]),
+      );
+    }
+  }
+
+  setEnhancedLighting(on: boolean): void {
+    this.enhancedLighting.set(on);
+    this.applyEnhancedLighting();
+    this.timer.reset();
+  }
+
+  setMultiScatter(event: Event): void {
+    this.multiScatter.set(this.num(event));
+    this.applyEnhancedLighting();
+  }
+
+  setGodrayStrength(event: Event): void {
+    this.godrayStrength.set(this.num(event));
+    this.applyEnhancedLighting();
+  }
+
+  setNearFade(event: Event): void {
+    this.nearFade.set(this.num(event));
+    this.applyEnhancedLighting();
+  }
+
+  applyBacklitSunset(): void {
+    this.enhancedLighting.set(true);
+    this.multiScatter.set(1.15);
+    this.godrayStrength.set(1.35);
+    this.nearFade.set(1);
+    this.sunElevation.set(10);
+    this.sunAzimuth.set(180);
+    this.applyPreset(PRESETS[0]);
+    this.setSkyBackdrop(true);
+    this.setCloudHaze(true);
+    this.applyEnhancedLighting();
+    this.applySun();
+    this.applyAtmosphereLighting();
+  }
+
+  private applyEnhancedLighting(): void {
+    const on = this.enhancedLighting();
+    const ms = on ? this.multiScatter() : 0;
+    const nf = on ? this.nearFade() : 0;
+    for (const volume of this.allVolumes()) {
+      volume.uMultiScatter.value = ms;
+      volume.uNearFade.value = nf;
+    }
+    if (this.screenPass) {
+      this.screenPass.uGodrayStrength.value = on ? this.godrayStrength() : 0;
+    }
   }
 
   setCameraMode(mode: 'fly' | 'orbit'): void {
@@ -1250,6 +1336,8 @@ export class CloudVolumesLabPageComponent {
       });
       this.screenPipeline = this.screenPass.asEngineRenderPipeline();
       this.engine.registerRenderPipeline(this.screenPipeline);
+      this.screenPass.setSunDirection(this.sunWorld.x, this.sunWorld.y, this.sunWorld.z);
+      this.applyEnhancedLighting();
       if (this.cloudHaze()) this.applyHaze();
     }
   }
@@ -1704,6 +1792,7 @@ export class CloudVolumesLabPageComponent {
     this.sun.position.set(x, y, z).multiplyScalar(PLANET_RADIUS * 3).add(VOLUME_CENTER);
     this.sun.target.position.copy(VOLUME_CENTER);
     this.sun.target.updateMatrixWorld();
+    this.screenPass?.setSunDirection(x, y, z);
   }
 
   private updateCamera(delta: number): void {

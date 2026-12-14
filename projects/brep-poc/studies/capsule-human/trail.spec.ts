@@ -175,6 +175,42 @@ test('a planted boot follows the supplied knee angle without pinching or shiftin
   assert.deepEqual(pos.array, rest);
 });
 
+test('a loaded boot pivots at the toe or heel and releases to the ankle in flight', () => {
+  const hero = human(JSON.parse(readFileSync('artifacts/capsule-human/parts.json','utf8')), 'shaggy', 'neck');
+  const soles = hero.root.getObjectsByProperty('name', 'sole') as Mesh[];
+  const pose = (toe: number, floor?: (x: number, z: number) => number, rise = 0, support = 1) => {
+    const limb = {rise, z: -28, swing: 0, elbow: 0, flexion: .6, toe, support};
+    hero.update(0, {gait:'stand', phase:0, look:0, wave:10, hop:0, limbs:[limb,limb], floor});
+  };
+  const edge = (sole: Mesh, sign: number) => sole.localToWorld(new Vector3(0,-6,36*sign));
+  for (const slope of [0, .22, -.22]) {
+    const floor = (x: number, z: number) => .12*x + slope*z - 3;
+    for (const sign of [-1,1]) {
+      pose(0, floor);
+      const planted = soles.map(sole => edge(sole, sign));
+      for (const toe of [.08, .2, sign > 0 ? .54 : .34]) {
+        pose(toe * sign, floor);
+        soles.forEach((sole, i) => {
+          const pivot = edge(sole, sign), raised = edge(sole, -sign);
+          assert.ok(pivot.distanceTo(planted[i]) < .01, 'the rolling edge stays planted');
+          assert.ok(raised.y - floor(raised.x,raised.z) > 85 * Math.sin(toe));
+        });
+      }
+      pose(.3*sign, floor, 6);
+      for (const sole of soles) {
+        const p = edge(sole,sign);
+        assert.ok(p.y > floor(p.x,p.z) + 1, 'swing clears the grade');
+      }
+    }
+  }
+  pose(.32, () => 0, -12, 0);
+  const free = soles.map(sole => edge(sole,1));
+  pose(.32, undefined, -12);
+  soles.forEach((sole,i) => assert.ok(free[i].distanceTo(edge(sole,1)) < .001));
+  hero.update();
+  for (const sole of soles) assert.ok(Math.abs(edge(sole,1).y-edge(sole,-1).y) < .001);
+});
+
 test('forelegs fold backwards and hind legs forwards without moving the pads or spine', () => {
   const data = JSON.parse(readFileSync('artifacts/capsule-kitty/parts.json','utf8'));
   const cat = kitty({body10: solid(data.body10), ear: solid(data.ear)}, {
@@ -199,6 +235,48 @@ test('forelegs fold backwards and hind legs forwards without moving the pads or 
   assert.ok(Math.min(...peaks) > 10);
   pose([0,0,0,0]);
   assert.deepEqual(pos.array,flat.array);
+});
+
+test('soft paw roll keeps a contact on each bank, clears in swing and releases in flight', () => {
+  const data = JSON.parse(readFileSync('artifacts/capsule-kitty/parts.json','utf8'));
+  const cat = kitty({body10: solid(data.body10), ear: solid(data.ear)}, {
+    girth: 1, size: 1, fur: '#f1b180', tux: false, muzzle: false, running: false, gear: false,
+  });
+  const body = cat.children[0] as Mesh;
+  const pos = body.geometry.getAttribute('position'), rest = body.geometry.getAttribute('rest');
+  const legs = layout(1,false).legs;
+  const pose = (toe: number, y: number, support: number, floor?: (x: number,z: number) => number) =>
+    cat.pose(.3,1,.75,'walk',0,false,undefined,legs.map(() => ({y,z:-30,toe,support})),floor);
+  for (const slope of [-.22, 0, .22]) {
+    const floor = (x: number,z: number) => .12*x + slope*z - 3;
+    for (const toe of [-.16, 0, .2, .34, .42]) {
+      for (const rise of [0, 7, 24]) {
+        pose(toe,rise,1,floor);
+        const low = legs.map(() => Infinity);
+        let heel = 0;
+        for (let i = 0; i < pos.count; i++) {
+          if (rest.getY(i) + body.position.y > 29) continue;
+          const foot = (rest.getX(i) > 0 ? 0 : 2) + (rest.getZ(i) > 0 ? 0 : 1);
+          const gap = pos.getY(i) + body.position.y - floor(pos.getX(i),pos.getZ(i));
+          low[foot] = Math.min(low[foot],gap);
+          if (!rise && rest.getY(i) + body.position.y < .01) {
+            assert.ok(Math.abs(pos.getZ(i) - rest.getZ(i) + 30) < 1.5, 'sole stays over its contact');
+            heel = Math.max(heel, gap);
+          }
+        }
+        for (const gap of low) {
+          assert.ok(rise ? gap > 1 : Math.abs(gap) < .03, 'pad gap ' + gap);
+        }
+        if (!rise && toe > .3) assert.ok(heel > 5);
+      }
+    }
+  }
+  pose(.34,0,0);
+  const free = pos.array.slice();
+  pose(0,0,0);
+  assert.notDeepEqual(pos.array,free);
+  pose(.34,0,0,()=>0);
+  assert.deepEqual(pos.array,free);
 });
 
 test('soles and soft pads fit a two-axis grade, swing clear and release on flat ground', () => {

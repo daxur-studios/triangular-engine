@@ -1,18 +1,27 @@
-import { Color, Matrix4, Scene, Vector2, type Camera, type PerspectiveCamera } from 'three';
+import { Color, Matrix4, Scene, Vector2, Vector3, type Camera, type PerspectiveCamera } from 'three';
 import { RenderPipeline, type WebGPURenderer } from 'three/webgpu';
 import {
+  Fn,
+  If,
+  Loop,
   abs,
   clamp,
+  dot,
   exp,
   float,
   floor,
   fract,
   getViewPosition,
+  max,
+  min,
   normalize,
   pass,
   perspectiveDepthToViewZ,
+  pow,
   rtt,
+  screenCoordinate,
   screenUV,
+  smoothstep,
   uniform,
   uv,
   vec2,
@@ -84,6 +93,18 @@ export class CloudVolumeScreenPass {
   readonly pipeline: RenderPipeline;
   /** Debug: `clouds` shows only the composited clouds, `surface` the scene distance (grey, 0 to 1000 m). Call {@link rebuild} after changing it. */
   debugView: 'none' | 'clouds' | 'surface' | 'depth' | 'ray' = 'none';
+  /**
+   * Strength of transmittance-driven screen-space godrays (`0` = off, `1` = natural shafts, up to `2.5`).
+   * Call {@link setSunDirection} when the sun moves so shafts align with the sun's screen position.
+   */
+  readonly uGodrayStrength = uniform(0);
+  /** Tint of the transmittance-driven godrays (typically the atmosphere's transmitted sun colour). */
+  readonly uGodrayColor = uniform(new Vector3(1, 0.9, 0.72));
+
+  private readonly uSunWorld = uniform(new Vector3(0, 1, 0));
+  private readonly uSunScreenPos = uniform(new Vector2(0.5, 0.5));
+  private readonly uSunScreenVisible = uniform(0);
+  private readonly sunViewScratch = new Vector3();
 
   private readonly scenePass: any;
   private cloudNodes: any[] = [];
@@ -144,6 +165,11 @@ export class CloudVolumeScreenPass {
     this.rebuild();
   }
 
+  /** Sets the world-space direction toward the sun, used to align transmittance-driven godrays. */
+  setSunDirection(x: number, y: number, z: number): void {
+    this.uSunWorld.value.set(x, y, z).normalize();
+  }
+
   /** Draws one frame: the scene, the clouds and the composite. Run each volume's `update()` before this. */
   render(): void {
     this.renderer.getDrawingBufferSize(this.size);
@@ -154,6 +180,22 @@ export class CloudVolumeScreenPass {
     this.uNear.value = camera.near;
     this.uFar.value = camera.far;
     camera.updateMatrixWorld();
+    // Project the sun direction into screen UV space for radial godrays (camera looks down -Z in view space).
+    this.sunViewScratch.copy(this.uSunWorld.value).transformDirection(camera.matrixWorldInverse);
+    const inFront = -this.sunViewScratch.z;
+    if (inFront > 0.01) {
+      this.sunViewScratch.multiplyScalar(100).applyMatrix4(camera.projectionMatrix);
+      const ux = this.sunViewScratch.x * 0.5 + 0.5;
+      // Fullscreen TSL `uv()` has y = 0 at top and y = 1 at bottom, opposite to NDC y.
+      const uy = 0.5 - this.sunViewScratch.y * 0.5;
+      this.uSunScreenPos.value.set(ux, uy);
+      const edge = Math.min(ux, uy, 1 - ux, 1 - uy);
+      const edgeFade = Math.max(0, Math.min(1, (edge + 0.35) / 0.5));
+      const frontFade = Math.max(0, Math.min(1, (inFront - 0.01) / 0.24));
+      this.uSunScreenVisible.value = edgeFade * frontFade;
+    } else {
+      this.uSunScreenVisible.value = 0;
+    }
     for (const volume of this.volumes) volume.setView(camera);
     this.frameToken++;
     this.pipeline.render();
@@ -290,7 +332,53 @@ export class CloudVolumeScreenPass {
       this.pipeline.outputNode = vec4(dirWorld.mul(0.5).add(0.5), 1);
     } else if (this.debugView === 'surface') {
       this.pipeline.outputNode = vec4(vec3(surfaceMetres.div(1000)), 1);
-    } else this.pipeline.outputNode = vec4(sceneColor.rgb.mul(float(1).sub(clouds.a)).add(clouds.rgb), clouds.a.add(sceneColor.a.mul(float(1).sub(clouds.a))));
+    } else {
+      const primaryCloudNode = this.cloudNodes[0];
+      let godrayNode: any = null;
+      if (primaryCloudNode) {
+        const godrayShafts = Fn(() => {
+          const shafts = vec3(0).toVar();
+          If(this.uGodrayStrength.greaterThan(0.001).and(this.uSunScreenVisible.greaterThan(0.001)), () => {
+            const ray = this.uSunScreenPos.sub(screenUv);
+            const aspect = this.uCloudSize.x.div(max(this.uCloudSize.y, 1));
+            const r = ray.mul(vec2(aspect, 1)).length();
+            If(r.lessThan(1.15), () => {
+              const stop = min(float(0.98), float(0.45).div(max(r, 0.001)));
+              const jitter = fract(float(52.9829189).mul(fract(dot(screenCoordinate.xy, vec2(0.06711056, 0.00583715)))));
+              const flux = float(0).toVar();
+              const farCutLow = this.uFar.mul(0.55);
+              const farCutHigh = this.uFar.mul(0.9);
+              Loop(12, ({ i }: { i: any }) => {
+                const t = float(i).add(jitter).div(12);
+                const p = clamp(screenUv.add(ray.mul(t.mul(stop))), 0.002, 0.998);
+                const cAlpha = primaryCloudNode.sample(p).a;
+                const tapViewZ = abs(perspectiveDepthToViewZ(sceneDepth.sample(p).r, this.uNear, this.uFar));
+                const skyOpen = smoothstep(farCutLow, farCutHigh, tapViewZ);
+                const aperture = float(1).sub(cAlpha).mul(skyOpen);
+                flux.addAssign(aperture.mul(float(0.45).add(t.mul(0.55))));
+              });
+              const mu = max(float(0), dot(dirWorld, this.uSunWorld));
+              const fwd = pow(mu, 4);
+              const radial = exp(r.mul(-3.2)).mul(float(1).sub(smoothstep(0.7, 1.15, r)));
+              const energy = flux
+                .div(12)
+                .mul(radial)
+                .mul(float(0.18).add(fwd.mul(0.82)))
+                .mul(this.uGodrayStrength)
+                .mul(this.uSunScreenVisible)
+                .mul(0.55);
+              shafts.assign(this.uGodrayColor.mul(energy));
+            });
+          });
+          return vec4(shafts, 1);
+        })();
+        godrayNode = rtt(godrayShafts, null, null, { resolutionScale: this.scale });
+        this.marchNodes.push(godrayNode);
+      }
+      const godrays = godrayNode ? godrayNode.sample(screenUv).rgb.mul(float(1).sub(clouds.a.mul(0.45))) : vec3(0);
+      const composited = sceneColor.rgb.mul(float(1).sub(clouds.a)).add(clouds.rgb).add(godrays);
+      this.pipeline.outputNode = vec4(composited, clouds.a.add(sceneColor.a.mul(float(1).sub(clouds.a))));
+    }
     this.pipeline.needsUpdate = true;
   }
 }

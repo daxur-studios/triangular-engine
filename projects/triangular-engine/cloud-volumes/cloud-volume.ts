@@ -25,6 +25,7 @@ import {
   abs,
   ceil,
   clamp,
+  cos,
   dot,
   exp,
   float,
@@ -33,12 +34,14 @@ import {
   int,
   max,
   min,
+  mix,
   mx_fractal_noise_float,
   normalize,
   positionLocal,
   pow,
   screenCoordinate,
   select,
+  sin,
   smoothstep,
   uniform,
   uv,
@@ -112,6 +115,20 @@ export class CloudVolume {
   readonly uAmbient = uniform(new Vector3(0.12, 0.16, 0.24));
   /** Debug: lower bound on the scattering phase value (0 = off); about 0.3 lifts every view angle to the forward-scatter peak. */
   readonly uPhaseFloor = uniform(0);
+  /**
+   * Volumetric multi-scattering, 3-lobe phase, upper/lower ambient sculpting and lobe-to-lobe indirect bounce
+   * (`0` = classic single-scatter, `1` = full multi-scattering). Changes take effect live without rebuilding the shader.
+   */
+  readonly uMultiScatter = uniform(0);
+  /** Underside horizon/ground bounce tint used when {@link uMultiScatter} is enabled. */
+  readonly uBounceColor = uniform(new Vector3(0.22, 0.24, 0.28));
+  /**
+   * Near-field fly-through eddy breakup (`0` = off, `1` = on). Modulates density and brightness close to the camera
+   * so flying inside a dense cloud stays sculptural instead of flat fog.
+   */
+  readonly uNearFade = uniform(0);
+  /** Distance in metres from the camera over which {@link uNearFade} eddies blend into full density. Default 120 m. */
+  readonly uNearFadeDistance = uniform(120);
   /** Noise controls; changing them needs {@link invalidateDensity}. */
   readonly uNoiseFrequency = uniform(3);
   readonly uNoiseThreshold = uniform(0.38);
@@ -530,12 +547,15 @@ export class CloudVolume {
         const jitter = fract(float(52.9829189).mul(fract(dot(screenCoordinate.xy, vec2(0.06711056, 0.00583715)))));
         // The volume frame is the world frame without the box's rotation, and `uSunLocal` is the sun in that frame.
         const cosine = dot(normalize(dirVolume), normalize(this.uSunLocal));
-        // Two-lobe Henyey-Greenstein, mild forward and back scattering.
+        // Two-lobe Henyey-Greenstein (classic) and three-lobe (tight silver lining + forward + back scatter).
         const hg = (g: number) => {
           const g2 = g * g;
           return float(1 - g2).div(pow(float(1 + g2).sub(cosine.mul(2 * g)), 1.5).mul(4 * Math.PI));
         };
-        const phase = max(hg(0.5).mul(0.6).add(hg(-0.3).mul(0.4)), this.uPhaseFloor);
+        const classicPhase = max(hg(0.5).mul(0.6).add(hg(-0.3).mul(0.4)), this.uPhaseFloor);
+        const upgradedPhase = max(hg(0.82).mul(0.22).add(hg(0.5).mul(0.5)).add(hg(-0.28).mul(0.28)), this.uPhaseFloor);
+        const msBlend = clamp(this.uMultiScatter, 0, 1);
+        const backView = smoothstep(0.05, 0.9, cosine.negate());
         Loop(int(count), ({ i }: { i: any }) => {
           const t = tNear.add(float(i).add(jitter.mul(this.uJitter)).mul(dt));
           const q = origin.add(dir.mul(t)).add(0.5);
@@ -543,12 +563,53 @@ export class CloudVolume {
           const blobDensity = exp(dot(d, d).div(-2 * CLOUD_BLOB_SIGMA * CLOUD_BLOB_SIGMA));
           const density = fetch ? this.densityLayout.sample(this.densityTarget.texture, q) : blobDensity;
           If(density.greaterThan(0.002), () => {
-            const sigma = density.mul(this.uExtinction);
+            const localDensity = density.toVar();
+            const nearLightBoost = float(1).toVar();
+            const sampleDist: any = (t as any).mul(dirLength);
+            If(this.uNearFade.greaterThan(0.001).and(sampleDist.lessThan(this.uNearFadeDistance)), () => {
+              const eddyA = sin(q.x.mul(37).add(q.y.mul(23))).mul(cos(q.z.mul(31).sub(q.y.mul(19)))).mul(0.5).add(0.5);
+              const eddyB = sin(q.x.mul(79).sub(q.z.mul(67)).add(q.y.mul(41))).mul(0.5).add(0.5);
+              const eddy = eddyA.mul(0.65).add(eddyB.mul(0.35));
+              const nearT = smoothstep(this.uNearFadeDistance.mul(0.06), this.uNearFadeDistance, sampleDist);
+              const fadeStrength = clamp(this.uNearFade, 0, 1);
+              localDensity.mulAssign(mix(float(1), mix(mix(0.08, 0.55, eddy), float(1), nearT), fadeStrength));
+              nearLightBoost.assign(mix(float(1), mix(float(0.68).add(eddy.mul(0.65)), float(1), nearT), fadeStrength));
+            });
+            const sigma = localDensity.mul(this.uExtinction);
             const stepT = exp(sigma.mul(dtMetres).negate());
             const od = fetch ? this.lightLayout.sample(this.lightTarget.texture, q) : density.mul(0.5);
-            const sun = this.uSunColor.mul(exp(od.negate())).mul(phase.mul(4 * Math.PI * 0.25));
-            const ambient = this.uAmbient.mul(q.y.mul(0.5).add(0.5));
-            color.addAssign(transmittance.mul(float(1).sub(stepT)).mul(sun.add(ambient)));
+            const classicSun = this.uSunColor.mul(exp(od.negate())).mul(classicPhase.mul(4 * Math.PI * 0.25));
+            const classicAmbient = this.uAmbient.mul(q.y.mul(0.5).add(0.5));
+            const stepLight = classicSun.add(classicAmbient).toVar();
+            If(this.uMultiScatter.greaterThan(0.001), () => {
+              // Wrenninge-style 3-order multi-scattering approximation with broader phase at deeper orders.
+              const directBeam = exp(od.negate()).mul(upgradedPhase.mul(4 * Math.PI * 0.25));
+              const order2 = float(0.42).add(cosine.mul(0.12)).mul(exp(od.mul(-0.32)));
+              const order3 = float(0.24).add(cosine.mul(0.04)).mul(exp(od.mul(-0.1)));
+              const order4 = float(0.08).mul(exp(od.mul(-0.035)));
+              const multi = order2.add(order3).add(order4);
+              // 3D upper sky occlusion, underside visibility, and indirect lobe bounce from already-bound atlases.
+              const qUp = clamp(q.add(vec3(0, 0.14, 0)), 0.005, 0.995);
+              const qDown = clamp(q.sub(vec3(0, 0.12, 0)), 0.005, 0.995);
+              const qLobe = clamp(q.add(vec3(0, 0.09, 0)), 0.005, 0.995);
+              const upperD = fetch ? this.densityLayout.sample(this.densityTarget.texture, qUp) : float(0);
+              const lowerD = fetch ? this.densityLayout.sample(this.densityTarget.texture, qDown) : float(0);
+              const lobeOd = fetch ? this.lightLayout.sample(this.lightTarget.texture, qLobe) : od;
+              const openSky = exp(upperD.mul(-3.0));
+              const underVis = exp(lowerD.mul(-2.6));
+              const indirectLobe = exp(lobeOd.mul(-0.22)).mul(float(0.26).add(float(0.32).mul(float(1).sub(openSky))));
+              // Frontal-light relief shoulder keeps sunlit ridges sculpted when the sun is behind the camera.
+              const relief = mix(float(0.45), float(1), openSky);
+              const shoulder = mix(float(1), relief.mul(0.55).add(0.12), backView);
+              const sunUpgraded = this.uSunColor
+                .mul(directBeam.add(multi.add(indirectLobe).mul(this.uMultiScatter)))
+                .mul(shoulder);
+              const skyFill = this.uAmbient.mul(float(0.18).add(openSky.mul(0.82).mul(q.y.mul(0.55).add(0.45))));
+              const baseFill = this.uBounceColor.mul(float(0.25).add(underVis.mul(0.75))).mul(float(1).sub(q.y.mul(0.5)));
+              const upgraded = sunUpgraded.add(skyFill.add(baseFill).mul(shoulder));
+              stepLight.assign(mix(stepLight, upgraded, msBlend));
+            });
+            color.addAssign(transmittance.mul(float(1).sub(stepT)).mul(stepLight).mul(nearLightBoost));
             transmittance.mulAssign(stepT);
             If(transmittance.lessThan(0.01), () => {
               Break();

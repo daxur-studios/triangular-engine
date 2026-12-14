@@ -393,7 +393,7 @@ export function human(data: Data, style: Style, profile: Profile) {
       ankle.turn(leg?.toe ?? 0, 0, 0);
       ankle.group.position.z += leg?.z ?? 0;
       ankle.group.position.y += leg?.rise ?? 0;
-      if (a?.floor) plant(ankle.group, a.floor);
+      if (a?.floor) plant(ankle.group, a.floor, leg?.support === undefined ? undefined : leg);
       step(!!a, ankle.group, leg?.knee, a ? a.bob + a.bounce : 0, leg?.flexion);
     });
   }

@@ -9,7 +9,13 @@ export type Action = {
   /** External vertical travel is applied to the root. Keep just the airborne pose. */
   airborne?: number;
   /** Local boot displacement in model units and joint angles in radians, +X first. */
-  limbs?: readonly { rise: number; z: number; swing: number; elbow: number; flexion?: number }[];
+  limbs?: readonly {
+    rise: number; z: number; swing: number; elbow: number; flexion?: number;
+    /** Pitch relative to the floor, positive for heel lift. */
+    toe?: number;
+    /** Fade the sole constraint from planted (1) to airborne (0). */
+    support?: number;
+  }[];
   /** Height under a local (x, z) in the same units as the rig. */
   floor?: (x: number, z: number) => number;
 };
@@ -47,7 +53,12 @@ export function motion({ gait, phase, look, wave, hop, airborne, limbs, floor }:
     sway: moving ? 0.035 * cos(angle) : -0.045 * hello,
     legs(s: number) {
       const target = limbs?.[s > 0 ? 0 : 1];
-      if (target) return { ...target, knee: target.rise * 0.55, toe: 0 };
+      if (target) return {
+        ...target,
+        knee: target.rise * 0.55,
+        toe: target.toe ?? 0,
+        support: target.support ?? 1,
+      };
       // While the boot bears weight, subtract exactly the distance travelled.
       const t = MathUtils.euclideanModulo(phase + (s < 0 ? 0.5 : 0), 1);
       const support = run ? 0.36 : 0.58;
@@ -56,6 +67,7 @@ export function motion({ gait, phase, look, wave, hop, airborne, limbs, floor }:
       const lift = moving ? sin(PI * swing) ** 2 : 0;
       const reach = moving ? stride[gait] * (support / 2 - t + recovery) : 0;
       return {
+        support: undefined,
         flexion: undefined,
         elbow: undefined,
         rise: lift * (run ? 52 : 26) + air * (s > 0 ? 119 : 105),
@@ -77,21 +89,40 @@ export function bootContact(shoe: Group) {
     return new Vector3(36 * cos(a), 0, 36 * 1.29 * sin(a)).applyQuaternion(shoe.quaternion);
   });
   const up = new Vector3(0, 1, 0), normal = new Vector3(), point = new Vector3();
-  const tilt = new Quaternion();
-  return (ankle: Group, floor: NonNullable<Action['floor']>) => {
-    const { x, y, z } = point.copy(centre).applyQuaternion(ankle.quaternion).add(ankle.position);
+  const tilt = new Quaternion(), pivot = new Vector3();
+  return (ankle: Group, floor: NonNullable<Action['floor']>, roll?: {
+    z: number; rise: number; toe: number; support?: number;
+  }) => {
+    // In flight the cuff is the pivot. Transfer that pivot to the leading
+    // or trailing rim as the boot takes weight, without moving the contact.
+    const support = roll?.support ?? 1;
+    const pin = roll ? support * (1 - MathUtils.smoothstep(roll.rise, 0, 32)) : 0;
+    const free = point.copy(centre).applyQuaternion(ankle.quaternion).add(ankle.position);
+    const y = free.y;
+    let x = free.x, z = MathUtils.lerp(free.z, centre.z + (roll?.z ?? 0), pin);
     const dx = (floor(x + 34, z) - floor(x - 34, z)) / 68;
     const dz = (floor(x, z + 43) - floor(x, z - 43)) / 86;
     tilt.setFromUnitVectors(up, normal.set(-dx, 1, -dz).normalize());
     // Compose with the authored toe roll. Check the rim too, where a
     // rounded hill can rise above the plane at the centre.
     ankle.quaternion.premultiply(tilt);
-    let height = floor(x, z) + y;
+    if (roll && pin > 0) {
+      const edge = rim[roll.toe > 0 ? 2 : 6];
+      pivot.copy(edge).applyQuaternion(tilt)
+        .sub(point.copy(edge).applyQuaternion(ankle.quaternion));
+      x += pin * pivot.x;
+      z += pin * pivot.z;
+    }
+    const lifted = floor(x, z) + y;
+    let height = lifted;
+    // Give a rotating toe some clearance as soon as it breaks contact.
+    const gap = roll ? Math.max(0, roll.rise) * .35 : 0;
     for (const edge of rim) {
       point.copy(edge).applyQuaternion(ankle.quaternion);
-      height = Math.max(height, floor(x + point.x, z + point.z) - point.y);
+      height = Math.max(height, floor(x + point.x, z + point.z) - point.y + gap);
     }
-    ankle.position.set(x, height, z).sub(point.copy(centre).applyQuaternion(ankle.quaternion));
+    ankle.position.set(x, MathUtils.lerp(lifted, height, support), z)
+      .sub(point.copy(centre).applyQuaternion(ankle.quaternion));
   };
 }
 

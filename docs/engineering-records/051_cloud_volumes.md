@@ -801,3 +801,18 @@ The lab (`pages/cloud-volumes-lab`) now places its volumes rigidly on a bent pla
 - Look cases (map outline, cut meridian, pole) and the fade to the shell: not built. The lab has no map outline, cut meridian or bent ground.
 - The bent cloud shell's cost, the Equal Earth map, haze from the bent atmosphere, and the full-stack frame.
 - No run yet. The numbers must come from a visible RTX run, which the owner starts.
+
+
+## 2026-12-14: Multi-scattering, ambient sculpting, near-field fade & transmittance godrays POC
+
+Benchmarked external WebGL 2 reference (`cloud-lab`, no open-source license, single flat box/deck only) on the RTX 3080 Laptop GPU (clean exclusive headless hardware): 3.4 ms at 720p, 7.0 ms at 1080p, 12.1 ms at 1440p (`q=0`), with godrays adding ~0.8 ms and per-frame 3D light-cache rebake adding ~1.0 ms. Too heavy as-is for 1440p planetary rendering, but its shading techniques are cheap enough to implement in original TSL inside `cloud-volumes`.
+
+### Built
+- `CloudVolume` ([cloud-volume.ts](projects/triangular-engine/cloud-volumes/cloud-volume.ts)): opt-in live uniforms `uMultiScatter` (default `0`), `uBounceColor`, `uNearFade` (default `0`), and `uNearFadeDistance` (default `120` m). When enabled, adds 3-lobe Henyey-Greenstein phase, 3-order Wrenninge multi-scattering, upper sky AO + underside visibility + indirect lobe bounce (using the already-bound density and light atlases, zero extra samplers), frontal-light relief shoulder, and near-camera procedural eddy fade.
+- `CloudVolumeScreenPass` ([cloud-volume-screen-pass.ts](projects/triangular-engine/cloud-volumes/cloud-volume-screen-pass.ts)): opt-in `uGodrayStrength` (default `0`), `uGodrayColor`, and `setSunDirection()`, adding a half-resolution 12-tap radial transmittance-driven light-shaft pass (`rtt` at `this.scale`) occluded by both cloud alpha and scene depth, with fullscreen UV Y aligned to WebGPU top-left origin (`uy = 0.5 - ndc.y * 0.5`).
+- `/cloud-volumes-lab`: added `enhanced scattering + godrays` toggle (default on), `backlit sunset` quick view, and live sliders for multi-scattering, godrays, and near fly-through fade.
+
+### Checks
+- `npm run test:triangular-engine:cloud-volumes`: 44/44 passed (including new spec for default-off and enabled update).
+- `npm run build:triangular-engine`: passed.
+- Live WebGPU browser check on `http://triangular-demo.localhost:4200/cloud-volumes-lab`: zero console/shader errors; initial full-res 16-tap pass was vertically inverted and added +4.8 ms, fixed by flipping `uy` and moving godrays to half-res 12-tap `rtt`. Re-verified on `backlit sunset` (`outside`): `1.56 ms` (1 vol, enhanced off) vs `2.56 ms` (1 vol, enhanced on, **+1.00 ms**), `3.47 ms` (12 vols, enhanced on, 165 FPS), sun-aligned godrays, and smooth `inside` fly-through breakup.

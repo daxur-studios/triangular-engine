@@ -334,7 +334,8 @@ export function kitty(parts: Parts, { girth, size, fur, tux, muzzle, running, ge
   }
   function pose(phase: number | null, wobble = 1, eyes = .75, gait: Gait = 'walk', seat = 0, wake = false,
     reaction: Reaction = { emotion: 'neutral', seconds: 0 },
-    paws?: readonly { y: number; z: number; flexion?: number }[], floor?: (x: number, z: number) => number) {
+    paws?: readonly { y: number; z: number; flexion?: number; toe?: number; support?: number }[],
+    floor?: (x: number, z: number) => number) {
     const sample = { walk: walkFrame, run: runFrame, jump: jumpFrame, idle: idleFrame }[gait];
     root.updateWorldMatrix(true, false);
     toCat.copy(root.matrixWorld).invert();
@@ -353,7 +354,12 @@ export function kitty(parts: Parts, { girth, size, fur, tux, muzzle, running, ge
           return 24 * Math.tanh(span * Math.tan(angle / 2) / 48);
         });
       }
-      frame.ankle.fill(0);
+      frame.ankle = legs.map((_, i) => T.MathUtils.clamp(paws[i]?.toe ?? 0, -.45, .45));
+      if (!gear && paws.some(p => p.toe !== undefined)) {
+        // Measure lift before adding terrain height. Release around the ankle
+        // in swing, even if a rising bank is immediately below the toes.
+        frame.padLoad = paws.map(({y, support = 1}) => support * (1 - T.MathUtils.smoothstep(y, 0, 20)));
+      }
     }
     if (floor && frame && !seat) fitPaws(frame, legs, floor, gear);
     const sitting = frame && gait === 'idle' && seat > 0 ? sitMotion(seat,girth,wobble,frame) : null;

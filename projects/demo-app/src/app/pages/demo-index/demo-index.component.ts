@@ -78,6 +78,16 @@ export const CATEGORIES: readonly DemoCategory[] = [
 
 export const DEMOS: readonly DemoItem[] = [
   {
+    id: 'planetary-clouds-poc', number: '095', title: 'Planetary Clouds POC', route: '/planetary-clouds-poc',
+    categoryId: 'atmosphere', tier: 'lab', createdAt: '2026-12-14', entryPoints: ['core'], package: 'triangular-engine (WebGPU TSL)',
+    description: 'Planetary-scale volumetric 3D Worley clouds + godrays benchmark across Small (0.01×), Medium (0.1×), and Large (1× Earth) planets from 2 m ground to orbit.',
+  },
+  {
+    id: 'volumetric-cumulus-poc', number: '094', title: 'Volumetric Cumulus POC', route: '/volumetric-cumulus-poc',
+    categoryId: 'atmosphere', tier: 'lab', createdAt: '2026-12-14', entryPoints: ['core'], package: 'triangular-engine (WebGPU TSL)',
+    description: 'Procedural 3D Worley-eroded cumulus cloud with live multi-scattering, golden-hour atmosphere, and true 3D volumetric godrays.',
+  },
+  {
     id: 'ribcage-lab', number: '093', title: 'Ribcage Lab', route: '/ribcage-lab',
     categoryId: 'physics', tier: 'lab', createdAt: '2026-12-10', entryPoints: ['demo-kit'], package: 'triangular-engine/demo-kit + ribcage',
     description: "Fly ribcage's node-beam two-stage rocket (wasm physics) with the DemoKit side camera following the craft.",

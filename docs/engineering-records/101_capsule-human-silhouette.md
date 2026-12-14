@@ -111,6 +111,16 @@ The external motion input accepts signed flexion in radians for each limb. The s
 
 The cat keeps its continuous coat. The equal-length links give a signed bend that softens at high flexion and fades to zero above the paw and below the spine. The companion tests measure the two leg directions and ring diameters with a planted boot on a grade, check opposite folds on all four cat legs and verify release. All 46 study tests, strict TypeScript and the library build passed.
 
+## 2026-12-13 — Boot roll
+
+An external leg pose can now supply a toe angle in radians relative to the floor and a support weight. A positive angle lifts the heel and a negative angle raises the toe. As the foot bears weight, rotate about the corresponding rim point on the fitted slope. Shift the pivot back to the ankle through swing and release the height constraint in flight. The knee still solves to the final cuff position. Authored walks keep their own toe motion.
+
+The companion test checks both boots at three pitch magnitudes on level and compound grades, including the edge position, swing clearance and the handoff to free rotation. All 19 astronaut and companion tests, strict TypeScript and the library build passed.
+
+## 2026-12-13 — Companion paw roll
+
+External paw poses can supply a toe angle and a support weight. The soft sock rolls over its curved contact patch while loaded. Calculate the low point from the actual pad vertices, then apply the local grade at the rotated coordinates. Blend back to the ankle as the paw rises. The original authored gaits keep their existing rotations.
+
 ## Scope history
 
 <!-- tri:scope-history -->

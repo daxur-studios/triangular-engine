@@ -89,6 +89,7 @@ export function walkFrame(phase: number, girth: number, wobble: number, gear = f
 
 export type Frame = ReturnType<typeof walkFrame> & {
   bends?: number[];
+  padLoad?: number[];
   pads?: { dx: number; dz: number }[];
 };
 
@@ -296,15 +297,32 @@ export function bindSkin(geometry: BufferGeometry, middle: number, gear: boolean
           (1-leg)*(p.y-middle) + leg*(y + dy) + belly*frame.bellyY,
           (1-leg)*p.z + leg*(z + dz) + bend);
       }
-      if (frame.pads || gait === 'run' || gait === 'jump') {
-        const angles = frame.ankle.map(angle => ({ s: sin(angle), c: cos(angle) - 1 }));
+      if (frame.pads || frame.padLoad || gait === 'run' || gait === 'jump') {
+        const angles = frame.ankle.map((angle, i) => {
+          const s = sin(angle), c = cos(angle) - 1;
+          // The sock is rounded, with its sole centred 10 mm ahead of the
+          // ankle. Roll around that patch under load to avoid skating.
+          const load = frame.padLoad?.[i] ?? 0;
+          return { s, c, load, shift: load * (s * legs[i].paw[1] - c * 10), lift: 0 };
+        });
+        if (frame.padLoad) {
+          // Find the lowest point on the curved pad after rotation. Its
+          // contact moves continuously from the flat centre to the toe.
+          for (const { foot, y, z } of toes) {
+            const a = angles[foot];
+            const height = y + legs[foot].paw[1];
+            if (a.load && height <= 15)
+              a.lift = Math.max(a.lift, a.load * (a.s*z - a.c*y - height));
+          }
+        }
         for (const { i, foot, x, y, z, weight } of toes) {
-          const { s, c } = angles[foot];
+          const { s, c, lift, shift } = angles[foot];
           // Conform just the soft pad, fading into the continuous leg skin.
           const pad = frame.pads?.[foot];
-          const grade = pad ? pad.dx*x + pad.dz*z : 0;
-          position.setY(i, position.getY(i) + weight * (c*y - s*z + grade));
-          position.setZ(i, position.getZ(i) + weight * (s*y + c*z));
+          const dz = s*y + c*z + shift;
+          const grade = pad ? pad.dx*x + pad.dz*(frame.padLoad ? z + dz : z) : 0;
+          position.setY(i, position.getY(i) + weight * (c*y - s*z + lift + grade));
+          position.setZ(i, position.getZ(i) + weight * dz);
         }
       }
     }

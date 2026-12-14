@@ -240,4 +240,18 @@ describe('CloudVolumeAtmosphereLighting', () => {
     expect(lit(-0.9).uAmbient.value.length()).toBe(0);
     expect(lit(1).uAmbient.value.length()).toBeGreaterThan(0.1);
   });
+
+  it('defaults multi-scattering and near-field fade off and updates cleanly when enabled', async () => {
+    const renderer = await getCloudTestRenderer();
+    const volume = new CloudVolume({ size: new Vector3(100, 50, 100), shape: 'blob', densitySize: 16 });
+    expect(volume.uMultiScatter.value).toBe(0);
+    expect(volume.uNearFade.value).toBe(0);
+    volume.uMultiScatter.value = 1;
+    volume.uNearFade.value = 1;
+    volume.setSunDirection(0.4, 0.9, 0);
+    volume.update(renderer);
+    expect(volume.densityBakes).toBe(1);
+    expect(volume.lightBakes).toBe(1);
+    volume.dispose();
+  });
 });
