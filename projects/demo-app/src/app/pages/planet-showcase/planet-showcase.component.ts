@@ -1,5 +1,8 @@
 import { TestRunnerComponent, describeRendererGpu, type TestRunAdapter, type TestContext } from 'triangular-engine/testing';
 import { morphSuites, type MorphCase } from './morph-tests';
+import { Valley } from './valley';
+import { ValleyFloor } from './valley-floor';
+import { modes as detailModes, valleySite, type DetailMode } from './valley-layout';
 import { BayClipmap } from './bay-clipmap';
 import { findOutpost, type Outpost } from './outpost';
 import { uniform } from 'three/tsl';
@@ -86,7 +89,7 @@ function regionTarget({ side, texels, layout }: BakedHeights, rivers: Uint8Array
   template: `
     <scene [showFps]="true">
       <planet #body [morph]="morph()" [radius]="radius" [sunDirection]="sun" [world]="world" [bake]="bake">
-        <planetTerrain #land [grade]="base()?.grade" [detailNoise]="0" />
+        <planetTerrain #land [grade]="valley()?.grade ?? base()?.grade" [detailNoise]="0" />
         <planetSurfaceDetail [surface]="surfaces()[0]" [layers]="layers" />
         <planetAtmosphere [haze]="false" preset="earth" [surfaces]="surfaces()" />
         <planetClouds [layered]="layered()" [enabled]="clouds() && morph() < 1" [altitude]="cloudHeight" [scale]="weatherScale" [coverage]="0.395 * (1 - morph())" [softness]="0.21" [drift]="weatherDrift" />
@@ -98,9 +101,32 @@ function regionTarget({ side, texels, layout }: BakedHeights, rivers: Uint8Array
       }
       <ng-template portalTarget="overlay" lane="bottomStart">
         <section [attr.inert]="busy() ? true : null">
+          @if (trial) {
+            <strong>First valley</strong> · {{ valleyReady() ? (distance() >= 10000 ? (distance()/1000).toFixed(0) + ' km' : distance() + ' m') : ready() ? valley() ? 'Preparing terrain…' : 'No dry site found' : 'Finding dry land…' }}
+            @if (valleyReady()) {
+              <div>
+                @for (m of details; track m) {
+                  <button [attr.aria-pressed]="detail() === m" (click)="detail.set(m)">{{m}}</button>
+                }
+              </div>
+              <div>
+                <button (click)="flyValley()">Fly</button>
+                <input aria-label="Distance" type="range" min="0" max="1" step="0.001" [value]="zoom()"
+                  (input)="seek(+$any($event.target).value)" />
+                <button (click)="seek(0)">Street</button>
+                <button (click)="seek(0.26)">Village</button>
+                <button (click)="seek(1)">High</button>
+              </div>
+            }
+            <div>
+              <button [disabled]="!valleyReady()" (click)="flyValley(true)">From orbit</button>
+              <a href="?seed=3">Exit valley</a>
+            </div>
+          } @else {
           <strong>{{ generated ? 'Generated Earth' : 'Caldera Bay' }}</strong> · {{ ready() ? 'Seed ' + world.seed : 'Building shoreline…' }}
           <button [attr.aria-pressed]="rings()" (click)="rings.set(!rings())">Clipmap {{ activeRings() ? 'active' : rings() ? 'standby' : 'off' }}</button>
           @if (!generated && !testing && dev) { <a href="?testSuite=bay-morph&amp;testVersion=1">Tests</a> }
+          <a href="?seed=3&amp;detail=valley">First valley</a>
           <div>World
             <button [attr.aria-pressed]="!generated" (click)="loadWorld()">Caldera Bay</button>
             @for (seed of seeds; track seed) {
@@ -133,6 +159,7 @@ function regionTarget({ side, texels, layout }: BakedHeights, rivers: Uint8Array
           <div>Water @for (w of modes; track w) {
             <button [attr.aria-pressed]="mode() === w" (click)="water(w)">{{w}}</button>
           }</div>
+          }
         </section>
       </ng-template>
       @if (testing) {
@@ -214,14 +241,22 @@ export class PlanetShowcaseComponent {
   private readonly bay = this.generated ? undefined : { floor: new ForestFloor(), paving: new TownFloor() };
   private readonly canopyEnabled = this.bay?.floor.enabled ?? uniform(1);
   private readonly pad = uniform(new Vector4(0, 0, 0, 0));
-  readonly layers = inletLayers(this.fresh, this.canopyEnabled, this.bay, this.atlas.map, this.generated ? this.pad : undefined);
+  readonly trial = this.generated && new URLSearchParams(location.search).get('detail') === 'valley';
+  readonly valleyReady = signal(false);
+  readonly valley = signal<Valley | undefined>(undefined);
+  readonly details = detailModes;
+  readonly detail = signal<DetailMode>('Auto');
+  readonly zoom = signal(0.26);
+  readonly distance = signal(0);
+  private readonly floor = this.trial && !new URLSearchParams(location.search).has('bare') ? new ValleyFloor() : undefined;
+  readonly layers = inletLayers(this.fresh, this.canopyEnabled, this.bay, this.atlas.map, this.generated && !this.trial ? this.pad : undefined, this.floor);
   readonly rig = signal<ReturnType<typeof createWaterLodSpikeSphereScene> | undefined>(undefined);
   readonly names: View[] = this.generated ? ['Globe', 'Cells', 'Region', 'Dusk'] : Object.keys(views).filter(v => v !== 'Base') as View[];
   readonly modes: Water[] = ['Off', 'Existing', 'Fresh'];
   readonly mode = signal<Water>('Fresh');
   readonly pose = signal<View>('Bay');
   readonly trees = signal(true);
-  readonly clouds = signal(true);
+  readonly clouds = signal(!this.trial);
   readonly layered = signal(true);
   readonly cloudHeight = CLOUD_HEIGHT;
   readonly weatherScale = WEATHER_SCALE;
@@ -333,11 +368,31 @@ export class PlanetShowcaseComponent {
 
   private region?: Vector3;
   readonly bake: BakeClient = async (...args) => {
+    const started = performance.now();
     const result = await bakeInWorker(...args);
     const { terrain: baked, rivers } = shapeEarth(result.baked, !this.generated);
     if (!this.destroyRef.destroyed) {
       this.fresh.setFloor(baked, rivers);
-      if (this.generated) {
+      if (this.trial) {
+        const search = performance.now();
+        const site = valleySite(baked,rivers,this.sun);
+        const found = performance.now();
+        this.valley()?.release();
+        const valley = site && new Valley(site,this.world.seed,this.sun,this.floor);
+        this.valleyReady.set(false);
+        this.valley.set(valley);
+        if (valley) {
+          Object.assign(valley.costs,{ worldMs: search-started, searchMs: found-search });
+          valley.visible = false;
+          this.engine.scene.add(valley);
+          const renderer = this.engine.renderer;
+          if (this.floor && 'initTexture' in renderer) {
+            const start = performance.now();
+            for (const tile of this.floor.tiles) renderer.initTexture(tile.map);
+            valley.costs['submitMs'] = performance.now()-start;
+          }
+        }
+      } else if (this.generated) {
         this.region = regionTarget(baked, rivers, this.sun);
         this.base()?.release();
         const base = this.region && findOutpost(baked, rivers, this.sun, this.region);
@@ -390,15 +445,41 @@ export class PlanetShowcaseComponent {
     const light = new DirectionalLight(0xfff3df, 3);
     light.position.set(...this.sun);
     this.engine.scene.add(this.limb, light, light.target, new AmbientLight(0xbad6ff, 0.68));
+    if (this.trial) this.syncShade();
     this.go(this.generated ? 'Globe' : 'Bay');
     this.engine.scene.add(this.band.mesh);
     const frame = this.engine.beforeRender$.subscribe(() => {
       this.chooseTerrain();
+      const valley = this.valley();
+      if (valley && this.engine.camera instanceof PerspectiveCamera) {
+        // The selector reports drawn leaves during async shader compilation too.
+        const terrain = this.land()?.terrain();
+        valley.visible = !!terrain?.object.visible && terrain.settings.grade === valley.grade;
+        if (!valley.visible) return;
+        if (!this.valleyReady()) {
+          this.seek(this.zoom());
+          this.valleyReady.set(true);
+        }
+        if (this.flightStart !== undefined) {
+          const elapsed = performance.now()-this.flightStart;
+          if (this.fromOrbit && elapsed < 6000) {
+            const t = elapsed / 6000;
+            this.valleyPose(1 + (1 + Math.cos(Math.PI*t)) / 2);
+          } else {
+            const t = Math.min(1,(elapsed-(this.fromOrbit ? 6000 : 0))/20000);
+            this.valleyPose(0.5+0.5*Math.cos(2*Math.PI*t));
+            if (t >= 1) this.flightStart = undefined;
+          }
+        }
+        valley.update(this.engine.camera,this.engine.renderer.domElement.height,this.detail());
+      }
       this.band.update(this.engine.camera.position, this.clouds() && this.volume() && !this.morph());
     });
     this.destroyRef.onDestroy(() => {
       frame.unsubscribe();
       this.base()?.release();
+      this.valley()?.release();
+      this.floor?.dispose();
       this.band.dispose();
       cancelAnimationFrame(this.flight);
       this.rig()?.dispose();
@@ -533,6 +614,38 @@ export class PlanetShowcaseComponent {
       return { ...describeRendererGpu(this.engine.renderer as Parameters<typeof describeRendererGpu>[0]), canvas: canvas.width + 'x' + canvas.height, page: 'planet-showcase' };
     },
   };
+
+  private flightStart?: number;
+
+  private fromOrbit = false;
+
+  flyValley(orbit = false): void {
+    this.fromOrbit = orbit;
+    this.flightStart = performance.now();
+  }
+
+  seek(t: number): void {
+    this.flightStart = undefined;
+    this.valleyPose(t);
+  }
+
+  private valleyPose(t: number): void {
+    const camera = this.engine.camera, site = this.valley();
+    if (!site || !(camera instanceof PerspectiveCamera)) return;
+    this.zoom.set(Math.min(1,t));
+    const distance = 36 * Math.pow(200,t);
+    this.distance.set(Math.round(distance));
+    const pitch = 0.43 + 0.82 * Math.sqrt(Math.min(t,1)) + Math.max(0,t-1)*0.28;
+    const yaw = 0.27 + 1.35*t;
+    const target = new Vector3(-7,5,-3).multiplyScalar(1-t).applyQuaternion(site.quaternion).add(site.position);
+    camera.up.set(0,1,0).applyQuaternion(site.quaternion);
+    camera.position.set(Math.sin(yaw)*Math.cos(pitch), Math.sin(pitch), Math.cos(yaw)*Math.cos(pitch))
+      .multiplyScalar(distance).applyQuaternion(site.quaternion).add(target);
+    camera.lookAt(target);
+    camera.near = Math.max(0.5,distance*0.01);
+    camera.fov = 44;
+    camera.updateProjectionMatrix();
+  }
 
   private flight = 0;
 

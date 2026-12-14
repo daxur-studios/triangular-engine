@@ -58,6 +58,12 @@ Plan: [PLAN-102](/docs/plans/102_agent-test-reliability.md).
 24. **[change]** Recognise the quiet GPU ticket condition even alongside display permission. Ready checks may pass it at any age. Keep order among GPU probes, leave the queue during retry sleeps, publish claims atomically and recheck after a race. Once the test starts, retain exclusive access. Count queued delay separately from actual sampling and retry time. The standalone queue budget defaults to 120 minutes and the GPU budget remains two minutes. A wait expiry saves a receipt with exit 3, the reason and missing cases.
 25. **[verification]** 42 launcher and summary tests passed. A simulated competitor won admission during the first probe and occupied the queue for 150 seconds. The launcher took fresh readings and used 60 seconds of its GPU budget, including a busy retry. An isolated CLI timeout with a local receiver saved both requested case IDs as missing without opening Chrome. Two mixed-launcher checks with a 31-minute-old ticket let a shared GPU test and a CPU benchmark run while sampling, then blocked a later test for the active measurement. GPU load was simulated. Existing consumers need the updated launcher for the new budgets and receipts.
 
+## 2026-12-14 — Browser admission during CPU checks
+
+26. **[finding]** A pending quiet CPU ticket regained priority after 30 minutes. It also blocked a browser's GPU probe from the outset.
+27. **[change]** Recognise the existing CPU threshold condition. Both ready browser jobs and GPU probes can pass it regardless of age. The running flag still takes priority over the condition. Existing consumers need the updated launcher.
+28. **[verification]** Added an isolated 55-minute-old CPU ticket. Both browser modes could pass it and neither could overlap a running measurement. The new test failed before the fix and passed with all 43 launcher and summary checks.
+
 ## Scope history
 
 <!-- tri:scope-history -->

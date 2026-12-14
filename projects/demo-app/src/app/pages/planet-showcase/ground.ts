@@ -7,7 +7,7 @@ import { RADIUS } from './inlet';
 import type { ShelfWater } from './shelf-water';
 
 /** Blend the authored bay into the generated biomes using the same rock and grain at both scales. */
-export const inletLayers = (water: ShelfWater, canopyEnabled: ForestFloor["enabled"], bay: { floor: ForestFloor, paving: TownFloor } | undefined, biomes: import('three').DataTexture, pad?: ReturnType<typeof uniform<'vec4'>>): PlanetSurfaceDetailLayer[] => [{
+export const inletLayers = (water: ShelfWater, canopyEnabled: ForestFloor["enabled"], bay: { floor: ForestFloor, paving: TownFloor } | undefined, biomes: import('three').DataTexture, pad?: ReturnType<typeof uniform<'vec4'>>, valley?: import('./valley-floor').ValleyFloor): PlanetSurfaceDetailLayer[] => [{
   id: 'calderaGround',
   layer: (context, below) => {
     const p = modelWorldMatrix.mul(vec4(context.bodyFixedLocal, 1)).xyz;
@@ -82,6 +82,7 @@ export const inletLayers = (water: ShelfWater, canopyEnabled: ForestFloor["enabl
     const current = mix(color('#19605b'), color('#064157'), smoothstep(0.57, 0.97, river))
       .mul(patch.mul(0.28).add(1));
     let stream = mix(fringe, current, channel);
+    if (valley) stream = valley.apply(p, stream);
     if (pad) {
       const local = p.sub(pad.xyz);
       // Keep the ground pattern anchored as the pad moves vertically.

@@ -595,6 +595,7 @@ Inside this repository use `npm run test:run -- …`. In order, it:
    from any app on the machine take turns. Dead tickets are removed by whoever looks, so a crashed launcher never
    blocks the queue. The ticket is removed on exit. A quiet-GPU ticket lets other work pass during sampling,
    including CPU checks and ready browser runs, even after 30 minutes. GPU probes keep their relative order.
+   Ready browser checks and GPU probes may also pass a pending quiet CPU check at any age.
    The launcher checks again when claiming exclusive access. If another run started, it samples again after
    that run finishes. A running measurement always blocks new work.
 

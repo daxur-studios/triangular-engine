@@ -255,6 +255,53 @@ All runs noisy, about 80 fps both ways. Frame p95 13.8-15 ms tree and 14-15 ms r
 
 **[verification]** Generated Earth seed 3, Base with terrain=clipmap. GradeControl varies one tangent pad by +/-24 m or bypasses it within conservative fixed bounds. Structures follow the pad. Local soil replaces the false granite band. The clipmap samples altitude even at a fixed camera. Eight focused checks passed in local esbuild harnesses, engine build and demo compilation passed. Run ae queue run --exclusive --label "triangular earth grading" -- node tools/planet-grade-check.cjs. 1080p, clouds off, eight 480-frame continuous orbits. Ground centre error under 1 mm, no selector or mesh replacement or blank draws. Raised base returned visually after map. During edits median selector CPU was 0.4 ms clipmap vs 1.5 ms tree, median frame 6.0-6.1 vs 6.3-6.4 ms. Noisy, one 10.3 ms fixed-height clipmap median, GPU timestamp timeout during capture only. See artifacts/094/terrain/grade-bank/results.json. Single site, no collision refresh or persistent brush yet.
 
+## 2026-12-14 · Picking up generated forests and settlements
+
+**[decision]** Plan a generated valley comparison on the same page before expanding the whole planet. Keep the authored bay for visual regression. See [surface detail trial](../plans/094_planet-showcase.md#generated-surface-detail-trial). This is a proposed follow-up for life, settlements and combined. The original scope and hardware question remain open.
+
+**[finding]** [Plan 063](../plans/063_planet_surface_detail_lod.md) already tested analytic distant trees, rocks, roofs and shadows. Its [low sun check](063_planet_surface_detail_lod.md) covers a detached shadow. The [showcase grove](../../projects/demo-app/src/app/pages/planet-showcase/forest.ts#L120) switches by batch distance. [Ground](../../projects/demo-app/src/app/pages/planet-showcase/ground.ts#L52) blends in canopy and samples paving and static shade. [CloudShade](../../projects/demo-app/src/app/pages/planet-showcase/cloud-shade.ts) samples the live shell but the ground multiplies that into base colour. [TerrainPlanetMaterial](../../projects/triangular-engine/lod-surface/terrain-planet-material.ts#L112) suppresses regular received shadows above zero morph. Test the lighting path explicitly.
+
+**[verification]** Evaluated [computeScatterPixelFadeBand](../../projects/triangular-engine/scatter/core/scatter-fade-band.ts) in Node with pixelPerDistance = 2 × tan(30°) / viewport height and thresholds 12 and 4. For widths 0.1, 2, 8 and 24 m the 1080p intervals in metres rounded to one decimal are 7.8–23.4, 155.9–467.7, 623.5–1870.6 and 1870.6–5611.8. At 720p all distances scaled by two thirds. No scene or performance test in this planning pass.
+
+
+### 2026-12-14 · First valley reference flight started
+
+Owner requested the first generated valley, a zoom both ways and performance evidence. Keep it opt-in on seed 3, separate from the authored bay. Trial one dry graded patch, fixed sun and no clouds. Compare the same path on bare ground, surface marks, forced meshes and automatic detail before scaling.
+
+
+### 2026-12-14 · First valley reference result
+
+**Keep the visual comparison. Rework the texture cost before expanding it.** [Open the trial](http://triangular-demo.localhost:4200/planet-showcase?seed=3&detail=valley). Choose Village and switch Paint, Meshes and Auto at a fixed pose. From orbit descends from 1,440 km and climbs back to 7.2 km. Fly repeats the 7.2 km to 36 m round trip. The slider interrupts either flight. Distances are camera to aim point. The original seed and bay views remain available.
+
+- The generated sunlit dry site is 211.19 m above sea level at direction (-0.8566935, 0.1540711, 0.4922787). Search compares relief, nearby river coverage and sun. It rejects wet neighbourhoods. One 118 m grade and a 100 m shoulder support the prototype. No crossing, routing, cell ownership, general lot solver or multi-tile paging yet.
+- Seed 3 provides 773 features, including 15 houses and a hall. [Layout](../../projects/demo-app/src/app/pages/planet-showcase/valley-layout.ts), [ground paint](../../projects/demo-app/src/app/pages/planet-showcase/valley-floor.ts) and [instances](../../projects/demo-app/src/app/pages/planet-showcase/valley.ts) share one tangent frame. Six size classes use the drawing height and projection to hand off at 12 to 4 pixels. Mesh coverage uses screen dithering. A separate filtered mark per class loses opacity below two pixels. Contact and approximate sun shadows are painted once, so some small shadow flecks can remain. The grouped approximation uses distance to the patch centre, which is weakest near individual pebbles. The street and fields stay in the base layer.
+- Initial captures revealed props over blue while the terrain compiled. Selected leaves alone were insufficient. Now wait for the graded mesh group to become visible before entering the valley. Capture checks the ground pixels too. A shared functional attempt saw a timestamp timeout. The final threshold check and separate measured runs completed without errors. First tests used the wrong include and found zero specs. The corrected filter ran all four successfully. The shared demo compiled and the library build passed.
+- Visually checked the fixed views, several handoffs and sampled flight frames. A sparser woodland edge and finer meadow variations replaced an obvious circular stand on blank sand. There is still a visible limit to the detailed area, flat painted tree crowns, stipple in partial coverage and simple roof and shadow shapes. Keep this as a visual experiment pending owner review.
+
+#### Repeated comparison
+
+Headless Chrome 158 on WebGPU, RTX 3080 Laptop, 1920 × 1080 at 1×. GPU idle reading before launch 0%. Seed 3, standard selector, fresh water, atmosphere, no clouds, fixed sun, 44° vertical field. The benchmark excludes the orbital intro and recording. Each window warms up for 80 frames, then runs the same 360 camera samples up and down the local zoom range. Three passes per setting. Bare runs on a separate load with the same grade and no valley shader or instances. The interactive Terrain toggle hides detail but retains the shader. Other modes rotate order. Meshes retains road, fields and shadows. Median of pass medians, range of pass p95s and maximum observed render completion gap in ms.
+
+| Mode | Frame median | Frame p95 | Worst gap | CPU median | GPU median | Draws at 7.2 km | Active parts |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Bare terrain | 6.1 | 6.8 | 8.1 | 2.2 | 0.926 | 4 | 0 |
+| Painted only | 6.1 | 6.4–6.6 | 8.0 | 2.1 | 1.364 | 4 | 0 |
+| Forced meshes | 6.0 | 6.6–7.0 | 8.8 | 2.3 | 1.459 | 17 | 1,889 |
+| Automatic | 6.1 | 6.6–6.9 | 8.1 | 2.1 | 1.447 | 4 | 0–1,889 |
+
+All 12 GPU timer self-tests passed. All windows were flagged noisy for CPU spread, with no invalid reasons. Use these as headless observations only. The 16.7 ms proposal held here. A 0.012 ms difference between automatic and forced mesh medians is too small for a speed claim. The switch saves distant draw calls. The shared detail shader costs more than drawing this one small village. Test cheaper sampling outside the patch and packing masks before duplicating it.
+
+The detailed load spent 9.03 s on world bake, shaping and floor setup (8.18 s bare). Separately, site search took 28.5 ms, layout 1.0 ms, tile drawing 18.6 ms, instance construction 4.1 ms and texture submission 5.8 ms. These are single startup CPU observations, excluding GPU completion and cold pipeline compilation. Estimated RGBA8 mip storage is 29.33 MiB for one 2048² base and six 512² masks plus 140 KiB of matrix and colour buffers. Canvas backings, geometry and driver overhead are extra. No eviction or memory plateau test yet.
+
+Repeat from the workspace root, one job at a time. Raw results and stills stay under `artifacts/094/valley/`. The video recipe uses local narration.
+
+```powershell
+ae queue run --parallel --short --label "triangular valley specs" '--' node node_modules/@angular/cli/bin/ng.js test demo-app --watch=false --browsers=ChromeHeadless --include=**/valley.spec.ts
+ae queue run --parallel --short --gpu --label "triangular valley smoke" '--' node tools/valley-check.cjs --thresholds
+ae queue run --exclusive --label "triangular valley comparison" '--' node tools/valley-check.cjs --measure
+ae queue run --exclusive --label "triangular valley flight" '--' node node_modules/@daxur-studios/stop-motion-ui/bin/stop-motion-ui.mjs run tools/scene-tests/valley.video.mjs --codec h264 --out artifacts/videos/valley --json
+```
+
 <!-- tri:scope-history -->
 <!-- tri:scope-baseline state="unconfirmed" -->
 <!-- /tri:scope-baseline -->

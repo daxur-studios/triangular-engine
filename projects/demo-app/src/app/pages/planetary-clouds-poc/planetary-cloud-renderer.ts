@@ -1,5 +1,14 @@
-import { Vector3 } from 'three';
-import { RenderPipeline, type WebGPURenderer } from 'three/webgpu';
+import {
+  ClampToEdgeWrapping,
+  DataTexture,
+  HalfFloatType,
+  LinearFilter,
+  RGBAFormat,
+  RenderTarget,
+  Vector2,
+  Vector3,
+} from 'three';
+import { NodeMaterial, QuadMesh, RenderPipeline, type WebGPURenderer } from 'three/webgpu';
 import {
   Break,
   Fn,
@@ -9,17 +18,20 @@ import {
   dot,
   exp,
   float,
+  floor,
   fract,
   int,
   max,
   min,
   mix,
+  mod,
   normalize,
   pow,
   rtt,
   screenCoordinate,
   smoothstep,
   sqrt,
+  texture,
   texture3D,
   uniform,
   uv,
@@ -33,6 +45,21 @@ import { createCumulusDetail3DTexture } from '../volumetric-cumulus-poc/worley-3
 
 export type PlanetScaleId = 'small' | 'medium' | 'large';
 export type PlanetViewId = 'ground' | 'fly-through' | 'high-altitude' | 'orbit';
+export type TemporalMode = 1 | 2 | 4;
+
+const BAYER_2X2: readonly [number, number][] = [
+  [0, 0],
+  [1, 1],
+  [1, 0],
+  [0, 1],
+];
+
+const BAYER_4X4: readonly [number, number][] = [
+  [0, 0], [2, 2], [2, 0], [0, 2],
+  [1, 1], [3, 3], [3, 1], [1, 3],
+  [1, 0], [3, 2], [3, 0], [1, 2],
+  [0, 1], [2, 3], [2, 1], [0, 3],
+];
 
 export interface PlanetScaleSpec {
   readonly id: PlanetScaleId;
@@ -92,11 +119,11 @@ export const PLANET_SCALES: readonly PlanetScaleSpec[] = [
     cloudBaseKm: 2.0,
     cloudTopKm: 10.5,
     atmosphereTopKm: 88.0,
-    detailTileKm: 28.0,
+    detailTileKm: 14.0,
     weatherFreq: 5.2,
-    maxMarchKm: 190.0,
-    maxGodrayKm: 55.0,
-    densityScale: 0.44,
+    maxMarchKm: 150.0,
+    maxGodrayKm: 48.0,
+    densityScale: 0.52,
   },
 ];
 
@@ -132,11 +159,11 @@ export function defaultPoseFor(scale: PlanetScaleSpec, view: PlanetViewId): Plan
       };
     case 'fly-through':
       return {
-        altitudeKm: scale.cloudBaseKm + thickness * 0.46,
-        latRad: 0.28,
-        lonRad: 0.42,
-        yawRad: 0.08,
-        pitchRad: 0.02, // Level across the billowing cumulus tops
+        altitudeKm: scale.cloudBaseKm + thickness * 0.68,
+        latRad: 0.31,
+        lonRad: 0.46,
+        yawRad: 0.14,
+        pitchRad: 0.03, // Skimming across the sunlit cauliflower cumulus tops
         fovDeg: 60,
         orbitMode: false,
       };
@@ -176,9 +203,25 @@ export function defaultPoseFor(scale: PlanetScaleSpec, view: PlanetViewId): Plan
 export class PlanetaryCloudPipeline {
   readonly pipeline: RenderPipeline;
   private readonly detailTexture = createCumulusDetail3DTexture(64);
+  private readonly dummyTexture = new DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1, RGBAFormat);
   private scaledNode: any = null;
-  private scaleFactor = 0.75;
+  private scaleFactor = 1.0;
+  private temporalMode: TemporalMode = 4;
   private currentScale: PlanetScaleSpec = PLANET_SCALES[2];
+
+  // Temporal reprojection render targets & quads
+  private subTarget: RenderTarget | null = null;
+  private historyTargets: [RenderTarget, RenderTarget] | null = null;
+  private subMaterial: NodeMaterial | null = null;
+  private subQuad: QuadMesh | null = null;
+  private resolveMaterials: [NodeMaterial, NodeMaterial] | null = null;
+  private resolveQuads: [QuadMesh, QuadMesh] | null = null;
+  private displayTexNode: any = null;
+  private temporalFrame = 0;
+  private historyValid = false;
+  private allocatedFullW = 0;
+  private allocatedFullH = 0;
+  private allocatedGrid: TemporalMode = 4;
 
   // Camera basis & float64-derived precision uniforms
   private readonly uCamUp = uniform(new Vector3(0, 1, 0));
@@ -186,6 +229,23 @@ export class PlanetaryCloudPipeline {
   private readonly uCamRight = uniform(new Vector3(1, 0, 0));
   private readonly uCamTop = uniform(new Vector3(0, 1, 0));
   private readonly uAspectTanHalfFov = uniform(new Vector3(1.0, 0.55, 0)); // (tanHalfFov * aspect, tanHalfFov, 0)
+
+  // Previous-frame camera basis for exact angular reprojection
+  private readonly uPrevCamForward = uniform(new Vector3(0, 0, -1));
+  private readonly uPrevCamRight = uniform(new Vector3(1, 0, 0));
+  private readonly uPrevCamTop = uniform(new Vector3(0, 1, 0));
+  private readonly uPrevAspectTanHalfFov = uniform(new Vector3(1.0, 0.55, 0));
+  private prevCamUp = new Vector3(0, 1, 0);
+  private prevCamAlt = 0.002;
+  private hasPrevCamera = false;
+
+  // Temporal uniforms
+  private readonly uTemporalGrid = uniform(4);
+  private readonly uBayerOffset = uniform(new Vector2(0, 0));
+  private readonly uFullSize = uniform(new Vector2(1280, 720));
+  private readonly uSubSize = uniform(new Vector2(320, 180));
+  private readonly uHistoryValid = uniform(0);
+  private readonly uMotionBlend = uniform(0);
 
   private readonly uCamDist = uniform(6371.002);
   private readonly uCamAlt = uniform(0.002);
@@ -214,24 +274,28 @@ export class PlanetaryCloudPipeline {
 
   // User-tunable parameters
   readonly uSunDir = uniform(new Vector3(0.4, 0.3, -0.85).normalize());
-  readonly uCoverage = uniform(0.54);
+  readonly uCoverage = uniform(0.48);
   readonly uDensity = uniform(1.35);
   readonly uErosion = uniform(0.95);
-  readonly uGodrayStrength = uniform(1.15);
+  readonly uGodrayStrength = uniform(1.35);
   readonly uMultiScatter = uniform(1.0);
   readonly uCloudSteps = uniform(56);
   readonly uWindOffset = uniform(new Vector3(0, 0, 0));
   readonly uSeedOffset = uniform(new Vector3(0.23, 0.41, 0.67));
 
-  private sunElevationDeg = 18;
-  private sunAzimuthDeg = 20;
+  private sunElevationDeg = 16;
+  private sunAzimuthDeg = 12;
 
   constructor(
     private readonly renderer: WebGPURenderer,
     initialScale: PlanetScaleSpec = PLANET_SCALES[2],
-    initialResScale = 0.75,
+    initialResScale = 1.0,
+    initialTemporal: TemporalMode = 4,
   ) {
     this.scaleFactor = initialResScale;
+    this.temporalMode = initialTemporal;
+    this.uTemporalGrid.value = initialTemporal;
+    this.dummyTexture.needsUpdate = true;
     this.pipeline = new RenderPipeline(renderer);
     this.setPlanetScale(initialScale);
     this.rebuild();
@@ -248,6 +312,7 @@ export class PlanetaryCloudPipeline {
     this.uMaxMarchKm.value = spec.maxMarchKm;
     this.uMaxGodrayKm.value = spec.maxGodrayKm;
     this.uDensityScale.value = spec.densityScale;
+    this.invalidateHistory();
   }
 
   getPlanetScale(): PlanetScaleSpec {
@@ -258,14 +323,38 @@ export class PlanetaryCloudPipeline {
     const clamped = Math.max(0.35, Math.min(1, scale));
     if (Math.abs(clamped - this.scaleFactor) < 1e-3) return;
     this.scaleFactor = clamped;
-    this.rebuild();
+    this.invalidateHistory();
+    if (this.temporalMode === 1) {
+      this.rebuild();
+    }
   }
 
   getResolutionScale(): number {
     return this.scaleFactor;
   }
 
+  setTemporalMode(mode: TemporalMode): void {
+    if (this.temporalMode === mode) return;
+    this.temporalMode = mode;
+    this.uTemporalGrid.value = mode;
+    this.invalidateHistory();
+    this.rebuild();
+  }
+
+  getTemporalMode(): TemporalMode {
+    return this.temporalMode;
+  }
+
+  invalidateHistory(): void {
+    this.historyValid = false;
+    this.hasPrevCamera = false;
+    this.uHistoryValid.value = 0;
+  }
+
   setSunAngles(elevationDeg: number, azimuthDeg: number): void {
+    if (Math.abs(elevationDeg - this.sunElevationDeg) > 1e-3 || Math.abs(azimuthDeg - this.sunAzimuthDeg) > 1e-3) {
+      this.invalidateHistory();
+    }
     this.sunElevationDeg = elevationDeg;
     this.sunAzimuthDeg = azimuthDeg;
   }
@@ -357,6 +446,14 @@ export class PlanetaryCloudPipeline {
       topZ = rightX * fwdY - rightY * fwdX;
     }
 
+    // Snapshot previous camera basis before overwriting
+    if (this.hasPrevCamera) {
+      this.uPrevCamForward.value.copy(this.uCamForward.value);
+      this.uPrevCamRight.value.copy(this.uCamRight.value);
+      this.uPrevCamTop.value.copy(this.uCamTop.value);
+      this.uPrevAspectTanHalfFov.value.copy(this.uAspectTanHalfFov.value);
+    }
+
     this.uCamUp.value.set(upX, upY, upZ);
     this.uCamForward.value.set(fwdX, fwdY, fwdZ);
     this.uCamRight.value.set(rightX, rightY, rightZ);
@@ -364,6 +461,26 @@ export class PlanetaryCloudPipeline {
 
     const tanHalfFov = Math.tan((pose.fovDeg * Math.PI) / 360);
     this.uAspectTanHalfFov.value.set(tanHalfFov * Math.max(0.2, aspect), tanHalfFov, 0);
+
+    if (!this.hasPrevCamera) {
+      this.uPrevCamForward.value.copy(this.uCamForward.value);
+      this.uPrevCamRight.value.copy(this.uCamRight.value);
+      this.uPrevCamTop.value.copy(this.uCamTop.value);
+      this.uPrevAspectTanHalfFov.value.copy(this.uAspectTanHalfFov.value);
+      this.prevCamUp.set(upX, upY, upZ);
+      this.prevCamAlt = h;
+      this.hasPrevCamera = true;
+      this.uMotionBlend.value = 0;
+    } else {
+      // Detect camera translation (altitude zoom or orbit movement) so history blends cleanly without ghosting
+      const altRelDelta = Math.abs(h - this.prevCamAlt) / Math.max(h, 0.5);
+      const upDotPrev = this.prevCamUp.x * upX + this.prevCamUp.y * upY + this.prevCamUp.z * upZ;
+      const latLonDelta = Math.acos(Math.max(-1, Math.min(1, upDotPrev)));
+      const motion = Math.min(1, altRelDelta * 6.0 + latLonDelta * 18.0);
+      this.uMotionBlend.value = motion > 0.002 ? Math.min(0.55, 0.12 + motion * 0.43) : 0.0;
+      this.prevCamUp.set(upX, upY, upZ);
+      this.prevCamAlt = h;
+    }
 
     // Sun direction relative to the camera's local horizon frame (in local mode)
     // or a fixed dramatic terminator angle in orbit mode!
@@ -413,7 +530,48 @@ export class PlanetaryCloudPipeline {
   }
 
   render(): void {
+    if (this.temporalMode === 1) {
+      this.pipeline.render();
+      return;
+    }
+
+    const canvas = this.renderer.domElement as HTMLCanvasElement | undefined;
+    const cw = canvas?.width || 1280;
+    const ch = canvas?.height || 720;
+    if (cw < 4 || ch < 4) return;
+
+    this.ensureTemporalTargets(cw, ch);
+    if (!this.subTarget || !this.historyTargets || !this.subQuad || !this.resolveQuads) {
+      this.pipeline.render();
+      return;
+    }
+
+    const grid = this.temporalMode;
+    const table = grid === 2 ? BAYER_2X2 : BAYER_4X4;
+    const [bx, by] = table[this.temporalFrame % table.length];
+    this.uBayerOffset.value.set(bx, by);
+    this.uHistoryValid.value = this.historyValid ? 1 : 0;
+
+    const writeIdx = (this.temporalFrame & 1) as 0 | 1;
+    const currTarget = this.historyTargets[writeIdx];
+    const resolveQuad = this.resolveQuads[writeIdx];
+
+    // Pass 1: Raymarch 1/(grid*grid) of the pixels into subTarget
+    const prevRT = this.renderer.getRenderTarget();
+    this.renderer.setRenderTarget(this.subTarget);
+    this.subQuad.render(this.renderer);
+
+    // Pass 2: Reproject previous history & merge fresh sub-grid pixels into currTarget
+    this.renderer.setRenderTarget(currTarget);
+    resolveQuad.render(this.renderer);
+
+    // Pass 3: Present currTarget to the canvas via RenderPipeline
+    this.renderer.setRenderTarget(prevRT);
+    this.displayTexNode.value = currTarget.texture;
     this.pipeline.render();
+
+    this.historyValid = true;
+    this.temporalFrame++;
   }
 
   asEngineRenderPipeline(getPose: () => PlanetCameraPose): {
@@ -435,24 +593,218 @@ export class PlanetaryCloudPipeline {
 
   dispose(): void {
     this.detailTexture.dispose();
+    this.dummyTexture.dispose();
+    this.disposeTemporalResources();
     this.scaledNode?.dispose?.();
     this.pipeline.dispose();
   }
 
+  private disposeTemporalResources(): void {
+    this.subTarget?.dispose();
+    this.subTarget = null;
+    if (this.historyTargets) {
+      this.historyTargets[0].dispose();
+      this.historyTargets[1].dispose();
+      this.historyTargets = null;
+    }
+    this.subMaterial?.dispose();
+    this.subMaterial = null;
+    this.subQuad = null;
+    if (this.resolveMaterials) {
+      this.resolveMaterials[0].dispose();
+      this.resolveMaterials[1].dispose();
+      this.resolveMaterials = null;
+    }
+    this.resolveQuads = null;
+    this.allocatedFullW = 0;
+    this.allocatedFullH = 0;
+  }
+
+  private ensureTemporalTargets(canvasW: number, canvasH: number): void {
+    const grid = this.temporalMode;
+    const rawW = Math.max(grid * 4, Math.round(canvasW * this.scaleFactor));
+    const rawH = Math.max(grid * 4, Math.round(canvasH * this.scaleFactor));
+    const fullW = Math.ceil(rawW / grid) * grid;
+    const fullH = Math.ceil(rawH / grid) * grid;
+    const subW = Math.max(4, fullW / grid);
+    const subH = Math.max(4, fullH / grid);
+
+    if (
+      this.subTarget &&
+      this.historyTargets &&
+      this.resolveQuads &&
+      this.allocatedFullW === fullW &&
+      this.allocatedFullH === fullH &&
+      this.allocatedGrid === grid
+    ) {
+      return;
+    }
+
+    const rtOpts = {
+      type: HalfFloatType,
+      format: RGBAFormat,
+      minFilter: LinearFilter,
+      magFilter: LinearFilter,
+      wrapS: ClampToEdgeWrapping,
+      wrapT: ClampToEdgeWrapping,
+      depthBuffer: false,
+      generateMipmaps: false,
+    };
+
+    if (!this.subTarget) {
+      this.subTarget = new RenderTarget(subW, subH, rtOpts);
+    } else {
+      this.subTarget.setSize(subW, subH);
+    }
+
+    if (!this.historyTargets) {
+      this.historyTargets = [
+        new RenderTarget(fullW, fullH, rtOpts),
+        new RenderTarget(fullW, fullH, rtOpts),
+      ];
+    } else {
+      this.historyTargets[0].setSize(fullW, fullH);
+      this.historyTargets[1].setSize(fullW, fullH);
+    }
+
+    if (!this.resolveMaterials) {
+      // Two resolve passes with fixed texture bindings: [0] reads history[1] -> writes history[0],
+      // [1] reads history[0] -> writes history[1], avoiding per-frame TextureNode cloning issues.
+      const mat0 = new NodeMaterial();
+      mat0.fragmentNode = this.buildResolveShaderNode(this.subTarget.texture, this.historyTargets[1].texture);
+      const mat1 = new NodeMaterial();
+      mat1.fragmentNode = this.buildResolveShaderNode(this.subTarget.texture, this.historyTargets[0].texture);
+      this.resolveMaterials = [mat0, mat1];
+      this.resolveQuads = [new QuadMesh(mat0), new QuadMesh(mat1)];
+    }
+
+    this.allocatedFullW = fullW;
+    this.allocatedFullH = fullH;
+    this.allocatedGrid = grid;
+    this.uFullSize.value.set(fullW, fullH);
+    this.uSubSize.value.set(subW, subH);
+    this.invalidateHistory();
+  }
+
   private rebuild(): void {
     this.scaledNode?.dispose?.();
-    const output = this.buildShaderNode();
-    if (this.scaleFactor < 0.999) {
-      this.scaledNode = rtt(output, null, null, { resolutionScale: this.scaleFactor });
-      this.pipeline.outputNode = this.scaledNode;
-    } else {
-      this.scaledNode = null;
-      this.pipeline.outputNode = output;
+    this.scaledNode = null;
+
+    if (this.temporalMode === 1) {
+      const output = this.buildShaderNode(false);
+      if (this.scaleFactor < 0.999) {
+        this.scaledNode = rtt(output, null, null, { resolutionScale: this.scaleFactor });
+        this.pipeline.outputNode = this.scaledNode;
+      } else {
+        this.pipeline.outputNode = output;
+      }
+      this.pipeline.needsUpdate = true;
+      return;
     }
+
+    // Build Pass 1 (sub-grid raymarch) once
+    if (!this.subMaterial) {
+      this.subMaterial = new NodeMaterial();
+      this.subMaterial.fragmentNode = this.buildShaderNode(true);
+      this.subQuad = new QuadMesh(this.subMaterial);
+    }
+
+    this.displayTexNode = texture(this.dummyTexture, uv());
+    this.pipeline.outputNode = this.displayTexNode;
     this.pipeline.needsUpdate = true;
   }
 
-  private buildShaderNode(): any {
+  private buildResolveShaderNode(subTexture: any, prevHistoryTexture: any): any {
+    const uTemporalGrid = this.uTemporalGrid;
+    const uBayerOffset = this.uBayerOffset;
+    const uFullSize = this.uFullSize;
+    const uSubSize = this.uSubSize;
+    const uHistoryValid = this.uHistoryValid;
+    const uMotionBlend = this.uMotionBlend;
+    const uCamForward = this.uCamForward;
+    const uCamRight = this.uCamRight;
+    const uCamTop = this.uCamTop;
+    const uAspectTanHalfFov = this.uAspectTanHalfFov;
+    const uPrevCamForward = this.uPrevCamForward;
+    const uPrevCamRight = this.uPrevCamRight;
+    const uPrevCamTop = this.uPrevCamTop;
+    const uPrevAspectTanHalfFov = this.uPrevAspectTanHalfFov;
+
+    const resolveFn = Fn(() => {
+      const px = floor(screenCoordinate.xy);
+      const fullUv = px.add(0.5).div(uFullSize);
+
+      // Exact cell in subTarget that corresponds to this full-res pixel
+      const cell = floor(px.div(uTemporalGrid));
+      const exactSubUv = cell.add(0.5).div(uSubSize);
+      const freshExact = texture(subTexture, exactSubUv).rgb;
+      const freshBilinear = texture(subTexture, fullUv).rgb;
+
+      // Check whether this full-res pixel was freshly raymarched on the current Bayer frame
+      const cellLocal = mod(px, uTemporalGrid);
+      const isFresh = cellLocal.x
+        .sub(uBayerOffset.x)
+        .abs()
+        .lessThan(0.25)
+        .and(cellLocal.y.sub(uBayerOffset.y).abs().lessThan(0.25));
+
+      const outCol = freshBilinear.toVar();
+
+      If(uHistoryValid.greaterThan(0.5), () => {
+        If(isFresh, () => {
+          outCol.assign(freshExact);
+        }).Else(() => {
+          // Reconstruct current ray direction in planet-center space
+          const ndc = vec2(fullUv.x.mul(2).sub(1), float(1).sub(fullUv.y.mul(2)));
+          const rd = normalize(
+            uCamForward
+              .add(uCamRight.mul(ndc.x.mul(uAspectTanHalfFov.x)))
+              .add(uCamTop.mul(ndc.y.mul(uAspectTanHalfFov.y))),
+          );
+
+          // Exact angular reprojection into previous frame's screen UV
+          const prevFwd = dot(rd, uPrevCamForward);
+          const prevNdcX = dot(rd, uPrevCamRight).div(max(prevFwd, float(1e-4)).mul(uPrevAspectTanHalfFov.x));
+          const prevNdcY = dot(rd, uPrevCamTop).div(max(prevFwd, float(1e-4)).mul(uPrevAspectTanHalfFov.y));
+          const prevUv = vec2(prevNdcX.mul(0.5).add(0.5), float(0.5).sub(prevNdcY.mul(0.5)));
+
+          const inBounds = prevFwd
+            .greaterThan(0.01)
+            .and(prevUv.x.greaterThan(0.001))
+            .and(prevUv.x.lessThan(0.999))
+            .and(prevUv.y.greaterThan(0.001))
+            .and(prevUv.y.lessThan(0.999));
+
+          If(inBounds, () => {
+            const prevCol = texture(prevHistoryTexture, prevUv).rgb;
+
+            // 5-tap cross neighborhood clamp on subTarget to prevent ghosting during fast motion
+            const texel = vec2(1, 1).div(uSubSize);
+            const c0 = freshBilinear;
+            const cL = texture(subTexture, clamp(fullUv.sub(vec2(texel.x, 0)), 0, 1)).rgb;
+            const cR = texture(subTexture, clamp(fullUv.add(vec2(texel.x, 0)), 0, 1)).rgb;
+            const cU = texture(subTexture, clamp(fullUv.sub(vec2(0, texel.y)), 0, 1)).rgb;
+            const cD = texture(subTexture, clamp(fullUv.add(vec2(0, texel.y)), 0, 1)).rgb;
+            const cMin = min(c0, min(min(cL, cR), min(cU, cD)));
+            const cMax = max(c0, max(max(cL, cR), max(cU, cD)));
+            // Relax clamp margin when camera is steady so all 16 Bayer sub-pixels converge to razor-sharp native 1x detail
+            const pad = cMax.sub(cMin).mul(mix(float(0.65), float(0.10), clamp(uMotionBlend.mul(2.5), 0, 1)));
+            const clampedPrev = clamp(prevCol, cMin.sub(pad), cMax.add(pad));
+
+            outCol.assign(mix(clampedPrev, freshBilinear, uMotionBlend));
+          });
+        });
+      }).Else(() => {
+        outCol.assign(isFresh.select(freshExact, freshBilinear));
+      });
+
+      return vec4(outCol, float(1));
+    });
+
+    return resolveFn();
+  }
+
+  private buildShaderNode(useTemporalSubgrid: boolean): any {
     const tex3D = this.detailTexture;
     const uCamUp = this.uCamUp;
     const uCamForward = this.uCamForward;
@@ -557,8 +909,8 @@ export class PlanetaryCloudPipeline {
       );
 
       // Coverage threshold creates distinct clear-sky gaps & cumulus continents
-      const covLo = float(0.82).sub(uCoverage.mul(0.54));
-      const covHi = covLo.add(0.32);
+      const covLo = float(0.86).sub(uCoverage.mul(0.56));
+      const covHi = covLo.add(0.26);
       const macroMask = remap01(combinedField, covLo, covHi);
       const baseDensity = macroMask.mul(heightProfile);
 
@@ -585,8 +937,9 @@ export class PlanetaryCloudPipeline {
       const erode2 = float(1).sub(floretFine).mul(0.36).mul(uErosion).mul(edgeWeight).mul(localLod);
       const d2 = remap01(d1, erode2, float(1));
 
-      // Crisp volumetric silhouette
-      const shaped = smoothstep(0.015, 0.42, d2);
+      // Crisp volumetric silhouette + gentle near-camera clear radius so Cloud Deck never blinds the camera
+      const nearClear = smoothstep(thickness.mul(0.04), thickness.mul(0.24), t);
+      const shaped = smoothstep(0.015, 0.42, d2).mul(nearClear);
       return inBand.select(clamp(shaped.mul(uDensity), 0, 1), float(0));
     };
 
@@ -624,8 +977,18 @@ export class PlanetaryCloudPipeline {
       return baseSky;
     };
 
+    const uTemporalGrid = this.uTemporalGrid;
+    const uBayerOffset = this.uBayerOffset;
+    const uFullSize = this.uFullSize;
+
     const renderFn = Fn(() => {
-      const fragUv = uv();
+      // In temporal mode, map each sub-grid pixel to its exact full-resolution Bayer pixel center
+      const fullPix = useTemporalSubgrid
+        ? floor(screenCoordinate.xy).mul(uTemporalGrid).add(uBayerOffset)
+        : floor(screenCoordinate.xy);
+      const fragUv = useTemporalSubgrid
+        ? fullPix.add(0.5).div(uFullSize)
+        : uv();
       // WebGPU fullscreen uv().y = 0 at TOP, 1 at BOTTOM -> flip Y so +ndc.y points UP!
       const ndc = vec2(fragUv.x.mul(2).sub(1), float(1).sub(fragUv.y.mul(2)));
       // Reconstruct world-space ray direction from float64-derived camera basis
@@ -741,18 +1104,17 @@ export class PlanetaryCloudPipeline {
       const outCol = bgCol.toVar();
       const totalCloudT = float(1).toVar();
 
-      // Interleaved gradient noise for banding-free raymarch jitter
-      const pix = screenCoordinate.xy;
+      // Interleaved gradient noise anchored to full-res pixel coordinate for stable temporal convergence
       const dither = fract(
-        float(52.9829189).mul(fract(dot(pix, vec2(0.06711056, 0.00583715)))),
+        float(52.9829189).mul(fract(dot(fullPix, vec2(0.06711056, 0.00583715)))),
       );
 
       // Volumetric cloud raymarch
       If(tEnd.greaterThan(tStart.add(0.01)), () => {
         const pathLen = tEnd.sub(tStart);
-        // Adaptive step count: full budget near ground/clouds, sleek 28-step budget from space orbit
+        // Adaptive step count: full budget near ground/clouds, sleek 32-step budget from space orbit
         const baseSteps = max(uCloudSteps, float(24));
-        const stepsF = mix(baseSteps, min(baseSteps, float(28)), isOrbit);
+        const stepsF = mix(baseSteps, min(baseSteps, float(32)), isOrbit);
         const dtBase = pathLen.div(stepsF);
         const t = tStart.add(dtBase.mul(dither)).toVar();
 
@@ -815,7 +1177,7 @@ export class PlanetaryCloudPipeline {
               const sampleCol = sunCol.mul(lightEnergy).add(mix(shadowTint, skyAmb, skyAo).mul(0.68));
 
               // Distance aerial perspective so distant horizon clouds blend cleanly into the atmosphere
-              const aerialT = float(1).sub(exp(t.negate().div(max(uMaxMarchKm.mul(1.15), float(20))))).mul(float(1).sub(isOrbit)).mul(0.42);
+              const aerialT = float(1).sub(exp(t.negate().div(max(uMaxMarchKm.mul(1.25), float(24))))).mul(float(1).sub(isOrbit)).mul(0.28);
               const blendedCol = mix(sampleCol, bgCol, aerialT);
 
               const stepExt = exp(d.mul(dt).mul(uDensityScale).mul(-1.55));
@@ -861,7 +1223,7 @@ export class PlanetaryCloudPipeline {
 
             const occ1 = samplePlanetCloud(grT, rd, min(toMidCloud, uMaxMarchKm.mul(0.5)), false, isOrbit);
             const occ2 = samplePlanetCloud(grT, rd, min(toTopCloud, uMaxMarchKm.mul(0.6)), false, isOrbit);
-            const litShaft = exp(occ1.add(occ2).mul(-2.8));
+            const litShaft = exp(occ1.add(occ2).mul(-3.4));
 
             // Fade rays smoothly near horizon so they don't blow out
             const distFade = exp(grT.negate().div(max(uMaxGodrayKm.mul(0.65), float(6))));
@@ -869,13 +1231,13 @@ export class PlanetaryCloudPipeline {
             grT.addAssign(grDt);
           });
 
-          const rayColor = mix(vec3(1.15, 1.12, 1.05), vec3(1.65, 0.85, 0.42), sunsetFactor).mul(dayFactor);
+          const rayColor = mix(vec3(1.18, 1.14, 1.06), vec3(1.75, 0.88, 0.42), sunsetFactor).mul(dayFactor);
           const shaftIntensity = rayLight
             .div(max(uMaxGodrayKm.mul(0.35), float(4)))
             .mul(rayPhase)
             .mul(uGodrayStrength)
             .mul(godrayMask)
-            .mul(0.36);
+            .mul(0.50);
 
           // Attenuate rays slightly through opaque clouds in front of them
           outCol.addAssign(rayColor.mul(shaftIntensity).mul(totalCloudT.mul(0.7).add(0.3)));

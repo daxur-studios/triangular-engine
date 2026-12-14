@@ -94,6 +94,24 @@ test('ready jobs can always pass a quiet GPU probe, timing runs still queue in o
   assert.deepEqual(late.ahead().map(t => t.suite), ['smoke']);
 });
 
+test('browser checks can pass an old CPU probe until the measurement starts', t => {
+  const dir = mkdtempSync(join(tmpdir(), 'tt-queue-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const make = (pid, ms) => createRunQueue({ dir, pid, now: () => ms, alive: () => true });
+  const cpu = make(1, 1000);
+  cpu.enter({ waitsFor: 'CPU at or under 15%' });
+  const browser = make(2, 1000 + 55 * 60_000);
+  for (const waitsFor of [undefined, 'quiet GPU']) {
+    browser.enter({ waitsFor });
+    assert.equal(browser.start(), true);
+    assert.equal(cpu.start(), false);
+    browser.leave();
+  }
+  assert.equal(cpu.start(), true);
+  browser.enter({});
+  assert.equal(browser.start(), false);
+});
+
 test('quietVerdict: browsers and the compositor are ignored, a game or a high load is not', () => {
   const browsers = [{ pid: 1, name: 'chrome.exe' }, { pid: 2, name: '[Insufficient Permissions]' }, { pid: 3, name: 'dwm.exe' }];
   assert.equal(quietVerdict([0, 1, 2, 0], browsers, { maxPct: 10 }).quiet, true);

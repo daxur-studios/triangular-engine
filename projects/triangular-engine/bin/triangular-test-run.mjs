@@ -92,16 +92,19 @@ export function buildRunUrl(page, { suite, version, profile, mode, repetitions, 
   return url.toString();
 }
 
-/** Conditions other than GPU quiet retain their original fairness window. */
+/** Conditions other than CPU and GPU quiet retain their original fairness window. */
 export const QUEUE_STEP_ASIDE_MS = 30 * 60_000;
 
 const waitsForQuietGpu = condition => typeof condition === 'string' && condition.split(', ').includes('quiet GPU');
 
-/** Ready tests can always pass a GPU probe. Keep FIFO among probes and isolate every running job. */
+const waitsForQuietCpu = condition => typeof condition === 'string' && condition.startsWith('CPU at or under ');
+
+/** Pending CPU and GPU checks yield to other work. Keep FIFO within each resource and isolate running jobs. */
 export function ticketBlocks(other, me, now) {
   if (other.running === true) return true;
   const isAhead = other.ms < me.ms || (other.ms === me.ms && other.pid < me.pid);
   if (!isAhead) return false;
+  if (waitsForQuietCpu(other.waitsFor) && !waitsForQuietCpu(me.waitsFor)) return false;
   if (waitsForQuietGpu(other.waitsFor) && !waitsForQuietGpu(me.waitsFor)) return false;
   return !(other.waitsFor && !me.waitsFor && now - other.ms < QUEUE_STEP_ASIDE_MS);
 }

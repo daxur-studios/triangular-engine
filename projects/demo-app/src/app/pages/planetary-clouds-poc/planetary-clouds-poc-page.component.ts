@@ -10,6 +10,7 @@ import {
   type PlanetScaleId,
   type PlanetScaleSpec,
   type PlanetViewId,
+  type TemporalMode,
 } from './planetary-cloud-renderer';
 
 interface ViewPreset {
@@ -89,6 +90,21 @@ const VIEW_PRESETS: readonly ViewPreset[] = [
                     (click)="selectView(v.id)"
                   >
                     {{ v.label }}
+                  </button>
+                }
+              </div>
+            </div>
+
+            <div class="section">
+              <div class="section-label">Temporal Reprojection</div>
+              <div class="btn-row">
+                @for (t of temporalModes; track t.mode) {
+                  <button
+                    type="button"
+                    [class.active]="temporalMode() === t.mode"
+                    (click)="setTemporalMode(t.mode)"
+                  >
+                    {{ t.label }}
                   </button>
                 }
               </div>
@@ -294,18 +310,24 @@ export class PlanetaryCloudsPocPageComponent {
 
   readonly scales = PLANET_SCALES;
   readonly views = VIEW_PRESETS;
+  readonly temporalModes: readonly { mode: TemporalMode; label: string }[] = [
+    { mode: 1, label: 'Off (1×)' },
+    { mode: 2, label: '2×2 (4×)' },
+    { mode: 4, label: '4×4 (16×)' },
+  ];
 
   readonly collapsed = signal(false);
   readonly activeScale = signal<PlanetScaleId>('large');
   readonly activeScaleSpec = signal<PlanetScaleSpec>(PLANET_SCALES[2]);
   readonly activeView = signal<PlanetViewId>('ground');
-  readonly resolutionScale = signal(0.75);
+  readonly temporalMode = signal<TemporalMode>(4);
+  readonly resolutionScale = signal(1.0);
   readonly cloudSteps = signal(56);
 
   readonly sunElevation = signal(16);
   readonly sunAzimuth = signal(12);
-  readonly coverage = signal(0.54);
-  readonly godrayStrength = signal(1.25);
+  readonly coverage = signal(0.48);
+  readonly godrayStrength = signal(1.35);
   readonly erosion = signal(0.95);
   readonly density = signal(1.35);
   readonly windSpeed = signal(0.2);
@@ -354,7 +376,12 @@ export class PlanetaryCloudsPocPageComponent {
       this.backendLabel.set(isWebGPU ? 'WebGPU' : 'WebGL2');
       if (!isWebGPU) return;
 
-      this.pipeline = new PlanetaryCloudPipeline(renderer, this.activeScaleSpec(), this.resolutionScale());
+      this.pipeline = new PlanetaryCloudPipeline(
+        renderer,
+        this.activeScaleSpec(),
+        this.resolutionScale(),
+        this.temporalMode(),
+      );
       this.syncUniforms();
       this.registeredPipeline = this.pipeline.asEngineRenderPipeline(() => this.pose);
       this.engine.registerRenderPipeline(this.registeredPipeline);
@@ -457,8 +484,15 @@ export class PlanetaryCloudsPocPageComponent {
       this.sunAzimuth.set(35);
     }
     this.pipeline?.setSunAngles(this.sunElevation(), this.sunAzimuth());
+    this.pipeline?.invalidateHistory();
     this.gpuTimer.reset();
     this.updateAltitudeLabel();
+  }
+
+  setTemporalMode(mode: TemporalMode): void {
+    this.temporalMode.set(mode);
+    this.pipeline?.setTemporalMode(mode);
+    this.gpuTimer.reset();
   }
 
   setScale(s: number): void {
@@ -469,7 +503,10 @@ export class PlanetaryCloudsPocPageComponent {
 
   setCloudSteps(st: number): void {
     this.cloudSteps.set(st);
-    if (this.pipeline) this.pipeline.uCloudSteps.value = st;
+    if (this.pipeline) {
+      this.pipeline.uCloudSteps.value = st;
+      this.pipeline.invalidateHistory();
+    }
     this.gpuTimer.reset();
   }
 
@@ -488,25 +525,37 @@ export class PlanetaryCloudsPocPageComponent {
   onCoverage(e: Event): void {
     const v = Number((e.target as HTMLInputElement).value);
     this.coverage.set(v);
-    if (this.pipeline) this.pipeline.uCoverage.value = v;
+    if (this.pipeline) {
+      this.pipeline.uCoverage.value = v;
+      this.pipeline.invalidateHistory();
+    }
   }
 
   onGodrayStrength(e: Event): void {
     const v = Number((e.target as HTMLInputElement).value);
     this.godrayStrength.set(v);
-    if (this.pipeline) this.pipeline.uGodrayStrength.value = v;
+    if (this.pipeline) {
+      this.pipeline.uGodrayStrength.value = v;
+      this.pipeline.invalidateHistory();
+    }
   }
 
   onErosion(e: Event): void {
     const v = Number((e.target as HTMLInputElement).value);
     this.erosion.set(v);
-    if (this.pipeline) this.pipeline.uErosion.value = v;
+    if (this.pipeline) {
+      this.pipeline.uErosion.value = v;
+      this.pipeline.invalidateHistory();
+    }
   }
 
   onDensity(e: Event): void {
     const v = Number((e.target as HTMLInputElement).value);
     this.density.set(v);
-    if (this.pipeline) this.pipeline.uDensity.value = v;
+    if (this.pipeline) {
+      this.pipeline.uDensity.value = v;
+      this.pipeline.invalidateHistory();
+    }
   }
 
   onWindSpeed(e: Event): void {
