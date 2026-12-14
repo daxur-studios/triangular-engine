@@ -5,7 +5,16 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { comparisonFor } from './triangular-test-comparison.mjs';
 import { ablationSummaries, caseSummaries, computeFingerprint, loadConfig } from './triangular-test-receiver.mjs';
+
+/** Report-only suites may count suppressed checks without marking individual assertions failed. */
+export function surveyWarnings(row) {
+  return Object.entries(row.cases ?? {}).flatMap(([id, item]) => {
+    const count = item.metrics?.['checksWouldFail (checks)']?.max;
+    return count > 0 ? [id + ': ' + count + ' check(s) would fail in the strict suite'] : [];
+  });
+}
 
 /** One compact line: GPU adapter vendor and backend, sampled load, and warnings. Empty for runs without machine data. */
 export function machineText(row) {
@@ -129,6 +138,7 @@ export function summarize(rows, readRun, currentHash, { suite, last = 5, metric,
     for (const row of list) {
       const stale = currentHash && row.fingerprint !== currentHash ? 'STALE' : 'current';
       lines.push(`${row.startedAt?.slice(0, 16) ?? row.savedAt.slice(0, 16)}  ${row.profile} ${row.mode ?? 'standard'}  ${row.fingerprint} ${stale}  auto=${row.automatedVerdict} perf=${row.performanceVerdict} visual=${row.visualReview}`);
+      for (const warning of surveyWarnings(row)) lines.push('  SURVEY: ' + warning);
       const claimReviews = readReviews(row.file) ?? [];
       if (claimReviews.length) lines.push(...visualReviewLines(claimReviews));
       else if (row.visualReview === 'pending') lines.push('  claim reviews: none recorded');
@@ -169,7 +179,7 @@ export function summarize(rows, readRun, currentHash, { suite, last = 5, metric,
  * `stale` is true when the run's fingerprint differs from `currentHash`. `fileMissing` is true when neither the index
  * line nor the result file has the case data.
  */
-export function summaryJson(rows, readRun, currentHash, { suite, last = 5, metric, readLoad = () => null, readReviews = () => [] } = {}) {
+export function summaryJson(rows, readRun, currentHash, { history = rows, suite, last = 5, metric, readLoad = () => null, readReviews = () => [] } = {}) {
   const runs = [];
   for (const { rows: list } of selectRuns(rows, { suite, last })) {
     for (const row of list) {
@@ -184,6 +194,11 @@ export function summaryJson(rows, readRun, currentHash, { suite, last = 5, metri
       }
       const keepMetric = (metrics) => Object.fromEntries(Object.entries(metrics).filter(([name]) => !metric || name.includes(metric)));
       runs.push({
+        runId: row.runId ?? null, jobId: row.jobId ?? null, status: row.status ?? null,
+        gpu: row.gpu ?? null, gpuBackend: row.gpuBackend ?? null, gpuDescription: row.gpuDescription ?? null,
+        browser: row.browser ?? null, repetitions: row.repetitions ?? null,
+        surveyWarnings: surveyWarnings(row),
+        comparison: comparisonFor(row, history, readLoad, metric),
         suite: row.suite,
         version: row.version,
         profile: row.profile,
@@ -201,7 +216,7 @@ export function summaryJson(rows, readRun, currentHash, { suite, last = 5, metri
         performanceNotes: row.performanceNotes ?? [],
         errors: errors ?? [],
         claimReviews: readReviews(row.file) ?? [],
-        load: readLoad(row.file) ?? null,
+        load: readLoad(row.file) ?? (row.load ? { condition: row.load } : null),
         machine: row.machine ?? null,
       });
     }

@@ -6,7 +6,8 @@ import { human, solid, type Data } from './human.ts';
 import { motion } from './action.ts';
 import { catSize, length, take } from './trail.ts';
 import { kitty } from '../capsule-kitty/kitty.ts';
-import { runFrame, walkFrame } from '../capsule-kitty/walk.ts';
+import { fitPaws, runFrame, walkFrame } from '../capsule-kitty/walk.ts';
+import { layout } from '../capsule-kitty/layout.ts';
 
 test('each cat traces the turns its astronaut took, a few steps behind', () => {
   for (const [start, lag] of [
@@ -143,4 +144,46 @@ test('uniform metre scale preserves shadow radii and an external leg drive relea
   assert.ok(new Box3().setFromObject(sole, true).min.y > .13);
   actor.update();
   assert.ok(Math.abs(new Box3().setFromObject(sole, true).min.y) < .001);
+});
+
+test('soles and soft pads fit a two-axis grade, swing clear and release on flat ground', () => {
+  const hero = human(JSON.parse(readFileSync('artifacts/capsule-human/parts.json','utf8')), 'shaggy', 'neck');
+  const data = JSON.parse(readFileSync('artifacts/capsule-kitty/parts.json','utf8'));
+  const cat = kitty({body10: solid(data.body10), ear: solid(data.ear)}, {
+    girth: 1, size: 1, fur: '#f1b180', tux: false, muzzle: false, running: false, gear: false,
+  });
+  const body = cat.children[0] as Mesh;
+  const rest = body.geometry.getAttribute('rest');
+  const soles = hero.root.getObjectsByProperty('name', 'sole') as Mesh[];
+  for (const sign of [1, -1, 0]) {
+    const ground = (x: number, z: number) => sign * (.14 * x + .25 * z - 5);
+    const floor = sign ? ground : undefined;
+    const action = {gait:'walk' as const,phase:.79,look:0,wave:10,hop:0,floor};
+    hero.update(0,action);
+    for (const sole of soles) {
+      for (const [x,z] of [[0,0],[34,0],[0,-34],[0,34]]) {
+        const p = sole.localToWorld(new Vector3(x,-6,z));
+        const leg = motion(action).legs(Math.sign(p.x));
+        assert.ok(Math.abs(p.y - ground(p.x,p.z) - leg.rise) < .01);
+      }
+    }
+    cat.pose(0,1,.75,'idle',0,false,undefined,undefined,floor);
+    const pads = new Set<number>();
+    const p = new Vector3();
+    for (let i=0;i<rest.count;i++) {
+      if (rest.getY(i) + body.position.y > .01) continue;
+      p.fromBufferAttribute(body.geometry.getAttribute('position'),i).add(body.position);
+      pads.add(Math.sign(p.x) + 2*Math.sign(p.z));
+      assert.ok(Math.abs(p.y - ground(p.x,p.z)) < .03, 'each pad follows its own contact plane');
+    }
+    assert.equal(pads.size,4);
+    const frame = walkFrame(.79,1,1);
+    const lifts = frame.offsets.map(o=>o.y);
+    const legs = layout(1,false).legs;
+    fitPaws(frame,legs,ground,false);
+    frame.offsets.forEach((o,i)=>{
+      const [x,,z] = legs[i].paw;
+      assert.ok(Math.abs(o.y - ground(x+o.x,z+o.z) - lifts[i]) < .01);
+    });
+  }
 });

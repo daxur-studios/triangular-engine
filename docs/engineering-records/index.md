@@ -69,3 +69,5 @@ Records `001`–`042` keep their historical formats; new work uses reciprocal pl
 | [Live camera tracking in Moon Boop](/docs/engineering-records/099_live-camera.md) | [PLAN-099](/docs/plans/099_live-camera.md) |
 | [Preferred cinematic follow camera](/docs/engineering-records/100_preferred-camera.md) | [PLAN-100](/docs/plans/100_preferred-camera.md) |
 | [Capsule human silhouette study](/docs/engineering-records/101_capsule-human-silhouette.md) | [PLAN-101](/docs/plans/101_capsule-human-silhouette.md) |
+| [Reliable agent runs and visual comparisons](/docs/engineering-records/102_agent-test-reliability.md) | [PLAN-102](/docs/plans/102_agent-test-reliability.md) |
+| [Centripetal Catmull-Rom splines](/docs/engineering-records/103_catmull-rom-splines.md) | [PLAN-103](/docs/plans/103_catmull-rom-splines.md) |

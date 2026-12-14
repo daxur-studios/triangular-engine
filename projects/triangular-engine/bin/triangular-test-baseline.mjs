@@ -12,24 +12,31 @@ const middle = (values) => { const x = [...values].sort((a, b) => a - b); return
 
 /** Completed cases without a validity issue only; repetitions of a scenario are combined by their median. */
 export function baselineFromRun(run, { metrics, tolerances } = {}) {
+  if (run.load === 'noisy' || (run.profile && run.load !== 'clean') || (run.status && run.status !== 'completed') ||
+      run.automatedVerdict === 'fail' || ['fail', 'inconclusive'].includes(run.performanceVerdict) || run.machine?.warnings?.length) {
+    throw new Error('A baseline needs a clean, completed result without failed checks or machine warnings');
+  }
   const found = {};
   for (const c of run.cases ?? []) {
     if (c.status !== 'completed' || c.validityIssues?.length) continue;
     for (const m of c.metrics ?? []) {
       if (!m.summary || (metrics && !metrics.includes(m.name))) continue;
-      const entry = ((found[c.scenario.id] ??= {})[m.name] ??= { median: [], p95: [] });
+      const entry = ((found[c.scenario.id] ??= {})[m.name] ??= { median: [], p95: [], unit: m.unit, source: m.source });
+      if (entry.unit !== m.unit || entry.source !== m.source) throw new Error('Mixed metric units or sources');
       entry.median.push(m.summary.median);
       entry.p95.push(m.summary.p95);
     }
   }
   const cases = {};
   for (const [id, byMetric] of Object.entries(found)) {
-    cases[id] = Object.fromEntries(Object.entries(byMetric).map(([name, s]) => [name, { median: middle(s.median), p95: middle(s.p95) }]));
+    cases[id] = Object.fromEntries(Object.entries(byMetric).map(([name, s]) => [name, { median: middle(s.median), p95: middle(s.p95), unit: s.unit, source: s.source }]));
   }
   const gpu = run.environment?.['gpu.description'];
   const engine = run.environment?.jsEngine;
   return {
     runId: run.runId, recordedAt: run.startedAt, mode: run.mode ?? 'standard', ...(typeof gpu === 'string' && gpu ? { gpu } : {}),
+    ...(run.profile ? { profile: run.profile } : {}), ...(run.load ? { load: run.load } : {}),
+    gpuBackend: run.environment?.['gpu.backend'], viewport: run.environment?.viewport, devicePixelRatio: run.environment?.devicePixelRatio,
     ...(typeof engine === 'string' && engine ? { jsEngine: engine } : {}), ...(tolerances ? { tolerances } : {}), cases,
   };
 }
@@ -47,7 +54,9 @@ if (process.argv[1] && resolve(process.argv[1]) === resolve(fileURLToPath(import
   });
   const file = args.find((arg, i) => !arg.startsWith('--') && args[i - 1] !== '--metrics' && args[i - 1] !== '--tolerance');
   if (!file) { console.error('usage: triangular-test-baseline <result.json> [--metrics a,b]'); process.exit(2); }
-  const baseline = baselineFromRun(JSON.parse(readFileSync(file, 'utf8')), { metrics, tolerances: Object.keys(tolerances).length ? tolerances : undefined });
+  let baseline;
+  try { baseline = baselineFromRun(JSON.parse(readFileSync(file, 'utf8')), { metrics, tolerances: Object.keys(tolerances).length ? tolerances : undefined }); }
+  catch (error) { console.error(error.message); process.exit(1); }
   if (!Object.keys(baseline.cases).length) { console.error('No valid completed case with metric summaries in that result.'); process.exit(1); }
   console.log(JSON.stringify(baseline, null, 2));
 }

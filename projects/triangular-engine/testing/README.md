@@ -302,8 +302,7 @@ The returned `TestRecordingCapture` has `stop(): Promise<TestRecordingArtifact>`
 it immediately before `measure`, and stops/disposes it after success, failed checks, exceptions, timeout or
 cancellation. A capture failure becomes a case limitation; it does not change the functional verdict. `recordings: true`
 and `onRecordings` are required when calling `TestSession.run` directly; the runner exposes the **Record short video
-around each case** checkbox only for eligible suites with a development result sink. There is no launch-link option,
-so clips are never started implicitly by an agent link.
+around each case** checkbox only for eligible suites with a development result sink. Launch links can opt in with `testRecordings=1`. Recording defaults off.
 
 `createTestMediaRecorderCapture(stream, { width, height, ... })` supplies a browser `MediaRecorder` helper with
 WebM/MP4 capability selection and bounded output handling. Current defaults cap a clip at 15 seconds and 1 MiB, and
@@ -377,9 +376,13 @@ A host page only places it; the demo app has one at `/tests`.
   thumbnail, the window (`settled`, `max` or `fixed`, seconds), redos, failed checks and validity issues, and a cell per
   metric with median / p95 and the change of the median from a baseline. The first four metrics show; tick **All
   metrics** or filter by name.
-- **Baseline.** The same suite id and version in the same mode, matched by scenario id and metric. The default is the
-  previous such run; any other matching run can be chosen, or none. A baseline on another GPU adapter is flagged. A
-  time (`ms`) more than 5 % above the baseline reads as worse and more than 5 % below as better; other units only read
+- **Previous compatible measurements.** The receiver looks through its full index for each scenario and metric,
+  including older rows outside the loaded page. It checks the suite version, mode, profile, repetitions, scenario settings,
+  browser, metric unit and source. Graphics comparisons also need matching recorded GPU, backend, viewport and scale.
+  Same-load diagnostic counts, pixel and luminance readings can still compare during noisy functional runs.
+  Automatic timing deltas require clean, valid measurements and sampled load. Missing evidence, game activity, warnings
+  and noisy launches suppress the comparison. The page explains missing matches. Older rows remain selectable by hand.
+  Hover a delta for the reference file. A time (`ms`) more than 5 % above the baseline reads as worse and more than 5 % below as better; other units only read
   as changed. This page only shows change; the verdict comes from the suite's budgets and baseline (see
   [Budgets and baselines](#budgets-and-baselines)). A failed budget or baseline check is listed on its case as
   `FAIL PERF ...`.
@@ -421,7 +424,11 @@ const suite: TestSuite<Settings> = {
   unit (`defaultMinRegression(unit)`); set either on the baseline, or per metric with `tolerances: { name: { rel?, abs? } }`
   (`npm run test:baseline '--' file --tolerance timeUs=0.15,2`). Getting faster never fails.
 - **Same mode only.** A baseline is compared only with a run of its own `mode`. Otherwise it is skipped, with a note in
-  `performanceNotes` (budgets still apply). A run on a different GPU description than `baseline.gpu` also gets a note.
+  `performanceNotes` (budgets still apply). A different or missing adapter skips a GPU-specific reference.
+  New exports record profile, load, backend, viewport and scale when present. A mismatch skips that reference.
+  Changed metric units or sources make the assessment inconclusive. Existing hand-authored references can omit the new fields.
+  Noisy runs skip reference checks. Browser exports require an explicit clean tag and a completed result without failures.
+  Review machine warnings and confirm the intended adapter before accepting any reference.
 - **Why.** Every case with checks has `performanceChecks`: `{ metric, statistic, kind: 'budget' | 'baseline', limit,
   actual, base?, passed }`. `limit` is the largest value that passes. The receiver adds failed checks to the case's
   `failed` list, so `npm run test:summary` prints `FAIL PERF gpuPassTotal p95 1.2 > 1 (budget)` and the results page shows it.
@@ -551,7 +558,7 @@ holds the lock, a single file in the OS temp folder says who it is, `triangular-
 Run it from the app's repo root, with the dev server and its receiver up:
 
 ```bash
-npx triangular-test-run --url http://my-app.localhost:4200/lab --suite my-suite --version 1
+npx triangular-test-run --url http://my-app.localhost:4200/lab --suite my-suite --version 1 --profile headless-hardware --noisy --require functional
 ```
 
 Inside this repository use `npm run test:run -- …`. In order, it:
@@ -562,15 +569,24 @@ Inside this repository use `npm run test:run -- …`. In order, it:
    `<ms>-<pid>.json`, holding the suite, version, repo and URL. The oldest ticket whose pid is alive runs, so launchers
    from any app on the machine take turns. Dead tickets are removed by whoever looks, so a crashed launcher never
    blocks the queue. The ticket is removed on exit.
-3. **Waits for the owner to be away.** If the OS temp folder holds `triangular-test-away.json`
-   (`{ "away": true, "setAt": "<iso>", "expiresAt": <ms> }`, written by a local dashboard's "I'm away" switch), the run
-   holds the head of the queue until `away` is true and `expiresAt` has not passed, checking every 30 s, and gives up
-   after `--away-wait-min` (480 min). An unreadable file counts as not away. Without the file there is no switch and
-   this step is skipped: then only start runs when the owner has said the machine is free.
-4. **Waits for a quiet machine.** Over `--quiet-window-s` (10 s) the median GPU load must be at most `--quiet-pct`
-   (10 %), and no process may be on the GPU except browsers and the Windows compositor (`dwm.exe`, which `nvidia-smi`
-   lists as `[Insufficient Permissions]`). A game or another heavy app holds the run back. It checks again every 30 s
-   and gives up after `--quiet-wait-min` (120 min). Without `nvidia-smi` it skips this check and says so.
+
+   **Shared functional slot.** For a light, independent check, a parent scheduler can supply
+   `--queue-ticket-env <variable-name>` together with `--profile headless-hardware --noisy --require functional`.
+   The named environment variable must contain its live ticket filename in the same OS queue directory.
+   The launcher validates the owner PID, working directory and a running managed parallel GPU slot.
+   It consumes the existing allocation and never creates a second ticket. Missing or unsuitable tickets,
+   recordings, visible profiles and `--keep-open` are rejected. Reserve exclusive slots for heavy scenes,
+   performance evidence and frame-sensitive capture. Other launchers keep their standalone queue behaviour.
+3. **Checks permission.** Headless runs never need the display. Unattended visible runs require
+   `triangular-test-away.json` in the OS temp folder with `away: true` and a future `expiresAt` in epoch milliseconds.
+   A missing file stops a visible launch. With the switch off it waits up to `--away-wait-min` (480 by default).
+   Permission is checked again before opening Chrome and while running. Return or expiry interrupts the run.
+   The manual page runner remains available for live observation.
+4. **Checks load.** Use `--noisy` for routine hidden functional checks, including during play. A clean launch samples
+   the GPU over `--quiet-window-s` (10 s) with a median limit of `--quiet-pct` (10%). Browsers, the compositor and
+   known game clients alone do not veto a low reading. A running game on the GPU or unavailable readings prevent a
+   clean launch. The default `--quiet-wait-min` is 2. While sleeping between probes the launcher releases its ticket
+   and rejoins at the back. Exit 3 means retry later. The queue wait for earlier jobs is separate from this budget.
 5. **Opens a dedicated Chrome.** It uses a throwaway profile in the OS temp folder, full screen, with
    `--enable-webgpu-developer-features`: a fresh profile does not carry `chrome://flags`, and without that flag GPU
    timestamps are rounded and the timer self-test fails. The URL is the suite's autostart link (see "Launch links").
@@ -580,13 +596,25 @@ Inside this repository use `npm run test:run -- …`. In order, it:
    so the owner can keep working in other windows. Light work barely moves the numbers; heavy GPU work will. A
    minimized window is untested. A covered window that does not have keyboard focus is still a [page focus](#page-focus)
    loss: the page pauses until focused again or records the loss as a validity issue.
-6. **Waits for the result.** It finishes when `index.jsonl` gains this suite, version, profile and mode with a
-   `startedAt` after the launch (so a quick run started by hand meanwhile is not taken for it), when `--timeout-min` (30) passes, or when that Chrome closes. A timeout is reported as "timed out" with the minutes waited; "Chrome closed" means it went away early.
-7. **Cleans up.** It closes that Chrome (unless `--keep-open`), deletes the profile and prints
-   `triangular-test-summary --suite <id> --last 1`.
+6. **Waits for every save.** The launcher sets a fresh `testJob` and matches job ID, suite, version, profile, mode,
+   load, repetitions and each selected case, including qualified cases from other suites. The whole suite saves once.
+   A selected batch saves independently. A rerun link keeps that selection and omits the job ID. Autostart jobs
+   skip automatic clipboard writes. Update the page library and CLI together. An older page may reject `testJob`.
+7. **Closes its own Chrome** unless `--keep-open` and prints the path of a version 1 receipt in
+   `<outputDir>/jobs/<jobId>.json`. It records exact saved runs, required outcome, missing saves, issues, exit code and
+   per-metric history. A timeout preserves partial saves and their load records. Review pending visual claims separately.
 
-Exit codes: 0 saved and passed, 1 saved but not passed, 2 no result (timeout or Chrome closed), 3 never away or never quiet,
-4 setup error. Other options: `--profile`, `--mode`, `--repetitions`, `--no-thumbnails`, `--chrome <path>`.
+Choose `--require functional` for passing automated checks even when optional timing is inconclusive.
+Use `--require performance` for clean, assessed timings. This rejects noisy launches, missing evidence, machine warnings,
+unverified headless graphics and any failed check. A timing-only suite may omit functional checks. Default `auto`
+requires completed automation and rejects an explicit performance failure. It does not require a performance assessment.
+Every mode rejects an explicit performance failure. A pending visual review is separate from both checks.
+For report-only surveys, a positive maximum of the optional `checksWouldFail (checks)` metric produces
+`surveyWarnings` even with a metric filter. Default `auto` preserves the survey's own verdict. Explicit
+functional or performance requirements reject these warnings. Run the corresponding strict suite for details.
+
+Exit codes are 0 for a satisfied request, 1 for unsatisfied checks, 2 for missing saves or interruption, 3 for
+permission or quiet conditions unavailable and 4 for setup errors. Other options: `--profile`, `--mode`, `--repetitions`, `--no-thumbnails`, `--chrome <path>`.
 
 **Headless profile.** `--profile headless-hardware` starts Chrome with `--headless=new` instead of full screen, hidden, with
 `--enable-gpu --ignore-gpu-blocklist --use-angle=d3d11 --enable-unsafe-webgpu` so it uses the real GPU, not SwiftShader. It
@@ -597,7 +625,7 @@ headed full-screen runs on the owner's machine recorded, so the canvas has the s
 GPU; check the adapter in `test:summary`. Such a run is still marked "Headless hardware/power profile was not independently
 verified" (inconclusive). Headless FPS and frame pacing are not comparable with headed runs; GPU pass timings are.
 Do not compare a headless result with a headed one as a baseline. The results page offers the same profile and load
-condition first and defaults to one of them; picking a headed run against a headless one by hand is allowed.
+condition first for manual inspection. Automatic timing comparisons exclude headless graphics.
 
 **Clean and noisy runs.** A clean run is the default: it waits for a quiet GPU and, for visible profiles, for the away
 switch. `--noisy` is for quick iterations while the owner keeps working or playing (editor, agents, a game client, even a
@@ -608,7 +636,7 @@ clean or noisy, samples whole-machine GPU and CPU load every 3 s while Chrome ru
 with one `tasklist` call each.
 
 The launcher adds `testLoad=noisy|clean` to the link; the page records it as `load` in the result and the index line (rows
-without it count as `clean`). The measured load is only known to the launcher, so it saves it beside the result as
+without it have unknown load). The measured load is only known to the launcher, so it saves it beside the result as
 `<result>.load.json` (`condition`, `gpuMedPct`, `gpuP95Pct`, `cpuMedPct`, `cpuP95Pct`, `programs`, `categories`).
 `test:summary` shows it per row: `load: noisy gpu 45/80% cpu 30/60% [game-client, ide]`.
 
@@ -620,17 +648,15 @@ without it count as `clean`). The measured load is only known to the launcher, s
   headless runs. A running game left counts and GPU pass timings unchanged but doubled the frame interval, and CPU
   timer p95 rose by one 0.1 ms step. Headless counts differed from headed ones (about 10% fewer level changes) under
   any load, so compare counts within one mode. CPU-heavy cases are not measured yet.
-- A baseline is the previous run of the same suite, version, mode, profile and load condition. `baselineCandidates` lists
-  those first and the rest after; `defaultBaseline` only picks a same-condition run.
+- `test:summary --json` includes per-metric `comparison` records or an exclusion reason, plus run, job and adapter
+  identities. This history never changes a suite's accepted reference. `defaultBaseline` returns a single row only
+  when the receiver's automatic comparisons all use that loaded row. `runLoad` returns `unknown` for an absent tag.
 - Run clean batches at night or at the end of a phase.
 
 Example: `npm run test:run '--' --url "http://my-app.localhost:4200/lab?testCases=some-case" --suite my-suite --version 1 --profile headless-hardware --mode standard --noisy`.
 
-For agents: start it in the background and wait for the process to exit. Do not poll. One launcher per run; queue
-several suites by starting several launchers. When the owner says the "I'm away" switch is on, that is the go-ahead:
-run what you would have linked instead of handing over a link. The launcher returns at the first saved row for its
-suite and version, so a [`testCases`](#launch-links) batch in `--url` stops after its first case; run chosen cases
-with one launcher per case (`--url "<page>?testCases=<id>"`, that case's `--suite` and `--version`), one after another. If a launcher is killed, its Chrome window stays open; close it.
+For agents, use one launcher per batch and wait for exit. Pass a comma-separated `testCases` list in the page URL.
+Retry only the missing independent cases. Always run an alternating A/B experiment as a whole suite.
 
 ## Ablation (ABAB)
 
@@ -790,7 +816,7 @@ See the repository's `docs/plans-and-runbooks.md` for this authoring convention.
 Results include the exact suite/settings, repetitions, environment, per-case checks,
 raw metrics, validity issues, errors, and a pinned rerun URL. Use **Copy result** or
 **Download JSON**; `(completed)` lets a host retain results or add another transport.
-No queue, idle-agent wakeup, baseline store, or cross-page suite chain is implemented.
+The unattended launcher owns queuing. Idle-agent wakeup, a central baseline store and cross-page chaining remain outside the component.
 Keep the full JSON as an artifact, including failed runs. Give agents a compact
 summary with verdicts, failed checks, key measurements, limitations, exact rerun
 link and artifact path; read raw case samples only when needed.

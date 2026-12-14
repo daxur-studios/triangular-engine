@@ -1,4 +1,4 @@
-import { MathUtils, type BufferGeometry, Vector3, type Group } from 'three';
+import { MathUtils, type BufferGeometry, Vector3, Quaternion, type Group } from 'three';
 
 export type Action = {
   gait: 'walk' | 'run' | 'stand';
@@ -10,12 +10,14 @@ export type Action = {
   airborne?: number;
   /** Local boot displacement in model units and arm angles in radians, +X first. */
   limbs?: readonly { rise: number; z: number; swing: number; elbow: number }[];
+  /** Height under a local (x, z) in the same units as the rig. */
+  floor?: (x: number, z: number) => number;
 };
 
 const { sin, cos, PI } = Math;
 const tau = PI * 2;
 export const stride = { walk: 158, run: 274, stand: 1 };
-export function motion({ gait, phase, look, wave, hop, airborne, limbs }: Action) {
+export function motion({ gait, phase, look, wave, hop, airborne, limbs, floor }: Action) {
   const run = gait === 'run';
   const moving = gait !== 'stand';
   const angle = tau * phase;
@@ -33,6 +35,7 @@ export function motion({ gait, phase, look, wave, hop, airborne, limbs }: Action
   const bob = moving ? (run ? 9 : 4) * cos(2 * angle - (run ? 5.4 : 0.5)) : 0;
   const bounce = airborne === undefined ? 94 * air - 22 * spring : 0;
   return {
+    floor,
     look,
     hello,
     wiggle,
@@ -61,6 +64,33 @@ export function motion({ gait, phase, look, wave, hop, airborne, limbs }: Action
         swing: moving ? -(run ? 0.96 : 0.53) * sin(tau * (t - support / 2)) : 0,
       };
     },
+  };
+}
+
+// The boot points slightly outwards. Tilt around the centre of its contact
+// patch so changing grade doesn't slide the planted foot along the trail.
+export function bootContact(shoe: Group) {
+  const centre = new Vector3(0, 0, 13).applyQuaternion(shoe.quaternion).add(shoe.position);
+  const rim = Array.from({ length: 8 }, (_, i) => {
+    const a = i * tau / 8;
+    return new Vector3(36 * cos(a), 0, 36 * 1.29 * sin(a)).applyQuaternion(shoe.quaternion);
+  });
+  const up = new Vector3(0, 1, 0), normal = new Vector3(), point = new Vector3();
+  const tilt = new Quaternion();
+  return (ankle: Group, floor: NonNullable<Action['floor']>) => {
+    const { x, y, z } = point.copy(centre).applyQuaternion(ankle.quaternion).add(ankle.position);
+    const dx = (floor(x + 34, z) - floor(x - 34, z)) / 68;
+    const dz = (floor(x, z + 43) - floor(x, z - 43)) / 86;
+    tilt.setFromUnitVectors(up, normal.set(-dx, 1, -dz).normalize());
+    // Compose with the authored toe roll. Check the rim too, where a
+    // rounded hill can rise above the plane at the centre.
+    ankle.quaternion.premultiply(tilt);
+    let height = floor(x, z) + y;
+    for (const edge of rim) {
+      point.copy(edge).applyQuaternion(ankle.quaternion);
+      height = Math.max(height, floor(x + point.x, z + point.z) - point.y);
+    }
+    ankle.position.set(x, height, z).sub(point.copy(centre).applyQuaternion(ankle.quaternion));
   };
 }
 

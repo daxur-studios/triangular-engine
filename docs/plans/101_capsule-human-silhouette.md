@@ -32,6 +32,8 @@ Compare the straight capsule in the second reference with a short neck inspired 
 
 - **retarget** — Reuse the pair with external motion. Acceptance: preserve clay shading at metre scale and accept optional boot, arm and paw targets while retaining the authored gait.
 
+- **footing** — Fit the pair to uneven ground. Acceptance: check boot and paw contact on grades in both directions, preserve swing and release to the original flat pose.
+
 ## Relationships
 
 The [kitty study](/docs/plans/096_capsule-kitty.md) supplies the visual direction. The [character studio](/docs/plans/074_procedural-character-studio.md) remains unchanged.
@@ -48,11 +50,14 @@ The [kitty study](/docs/plans/096_capsule-kitty.md) supplies the visual directio
 | idle | done |
 | companions | done |
 | retarget | done |
+| footing | done |
 
-<!-- tri:review version="1" scope-hash="b6fb9fe20a3eb6af7b62abf439bc12264d4d2d032067f2d2d449c33d9f6b61a0" reviewed="2026-12-13" reviewer="agent" -->
+<!-- tri:review version="1" scope-hash="1a0a1135ba19f889abf4534366913c11ef1f77c8b0c256154ac0ab61ae15381e" reviewed="2026-12-13" reviewer="agent" -->
 <!-- /tri:review -->
 
 ## Delivery progress
+
+- [x] 2026-12-13 — Fitted both rigs to local ground and checked compound slopes and release.
 
 - [x] 2026-12-13 — Built both matched pairs, inspected four angles and face crops, and checked turning, switching styles and mobile layout. Recorded geometry and browser results in ER 101.
 - [x] 2026-12-13 — Blended the nose into the rendered face and simplified both ears. Checked three close-up angles for each pair.

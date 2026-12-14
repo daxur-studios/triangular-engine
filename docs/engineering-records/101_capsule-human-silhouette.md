@@ -99,6 +99,12 @@ The study accepts optional arm angles and boot and paw offsets in each model's r
 
 All 15 human and companion tests passed, including release of the external limb pose, paw ordering, metre-scale occlusion and original stride and wave checks. Strict TypeScript and the library build passed.
 
+## 2026-12-13 — Ground contact
+
+An optional local height function lets the host place the pair on a slope. The ankle tilts around the centre of the outsole, checks the rim and keeps the authored toe roll. Each soft pad follows its own local plane, while the cat's body samples the hill independently of the paw swing. Seated and resting poses retain their original bindings.
+
+The companion spec checks sole and pad vertices on opposite compound grades, the raised foot and the return to level ground. All 16 astronaut and companion tests and 28 kitty tests passed along with strict TypeScript and the library build.
+
 ## Scope history
 
 <!-- tri:scope-history -->

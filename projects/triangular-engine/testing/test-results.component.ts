@@ -4,7 +4,7 @@ import type { TestRunResult } from './test-contracts';
 import type { TestRecordingReference } from './test-contracts';
 import { DEFAULT_TEST_SINK_PATH, digestTestRun } from './test-runner.component';
 import {
-  baselineCandidates, changeKind, compareToBaseline, defaultBaseline, filterRuns, formatChange, formatMetricValue, formatRunDate, imageUrl, videoUrl,
+  baselineCandidates, changeKind, compareToBaseline, filterRuns, formatChange, formatMetricValue, formatRunDate, imageUrl, videoUrl,
   indexUrl, metricKeys, pairCases, parseTestRunIndex, resultUrl, runCounts, runFilterOptions, runGpu, runKey, runMode, runTime, splitMetricKey,
   thumbnailFrames, type TestChangeKind, type TestRunFilter, type TestRunIndexCase, type TestRunIndexEntry, type TestRunIndexMetric,
 } from './test-results';
@@ -92,6 +92,7 @@ export class TestResultsComponent {
 
   readonly source = signal('');
   readonly runs = signal<readonly TestRunIndexEntry[]>([]);
+  readonly total = signal(0);
   readonly loading = signal(false);
   readonly error = signal('');
   readonly filter = signal<TestRunFilter>({ suite: '', mode: '', gpu: '' });
@@ -111,11 +112,12 @@ export class TestResultsComponent {
   readonly visible = computed(() => filterRuns(this.runs(), this.filter()));
   readonly selected = computed(() => this.runs().find((run) => run.file === this.selectedFile()));
   readonly baselines = computed(() => { const run = this.selected(); return run ? baselineCandidates(this.runs(), run) : []; });
+  readonly automatic = computed(() => this.baselineChoice() === undefined ? this.selected()?.comparison : undefined);
   readonly baseline = computed(() => {
     const run = this.selected();
     const choice = this.baselineChoice();
     if (!run || choice === NO_BASELINE) return undefined;
-    return choice ? this.runs().find((other) => other.file === choice) : defaultBaseline(this.runs(), run);
+    return choice ? this.runs().find((other) => other.file === choice) : undefined;
   });
   readonly digest = computed(() => { const run = this.detail().run; return run ? digestTestRun(run) : null; });
   readonly rows = computed<readonly TestCaseRow[]>(() => this.buildRows());
@@ -146,13 +148,16 @@ export class TestResultsComponent {
     try {
       const response = await this.fetcher(indexUrl(source));
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      const runs = parseTestRunIndex(await response.json());
+      const body = await response.json();
+      const runs = parseTestRunIndex(body);
       if (token !== this.loadToken) return;
       this.runs.set(runs);
+      this.total.set(body.total ?? runs.length);
       if (this.view() !== 'list' && !this.selected() && !this.runA()) this.view.set('list');
     } catch (error) {
       if (token !== this.loadToken) return;
       this.runs.set([]);
+      this.total.set(0);
       this.error.set(`Could not read results from ${source || 'the receiver'} (${error instanceof Error ? error.message : String(error)}). Start the receiver with npm run test:receiver, or correct the URL.`);
     } finally {
       if (token === this.loadToken) this.loading.set(false);
@@ -252,6 +257,7 @@ export class TestResultsComponent {
     if (!run) return [];
     const baseline = this.baseline();
     const changes = baseline ? compareToBaseline(run, baseline) : {};
+    const automatic = new Map(this.automatic()?.metrics.map(m => [JSON.stringify([m.id, m.key]), m]));
     const labels = new Map((this.detail().run?.suite.scenarios ?? []).map((scenario) => [scenario.id, scenario.label]));
     const targets = this.targets();
     return Object.entries(run.cases).map(([id, item]) => ({
@@ -265,13 +271,14 @@ export class TestResultsComponent {
       invalid: item.invalid,
       metrics: breakdownOrder(Object.entries(item.metrics)).map(([key, metric]): TestMetricCell => {
         const { name, unit } = splitMetricKey(key);
-        const change = changes[id]?.[key];
+        const previous = automatic.get(JSON.stringify([id, key]));
+        const change = previous ?? changes[id]?.[key];
         const target = targets[key];
         return {
           key, name, unit, median: metric.med, p95: metric.p95, samples: metric.n,
           ...(metric.group !== undefined ? { group: metric.group, share: metric.share } : {}),
-          changeText: baseline ? formatChange(change?.change) : '', kind: baseline ? changeKind(change?.change, unit) : 'none',
-          baselineText: change ? `baseline median ${formatMetricValue(change.baseMedian)}, p95 ${formatMetricValue(change.baseP95)} ${unit}` : 'not in the baseline',
+          changeText: change ? formatChange(change.change) : '', kind: change ? changeKind(change.change, unit) : 'none',
+          baselineText: change ? `${previous?.file ?? 'baseline'} median ${formatMetricValue(change.baseMedian)}, p95 ${formatMetricValue(change.baseP95)} ${unit}` : 'not in the baseline',
           ...(target ? { targetRatio: metric.med / target, targetText: `target ${formatMetricValue(target)} ${unit}` } : {}),
         };
       }),

@@ -8,7 +8,7 @@ reinventing curve evaluation.
 Import spline APIs from `triangular-engine/spline`; do not reach into the
 package's internal folders.
 
-This entry point is `core/` only so far (Phase 0A): ambient 3D geometry with
+This entry point is `core/` only so far: ambient 3D geometry with
 no Three.js or Angular import. Surface binding, masks, rendering, and editing
 land in later phases — see `docs/runbook/008_spline_sublibrary.md` in the
 `triangular-workspace` repo for the full contract and phased plan.
@@ -39,6 +39,12 @@ const road: ISplineDefinition = {
 ```
 
 ## Sampling
+
+Use `interpolation: 'catmullRom'` for a stroke through unevenly spaced positions.
+It uses centripetal knots and reflected open ends. Omit consecutive duplicates.
+For a closed loop set `closed: true` and omit the repeated last position.
+Optional `tension` scales the handles from full curvature at 0 to straight spans at 1.
+Use `'linear'` for a polyline or `'bezier'` for explicit handles.
 
 All public sampling is by distance along the spline, not the raw curve
 parameter — arc length is the sampling currency:

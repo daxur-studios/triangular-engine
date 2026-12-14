@@ -153,10 +153,11 @@ export async function systemProbe({ platform = process.platform, exec = execFile
 
 /** Browser processes on the GPU are taken to be the page under test (its browser cannot be told apart from another one). */
 const BROWSER_PROCESS = /^(chrome|msedge|firefox|opera|brave|vivaldi)(\.exe)?$/i;
-/**
- * Always on the GPU and not other work: the Windows compositor, and nvidia-smi's `[Insufficient Permissions]` (on
- * Windows that is the compositor, `dwm.exe`, which a normal user cannot read). Without this every run warned.
- */
+/** Background clients still contribute to measured utilisation. Their presence alone is harmless. */
+export const GAME_CLIENTS = ['LeagueClient.exe', 'LeagueClientUx.exe', 'LeagueClientUxRender.exe', 'RiotClientServices.exe', 'RiotClientUx.exe', 'RiotClientUxRender.exe'];
+export const isGameClient = name => GAME_CLIENTS.some(client => client.toLowerCase() === name?.toLowerCase());
+
+/** Windows can list its compositor under a permissions placeholder. */
 export const SYSTEM_GPU_PROCESS = /^(dwm|csrss)(\.exe)?$|^\[.*\]$/i;
 
 /**
@@ -166,7 +167,7 @@ export const SYSTEM_GPU_PROCESS = /^(dwm|csrss)(\.exe)?$|^\[.*\]$/i;
 export function machineWarnings(preflight, cases, thresholds = MACHINE_THRESHOLDS) {
   const out = new Set();
   if (preflight?.power?.source === 'battery') out.add('on-battery');
-  const apps = (preflight?.gpuApps ?? []).filter((app) => !SYSTEM_GPU_PROCESS.test(app.name ?? ''));
+  const apps = (preflight?.gpuApps ?? []).filter((app) => !SYSTEM_GPU_PROCESS.test(app.name ?? '') && !isGameClient(app.name));
   if (apps.some((app) => !BROWSER_PROCESS.test(app.name ?? ''))) out.add('gpu-busy-before-start');
   const idle = preflight?.idle?.gpu;
   if (idle && typeof idle === 'object') {

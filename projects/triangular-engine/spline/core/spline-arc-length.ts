@@ -49,7 +49,14 @@ function flattenSegment(
   const chordMid = lerpVec3(posStart, posEnd, 0.5);
   const deviation = distanceVec3(posMid, chordMid);
 
-  if (deviation <= chordTol) {
+  // A cubic can cross the chord exactly at its midpoint and still have two bends.
+  const nearChord = (fraction: number) => {
+    const raw = segmentIndex + uStart + fraction * (uEnd - uStart);
+    return distanceVec3(evaluateAtRawParameter(definition, raw).position,
+      lerpVec3(posStart, posEnd, fraction)) <= chordTol;
+  };
+  if (deviation <= chordTol &&
+      (definition.interpolation === 'linear' || (nearChord(0.25) && nearChord(0.75)))) {
     emit(segmentIndex + uEnd, posEnd);
     return;
   }

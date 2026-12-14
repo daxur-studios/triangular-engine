@@ -460,6 +460,20 @@ describe('TestRunnerComponent testCases launch links', () => {
     fixture.destroy();
   });
 
+  it('correlates autostart saves, keeps independent reruns exact and drops job identity', async () => {
+    const jobId = 'a'.repeat(32);
+    const { fixture } = await create(link + '&testAutoStart=1&testLoad=noisy&testJob=' + jobId, true);
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+    await until(() => component.batchEntries().length === 2 && !component.running());
+    const runs = component.batchEntries().map(entry => entry.run);
+    expect(runs.map(r => r.jobId)).toEqual([jobId, jobId]);
+    expect(runs[0].runId).not.toBe(runs[1].runId);
+    expect(runs.map(r => new URL(r.rerunUrl!).searchParams.get('testCases'))).toEqual(['c', 'a']);
+    expect(runs.every(r => r.load === 'noisy' && !r.rerunUrl!.includes('testLoad') && !r.rerunUrl!.includes('testJob'))).toBeTrue();
+    fixture.destroy();
+  });
+
   it('does not autostart when the application disallows it', async () => {
     const blocked = await create(`${link}&testAutoStart=1`, false);
     blocked.fixture.detectChanges();

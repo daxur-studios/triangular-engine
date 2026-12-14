@@ -27,13 +27,20 @@ export interface TestRunIndexCase {
 
 /** One line of the receiver's `index.jsonl`. */
 export interface TestRunIndexEntry {
+  /** Receiver-calculated history across the entire index, independent of the visible page. */
+  readonly comparison?: {
+    readonly reason?: string;
+    readonly metrics: readonly (TestMetricChange & { readonly id: string; readonly key: string; readonly file: string; readonly runId: string })[];
+  };
+  readonly gpuDescription?: string;
+  readonly jobId?: string;
   readonly savedAt: string;
   readonly startedAt?: string;
   readonly suite: string;
   readonly version: number;
   readonly profile: string;
   readonly mode?: TestMode;
-  /** The machine condition (`testLoad`); absent counts as `clean`. */
+  /** The machine condition (`testLoad`); absent means unknown. */
   readonly load?: TestLoad;
   readonly repetitions?: number;
   readonly runId: string;
@@ -79,11 +86,11 @@ export function parseTestRunIndex(body: unknown): TestRunIndexEntry[] {
 
 export const runTime = (run: Pick<TestRunIndexEntry, 'startedAt' | 'savedAt'>): number => Date.parse(run.startedAt ?? run.savedAt) || 0;
 export const runMode = (run: Pick<TestRunIndexEntry, 'mode'>): TestMode => run.mode ?? 'standard';
-/** Older rows have no load tag and were clean runs. */
-export const runLoad = (run: Pick<TestRunIndexEntry, 'load'>): TestLoad => run.load ?? 'clean';
-/** Same profile and same load condition: the only runs whose absolute timings can be set against each other. */
+/** Untagged rows are available for manual diagnosis only. */
+export const runLoad = (run: Pick<TestRunIndexEntry, 'load'>): TestLoad | 'unknown' => run.load ?? 'unknown';
+/** Matching profile and known load tag for sorting manual choices. This alone cannot certify timing. */
 export const sameCondition = (a: Pick<TestRunIndexEntry, 'profile' | 'load'>, b: Pick<TestRunIndexEntry, 'profile' | 'load'>): boolean =>
-  a.profile === b.profile && runLoad(a) === runLoad(b);
+  a.profile === b.profile && !!a.load && a.load === b.load;
 export const runGpu = (run: Pick<TestRunIndexEntry, 'gpu' | 'gpuBackend'>): string =>
   run.gpu ? `${run.gpu}${run.gpuBackend ? ` ${run.gpuBackend}` : ''}` : NO_GPU_LABEL;
 export const runKey = (run: Pick<TestRunIndexEntry, 'suite' | 'version'>): string => `${run.suite}@${run.version}`;
@@ -125,7 +132,7 @@ export function filterRuns(runs: readonly TestRunIndexEntry[], filter: TestRunFi
 
 /**
  * Runs a run can be compared with: the same suite id and version in the same mode. Runs of the same profile and load
- * condition come first, then the others (a headed against a headless run is a fair hand-picked comparison); each group is
+ * condition come first, followed by other manual choices for diagnosis. Each group is
  * newest first. The run itself is left out.
  */
 export function baselineCandidates(runs: readonly TestRunIndexEntry[], run: TestRunIndexEntry): TestRunIndexEntry[] {
@@ -133,10 +140,13 @@ export function baselineCandidates(runs: readonly TestRunIndexEntry[], run: Test
     .sort((a, b) => Number(sameCondition(b, run)) - Number(sameCondition(a, run)) || runTime(b) - runTime(a));
 }
 
-/** The latest earlier run of the same profile and load condition. A run of another condition is never picked for you. */
+/** Return a single prior run only when all automatic comparisons point to that same loaded file. */
 export function defaultBaseline(runs: readonly TestRunIndexEntry[], run: TestRunIndexEntry): TestRunIndexEntry | undefined {
-  return baselineCandidates(runs, run).filter((other) => sameCondition(other, run) && runTime(other) < runTime(run))
-    .sort((a, b) => runTime(b) - runTime(a))[0];
+  const matched = run.comparison?.metrics;
+  if (!matched?.length || matched.some(m => m.file !== matched[0].file)) return undefined;
+  return baselineCandidates(runs, run).find(other => other.file === matched[0].file && other.runId === matched[0].runId &&
+    runTime(other) < runTime(run) && sameCondition(other, run) && other.load === 'clean' && other.status === 'completed' &&
+    other.automatedVerdict !== 'fail' && other.performanceVerdict !== 'fail' && runGpu(other) === runGpu(run));
 }
 
 export function splitMetricKey(key: string): { name: string; unit: string } {

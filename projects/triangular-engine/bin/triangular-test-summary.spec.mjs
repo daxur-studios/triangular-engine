@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
-import { knownSuites, selectRuns, summaryJson, unknownSuiteMessage } from './triangular-test-summary.mjs';
+import { knownSuites, selectRuns, summaryJson, summarize, unknownSuiteMessage } from './triangular-test-summary.mjs';
 
 const SUMMARY = resolve(fileURLToPath(new URL('./triangular-test-summary.mjs', import.meta.url)));
 
@@ -24,6 +24,15 @@ const rows = [
   row('alpha', '2026-10-18T12:00:00', 'bbbb'),
   row('beta', '2026-10-18T09:00:00'),
 ];
+
+test('report-only survey failures stay visible even with filtered metrics and a passing suite', () => {
+  const survey = row('survey', '2026-10-18T10:00:00');
+  survey.cases.s1.metrics['checksWouldFail (checks)'] = { n: 1, min: 1, med: 1, p95: 1, max: 1 };
+  const [parsed] = summaryJson([survey], () => null, null, { metric: 'cpu' });
+  assert.equal(parsed.automatedVerdict, 'pass');
+  assert.equal(parsed.surveyWarnings.length, 1);
+  assert.match(summarize([survey], () => null, null), /SURVEY: s1: 1 check/);
+});
 
 test('selectRuns keeps the last N runs per suite and returns all of them when fewer exist', () => {
   const two = selectRuns(rows, { suite: 'alpha', last: 2 });

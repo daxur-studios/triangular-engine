@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Runs one browser test suite unattended: waits its turn in a machine-wide queue, waits for the owner to be away (if the
-// machine has an away switch; not for --profile headless-hardware, which never takes the screen) and for a quiet GPU, opens a
+// run is visible; not for --profile headless-hardware, which never takes the screen) and for a quiet GPU, opens a
 // dedicated full-screen Chrome (hidden headless Chrome on the real GPU for headless-hardware) at the suite's autostart URL, waits for the receiver to save the result, closes that
 // Chrome and prints the summary. Dev only, local only. Made for agents: start it in the background and wait for exit.
 //   triangular-test-run --url http://my-app.localhost:4200/lab --suite my-suite --version 1 [options]
@@ -15,9 +15,12 @@ import { cpus, tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
+import { randomUUID } from 'node:crypto';
+import { collectJob, expectedSaves, jobIssues } from './triangular-test-job.mjs';
+import { summaryJson, surveyWarnings } from './triangular-test-summary.mjs';
 import { pidAlive } from './triangular-test-lock.mjs';
-import { SYSTEM_GPU_PROCESS } from './triangular-test-machine.mjs';
-import { loadConfig, receiverRoot, SINK_PATH } from './triangular-test-receiver.mjs';
+import { GAME_CLIENTS, isGameClient, SYSTEM_GPU_PROCESS } from './triangular-test-machine.mjs';
+import { computeFingerprint, loadConfig, receiverRoot, SINK_PATH } from './triangular-test-receiver.mjs';
 
 const execFileAsync = promisify(execFile);
 
@@ -27,7 +30,7 @@ const MODES = ['quick', 'standard', 'soak'];
 const PROFILES = ['visible-browser', 'human-observed', 'headless-hardware'];
 const DEFAULTS = {
   version: undefined, profile: 'visible-browser', mode: 'standard', repetitions: 1, thumbnails: true, timeoutMin: 30,
-  noisy: false, quietPct: 10, quietWindowS: 10, quietWaitMin: 120, awayWaitMin: 480, chrome: undefined, keepOpen: false,
+  noisy: false, quietPct: 10, quietWindowS: 10, quietWaitMin: 2, require: 'auto', awayWaitMin: 480, chrome: undefined, keepOpen: false,
 };
 /**
  * Headless window size in CSS pixels plus device scale factor. They are what the headed full-screen runs on the owner's
@@ -39,7 +42,7 @@ const BROWSER_PROCESS = /^(chrome|msedge|firefox|opera|brave|vivaldi)(\.exe)?$/i
 
 export function parseArgs(argv) {
   const out = { ...DEFAULTS };
-  const flags = { '--url': 'url', '--suite': 'suite', '--version': 'version', '--profile': 'profile', '--mode': 'mode', '--repetitions': 'repetitions',
+  const flags = { '--queue-ticket-env': 'ticketEnv', '--require': 'require', '--url': 'url', '--suite': 'suite', '--version': 'version', '--profile': 'profile', '--mode': 'mode', '--repetitions': 'repetitions',
     '--timeout-min': 'timeoutMin', '--quiet-pct': 'quietPct', '--quiet-window-s': 'quietWindowS', '--quiet-wait-min': 'quietWaitMin', '--away-wait-min': 'awayWaitMin', '--chrome': 'chrome', '--window-size': 'windowSize' };
   const numbers = new Set(['version', 'repetitions', 'timeoutMin', 'quietPct', 'quietWindowS', 'quietWaitMin', 'awayWaitMin']);
   for (let i = 0; i < argv.length; i++) {
@@ -62,14 +65,22 @@ export function parseArgs(argv) {
   if (!Number.isInteger(out.version) || out.version < 1) throw new Error('--version must be a whole number from 1');
   if (!MODES.includes(out.mode) || !PROFILES.includes(out.profile)) throw new Error(`--mode is one of ${MODES.join('|')}, --profile one of ${PROFILES.join('|')}`);
   if (!Number.isInteger(out.repetitions) || out.repetitions < 1 || out.repetitions > 5) throw new Error('--repetitions is 1-5');
-  for (const key of ['timeoutMin', 'quietPct', 'quietWindowS', 'quietWaitMin', 'awayWaitMin']) if (!(out[key] >= 0)) throw new Error(`--${key} must be a number >= 0`);
-  new URL(out.url);
+  for (const key of ['timeoutMin', 'quietPct', 'quietWindowS', 'quietWaitMin', 'awayWaitMin']) if (!Number.isFinite(out[key]) || out[key] < 0) throw new Error(`--${key} must be a number >= 0`);
+  if (!['auto', 'functional', 'performance'].includes(out.require)) throw new Error('--require is auto, functional or performance');
+  if (out.require === 'performance' && out.noisy) throw new Error('--require performance needs a clean run');
+  if (out.ticketEnv !== undefined && (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(out.ticketEnv) ||
+      out.require !== 'functional' || out.profile !== 'headless-hardware' || !out.noisy || out.keepOpen ||
+      new URL(out.url).searchParams.get('testRecordings') === '1')) {
+    throw new Error('--queue-ticket-env needs an environment name and a noisy, headless functional job without recording or --keep-open');
+  }
+  expectedSaves(out);
   return out;
 }
 
 /** Mirrors `buildTestLaunchUrl` of `triangular-engine/testing`; keep the two in step. */
-export function buildRunUrl(page, { suite, version, profile, mode, repetitions, thumbnails, noisy }) {
+export function buildRunUrl(page, { suite, version, profile, mode, repetitions, thumbnails, noisy, jobId }) {
   const url = new URL(page);
+  if (jobId) url.searchParams.set('testJob', jobId);
   url.searchParams.set('testSuite', suite);
   url.searchParams.set('testVersion', String(version));
   url.searchParams.set('testProfile', profile);
@@ -157,16 +168,16 @@ export function createRunQueue({ dir = join(tmpdir(), QUEUE_DIR), now = Date.now
 export const AWAY_FILE = 'triangular-test-away.json';
 
 /**
- * May a run take over the screen? No switch file means the machine does not use one: yes. Otherwise only while the
- * switch is on and not expired; an unreadable file counts as not away, so a half-written file never starts a run.
+ * Unattended visible runs require a current, explicitly expiring away grant.
  */
 export function awayVerdict(text, now = Date.now()) {
-  if (text === undefined) return { ok: true, reason: 'no away switch on this machine' };
+  if (text === undefined) return { ok: false, reason: 'no away switch on this machine' };
   let state;
   try { state = JSON.parse(text); } catch { return { ok: false, reason: 'away switch unreadable' }; }
   if (state?.away !== true) return { ok: false, reason: 'owner not away' };
-  if (Number.isFinite(state.expiresAt) && state.expiresAt <= now) return { ok: false, reason: `away switch expired ${new Date(state.expiresAt).toISOString()}` };
-  return { ok: true, reason: `owner away${Number.isFinite(state.expiresAt) ? ` until ${new Date(state.expiresAt).toISOString()}` : ''}` };
+  if (!Number.isFinite(state.expiresAt) || !Number.isFinite(new Date(state.expiresAt).getTime())) return { ok: false, reason: 'away switch has no expiry' };
+  if (state.expiresAt <= now) return { ok: false, reason: `away switch expired ${new Date(state.expiresAt).toISOString()}` };
+  return { ok: true, reason: `owner away until ${new Date(state.expiresAt).toISOString()}` };
 }
 
 function readAway(path = join(tmpdir(), AWAY_FILE)) {
@@ -176,18 +187,19 @@ function readAway(path = join(tmpdir(), AWAY_FILE)) {
 /** Quiet = median GPU load at or under `maxPct` and no non-browser, non-system process on the GPU. */
 export function quietVerdict(utils, apps, { maxPct }) {
   const values = utils.filter(Number.isFinite).sort((a, b) => a - b);
-  const others = apps.filter((app) => !BROWSER_PROCESS.test(app.name ?? '') && !SYSTEM_GPU_PROCESS.test(app.name ?? ''));
+  const others = apps.filter((app) => !BROWSER_PROCESS.test(app.name ?? '') && !SYSTEM_GPU_PROCESS.test(app.name ?? '') &&
+    !isGameClient(app.name));
   if (others.length) return { quiet: false, reason: `GPU in use by ${others.map((app) => app.name ?? `pid ${app.pid}`).join(', ')}` };
-  if (!values.length) return { quiet: true, reason: 'no GPU readings (nvidia-smi missing?): not checked' };
+  if (!values.length || values.length !== utils.length) return { quiet: false, reason: 'no GPU readings (nvidia-smi missing?): not checked' };
   const med = values[Math.floor((values.length - 1) / 2)];
   return med <= maxPct ? { quiet: true, reason: `GPU load median ${med}%` } : { quiet: false, reason: `GPU load median ${med}% > ${maxPct}%` };
 }
 
-/** One whole-machine GPU utilisation reading in percent (first GPU), or undefined without nvidia-smi. */
-export async function gpuUtilOnce() {
+/** One whole-machine GPU utilisation reading in percent (configured NVIDIA index), or undefined without nvidia-smi. */
+export async function gpuUtilOnce(index = 0) {
   try {
-    const { stdout } = await execFileAsync('nvidia-smi', ['--query-gpu=utilization.gpu', '--format=csv,noheader,nounits', '-i', '0'], { windowsHide: true, timeout: 15_000 });
-    const value = Number(stdout.trim());
+    const { stdout } = await execFileAsync('nvidia-smi', ['--query-gpu=utilization.gpu', '--format=csv,noheader,nounits', '-i', String(index)], { windowsHide: true, timeout: 15_000 });
+    const value = stdout.trim() ? Number(stdout.trim()) : NaN;
     return Number.isFinite(value) ? value : undefined;
   } catch { return undefined; }
 }
@@ -199,7 +211,7 @@ export async function gpuUtilOnce() {
  */
 export const HEAVY_PROGRAMS = {
   game: ['League of Legends.exe'],
-  'game-client': ['LeagueClient.exe', 'LeagueClientUx.exe', 'RiotClientServices.exe'],
+  'game-client': GAME_CLIENTS,
   ide: ['Code.exe', 'Cursor.exe', 'idea64.exe', 'webstorm64.exe', 'devenv.exe'],
   agent: ['claude.exe'],
 };
@@ -298,39 +310,30 @@ export function startLoadSampler({ intervalMs = 3000, gpu = gpuUtilOnce, cpu = c
   return async function stop() { clearInterval(timer); tick(); await busy; return readings; };
 }
 
-async function gpuReadings(windowS) {
+async function gpuReadings(windowS, index) {
   const utils = [];
   let apps = [];
   try {
-    const { stdout } = await execFileAsync('nvidia-smi', ['--query-compute-apps=pid,process_name', '--format=csv,noheader'], { windowsHide: true, timeout: 15_000 });
+    const { stdout } = await execFileAsync('nvidia-smi', ['--query-compute-apps=pid,process_name', '--format=csv,noheader', '-i', String(index)], { windowsHide: true, timeout: 15_000 });
     apps = stdout.split(/\r?\n/).filter(Boolean).map((line) => {
       const [pid, path] = line.split(',').map((s) => s.trim());
       return { pid: Number(pid), name: path?.split(/[\\/]/).pop() };
     });
     const count = Math.max(1, Math.round(windowS * 2));
     for (let i = 0; i < count; i++) {
-      const { stdout: util } = await execFileAsync('nvidia-smi', ['--query-gpu=utilization.gpu', '--format=csv,noheader,nounits', '-i', '0'], { windowsHide: true, timeout: 15_000 });
-      utils.push(Number(util.trim()));
+      const { stdout: util } = await execFileAsync('nvidia-smi', ['--query-gpu=utilization.gpu', '--format=csv,noheader,nounits', '-i', String(index)], { windowsHide: true, timeout: 15_000 });
+      if (util.trim()) utils.push(Number(util.trim()));
       await sleep(500);
     }
-  } catch { /* no nvidia-smi: quietVerdict says so */ }
+  } catch { utils.length = 0; }
   return { utils, apps };
 }
 
-/**
- * The first saved row of this suite/version (and, when given, profile and mode) that started at or after `since` (ms).
- * Profile and mode keep a run the owner starts by hand meanwhile (usually `quick`) from being taken for this one.
- */
-export function findResult(text, { suite, version, since, profile, mode }) {
-  for (const line of text.split(/\r?\n/)) {
-    if (!line.trim()) continue;
-    let row;
-    try { row = JSON.parse(line); } catch { continue; }
-    if (profile !== undefined && row.profile !== profile) continue;
-    if (mode !== undefined && row.mode !== mode) continue;
-    if (row.suite === suite && row.version === version && Date.parse(row.startedAt) >= since) return row;
-  }
-  return undefined;
+/** Give up this ticket during an external wait, including with older queue clients. */
+export async function yieldQueue(queue, fields, delay, pause = sleep) {
+  queue.leave();
+  await pause(delay);
+  queue.enter(fields);
 }
 
 export function findChrome(platform = process.platform, exists = existsSync, env = process.env) {
@@ -431,6 +434,17 @@ async function notifyQueueWait(text, key) {
   } catch { /* Æ offline or unreachable; never block the test queue */ }
 }
 
+/** Consume one already-admitted GPU slot. Never enqueue a second ticket or modify the scheduler's ticket. */
+export function validSharedSlot(name, root, dir = join(tmpdir(), QUEUE_DIR), alive = pidAlive) {
+  const match = /^\d+-(\d+)\.json$/.exec(name ?? '');
+  if (!match || !alive(Number(match[1]))) return false;
+  try {
+    const ticket = JSON.parse(readFileSync(join(dir, name), 'utf8'));
+    return ticket.managed === true && ticket.running === true && ticket.mode === 'parallel' &&
+      ticket.lane === 'gpu' && resolve(ticket.root) === resolve(root);
+  } catch { return false; }
+}
+
 export async function main(argv = process.argv.slice(2), root = process.cwd()) {
   let options;
   try { options = parseArgs(argv); } catch (error) { console.error(`[triangular-test-run] ${error.message}`); return 4; }
@@ -441,14 +455,24 @@ export async function main(argv = process.argv.slice(2), root = process.cwd()) {
   const chromePath = options.chrome ?? findChrome();
   if (!chromePath) { console.error('[triangular-test-run] Chrome not found; pass --chrome <path>'); return 4; }
 
-  const queue = createRunQueue();
-  const leave = () => queue.leave();
+  options.jobId = randomUUID().replaceAll('-', '');
+  const shared = options.ticketEnv !== undefined;
+  if (shared && !validSharedSlot(process.env[options.ticketEnv], root)) {
+    console.error('[triangular-test-run] expected a live parallel GPU ticket for this workspace');
+    return 4;
+  }
+  const queue = shared ? undefined : createRunQueue();
+  let chrome;
+  const leave = () => { if (chrome && !options.keepOpen) closeChrome(chrome); queue?.leave(); };
   process.on('exit', leave);
   for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => { leave(); process.exit(130); });
   const waitsAway = needsAwaySwitch(options.profile);
+  if (waitsAway && readAway() === undefined) { console.error('[triangular-test-run] visible launch needs an away switch, use --profile headless-hardware for hidden work'); return 3; }
   const waitsFor = [waitsAway && 'owner away', !options.noisy && 'quiet GPU'].filter(Boolean).join(', ') || undefined;
-  // While this run waits for the owner or a quiet GPU, jobs that wait for nothing run past it (up to 30 min queued).
-  queue.enter({ suite: options.suite, version: options.version, root, url: options.url, waitsFor });
+  const fields = { suite: options.suite, version: options.version, root, url: options.url, waitsFor };
+  const retry = until => yieldQueue(queue, fields, Math.max(0, Math.min(30_000, until - Date.now())));
+  if (shared) log('using the existing parallel GPU slot');
+  else queue.enter(fields);
   if (!waitsAway) log('headless profile: not waiting for the owner to be away');
   if (options.noisy) log('noisy run: not waiting for a quiet GPU; load is sampled and saved with the result');
   let lastWait = '';
@@ -469,7 +493,8 @@ export async function main(argv = process.argv.slice(2), root = process.cwd()) {
   };
   let awayUntil;
   let quietUntil;
-  for (;;) {
+  while (queue) {
+    if (quietUntil !== undefined && Date.now() >= quietUntil) { console.error('[triangular-test-run] quiet wait expired, retry later'); return 3; }
     const ahead = queue.ahead();
     if (ahead.length) {
       note(
@@ -489,7 +514,7 @@ export async function main(argv = process.argv.slice(2), root = process.cwd()) {
           'away',
           `${options.suite} is waiting in the test queue because the away switch is off.`,
         );
-        await sleep(30_000);
+        await retry(awayUntil);
         continue;
       }
       if (verdict.reason !== lastWait) log(verdict.reason);
@@ -497,7 +522,7 @@ export async function main(argv = process.argv.slice(2), root = process.cwd()) {
       lastKey = '';
     }
     if (!options.noisy) {
-      const { utils, apps } = await gpuReadings(options.quietWindowS);
+      const { utils, apps } = await gpuReadings(options.quietWindowS, config.gpuIndex);
       const verdict = quietVerdict(utils, apps, { maxPct: options.quietPct });
       quietUntil ??= Date.now() + options.quietWaitMin * 60_000;
       if (!verdict.quiet) {
@@ -507,53 +532,81 @@ export async function main(argv = process.argv.slice(2), root = process.cwd()) {
           `quiet:${verdict.reason}`,
           `${options.suite} is waiting in the test queue: ${verdict.reason.replace(/\.exe\b/gi, '')}.`,
         );
-        await sleep(30_000);
+        await retry(quietUntil);
         continue;
       }
       log(`machine quiet: ${verdict.reason}`);
     }
+    if (waitsAway && !awayVerdict(readAway()).ok) continue;
     if (queue.start()) break;
     note('another job started at the same moment; trying again');
     await sleep(5000);
   }
 
   const url = buildRunUrl(options.url, options);
-  const profileDir = mkdtempSync(join(tmpdir(), 'triangular-test-chrome-'));
-  const since = Date.now() - 2000;
+  const dir = join(root, config.outputDir);
   const programsStart = await listHeavyPrograms();
-  const sampler = startLoadSampler();
+  if (waitsAway && !awayVerdict(readAway()).ok) { console.error('[triangular-test-run] away permission ended before launch'); return 3; }
+  const profileDir = mkdtempSync(join(tmpdir(), 'triangular-test-chrome-'));
+  const sampler = startLoadSampler({ gpu: () => gpuUtilOnce(config.gpuIndex) });
   log(`opening ${url}`);
-  const chrome = spawn(chromePath, chromeArgs(profileDir, url, options), { stdio: 'ignore', windowsHide: isHeadlessProfile(options.profile) });
+  chrome = spawn(chromePath, chromeArgs(profileDir, url, options), { stdio: 'ignore', windowsHide: isHeadlessProfile(options.profile) });
   let chromeGone = false;
   chrome.on('exit', () => { chromeGone = true; });
   chrome.on('error', () => { chromeGone = true; });
 
-  let row;
+  let job = collectJob('', options);
   const deadline = Date.now() + options.timeoutMin * 60_000;
-  while (Date.now() < deadline && !chromeGone) {
-    await sleep(5000);
-    try { row = findResult(readFileSync(index, 'utf8'), { suite: options.suite, version: options.version, since, profile: options.profile, mode: options.mode }); } catch { /* no index yet */ }
-    if (row) break;
+  let interrupted = false;
+  for (;;) {
+    if (waitsAway && !awayVerdict(readAway()).ok) { interrupted = true; break; }
+    if (existsSync(index)) {
+      try { job = collectJob(readFileSync(index, 'utf8'), options); }
+      catch (error) { note('index unavailable: ' + error.message); }
+    }
+    if (!job.missing.length || chromeGone || Date.now() >= deadline) break;
+    await sleep(1000);
   }
+  const chromeClosed = chromeGone;
+  if (!options.keepOpen || interrupted) closeChrome(chrome);
+  chrome = undefined;
   const readings = await sampler();
   const programsEnd = await listHeavyPrograms();
   const load = summarizeLoad({ noisy: options.noisy, gpu: readings.gpu, cpu: readings.cpu, start: programsStart, end: programsEnd });
-  const chromeClosed = chromeGone; // read before closeChrome, which makes the exit handler set it too
-  if (!options.keepOpen) {
-    closeChrome(chrome);
+  if (!options.keepOpen || interrupted) {
     await sleep(1000);
     try { rmSync(profileDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 }); } catch { /* temp folder; the OS cleans it */ }
   }
-  if (!row) {
-    console.error(`[triangular-test-run] ${noResultMessage({ chromeClosed, timeoutMin: options.timeoutMin })}`);
-    return 2;
+  const issues = [];
+  const { rows, missing, history } = job;
+  if (interrupted) issues.push('owner returned');
+  else if (missing.length) issues.push(noResultMessage({ chromeClosed, timeoutMin: options.timeoutMin }));
+  for (const row of rows) {
+    if (!existsSync(join(dir, row.file))) issues.push('missing result: ' + row.file);
+    else {
+      try { writeFileSync(join(dir, loadSidecarName(row.file)), JSON.stringify(load, null, 2)); }
+      catch (error) { issues.push('load record: ' + error.message); }
+    }
+    if (options.require === 'auto') for (const warning of surveyWarnings(row)) log('SURVEY: ' + warning);
+    issues.push(...jobIssues(row, options.require, load).map(reason => row.file + ': ' + reason));
   }
-  try { writeFileSync(join(root, config.outputDir, loadSidecarName(row.file)), JSON.stringify(load, null, 2)); } catch (error) { log(`could not save the load record: ${error?.message ?? error}`); }
-  log(`load ${load.condition}: gpu ${load.gpuMedPct ?? 'n/a'}/${load.gpuP95Pct ?? 'n/a'}% cpu ${load.cpuMedPct ?? 'n/a'}/${load.cpuP95Pct ?? 'n/a'}% [${load.categories.join(', ')}]`);
-  log(`saved ${row.file}: auto=${row.automatedVerdict} perf=${row.performanceVerdict} status=${row.status}`);
-  spawnSync(process.execPath, [fileURLToPath(new URL('./triangular-test-summary.mjs', import.meta.url)), '--suite', options.suite, '--last', '1'],
-    { cwd: root, stdio: 'inherit' });
-  return row.status === 'completed' && row.automatedVerdict === 'pass' ? 0 : 1;
+  const exitCode = interrupted || missing.length ? 2 : issues.length ? 1 : 0;
+  const current = computeFingerprint(root, config.fingerprintPaths).hash;
+  const runs = summaryJson(rows, () => null, current, { last: rows.length, readLoad: file => {
+    if (rows.some(row => row.file === file)) return load;
+    try { return JSON.parse(readFileSync(join(dir, loadSidecarName(file)), 'utf8')); } catch { return null; }
+  }, history });
+  const receipt = { schemaVersion: 1, jobId: options.jobId, required: options.require,
+    suite: options.suite, version: options.version, profile: options.profile, mode: options.mode, load,
+    expected: expectedSaves(options), repetitions: options.repetitions, missing, issues, exitCode, runs };
+  const receipts = join(dir, 'jobs');
+  mkdirSync(receipts, { recursive: true });
+  const path = join(receipts, options.jobId + '.json');
+  writeFileSync(path, JSON.stringify(receipt, null, 2));
+  for (const row of rows) log(`${row.file}: auto=${row.automatedVerdict} perf=${row.performanceVerdict} visual=${row.visualReview}`);
+  for (const issue of issues) console.error('[triangular-test-run] ' + issue);
+  log('receipt ' + path);
+  return exitCode;
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === resolve(fileURLToPath(import.meta.url))) {

@@ -87,8 +87,14 @@ export interface TestBaseline {
   readonly recordedAt: string;
   /** Compared only with runs of this mode; any other mode skips the baseline (a note, never a fail). */
   readonly mode: TestMode;
-  /** Adapter description of the recorded run (`gpu.description`); a run on another adapter gets a note. */
+  /** Adapter description of the recorded run (`gpu.description`); mismatched or missing adapters skip this reference. */
   readonly gpu?: string;
+  /** Conditions recorded by the exporter. Legacy references can omit these fields. */
+  readonly profile?: TestProfile;
+  readonly load?: TestLoad;
+  readonly gpuBackend?: string;
+  readonly viewport?: string;
+  readonly devicePixelRatio?: number;
   /** Scenario id, then metric name. */
   readonly cases: Readonly<Record<string, Readonly<Record<string, TestBaselineStats>>>>;
   /** Allowed relative increase (0.1 = 10 %). Default `DEFAULT_MAX_REGRESSION`. */
@@ -109,6 +115,9 @@ export interface TestTolerance {
 }
 
 export interface TestBaselineStats {
+  /** The exported metric must use this unit and measurement source. */
+  readonly unit?: string;
+  readonly source?: string;
   readonly median: number;
   readonly p95: number;
 }
@@ -176,7 +185,7 @@ export type TestProfile = 'visible-browser' | 'human-observed' | 'headless-hardw
 /**
  * The machine condition a run was started under, from the `testLoad` link parameter (the launcher's `--noisy` sets it).
  * `clean`: nothing else heavy was using the machine. `noisy`: the owner was working or playing meanwhile, so absolute
- * timings are not comparable with clean runs. Runs saved before this existed count as `clean`.
+ * timings are not comparable with clean runs. Runs saved before this existed have unknown load.
  */
 export type TestLoad = 'clean' | 'noisy';
 /**
@@ -415,12 +424,14 @@ export interface TestCaseRecording {
 /** Completed automation, usable performance evidence and human acceptance are separate outcomes. */
 export interface TestRunResult<TSettings extends object> {
   readonly schemaVersion: 1;
+  /** Launcher request shared across a batch. Each runId remains unique. */
+  readonly jobId?: string;
   readonly runId: string;
   readonly suite: TestSuite<TSettings>;
   readonly profile: TestProfile;
   /** Absent in results saved before modes existed, which ran as `standard`. */
   readonly mode?: TestMode;
-  /** Absent unless the link set `testLoad`; absent counts as `clean`. */
+  /** Absent unless the link set `testLoad`; absent means unknown. */
   readonly load?: TestLoad;
   readonly repetitions: number;
   readonly startedAt: string;
@@ -442,6 +453,8 @@ export interface TestRunResult<TSettings extends object> {
 }
 
 export interface TestRunOptions {
+  /** Optional unattended request ID, shared by every independent save of this job. */
+  readonly jobId?: string;
   readonly repetitions: number;
   readonly profile: TestProfile;
   /** Default `standard`. `quick` and `soak` need an adapter with `windowModes`. */

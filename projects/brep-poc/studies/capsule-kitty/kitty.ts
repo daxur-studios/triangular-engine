@@ -2,7 +2,7 @@ import { expressionAt, reactBody, type Reaction } from './reaction.ts';
 import { bindLoaf, loafMotion } from './loaf.ts';
 import { bow, stretchPoint } from './stretch.ts';
 import { bindSeat, sitMotion } from './sit.ts';
-import { bindSkin, expression, idleFrame, gaze, jumpFrame, runFrame, walkFrame, type Gait } from './walk.ts';
+import { bindSkin, expression, fitPaws, idleFrame, gaze, jumpFrame, runFrame, walkFrame, type Frame, type Gait } from './walk.ts';
 import { skin } from './skin.ts';
 import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
@@ -334,11 +334,11 @@ export function kitty(parts: Parts, { girth, size, fur, tux, muzzle, running, ge
   }
   function pose(phase: number | null, wobble = 1, eyes = .75, gait: Gait = 'walk', seat = 0, wake = false,
     reaction: Reaction = { emotion: 'neutral', seconds: 0 },
-    paws?: readonly { y: number; z: number }[]) {
+    paws?: readonly { y: number; z: number }[], floor?: (x: number, z: number) => number) {
     const sample = { walk: walkFrame, run: runFrame, jump: jumpFrame, idle: idleFrame }[gait];
     root.updateWorldMatrix(true, false);
     toCat.copy(root.matrixWorld).invert();
-    const frame = phase === null || running ? null : sample(phase, girth, wobble, gear);
+    const frame: Frame | null = phase === null || running ? null : sample(phase, girth, wobble, gear);
     if (seat < 0) reaction = {emotion:'neutral',seconds:0};
     if (frame && gait === 'idle') reactBody(frame,reaction);
     // External paw offsets in rest units, ordered +X fore/hind then -X fore/hind.
@@ -346,6 +346,7 @@ export function kitty(parts: Parts, { girth, size, fur, tux, muzzle, running, ge
       paws.forEach(({y,z}, i) => frame.offsets[i].set(0,y,z));
       frame.ankle.fill(0);
     }
+    if (floor && frame && !seat) fitPaws(frame, legs, floor, gear);
     const sitting = frame && gait === 'idle' && seat > 0 ? sitMotion(seat,girth,wobble,frame) : null;
     const loaf = frame && gait === 'idle' && seat < 0 ? loafMotion(-seat,phase!,girth,gear,wobble,frame,wake) : null;
     const stretch = loaf?.stretch ?? 0;
@@ -423,7 +424,7 @@ export function kitty(parts: Parts, { girth, size, fur, tux, muzzle, running, ge
       fleck.scale.setScalar(2.5*shine);
     }
     for (const [i, boot] of boots.entries()) {
-      boot.rotation.x = frame?.ankle[i] ?? 0;
+      boot.rotation.set(frame?.ankle[i] ?? 0, 0, Math.atan(frame?.pads?.[i].dx ?? 0));
       point.set(...legs[i].paw);
       boot.position.copy(point).applyQuaternion(boot.quaternion).negate().add(point);
       if (frame) boot.position.add(frame.offsets[i]);

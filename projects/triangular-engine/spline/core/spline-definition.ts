@@ -44,7 +44,7 @@ export interface ISplineDefinition {
   readonly id: string;
   readonly interpolation: SplineInterpolation;
   readonly closed: boolean;
-  /** Catmull-Rom tension, per spline. Ignored otherwise. */
+  /** Centripetal Catmull-Rom tension. Zero (default) keeps full tangents, one gives straight spans. */
   readonly tension?: number;
   readonly points: readonly ISplinePoint[];
   readonly channelSchema?: Readonly<Record<string, ISplineChannelDefinition>>;

@@ -111,6 +111,17 @@ describe('TestResultsComponent', () => {
     expect(el().querySelectorAll('.run').length).toBe(1);
   });
 
+  it('shows only verified per-metric deltas including a reference outside the loaded page', async () => {
+    const comparison = { metrics: [{ id: 'orbit', key: 'frameInterval (ms)', file: 'earlier.json', runId: 'old',
+      baseMedian: 5, baseP95: 6, median: 6, p95: 6.6, change: 0.2 }] };
+    await create({ runs: [{ ...first, comparison }] });
+    await fixture.componentInstance.open(first.file);
+    await settle();
+    expect(el().querySelector('.m-change.worse')?.textContent?.trim()).toBe('+20.0%');
+    expect(el().querySelector('.metric')?.getAttribute('title')).toContain('earlier.json');
+    expect(el().querySelectorAll('.m-change.worse').length).toBe(1);
+  });
+
   describe('a run', () => {
     beforeEach(async () => {
       await create();
@@ -137,8 +148,11 @@ describe('TestResultsComponent', () => {
       expect(el().querySelector('.problems')?.textContent).toContain('ground: failed Planet drawn (0 draw calls)');
     });
 
-    it('shows the change from the previous matching run by default, and none when asked', async () => {
-      expect(fixture.componentInstance.baseline()?.file).toBe(first.file);
+    it('keeps unverified history manual and warns when comparing different GPUs', async () => {
+      expect(fixture.componentInstance.baseline()).toBeUndefined();
+      expect(text()).toContain('No verified automatic comparison');
+      fixture.componentInstance.baselineChoice.set(first.file);
+      await settle();
       const changes = Array.from(el().querySelectorAll('.case')[0].querySelectorAll('.m-change')).map((node) => node.textContent?.trim());
       expect(changes[0]).toBe('+10.0%');
       expect(el().querySelectorAll('.case')[1].querySelector('.m-change')?.textContent?.trim()).toBe('-5.0%');
@@ -153,9 +167,9 @@ describe('TestResultsComponent', () => {
     it('lets the reader pick another baseline, and offers only runs of the same suite version and mode', () => {
       expect(fixture.componentInstance.baselines().map((item) => item.file)).toEqual([first.file]);
       const options = Array.from(el().querySelectorAll<HTMLOptionElement>('.baseline select option')).map((option) => option.value);
-      expect(options).toEqual(['none', first.file]);
+      expect(options).toEqual(['auto', 'none', first.file]);
       // The select shows the default baseline, not its first option.
-      expect(el().querySelector<HTMLSelectElement>('.baseline select')?.value).toBe(first.file);
+      expect(el().querySelector<HTMLSelectElement>('.baseline select')?.value).toBe('auto');
     });
 
     it('shows a few metrics until asked for all, and filters them by name', async () => {

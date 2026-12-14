@@ -111,16 +111,13 @@ function cubicBezierDerivative(
 const TANGENT_DEGENERACY_EPSILON = 1e-12;
 const CENTRAL_DIFFERENCE_DELTA = 1e-4;
 
-function evaluateBezierSegment(
-  definition: ISplineDefinition,
-  segmentIndex: number,
+function evaluateCubic(
+  c0: SplineVector3,
+  c1: SplineVector3,
+  c2: SplineVector3,
+  c3: SplineVector3,
   localU: number,
 ): { position: SplineVector3; tangent: SplineVector3 } {
-  const c0 = pointAt(definition, segmentIndex).position;
-  const c1 = resolveHandleOut(definition, segmentIndex);
-  const c2 = resolveHandleIn(definition, segmentIndex + 1);
-  const c3 = pointAt(definition, segmentIndex + 1).position;
-
   const position = cubicBezierPosition(c0, c1, c2, c3, localU);
   let derivative = cubicBezierDerivative(c0, c1, c2, c3, localU);
 
@@ -135,6 +132,32 @@ function evaluateBezierSegment(
   return { position, tangent: normalizeVec3(derivative) };
 }
 
+// Centripetal knots advance by sqrt(chord length). Blend adjacent velocities
+// using the opposite interval, then convert the local Hermite slopes to handles.
+function evaluateCatmullRom(
+  definition: ISplineDefinition,
+  index: number,
+  u: number,
+) {
+  const a = pointAt(definition, index).position;
+  const b = pointAt(definition, index + 1).position;
+  const chord = subVec3(b, a);
+  const before = !definition.closed && index === 0
+    ? chord : subVec3(a, pointAt(definition, index - 1).position);
+  const after = !definition.closed && index + 2 === definition.points.length
+    ? chord : subVec3(pointAt(definition, index + 2).position, b);
+  const dt = Math.sqrt(lengthVec3(chord));
+  const weight = (1 - (definition.tension ?? 0)) / 3;
+  const handle = (adjacent: SplineVector3) => {
+    const span = Math.sqrt(lengthVec3(adjacent));
+    return scaleVec3(addVec3(
+      scaleVec3(chord, span),
+      scaleVec3(adjacent, dt * dt / span),
+    ), weight / (span + dt));
+  };
+  return evaluateCubic(a, addVec3(a, handle(before)), subVec3(b, handle(after)), b, u);
+}
+
 function evaluateSegment(
   definition: ISplineDefinition,
   segmentIndex: number,
@@ -144,9 +167,15 @@ function evaluateSegment(
     case 'linear':
       return evaluateLinearSegment(definition, segmentIndex, localU);
     case 'bezier':
-      return evaluateBezierSegment(definition, segmentIndex, localU);
+      return evaluateCubic(
+        pointAt(definition, segmentIndex).position,
+        resolveHandleOut(definition, segmentIndex),
+        resolveHandleIn(definition, segmentIndex + 1),
+        pointAt(definition, segmentIndex + 1).position,
+        localU,
+      );
     case 'catmullRom':
-      throw new Error('Catmull-Rom evaluation lands in Phase 0B.');
+      return evaluateCatmullRom(definition, segmentIndex, localU);
   }
 }
 

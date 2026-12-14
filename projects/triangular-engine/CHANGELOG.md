@@ -1,5 +1,10 @@
 # Changelog
 
+- `triangular-engine/spline` evaluates centripetal Catmull-Rom strokes with tension and reflected open endpoints. Distance sampling now detects symmetric S bends in cubic curves.
+
+- `triangular-engine/testing` and the launcher now correlate unattended batches by job, save exact receipts, preserve selected reruns and support `--require functional|performance|auto`. Update the page library and CLI together. Unattended visible runs require expiring away permission. Clean waits default to two minutes and yield the queue between probes. Explicit requirements reject positive `checksWouldFail (checks)` survey counts. Lightweight noisy headless checks can consume an existing shared GPU ticket via `--queue-ticket-env`.
+- The results page and JSON summaries use compatible per-metric history. Untagged `runLoad` is now `unknown`. Legacy rows remain available manually. Baseline exports reject noisy browser runs and record metric sources and units. GPU mismatches skip the reference.
+
 - Sphere terrain accepts one optional `[grade]` for a tangent-plane pad with a smooth shoulder. Rendering and `groundAt` apply it after terrain detail.
 
 - `triangular-engine/lod-surface/core` adds opt-in `shapeEarthTerrain` for shared relief, drainage and final base grading.

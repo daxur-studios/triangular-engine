@@ -7,6 +7,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, realpathSync, writ
 import { dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { attachMachine, createMachineMonitor, systemSampler } from './triangular-test-machine.mjs';
+import { comparisonFor, indexEvidence } from './triangular-test-comparison.mjs';
 import { createMeasuringLock } from './triangular-test-lock.mjs';
 
 export const SINK_PATH = '/__triangular-test-sink';
@@ -313,7 +314,8 @@ export function saveRunWithImages(root, config, input, machine) {
   mkdirSync(dir, { recursive: true });
   const stamp = new Date(result.startedAt ?? Date.now()).toISOString().replace(/[:.]/g, '-');
   const mode = result.mode && result.mode !== 'standard' ? `_${safe(result.mode)}` : '';
-  const stem = `${stamp}_${safe(result.profile)}${mode}_${fp.hash}`;
+  const suffix = createHash('sha256').update(String(result.runId)).digest('hex').slice(0, 12);
+  const stem = `${stamp}_${safe(result.profile)}${mode}_${fp.hash}_${suffix}`;
   const name = `${stem}.json`;
   const images = storeThumbnails(config, dir, prefix, stem, result, thumbnailUploads);
   const recordings = storeRecordings(config, dir, prefix, stem, result, recordingUploads);
@@ -336,7 +338,7 @@ export function saveRunWithImages(root, config, input, machine) {
   appendFileSync(join(root, config.outputDir, 'index.jsonl'), JSON.stringify({
     savedAt: stored.savedAt, startedAt: result.startedAt, suite: result.suite.id, version: result.suite.version, profile: result.profile,
     mode: result.mode ?? 'standard', ...(result.load ? { load: result.load } : {}), repetitions: result.repetitions,
-    runId: result.runId, fingerprint: fp.hash, head: fp.headShort, automatedVerdict: result.automatedVerdict,
+    runId: result.runId, jobId: result.jobId, ...indexEvidence(result), fingerprint: fp.hash, head: fp.headShort, automatedVerdict: result.automatedVerdict,
     performanceVerdict: result.performanceVerdict, visualReview: result.visualReview, status: result.status, file,
     ...(result.performanceNotes?.length ? { performanceNotes: result.performanceNotes } : {}),
     errors: result.errors ?? [], cases: caseSummaries(withImages), ...(result.ablations ? { ablations: ablationSummaries(result) } : {}),
@@ -420,7 +422,17 @@ export function createReceiver(root, config = loadConfig(root), {
         const runs = (existsSync(indexFile) ? readFileSync(indexFile, 'utf8').split('\n') : []).filter(Boolean).flatMap((line) => {
           try { return [JSON.parse(line)]; } catch { return []; }
         });
-        return reply(200, 'application/json', JSON.stringify({ runs: runs.slice(-limit), total: runs.length }));
+        const loads = new Map();
+        const readLoad = file => {
+          if (!loads.has(file)) {
+            const path = resolveStored(root, config, file.replace(/\.json$/, '.load.json'), ['json']);
+            try { loads.set(file, path ? JSON.parse(readFileSync(path, 'utf8')) : null); }
+            catch { loads.set(file, null); }
+          }
+          return loads.get(file);
+        };
+        const page = runs.slice(-limit).map(row => ({ ...row, comparison: comparisonFor(row, runs, readLoad) }));
+        return reply(200, 'application/json', JSON.stringify({ runs: page, total: runs.length }));
       }
       const extensions = route === 'run' ? ['json'] : route === 'image' ? Object.values(IMAGE_TYPES).map((type) => type.ext)
         : Object.values(VIDEO_TYPES).map((type) => type.ext);

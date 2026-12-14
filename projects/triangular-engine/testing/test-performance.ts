@@ -1,6 +1,6 @@
 import type {
   TestBaseline, TestBaselineStats, TestCaseResult, TestMetric, TestMode, TestPerformanceCheck, TestPerformanceStatistic,
-  TestRunResult, TestSetting, TestSuite, TestTolerance,
+  TestRunOptions, TestRunResult, TestSetting, TestSuite, TestTolerance,
 } from './test-contracts';
 import { nearestRankPercentile } from './test-stats';
 import { jsEngineFamily } from './core/test-timer';
@@ -37,11 +37,11 @@ export interface PerformanceAssessment<TSettings extends object> {
  *
  * Budgets: summary statistic at or below the limit. Baseline: the median and p95 of every metric in the baseline must be
  * at or below the larger of `base * (1 + maxRegression)` and `base + minRegression`, so only a change that is large
- * both relatively and absolutely fails. Improvements never fail. A run on another GPU adapter than the baseline gets a note.
+ * both relatively and absolutely fails. Improvements never fail. Incompatible references are skipped with a note.
  */
 export function assessPerformance<TSettings extends object>(
   suite: TestSuite<TSettings>, mode: TestMode, cases: readonly TestCaseResult<TSettings>[],
-  environment: Readonly<Record<string, TestSetting>>, runBroken: boolean,
+  environment: Readonly<Record<string, TestSetting>>, runBroken: boolean, conditions?: Pick<TestRunOptions, 'profile' | 'load'>,
 ): PerformanceAssessment<TSettings> {
   if (suite.purpose !== 'performance') return { verdict: 'not-run', cases, notes: [] };
   const notes: string[] = [];
@@ -51,13 +51,22 @@ export function assessPerformance<TSettings extends object>(
     baseline = undefined;
   }
   const engine = environment['jsEngine'];
-  if (baseline?.jsEngine && typeof engine === 'string' && jsEngineFamily(engine) !== jsEngineFamily(baseline.jsEngine)) {
+  if (baseline?.jsEngine && (typeof engine !== 'string' || jsEngineFamily(engine) !== jsEngineFamily(baseline.jsEngine))) {
     notes.push(`Baseline ${baseline.runId} was recorded on ${baseline.jsEngine} and not compared with this ${engine} run: CPU timings do not transfer between engines`);
     baseline = undefined;
   }
   const gpu = environment['gpu.description'];
-  if (baseline?.gpu && typeof gpu === 'string' && gpu !== baseline.gpu) {
-    notes.push(`Baseline was recorded on ${baseline.gpu}; this run used ${gpu}`);
+  if (baseline?.gpu && (gpu !== baseline.gpu || gpu === 'unknown')) {
+    notes.push(`Baseline was recorded on ${baseline.gpu} and skipped for ${gpu ?? 'unrecorded GPU'}`);
+    baseline = undefined;
+  }
+  if (baseline && (conditions?.load === 'noisy' || baseline.load === 'noisy' ||
+      (baseline.profile && baseline.profile !== conditions?.profile) || (baseline.load && baseline.load !== conditions?.load) ||
+      (baseline.gpuBackend && baseline.gpuBackend !== environment['gpu.backend']) ||
+      (baseline.viewport && baseline.viewport !== environment['viewport']) ||
+      (baseline.devicePixelRatio && baseline.devicePixelRatio !== environment['devicePixelRatio']))) {
+    notes.push('Baseline skipped because load, profile, backend or viewport is incompatible');
+    baseline = undefined;
   }
   let missing = false;
   let any = false;
@@ -74,7 +83,14 @@ export function assessPerformance<TSettings extends object>(
         if (!metric?.optional) { missing = true; notes.push(`${item.scenario.id}: no summary for ${name}`); }
         continue;
       }
-      checks.push(...metricChecks(name, metric, item.scenario.budgets?.[name], baseline?.cases[item.scenario.id]?.[name], baseline));
+      let reference = baseline?.cases[item.scenario.id]?.[name];
+      if (reference && ((reference.unit !== undefined && reference.unit !== metric.unit) ||
+          (reference.source !== undefined && reference.source !== metric.source))) {
+        notes.push(`${item.scenario.id}: skipped ${name} baseline because unit or source changed`);
+        reference = undefined;
+        missing = true;
+      }
+      checks.push(...metricChecks(name, metric, item.scenario.budgets?.[name], reference, baseline));
     }
     if (!checks.length) return item;
     any = true;
@@ -123,15 +139,21 @@ export interface BaselineFromRunOptions {
  * Check that the run was a quiet one on the intended GPU before committing the result.
  */
 export function baselineFromRun(
-  result: Pick<TestRunResult<object>, 'runId' | 'startedAt' | 'mode' | 'environment' | 'cases'>, options: BaselineFromRunOptions = {},
+  result: Pick<TestRunResult<object>, 'runId' | 'startedAt' | 'mode' | 'environment' | 'cases'> &
+    Partial<Pick<TestRunResult<object>, 'profile' | 'load' | 'status' | 'automatedVerdict' | 'performanceVerdict'>>, options: BaselineFromRunOptions = {},
 ): TestBaseline {
-  const samples = new Map<string, Map<string, { median: number[]; p95: number[] }>>();
+  if (result.load === 'noisy' || (result.profile && result.load !== 'clean') || (result.status && result.status !== 'completed') ||
+      result.automatedVerdict === 'fail' || ['fail', 'inconclusive'].includes(result.performanceVerdict ?? '')) {
+    throw new Error('A baseline needs a clean, completed result without failed checks');
+  }
+  const samples = new Map<string, Map<string, { median: number[]; p95: number[]; unit: string; source: string }>>();
   for (const item of result.cases) {
     if (item.status !== 'completed' || item.validityIssues.length) continue;
     for (const metric of item.metrics) {
       if (!metric.summary || (options.metrics && !options.metrics.includes(metric.name))) continue;
       const byMetric = samples.get(item.scenario.id) ?? new Map();
-      const stats = byMetric.get(metric.name) ?? { median: [], p95: [] };
+      const stats = byMetric.get(metric.name) ?? { median: [], p95: [], unit: metric.unit, source: metric.source };
+      if (stats.unit !== metric.unit || stats.source !== metric.source) throw new Error('Mixed metric units or sources');
       stats.median.push(metric.summary.median);
       stats.p95.push(metric.summary.p95);
       byMetric.set(metric.name, stats);
@@ -142,12 +164,18 @@ export function baselineFromRun(
   const cases: Record<string, Record<string, TestBaselineStats>> = {};
   for (const [scenarioId, byMetric] of samples) {
     cases[scenarioId] = {};
-    for (const [name, stats] of byMetric) cases[scenarioId][name] = { median: middle(stats.median), p95: middle(stats.p95) };
+    for (const [name, stats] of byMetric) cases[scenarioId][name] = { median: middle(stats.median), p95: middle(stats.p95), unit: stats.unit, source: stats.source };
   }
   const gpu = result.environment['gpu.description'];
   const engine = result.environment['jsEngine'];
+  const backend = result.environment['gpu.backend'];
+  const viewport = result.environment['viewport'];
+  const scale = result.environment['devicePixelRatio'];
   return {
     runId: result.runId, recordedAt: result.startedAt, mode: result.mode ?? 'standard',
+    ...(result.profile ? { profile: result.profile } : {}), ...(result.load ? { load: result.load } : {}),
+    ...(typeof backend === 'string' ? { gpuBackend: backend } : {}), ...(typeof viewport === 'string' ? { viewport } : {}),
+    ...(typeof scale === 'number' ? { devicePixelRatio: scale } : {}),
     ...(typeof gpu === 'string' && gpu ? { gpu } : {}), ...(typeof engine === 'string' && engine ? { jsEngine: engine } : {}),
     ...(options.tolerances ? { tolerances: options.tolerances } : {}), cases,
   };

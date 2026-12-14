@@ -67,5 +67,7 @@ tags: [plans, index]
 | [Live camera tracking in Moon Boop](/docs/plans/099_live-camera.md) | done | [ER 099](/docs/engineering-records/099_live-camera.md) |
 | [Preferred cinematic follow camera](/docs/plans/100_preferred-camera.md) | done | [ER 100](/docs/engineering-records/100_preferred-camera.md) |
 | [Capsule human silhouette study](/docs/plans/101_capsule-human-silhouette.md) | planned | [ER 101](/docs/engineering-records/101_capsule-human-silhouette.md) |
+| [Reliable agent runs and visual comparisons](/docs/plans/102_agent-test-reliability.md) | in progress | [ER 102](/docs/engineering-records/102_agent-test-reliability.md) |
+| [Centripetal Catmull-Rom splines](/docs/plans/103_catmull-rom-splines.md) | planned | [ER 103](/docs/engineering-records/103_catmull-rom-splines.md) |
 
 Convention: [Plans and Engineering Records](/docs/plans-and-runbooks.md).

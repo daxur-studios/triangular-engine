@@ -54,6 +54,8 @@ export function validateTestHistory<T extends object>(suites: readonly TestSuite
 }
 
 export interface TestLaunchSelection {
+  /** One unattended launch. Rerun links deliberately discard this identity. */
+  readonly jobId?: string;
   readonly key: string;
   readonly profile: TestProfile;
   readonly mode: TestMode;
@@ -92,7 +94,7 @@ function parseTestCases<T extends object>(raw: string, suite: TestSuite<T>, suit
 export function parseTestLaunch<T extends object>(url: URL, suites: readonly TestSuite<T>[]): TestLaunchSelection | null {
   validateTestHistory(suites);
   const query = url.searchParams;
-  const allowed = new Set(['testSuite', 'testVersion', 'testProfile', 'testRepetitions', 'testAutoStart', 'testMode', 'testThumbnails', 'testCases', 'testLoad', 'testRecordings']);
+  const allowed = new Set(['testSuite', 'testVersion', 'testProfile', 'testRepetitions', 'testAutoStart', 'testMode', 'testThumbnails', 'testCases', 'testLoad', 'testRecordings', 'testJob']);
   const seen = new Set<string>();
   query.forEach((_, key) => {
     if (key.startsWith('test') && (!allowed.has(key) || seen.has(key))) throw new Error(`Unknown or duplicate test parameter: ${key}`);
@@ -121,10 +123,12 @@ export function parseTestLaunch<T extends object>(url: URL, suites: readonly Tes
       repetitions < 1 || repetitions > MAX_TEST_REPETITIONS || !['0', '1'].includes(autoStart) || !['0', '1'].includes(thumbnails) || !['0', '1'].includes(recordings)) {
     throw new Error('Invalid test profile, repetitions, autostart or thumbnails');
   }
+  const jobId = query.get('testJob');
+  if (jobId !== null && !/^[a-f0-9]{32}$/.test(jobId)) throw new Error('Invalid test job id');
   const rawCases = query.get('testCases');
   const cases = rawCases === null ? undefined : parseTestCases(rawCases, suite, suites);
   return {
-    key: testSuiteKey(suite), profile: profile as TestProfile, mode: mode as TestMode, repetitions, autoStart: autoStart === '1', thumbnails: thumbnails === '1', recordings: recordings === '1',
+    ...(jobId ? { jobId } : {}), key: testSuiteKey(suite), profile: profile as TestProfile, mode: mode as TestMode, repetitions, autoStart: autoStart === '1', thumbnails: thumbnails === '1', recordings: recordings === '1',
     ...(load ? { load: load as TestLoad } : {}), ...(cases ? { cases } : {}),
   };
 }
@@ -137,6 +141,9 @@ export function buildTestLaunchUrl(
   const url = new URL(base);
   // A suite link never inherits a batch from the page it was made on.
   url.searchParams.delete('testCases');
+  url.searchParams.delete('testJob');
+  // Launch conditions belong to the original request, never to a manual rerun.
+  url.searchParams.delete('testLoad');
   url.searchParams.set('testSuite', suite.id);
   url.searchParams.set('testVersion', String(suite.version));
   url.searchParams.set('testProfile', profile);

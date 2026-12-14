@@ -246,7 +246,7 @@ export class TestRunnerComponent<TSettings extends object = Record<string, unkno
   private readonly session = new TestSession<TSettings, TSnapshot>();
   private readonly initialized = signal(false);
   private pendingAutoStart = false;
-  /** Launch-link cases waiting for autostart, run as a batch instead of the whole suite. */
+  private pendingJob?: string;
   /** The `testLoad` of the launch link, passed on to every run this page starts. */
   private launchLoad: TestLoad | undefined;
   private pendingCases: { tests: readonly TestBatchTest[]; mode: TestMode } | undefined;
@@ -261,7 +261,9 @@ export class TestRunnerComponent<TSettings extends object = Record<string, unkno
         this.pendingAutoStart = false;
         const cases = this.pendingCases;
         this.pendingCases = undefined;
-        void (cases ? this.runBatch(cases.tests, cases.mode) : this.runSelected());
+        const jobId = this.pendingJob;
+        this.pendingJob = undefined;
+        void (cases ? this.runBatch(cases.tests, cases.mode, jobId) : this.runSelected(undefined, jobId));
       }
     });
     this.copyWhenDone.valueChanges.pipe(takeUntilDestroyed()).subscribe((value) => writeStoredFlag(COPY_WHEN_DONE_KEY, value));
@@ -279,6 +281,7 @@ export class TestRunnerComponent<TSettings extends object = Record<string, unkno
       const launch = parseTestLaunch(new URL(this.doc.location.href), this.suites());
       if (launch) {
         this.launchLoad = launch.load;
+        this.pendingJob = launch.jobId;
         if (!this.modes().includes(launch.mode)) throw new Error(`This page runs standard mode only, not ${launch.mode}`);
         this.form.setValue({ suite: launch.key, repetitions: launch.repetitions, profile: launch.profile, mode: launch.mode, thumbnails: launch.thumbnails, recordings: launch.recordings });
         if (launch.autoStart && !this.allowAutoStart()) this.message.set('Autostart is disabled by this application. Use Run selected.');
@@ -300,7 +303,7 @@ export class TestRunnerComponent<TSettings extends object = Record<string, unkno
     return this.runSelected();
   }
 
-  async runSelected(mode?: TestMode): Promise<void> {
+  async runSelected(mode?: TestMode, jobId?: string): Promise<void> {
     if (this.running() || !this.available() || this.externalBusy() || this.form.invalid) return;
     const options = { ...this.form.getRawValue(), ...(mode ? { mode } : {}) };
     const suite = this.suites().find((item) => testSuiteKey(item) === options.suite);
@@ -328,7 +331,7 @@ export class TestRunnerComponent<TSettings extends object = Record<string, unkno
       const onThumbnails = machineSink && options.thumbnails ? (entry: TestCaseThumbnails) => { thumbnails.push(entry); } : undefined;
       const recordings: TestCaseRecording[] = [];
       const onRecordings = machineSink && options.recordings ? (entry: TestCaseRecording) => { recordings.push(entry); } : undefined;
-      const result = await this.session.run(suite, this.adapter(), { ...options, recordings: !!onRecordings, ...(this.launchLoad ? { load: this.launchLoad } : {}), machineSink, onThumbnails, onRecordings }, (progress) => {
+      const result = await this.session.run(suite, this.adapter(), { ...options, jobId, recordings: !!onRecordings, ...(this.launchLoad ? { load: this.launchLoad } : {}), machineSink, onThumbnails, onRecordings }, (progress) => {
         if (this.destroyed) return;
         this.progress.set(progress);
         this.progressChange.emit(progress);
@@ -339,7 +342,9 @@ export class TestRunnerComponent<TSettings extends object = Record<string, unkno
         this.lastRunRecordings = recordings;
         this.result.set(withLink);
         this.completed.emit(withLink);
-        void this.saveResult(withLink, thumbnails, recordings).then(() => this.copyWhenFinished(withLink));
+        const saved = this.saveResult(withLink, thumbnails, recordings);
+        if (jobId) await saved;
+        else void saved.then(() => this.copyWhenFinished(withLink));
       }
     } catch (error) {
       if (!this.destroyed) this.message.set(error instanceof Error ? error.message : String(error));
@@ -399,7 +404,7 @@ export class TestRunnerComponent<TSettings extends object = Record<string, unkno
    * recorded and the batch goes on; each result is saved to the sink as soon as its test ends, so a crash keeps the
    * earlier ones. Cancel stops after the running test. When all are done, every summary is copied (or `Copy all` does it).
    */
-  async runBatch(tests: readonly TestBatchTest[] = this.batchTests(), mode?: TestMode): Promise<void> {
+  async runBatch(tests: readonly TestBatchTest[] = this.batchTests(), mode?: TestMode, jobId?: string): Promise<void> {
     if (this.running() || !this.available() || this.externalBusy() || this.form.invalid || !tests.length) return;
     const options = { ...this.form.getRawValue(), ...(mode ? { mode } : {}) };
     if (options.recordings && !this.recordingAvailable()) {
@@ -433,13 +438,13 @@ export class TestRunnerComponent<TSettings extends object = Record<string, unkno
         const onRecordings = machineSink && options.recordings ? (entry: TestCaseRecording) => { recordings.push(entry); } : undefined;
         const repetitions = test.repetitions ?? options.repetitions;
         try {
-          const result = await this.session.run(single, this.adapter(), { ...options, recordings: !!onRecordings, repetitions, ...(this.launchLoad ? { load: this.launchLoad } : {}), machineSink, onThumbnails, onRecordings }, (progress) => {
+          const result = await this.session.run(single, this.adapter(), { ...options, jobId, recordings: !!onRecordings, repetitions, ...(this.launchLoad ? { load: this.launchLoad } : {}), machineSink, onThumbnails, onRecordings }, (progress) => {
             if (this.destroyed) return;
             this.progress.set(progress ? { ...progress, label: `test ${index + 1} of ${tests.length}${progress.label ? ` · ${progress.label}` : ''}` } : progress);
             this.progressChange.emit(progress);
           }, this.abort.signal);
           if (this.destroyed) break;
-          const withLink = { ...result, rerunUrl: buildTestLaunchUrl(this.doc.location.href, result.suite, options.profile, repetitions, options.mode, options.thumbnails) };
+          const withLink = { ...result, rerunUrl: test.scenarioId.includes(',') ? undefined : buildTestBatchLaunchUrl(this.doc.location.href, [test], options.profile, repetitions, options.mode, options.thumbnails) };
           this.completed.emit(withLink);
           // Saved before the next test starts, so a later crash keeps this result.
           const savedFile = await this.saveResult(withLink, thumbnails, recordings);
@@ -454,7 +459,7 @@ export class TestRunnerComponent<TSettings extends object = Record<string, unkno
       this.form.enable({ emitEvent: false });
       this.syncRecordingAvailability();
     }
-    if (!this.destroyed && !cancelled && this.batchEntries().length) await this.copyBatchWhenFinished();
+    if (!jobId && !this.destroyed && !cancelled && this.batchEntries().length) await this.copyBatchWhenFinished();
   }
 
   /** Copies every test's summary; the button covers a tab that was not focused when the batch ended. */

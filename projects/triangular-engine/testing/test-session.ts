@@ -125,7 +125,9 @@ export class TestSession<TSettings extends object, TSnapshot = unknown> {
     const suite = structuredClone(suiteInput);
     this.running = true;
     const startedAt = new Date().toISOString();
-    const runId = globalThis.crypto?.randomUUID?.() ?? `run-${Date.now()}`;
+    const id = globalThis.crypto?.randomUUID?.() ?? `run-${Date.now()}`;
+    // Older receivers index runId but do not yet copy jobId.
+    const runId = options.jobId ? `${options.jobId}.${id}` : id;
     const controller = new AbortController();
     const cancel = () => controller.abort(new Error('Run cancelled'));
     externalSignal?.addEventListener('abort', cancel, { once: true });
@@ -440,9 +442,9 @@ export class TestSession<TSettings extends object, TSnapshot = unknown> {
     const inconclusive = cases.some((item) => item.validityIssues.length > 0);
     // A run that stopped early has too few rounds to compare; its failure says more than an A/B line could.
     const ablations = suite.ablation && !failed && !cancelled ? ablationOutcomes(suite, cases) : undefined;
-    const performance = assessPerformance(suite, mode, cases, environment, failed || cancelled);
+    const performance = assessPerformance(suite, mode, cases, environment, failed || cancelled, options);
     return {
-      schemaVersion: 1, runId, suite, profile: options.profile, mode, repetitions: options.repetitions, startedAt, ...(options.load ? { load: options.load } : {}),
+      schemaVersion: 1, runId, ...(options.jobId ? { jobId: options.jobId } : {}), suite, profile: options.profile, mode, repetitions: options.repetitions, startedAt, ...(options.load ? { load: options.load } : {}),
       finishedAt: new Date().toISOString(), status: failed ? 'failed' : cancelled ? 'cancelled' : inconclusive ? 'inconclusive' : 'completed',
       automatedVerdict: failed ? 'fail' : cancelled || !cases.length || cases.every((item) => !item.checks.length) ? 'not-run' : 'pass',
       performanceVerdict: performance.verdict, ...(performance.notes.length ? { performanceNotes: performance.notes } : {}),

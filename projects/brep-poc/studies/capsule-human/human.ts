@@ -14,7 +14,7 @@ import {
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { clay, eyelid, shadows } from './clay.ts';
 import { hinge, idle } from './idle.ts';
-import { bend, motion, type Action } from './action.ts';
+import { bend, bootContact, motion, type Action } from './action.ts';
 import type { parts } from './parts.ts';
 
 export type Data = Record<keyof typeof parts, [string, string, string]>;
@@ -360,6 +360,7 @@ export function human(data: Data, style: Style, profile: Profile) {
     const shoe = new Group();
     shoe.position.x = s * 47;
     shoe.rotation.y = s * 0.15;
+    const plant = bootContact(shoe);
     parent.add(shoe);
     shoe.add(add(boot, suit));
     shoe.add(band(suit, [0, 60, 0], 23, 10, 4));
@@ -389,8 +390,9 @@ export function human(data: Data, style: Style, profile: Profile) {
         finger.turn(-0.17 * (i - 1.5) * wave, 0, 0),
       );
       ankle.turn(leg?.toe ?? 0, 0, 0);
-      ankle.group.position.y += leg?.rise ?? 0;
       ankle.group.position.z += leg?.z ?? 0;
+      ankle.group.position.y += leg?.rise ?? 0;
+      if (a?.floor) plant(ankle.group, a.floor);
       step(!!a, ankle.group, leg?.knee, a ? a.bob + a.bounce : 0);
     });
   }

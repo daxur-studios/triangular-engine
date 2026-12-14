@@ -95,10 +95,10 @@ describe('assessPerformance', () => {
     expect(assess(s, [item(sc, [metric('gpu', flat(1))])], 'quick').verdict).toBe('pass');
   });
 
-  it('notes a baseline from another adapter without skipping it', () => {
+  it('skips a baseline from another adapter', () => {
     const s = suite({ baseline: baseline({ gpu: 'Other GPU' }) });
     const result = assess(s, [item(s.scenarios[0], [metric('gpu', flat(1))])]);
-    expect(result.verdict).toBe('pass');
+    expect(result.verdict).toBe('unassessed');
     expect(result.notes.join()).toContain('Other GPU');
   });
 
@@ -140,7 +140,7 @@ describe('baselineFromRun', () => {
 
   it('records median and p95 per scenario and metric, with mode, run and adapter', () => {
     const result = baselineFromRun(run([item(a, [metric('gpu', flat(1.23456)), metric('empty', [], { optional: true })])]));
-    expect(result).toEqual({ runId: 'r1', recordedAt: '2026-02-02T00:00:00Z', mode: 'standard', gpu: 'RTX', cases: { a: { gpu: { median: 1.2346, p95: 1.2346 } } } });
+    expect(result).toEqual({ runId: 'r1', recordedAt: '2026-02-02T00:00:00Z', mode: 'standard', gpu: 'RTX', cases: { a: { gpu: { median: 1.2346, p95: 1.2346, unit: 'ms', source: 'test' } } } });
   });
 
   it('skips invalid and failed cases and combines repetitions by their median', () => {
@@ -148,7 +148,16 @@ describe('baselineFromRun', () => {
       item(a, [metric('gpu', flat(1))]), item(a, [metric('gpu', flat(2))]), item(a, [metric('gpu', flat(3))]),
       item(a, [metric('gpu', flat(50))], { validityIssues: ['x'] }), item(a, [], { status: 'failed' }),
     ]));
-    expect(result.cases['a']['gpu']).toEqual({ median: 2, p95: 2 });
+    expect(result.cases['a']['gpu']).toEqual({ median: 2, p95: 2, unit: 'ms', source: 'test' });
+  });
+
+  it('rejects noisy exports and cannot compare a changed metric definition', () => {
+    const input = run([item(a, [metric('gpu', flat(1))])]);
+    expect(() => baselineFromRun({ ...input, load: 'noisy' })).toThrowError(/clean/);
+    const s = suite({ baseline: baselineFromRun(input) });
+    for (const extra of [{ unit: 'µs' }, { source: 'other' }]) {
+      expect(assess(s, [item(a, [metric('gpu', flat(1), extra)])]).verdict).toBe('inconclusive');
+    }
   });
 
   it('can keep only the named metrics, and what it makes is usable as a suite baseline', () => {

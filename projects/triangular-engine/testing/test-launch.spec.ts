@@ -39,7 +39,7 @@ describe('test launch selection', () => {
   it('rejects stale identities, unsupported profiles, unbounded repeats and invalid autostart', () => {
     for (const query of [
       'testSuite=reference&testVersion=99', 'testSuite=latest&testVersion=1',
-      'testSuite=latest&testProfile=unknown', 'testSuite=latest&testRepetitions=6',
+      'testSuite=latest&testJob=invalid', 'testSuite=latest&testProfile=unknown', 'testSuite=latest&testRepetitions=6',
       'testSuite=latest&testRepetitions=1.5', 'testSuite=latest&testAutoStart=yes', 'testAutoStart=1',
       'testSuite=latest&testSuite=reference', 'testSuite=latest&testScript=arbitrary', 'testSuite=latest&testMode=fast', 'testSuite=latest&testThumbnails=2', 'testSuite=latest&testLoad=loud',
     ]) expect(() => parseTestLaunch(new URL(`http://localhost/?${query}`), [first])).toThrow();

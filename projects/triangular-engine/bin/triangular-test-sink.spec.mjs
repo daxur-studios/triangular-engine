@@ -55,7 +55,7 @@ test('receiver stores runs, accumulates, and rejects junk; summary flags stale',
   server.close();
   const rows = readFileSync(join(root, 'artifacts/test-runs/index.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
   assert.equal(rows.length, 2);
-  assert.match(rows[0].file, /^demo@v2\/.+_visible-browser_[0-9a-f]{8}-[0-9a-f]{8}\.json$/);
+  assert.match(rows[0].file, /^demo@v2\/.+_visible-browser_[0-9a-f]{8}-[0-9a-f]{8}_[0-9a-f]{12}\.json$/);
   const read = (f) => JSON.parse(readFileSync(join(root, 'artifacts/test-runs', f), 'utf8'));
   assert.equal(read(rows[0].file).fingerprint.hash, rows[0].fingerprint);
   const text = summarize(rows, read, rows[0].fingerprint);
@@ -252,6 +252,8 @@ test('gpu-busy-before-start keys on a non-browser GPU process, not on the page\'
   assert.equal(busy([{ pid: 1, name: 'chrome.exe' }, { pid: 4, name: '[Insufficient Permissions]' }, { pid: 5, name: 'dwm.exe' }]), false);
   // No process list: fall back to the idle load threshold, above the page's own load (45 % here).
   assert.equal(busy([]), false);
+  assert.equal(busy([{ name: 'LeagueClientUxRender.exe' }]), false);
+  assert.equal(busy([{ name: 'League of Legends.exe' }]), true);
   assert.equal(machineWarnings({ gpuApps: [], idle: { gpu: { util: { med: 90 } } } }, {}).includes('gpu-busy-before-start'), true);
   assert.equal(machineWarnings({ gpuApps: [], idle: { gpu: { util: { med: 75 } } } }, {}).includes('gpu-busy-before-start'), false);
   assert.equal(machineWarnings({ gpuApps: [], idle: { gpu: { util: { med: 5 } } } }, {}).includes('gpu-busy-before-start'), false);
@@ -779,7 +781,7 @@ test('baselineFromRun keeps valid completed cases, combines repetitions and filt
     runId: 'r', startedAt: '2026-03-03T00:00:00Z', environment: { 'gpu.description': 'RTX' },
     cases: [c('a', 'completed', [], 1), c('a', 'completed', [], 2), c('a', 'completed', [], 3), c('a', 'completed', ['bad'], 50), c('b', 'failed', [], 1)],
   }, { metrics: ['gpu'] });
-  assert.deepEqual(result, { runId: 'r', recordedAt: '2026-03-03T00:00:00Z', mode: 'standard', gpu: 'RTX', cases: { a: { gpu: { median: 2, p95: 3 } } } });
+  assert.deepEqual(JSON.parse(JSON.stringify(result)), { runId: 'r', recordedAt: '2026-03-03T00:00:00Z', mode: 'standard', gpu: 'RTX', cases: { a: { gpu: { median: 2, p95: 3, unit: 'ms' } } } });
 });
 
 test('summary prints a grouped breakdown sorted by share, and keeps group and share in the index', () => {

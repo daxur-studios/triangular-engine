@@ -1,6 +1,7 @@
 import { ISplineDefinition } from './spline-definition';
 import { evaluateAtRawParameter, getSplineSegmentCount } from './spline-evaluate';
 import { lengthVec3 } from './spline-math';
+import { getSplineLength, evaluateAtDistance } from './spline-arc-length';
 
 function linearOpen(): ISplineDefinition {
   return {
@@ -143,14 +144,38 @@ describe('evaluateAtRawParameter — bezier', () => {
 });
 
 describe('evaluateAtRawParameter — catmullRom', () => {
-  it('throws, deferred to Phase 0B', () => {
-    const def: ISplineDefinition = {
-      schemaVersion: 1,
-      id: 'cr',
-      interpolation: 'catmullRom',
-      closed: false,
-      points: [{ position: [0, 0, 0] }, { position: [1, 0, 0] }],
-    };
-    expect(() => evaluateAtRawParameter(def, 0.5)).toThrowError();
+  const curve: ISplineDefinition = {
+    schemaVersion: 1, id: 'cr', interpolation: 'catmullRom', closed: false,
+    points: [{ position: [0, 0, 0] }, { position: [1, 0, 0] }, { position: [1, 4, 0] }],
+  };
+  it('reflects both endpoints and weights the uneven corner by knot interval', () => {
+    curve.points.forEach((p, i) => expect(evaluateAtRawParameter(curve, i).position).toEqual(p.position));
+    expect(evaluateAtRawParameter(curve, 0).tangent).toEqual([1, 0, 0]);
+    expect(evaluateAtRawParameter(curve, 2).tangent).toEqual([0, 1, 0]);
+    const corner = evaluateAtRawParameter(curve, 1).tangent;
+    expect(corner[0]).toBeCloseTo(Math.SQRT1_2, 9);
+    expect(corner[1]).toBeCloseTo(Math.SQRT1_2, 9);
+    expect(evaluateAtRawParameter(curve, 1 - 1e-8).tangent[0]).toBeCloseTo(corner[0], 6);
+  });
+  it('supports two points and full tension', () => {
+    const line = { ...curve, points: curve.points.slice(0, 2) };
+    expect(evaluateAtDistance(line, 0.25).position[0]).toBeCloseTo(.25, 8);
+    const tight = { ...curve, tension: 1 };
+    expect(getSplineLength(tight)).toBeCloseTo(5, 8);
+    expect(evaluateAtRawParameter(tight, .5).position).toEqual([.5, 0, 0]);
+  });
+  it('wraps a closed seam with a continuous unit tangent', () => {
+    const loop = { ...curve, closed: true };
+    const start = evaluateAtRawParameter(loop, 0), end = evaluateAtRawParameter(loop, 3);
+    expect(start.position).toEqual(end.position);
+    expect(lengthVec3(start.tangent)).toBeCloseTo(1, 8);
+    start.tangent.forEach((v, i) => expect(v).toBeCloseTo(end.tangent[i], 8));
+  });
+  it('measures both lobes of a symmetric inflection', () => {
+    const s: ISplineDefinition = { ...curve, interpolation: 'bezier', points: [
+      { position: [0, 0, 0], handleOut: [1, 3, 0] },
+      { position: [3, 0, 0], handleIn: [-1, -3, 0] },
+    ] };
+    expect(getSplineLength(s)).toBeGreaterThan(4);
   });
 });

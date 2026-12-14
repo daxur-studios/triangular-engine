@@ -87,7 +87,26 @@ export function walkFrame(phase: number, girth: number, wobble: number, gear = f
   };
 }
 
-export type Frame = ReturnType<typeof walkFrame>;
+export type Frame = ReturnType<typeof walkFrame> & {
+  pads?: { dx: number; dz: number }[];
+};
+
+// Keep the long back roughly parallel to the bank. Sample at fixed points
+// for the spine so a paw swinging forwards cannot rock the entire cat.
+export function fitPaws(frame: Frame, legs: ReturnType<typeof layout>['legs'],
+  floor: (x: number, z: number) => number, gear: boolean) {
+  frame.pitch -= .83 * Math.atan((floor(0, 85) - floor(0, -115)) / 200);
+  frame.roll += .72 * Math.atan((floor(65, 0) - floor(-65, 0)) / 130);
+  frame.pads = legs.map(({paw}, i) => {
+    const p = frame.offsets[i];
+    const x = paw[0] + p.x, z = paw[2] + p.z;
+    p.y += floor(x, z);
+    const dx = (floor(x + 23, z) - floor(x - 23, z)) / 46;
+    const dz = (floor(x, z + 23) - floor(x, z - 23)) / 46;
+    if (gear) frame.ankle[i] -= Math.atan(dz);
+    return {dx, dz};
+  });
+}
 
 // Eyes lead the turn. The two ears react at different times. Keep the
 // eyelids independent of the pupil slider, even with the eyes locked.
@@ -221,7 +240,7 @@ export function bindSkin(geometry: BufferGeometry, middle: number, gear: boolean
   const weights = new Float32Array(position.count * 4);
   const bootedJump = gear ? new Float32Array(position.count) : null;
   const gallop = new Float32Array(position.count * 2);
-  const toes: { i: number; foot: number; y: number; z: number; weight: number }[] = [];
+  const toes: { i: number; foot: number; x: number; y: number; z: number; weight: number }[] = [];
   for (let i = 0; i < position.count; i++) {
     const x = rest.getX(i), y = rest.getY(i) + middle, z = rest.getZ(i);
     const leg = 1 - smoothstep(y, 18, 111);
@@ -239,7 +258,7 @@ export function bindSkin(geometry: BufferGeometry, middle: number, gear: boolean
     if (!gear && y < 49) {
       const foot = (x > 0 ? 0 : 2) + (z > 0 ? 0 : 1);
       const paw = legs[foot].paw;
-      toes.push({ i, foot, y: y - paw[1], z: z - paw[2], weight: 1 - smoothstep(y, 15, 49) });
+      toes.push({ i, foot, x: x - paw[0], y: y - paw[1], z: z - paw[2], weight: 1 - smoothstep(y, 15, 49) });
     }
   }
 
@@ -268,11 +287,14 @@ export function bindSkin(geometry: BufferGeometry, middle: number, gear: boolean
           (1-leg)*(p.y-middle) + leg*(y + dy) + belly*frame.bellyY,
           (1-leg)*p.z + leg*(z + dz));
       }
-      if (gait === 'run' || gait === 'jump') {
+      if (frame.pads || gait === 'run' || gait === 'jump') {
         const angles = frame.ankle.map(angle => ({ s: sin(angle), c: cos(angle) - 1 }));
-        for (const { i, foot, y, z, weight } of toes) {
+        for (const { i, foot, x, y, z, weight } of toes) {
           const { s, c } = angles[foot];
-          position.setY(i, position.getY(i) + weight * (c*y - s*z));
+          // Conform just the soft pad, fading into the continuous leg skin.
+          const pad = frame.pads?.[foot];
+          const grade = pad ? pad.dx*x + pad.dz*z : 0;
+          position.setY(i, position.getY(i) + weight * (c*y - s*z + grade));
           position.setZ(i, position.getZ(i) + weight * (s*y + c*z));
         }
       }

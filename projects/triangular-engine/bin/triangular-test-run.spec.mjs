@@ -1,17 +1,21 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { awayVerdict, buildRunUrl, QUEUE_STEP_ASIDE_MS, chromeArgs, classifyPrograms, cpuPercent, createRunQueue, findChrome, findResult, getJson, HEADLESS_WINDOW, HEAVY_PROGRAMS, listHeavyPrograms, loadSidecarName, needsAwaySwitch, noResultMessage, parseArgs, parseProcessNames, percentStats, quietVerdict, startLoadSampler, summarizeLoad } from './triangular-test-run.mjs';
-import { loadText } from './triangular-test-summary.mjs';
+import { awayVerdict, buildRunUrl, QUEUE_STEP_ASIDE_MS, chromeArgs, classifyPrograms, cpuPercent, createRunQueue, findChrome, validSharedSlot, yieldQueue, getJson, HEADLESS_WINDOW, HEAVY_PROGRAMS, listHeavyPrograms, loadSidecarName, needsAwaySwitch, noResultMessage, parseArgs, parseProcessNames, percentStats, quietVerdict, startLoadSampler, summarizeLoad } from './triangular-test-run.mjs';
+import { loadText, summaryJson } from './triangular-test-summary.mjs';
+import { collectJob, expectedSaves, jobIssues } from './triangular-test-job.mjs';
+import { comparisonFor, indexEvidence } from './triangular-test-comparison.mjs';
+import { baselineFromRun } from './triangular-test-baseline.mjs';
+import { createReceiver, loadConfig, SINK_PATH } from './triangular-test-receiver.mjs';
 
-test('awayVerdict: no switch runs; otherwise only while away and unexpired, and a broken file holds back', () => {
+test('awayVerdict: requires explicit, expiring permission for unattended display use', () => {
   const now = Date.parse('2026-10-21T15:00:00Z');
-  assert.equal(awayVerdict(undefined, now).ok, true);
+  assert.equal(awayVerdict(undefined, now).ok, false);
   assert.equal(awayVerdict(JSON.stringify({ away: true, expiresAt: now + 60_000 }), now).ok, true);
-  assert.equal(awayVerdict(JSON.stringify({ away: true }), now).ok, true);
+  assert.equal(awayVerdict(JSON.stringify({ away: true }), now).ok, false);
   assert.equal(awayVerdict(JSON.stringify({ away: false, expiresAt: now + 60_000 }), now).ok, false);
   assert.match(awayVerdict(JSON.stringify({ away: true, expiresAt: now - 1 }), now).reason, /expired/);
   assert.equal(awayVerdict('{"away":tr', now).ok, false);
@@ -95,20 +99,26 @@ test('quietVerdict: browsers and the compositor are ignored, a game or a high lo
   assert.match(quietVerdict([], [], { maxPct: 10 }).reason, /not checked/);
 });
 
-test('findResult takes the first row of the suite/version saved after the launch', () => {
-  const rows = [
-    { suite: 's', version: 1, startedAt: '2026-10-21T10:00:00Z', file: 'old' },
-    { suite: 'other', version: 1, startedAt: '2026-10-21T11:00:00Z', file: 'other' },
-    { suite: 's', version: 2, startedAt: '2026-10-21T11:00:00Z', file: 'v2' },
-    { suite: 's', version: 1, startedAt: '2026-10-21T11:00:01Z', file: 'new' },
-  ].map((row) => JSON.stringify(row)).join('\n');
-  const since = Date.parse('2026-10-21T10:59:59Z');
-  assert.equal(findResult(rows + '\nnot json\n', { suite: 's', version: 1, since })?.file, 'new');
-  assert.equal(findResult(rows, { suite: 's', version: 3, since }), undefined);
-  // A quick run the owner starts by hand meanwhile is not this standard run.
-  const handRun = JSON.stringify({ suite: 's', version: 1, profile: 'visible-browser', mode: 'quick', startedAt: '2026-10-21T11:00:02Z', file: 'hand' });
-  const mine = JSON.stringify({ suite: 's', version: 1, profile: 'visible-browser', mode: 'standard', startedAt: '2026-10-21T11:00:03Z', file: 'mine' });
-  assert.equal(findResult(`${handRun}\n${mine}`, { suite: 's', version: 1, since, profile: 'visible-browser', mode: 'standard' })?.file, 'mine');
+test('a parked job gives up its place even after the old age limit and rejoins behind ready work', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'tt-park-'));
+  let clock = 0;
+  const queue = pid => createRunQueue({ dir, pid, now: () => clock, alive: () => true });
+  const quiet = queue(1);
+  const ready = queue(2);
+  const fields = { waitsFor: 'quiet GPU', suite: 'timing' };
+  quiet.enter(fields);
+  clock += QUEUE_STEP_ASIDE_MS + 1;
+  ready.enter({ suite: 'ready' });
+  assert.equal(ready.ahead().length, 1);
+  await yieldQueue(quiet, fields, 30_000, async delay => {
+    assert.deepEqual(ready.ahead(), []);
+    assert.equal(ready.start(), true);
+    clock += delay;
+  });
+  assert.equal(quiet.ahead().length, 1);
+  ready.leave();
+  assert.equal(quiet.start(), true);
+  quiet.leave();
 });
 
 test('chromeArgs use a throwaway profile, full screen and the precise GPU timer flag; findChrome checks the usual paths', () => {
@@ -170,12 +180,8 @@ test('only visible profiles wait for the away switch', () => {
 });
 
 test('a headless-hardware row is matched by profile; a headed row of the same suite is not', () => {
-  const since = Date.parse('2026-10-21T10:59:59Z');
-  const rows = [
-    { suite: 's', version: 1, profile: 'visible-browser', mode: 'standard', startedAt: '2026-10-21T11:00:00Z', file: 'headed' },
-    { suite: 's', version: 1, profile: 'headless-hardware', mode: 'standard', startedAt: '2026-10-21T11:00:01Z', file: 'headless' },
-  ].map((row) => JSON.stringify(row)).join('\n');
-  assert.equal(findResult(rows, { suite: 's', version: 1, since, profile: 'headless-hardware', mode: 'standard' })?.file, 'headless');
+  const rows = [save('a', { profile: 'visible-browser', file: 'headed' }), save('a', { file: 'headless' })];
+  assert.deepEqual(collectJob(rows.map(row => JSON.stringify(row)).join('\n'), request).rows.map(row => row.file), ['headless']);
 });
 
 test('noResultMessage reports a timeout as a timeout and a real early close as Chrome closed', () => {
@@ -279,4 +285,138 @@ test('loadText shows condition, gpu and cpu median/p95 and the categories', () =
   assert.equal(loadText({}, { condition: 'clean', cpuMedPct: 5, cpuP95Pct: 9, categories: [] }), '  load: clean gpu n/a cpu 5/9%');
   assert.equal(loadText({ load: 'noisy' }, null), '  load: noisy');
   assert.equal(loadText({}, null), '');
+});
+
+const request = { url: 'http://localhost/?testCases=a,b,other@2/c', jobId: 'abc', suite: 's', version: 1,
+  profile: 'headless-hardware', mode: 'quick', repetitions: 2, noisy: true };
+const save = (id, extra = {}) => ({ suite: 's', version: 1, runId: 'abc.' + id, file: id + '.json', status: 'completed',
+  automatedVerdict: 'pass', performanceVerdict: 'not-run', load: 'noisy', profile: 'headless-hardware', mode: 'quick',
+  repetitions: 2, cases: { [id]: {} }, ...extra });
+
+test('batch requires exact cases, job, suite and repetition count even across concurrent saves', () => {
+  const partial = [save('a'), save('a'), save('b', { runId: 'different.b' }), save('b', { repetitions: 1 }),
+    save('c', { suite: 'other', version: 2 })].map(r => JSON.stringify(r)).join('\n');
+  assert.deepEqual(collectJob(partial + '\n{', request).missing, [{ suite: 's', version: 1, scenario: 'b' }]);
+  const job = collectJob(partial + '\n' + JSON.stringify(save('b')), request);
+  assert.deepEqual(job.rows.map(r => r.file), ['a.json', 'b.json', 'c.json']);
+  assert.deepEqual(job.missing, []);
+  assert.throws(() => expectedSaves({ ...request, url: 'http://localhost/?testCases=a,s@1/a' }), /distinct/);
+  assert.equal(new URL(buildRunUrl(request.url, request)).searchParams.get('testJob'), 'abc');
+});
+
+test('timing failures cannot pass, noisy functional checks can, strict evidence must be present', () => {
+  const survey = save('s', { cases: { s: { metrics: { 'checksWouldFail (checks)': { max: 1 } } } } });
+  assert.deepEqual(jobIssues(survey, 'auto', {}), []);
+  assert.match(jobIssues(survey, 'functional', {})[0], /would fail/);
+  const load = { condition: 'clean', gpuSamples: 2, cpuSamples: 2, categories: [] };
+  const row = save('a', { load: 'clean', complete: true, evidence: { context: 'verified' }, performanceVerdict: 'pass', gpuDescription: 'RTX', machine: { gpuSampling: 'ok' }, profile: 'visible-browser' });
+  assert.deepEqual(jobIssues(row, 'performance', load), []);
+  for (const performanceVerdict of ['fail', 'unassessed', 'inconclusive', 'not-run', undefined]) {
+    assert.ok(jobIssues({ ...row, performanceVerdict }, 'performance', load).length);
+  }
+  assert.ok(jobIssues({ ...row, performanceVerdict: 'fail' }, 'auto', load).length);
+  assert.ok(jobIssues({ ...row, evidence: undefined }, 'performance', load).length);
+  assert.ok(jobIssues({ ...row, performanceNotes: ['Baseline skipped'] }, 'performance', load).length);
+  assert.ok(jobIssues({ ...row, complete: false }, 'functional', load).length);
+  assert.ok(jobIssues(row, 'performance', { ...load, categories: ['game'] }).length);
+  assert.deepEqual(jobIssues(save('a', { status: 'inconclusive', performanceVerdict: 'inconclusive' }), 'functional', {}), []);
+  assert.throws(() => baselineFromRun({ load: 'noisy', cases: [] }), /clean/);
+  assert.throws(() => parseArgs(['--url', request.url, '--suite', 's', '--version', '1', '--require', 'performance', '--noisy']), /clean/);
+});
+
+test('idle clients follow measured load, a missing reading cannot certify quiet', () => {
+  const clients = HEAVY_PROGRAMS['game-client'].map(name => ({ name }));
+  assert.equal(quietVerdict([1, 2, 3], clients, { maxPct: 10 }).quiet, true);
+  assert.equal(quietVerdict([45, 40], clients, { maxPct: 10 }).quiet, false);
+  assert.equal(quietVerdict([], clients, { maxPct: 10 }).quiet, false);
+  assert.equal(parseArgs(['--url', request.url, '--suite', 's', '--version', '1']).quietWaitMin, 2);
+});
+
+const scenario = id => ({ id, settings: { quality: 1 }, durationMs: 100 });
+function sample(id, hour, cases = ['a'], value = 10) {
+  return { runId: id, jobId: 'abc', schemaVersion: 1, startedAt: '2026-12-13T0' + hour + ':00:00Z',
+    suite: { id: 'demo', version: 1, purpose: 'performance', scenarios: cases.map(scenario) },
+    mode: 'standard', repetitions: 1, profile: 'visible-browser', status: 'completed', load: 'clean',
+    automatedVerdict: 'pass', performanceVerdict: 'pass', errors: [], visualReview: 'not-required',
+    environment: { jsEngine: 'chrome 130', 'gpu.description': 'RTX', 'gpu.vendor': 'nvidia', 'gpu.backend': 'webgpu', viewport: '1920x1080', devicePixelRatio: 1 },
+    cases: cases.map(name => ({ scenario: scenario(name), status: 'completed', repetition: 1, metrics: [{ name: 'frame', unit: 'ms', source: 'timer', samples: [value] }] })) };
+}
+
+test('real receiver and summary agree across pagination, preserved partial history and incompatible evidence', async t => {
+  const root = mkdtempSync(join(tmpdir(), 'tt-compare-'));
+  const config = { ...loadConfig(root), machineSampling: false };
+  const server = createReceiver(root, config);
+  await new Promise(done => server.listen(0, '127.0.0.1', done));
+  t.after(() => server.close());
+  const url = 'http://127.0.0.1:' + server.address().port + SINK_PATH;
+  const dir = join(root, config.outputDir);
+  const load = { condition: 'clean', cpuSamples: 3, gpuSamples: 3, categories: [] };
+  for (const item of [sample('old-a', 1), sample('old-b', 2, ['b']), sample('wrong', 3), sample('unrelated', 3, ['c']), sample('now', 4, ['a', 'b'], 15)]) {
+    item.environment.evidence = 'cpu-only';
+    if (item.runId === 'wrong') item.cases[0].metrics[0].source = 'new clock';
+    const response = await fetch(url, { method: 'POST', body: JSON.stringify(item) });
+    assert.equal(response.status, 200);
+    const { file } = await response.json();
+    writeFileSync(join(dir, loadSidecarName(file)), JSON.stringify(load));
+  }
+  const rows = readFileSync(join(dir, 'index.jsonl'), 'utf8').trim().split('\n').map(line => JSON.parse(line));
+  assert.equal(new Set(rows.map(row => row.file)).size, 5);
+  const page = await getJson(url + '/runs?limit=1');
+  const latest = summaryJson(rows, () => null, null, { last: 1, readLoad: () => load })[0];
+  assert.equal(latest.runId, 'now');
+  assert.deepEqual(page.runs[0].comparison, latest.comparison);
+  assert.deepEqual(latest.comparison.metrics.map(m => [m.id, m.runId, m.change]), [['a', 'old-a', 0.5], ['b', 'old-b', 0.5]]);
+  for (const patch of [{ status: 'cancelled' }, { automatedVerdict: 'fail' }, { load: undefined }, { load: 'noisy' },
+    { machine: { warnings: ['other-app-measuring'] } }, { complete: false }, { performanceVerdict: 'fail' }]) {
+    assert.equal(comparisonFor(rows[4], [{ ...rows[0], ...patch }], () => load).metrics.length, 0);
+  }
+  const changed = sample('changed', 3);
+  changed.environment.evidence = 'cpu-only';
+  changed.suite.scenarios[0].settings.quality++;
+  assert.equal(comparisonFor(rows[4], [{ ...rows[0], ...indexEvidence(changed) }], () => load).metrics.length, 0);
+  const gpu = sample('gpu', 1);
+  const old = { ...rows[0], ...indexEvidence(gpu), machine: { gpuSampling: 'ok' } };
+  gpu.environment['gpu.description'] = 'AMD';
+  const current = { ...rows[4], ...indexEvidence(gpu), machine: { gpuSampling: 'ok' } };
+  assert.equal(comparisonFor(current, [old], () => load).metrics.length, 0);
+  assert.equal(indexEvidence({ ...gpu, repetitions: 2 }).complete, false);
+});
+
+test('matching noisy observations compare pixel counts but never certify frame times', () => {
+  const entry = (id, hour, value) => {
+    const run = sample(id, hour);
+    run.cases[0].metrics.push({ name: 'covered', source: 'image', unit: 'px', samples: [value] });
+    const metric = { n: 1, med: value, p95: value };
+    return { ...save(id), ...indexEvidence(run), startedAt: run.startedAt,
+      cases: { a: { metrics: { 'covered (px)': metric, 'frame (ms)': metric } } } };
+  };
+  const earlier = entry('a', 1, 100);
+  const now = entry('b', 2, 110);
+  const compare = other => comparisonFor(now, [other], () => ({ condition: 'noisy', categories: ['game'] }));
+  assert.deepEqual(compare(earlier).metrics.map(m => [m.key, m.change]), [['covered (px)', 0.1]]);
+  assert.match(compare(earlier).reason, /Noisy/);
+  assert.deepEqual(compare({ ...earlier, load: 'clean' }).metrics, []);
+});
+
+test('shared functional mode consumes only a live parallel GPU ticket for the right workspace', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'tt-shared-'));
+  const name = '123-456.json';
+  const ticket = { root: dir, managed: true, running: true, mode: 'parallel', lane: 'gpu' };
+  const valid = (patch, alive = true) => {
+    writeFileSync(join(dir, name), JSON.stringify({ ...ticket, ...patch }));
+    return validSharedSlot(name, dir, dir, () => alive);
+  };
+  assert.equal(valid({}), true);
+  assert.equal(valid({}, false), false);
+  for (const patch of [{ root: tmpdir() }, { lane: 'default' }, { running: false }, { managed: false }, { mode: 'exclusive' }]) {
+    assert.equal(valid(patch), false);
+  }
+  assert.equal(validSharedSlot('../' + name, dir, dir, () => true), false);
+  const args = ['--url', request.url, '--suite', 's', '--version', '1', '--require', 'functional', '--profile', 'headless-hardware', '--queue-ticket-env', 'TEST_TICKET'];
+  assert.throws(() => parseArgs(args), /noisy/);
+  args.push('--noisy');
+  assert.equal(parseArgs(args).ticketEnv, 'TEST_TICKET');
+  for (const extra of [['--keep-open'], ['--profile', 'visible-browser'], ['--require', 'auto'], ['--url', request.url + '&testRecordings=1']]) {
+    assert.throws(() => parseArgs([...args, ...extra]), /functional/);
+  }
 });

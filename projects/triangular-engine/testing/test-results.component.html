@@ -32,7 +32,7 @@
         </label>
       </div>
       <div class="list-bar">
-        <span class="muted">{{ visible().length }} of {{ runs().length }} runs</span>
+        <span class="muted">{{ visible().length }} of {{ total() }} runs @if (total() > runs().length) { · {{ runs().length }} loaded }</span>
         <button type="button" class="primary" [disabled]="picks().length !== 2" (click)="openCompare()">Compare {{ picks().length }}/2 picked</button>
       </div>
       @if (!loading() && !error() && !runs().length) { <p class="muted">No saved runs yet. Run a suite with the result sink on.</p> }
@@ -92,8 +92,9 @@
 
         <div class="baseline">
           <label>Change from
-            <select [value]="baselineChoice() ?? baseline()?.file ?? 'none'" (change)="baselineChoice.set($any($event.target).value)">
-              <option value="none" [selected]="!baseline()">No baseline</option>
+            <select [value]="baselineChoice() ?? 'auto'" (change)="baselineChoice.set($any($event.target).value === 'auto' ? undefined : $any($event.target).value)">
+              <option value="auto" [selected]="baselineChoice() === undefined">Previous compatible measurements</option>
+              <option value="none" [selected]="baselineChoice() === 'none'">No baseline</option>
               @for (other of baselines(); track other.file) { <option [value]="other.file" [selected]="other.file === baseline()?.file">{{ runLabel(other) }}</option> }
             </select>
           </label>
@@ -103,11 +104,13 @@
           <label class="check"><input type="checkbox" [checked]="allMetrics()" (change)="allMetrics.set($any($event.target).checked)" /> All metrics</label>
           @if (baseline(); as base) {
             @if (baselineNote(run, base); as note) { <p class="problem">{{ note }}</p> }
+          } @else if (baselineChoice() === undefined && (automatic()?.reason || (!automatic()?.metrics?.length && baselines().length))) {
+            <p class="muted">{{ automatic()?.reason ?? 'No verified automatic comparison. Choose a run for manual inspection.' }}</p>
           } @else if (!baselines().length) {
             <p class="muted">No other run of this suite version in {{ runMode(run) }} mode to compare with.</p>
           }
         </div>
-        <p class="muted legend">Each metric: median / p95 over the window.@if (baseline()) { The change is the median against the baseline; times above +5 % read as worse. }</p>
+        <p class="muted legend">Each metric: median / p95 over the window.@if (baseline() || automatic()?.metrics?.length) { The change is the median against the baseline; times above +5 % read as worse. }</p>
 
         <ol class="cases">
           @for (row of rows(); track row.id) {
