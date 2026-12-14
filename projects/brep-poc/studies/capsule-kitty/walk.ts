@@ -88,6 +88,7 @@ export function walkFrame(phase: number, girth: number, wobble: number, gear = f
 }
 
 export type Frame = ReturnType<typeof walkFrame> & {
+  bends?: number[];
   pads?: { dx: number; dz: number }[];
 };
 
@@ -240,6 +241,7 @@ export function bindSkin(geometry: BufferGeometry, middle: number, gear: boolean
   const weights = new Float32Array(position.count * 4);
   const bootedJump = gear ? new Float32Array(position.count) : null;
   const gallop = new Float32Array(position.count * 2);
+  const kneeWeight = new Float32Array(position.count);
   const toes: { i: number; foot: number; x: number; y: number; z: number; weight: number }[] = [];
   for (let i = 0; i < position.count; i++) {
     const x = rest.getX(i), y = rest.getY(i) + middle, z = rest.getZ(i);
@@ -249,6 +251,9 @@ export function bindSkin(geometry: BufferGeometry, middle: number, gear: boolean
     const belly = (gear ? 0 : 1) * (1 - smoothstep(Math.abs(z + 34), 12, 140))
       * (1 - smoothstep(y, middle - 42, middle + 24)) * (1 - smoothstep(limb.getX(i), 0, .85));
     weights.set([leg, right, fore, belly], i * 4);
+    // Only deform the continuous leg skin between the sock and the body.
+    kneeWeight[i] = smoothstep(y, 28, 62) * (1 - smoothstep(y, 62, 103))
+      * smoothstep(limb.getX(i), 0, .55);
     // Hold the skin under the strap in the tank's frame as the legs tuck.
     if (bootedJump) bootedJump[i] = leg * smoothstep(Math.abs(z + 58), 14, 47);
     // The paws pass closer together in a bound. Spread the compression
@@ -269,6 +274,7 @@ export function bindSkin(geometry: BufferGeometry, middle: number, gear: boolean
       position.array.set(rest.array);
     } else {
       const [rf, rh, lf, lh] = frame.offsets;
+      const bends = frame.bends;
       const p = new Vector3();
       for (let i = 0; i < position.count; i++) {
         const leg = gait === 'run' ? gallop[i*2] : gait === 'jump' && bootedJump ? bootedJump[i] : weights[i*4];
@@ -282,10 +288,13 @@ export function bindSkin(geometry: BufferGeometry, middle: number, gear: boolean
         const dx = rf.x*a + rh.x*b + lf.x*c + lh.x*d;
         const dy = rf.y*a + rh.y*b + lf.y*c + lh.y*d;
         const dz = rf.z*a + rh.z*b + lf.z*c + lh.z*d;
+        const bend = bends && kneeWeight[i]
+          ? kneeWeight[i] * (bends[0]*a + bends[1]*b + bends[2]*c + bends[3]*d)
+          : 0;
         position.setXYZ(i,
           (1-leg)*p.x + leg*(x + dx) + belly*frame.bellyX,
           (1-leg)*(p.y-middle) + leg*(y + dy) + belly*frame.bellyY,
-          (1-leg)*p.z + leg*(z + dz));
+          (1-leg)*p.z + leg*(z + dz) + bend);
       }
       if (frame.pads || gait === 'run' || gait === 'jump') {
         const angles = frame.ankle.map(angle => ({ s: sin(angle), c: cos(angle) - 1 }));

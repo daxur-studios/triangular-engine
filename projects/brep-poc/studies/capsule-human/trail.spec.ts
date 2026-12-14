@@ -146,6 +146,61 @@ test('uniform metre scale preserves shadow radii and an external leg drive relea
   assert.ok(Math.abs(new Box3().setFromObject(sole, true).min.y) < .001);
 });
 
+test('a planted boot follows the supplied knee angle without pinching or shifting the sole', () => {
+  const hero = human(JSON.parse(readFileSync('artifacts/capsule-human/parts.json','utf8')), 'shaggy', 'neck');
+  const leg = hero.root.getObjectByName('leg') as Mesh;
+  const sole = hero.root.getObjectByName('sole') as Mesh;
+  const pos = leg.geometry.getAttribute('position');
+  const rest = pos.array.slice();
+  const ring = (i: number) => {
+    const p = new Vector3().fromBufferAttribute(pos, i*19);
+    const q = new Vector3().fromBufferAttribute(pos, i*19 + 9);
+    assert.ok(Math.abs(p.distanceTo(q) - 21.2) < .001);
+    return p.lerp(q, .5);
+  };
+  for (const flexion of [0, 1.4, .6, 0]) {
+    const limb = {rise: 0, z: -32, swing: 0, elbow: 0, flexion};
+    hero.update(0, {gait:'stand', phase:0, look:0, wave:10, hop:0,
+      limbs:[limb,limb], floor:(x,z)=> .16*z});
+    const angle = (i: number) => {
+      const v = ring(i+6).sub(ring(i));
+      return Math.atan2(v.z, -v.y);
+    };
+    assert.ok(Math.abs(angle(0) - angle(26) - flexion) < .001);
+    for (let i = 0; i <= 32; i++) ring(i);
+    const p = sole.localToWorld(new Vector3(0,-6,0));
+    assert.ok(Math.abs(p.y - .16*p.z) < .01);
+  }
+  hero.update();
+  assert.deepEqual(pos.array, rest);
+});
+
+test('forelegs fold backwards and hind legs forwards without moving the pads or spine', () => {
+  const data = JSON.parse(readFileSync('artifacts/capsule-kitty/parts.json','utf8'));
+  const cat = kitty({body10: solid(data.body10), ear: solid(data.ear)}, {
+    girth: 1, size: 1, fur: '#f1b180', tux: false, muzzle: false, running: false, gear: false,
+  });
+  const body = cat.children[0] as Mesh;
+  const pos = body.geometry.getAttribute('position'), rest = body.geometry.getAttribute('rest');
+  const pose = (angles: number[]) => cat.pose(.25,1,.75,'walk',0,false,undefined,
+    angles.map(flexion => ({y:0, z:0, flexion})));
+  pose([0,0,0,0]);
+  const flat = pos.clone();
+  pose([-1,1,-1,1]);
+  const peaks = [0,0,0,0];
+  for (let i = 0; i < pos.count; i++) {
+    const y = rest.getY(i) + body.position.y;
+    const dz = pos.getZ(i) - flat.getZ(i);
+    if (y <= 28 || y >= 103) assert.equal(dz,0);
+    const front = rest.getZ(i) > 0;
+    const foot = (rest.getX(i) > 0 ? 0 : 2) + (front ? 0 : 1);
+    peaks[foot] = Math.max(peaks[foot], front ? -dz : dz);
+  }
+  assert.ok(Math.min(...peaks) > 10);
+  pose([0,0,0,0]);
+  assert.deepEqual(pos.array,flat.array);
+});
+
 test('soles and soft pads fit a two-axis grade, swing clear and release on flat ground', () => {
   const hero = human(JSON.parse(readFileSync('artifacts/capsule-human/parts.json','utf8')), 'shaggy', 'neck');
   const data = JSON.parse(readFileSync('artifacts/capsule-kitty/parts.json','utf8'));

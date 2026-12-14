@@ -351,7 +351,8 @@ export function human(data: Data, style: Style, profile: Profile) {
       [s * 34, 110, -4],
       [s * 46, 54, 0],
     );
-    const step = bend(shin.geometry, 166, 54);
+    shin.name = 'leg';
+    const step = bend(shin.geometry, 166, 54, chest.group);
     ankle.group.add(shin.cap);
     chest.group.add(shin.start);
     parent = chest.group;
@@ -393,7 +394,7 @@ export function human(data: Data, style: Style, profile: Profile) {
       ankle.group.position.z += leg?.z ?? 0;
       ankle.group.position.y += leg?.rise ?? 0;
       if (a?.floor) plant(ankle.group, a.floor);
-      step(!!a, ankle.group, leg?.knee, a ? a.bob + a.bounce : 0);
+      step(!!a, ankle.group, leg?.knee, a ? a.bob + a.bounce : 0, leg?.flexion);
     });
   }
 

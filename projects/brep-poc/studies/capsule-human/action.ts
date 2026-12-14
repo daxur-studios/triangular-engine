@@ -1,4 +1,4 @@
-import { MathUtils, type BufferGeometry, Vector3, Quaternion, type Group } from 'three';
+import { MathUtils, TubeGeometry, type BufferGeometry, Vector3, Quaternion, type Group } from 'three';
 
 export type Action = {
   gait: 'walk' | 'run' | 'stand';
@@ -8,8 +8,8 @@ export type Action = {
   hop: number;
   /** External vertical travel is applied to the root. Keep just the airborne pose. */
   airborne?: number;
-  /** Local boot displacement in model units and arm angles in radians, +X first. */
-  limbs?: readonly { rise: number; z: number; swing: number; elbow: number }[];
+  /** Local boot displacement in model units and joint angles in radians, +X first. */
+  limbs?: readonly { rise: number; z: number; swing: number; elbow: number; flexion?: number }[];
   /** Height under a local (x, z) in the same units as the rig. */
   floor?: (x: number, z: number) => number;
 };
@@ -56,6 +56,7 @@ export function motion({ gait, phase, look, wave, hop, airborne, limbs, floor }:
       const lift = moving ? sin(PI * swing) ** 2 : 0;
       const reach = moving ? stride[gait] * (support / 2 - t + recovery) : 0;
       return {
+        flexion: undefined,
         elbow: undefined,
         rise: lift * (run ? 52 : 26) + air * (s > 0 ? 119 : 105),
         z: reach + s * 19 * air,
@@ -94,17 +95,69 @@ export function bootContact(shoe: Group) {
   };
 }
 
+// Solve the two links between the suit and the planted ankle. Keep the
+// walker's 45:39 thigh/shin ratio and signed knee angle as the span changes.
+function articulatedLeg(geometry: TubeGeometry) {
+  const { path, tubularSegments, radialSegments, radius } = geometry.parameters;
+  const pos = geometry.getAttribute('position'), normals = geometry.getAttribute('normal');
+  const hip = path.getPoint(0), boot = path.getPoint(1);
+  const a = new Vector3(), b = new Vector3(), knee = new Vector3();
+  const upper = new Vector3(), lower = new Vector3(), centre = new Vector3();
+  const tangent = new Vector3(), normal = new Vector3(), binormal = new Vector3(), n = new Vector3();
+  const ring = Array.from({length: radialSegments + 1}, (_, i) => {
+    const angle = tau * i / radialSegments;
+    return { x: -cos(angle), y: sin(angle) };
+  });
+  return (chest: Group, ankle: Group, flexion: number) => {
+    a.copy(hip).applyQuaternion(chest.quaternion).add(chest.position);
+    b.copy(boot).applyQuaternion(ankle.quaternion).add(ankle.position);
+    const k = MathUtils.clamp(flexion, -.1, 1.8);
+    const along = 45 + 39 * cos(k), across = 39 * sin(k);
+    const scale = 45 / (along * along + across * across);
+    knee.lerpVectors(a, b, scale * along);
+    knee.z += (a.y - b.y) * scale * across;
+    knee.y += (b.z - a.z) * scale * across;
+    upper.subVectors(knee, a);
+    lower.subVectors(b, knee);
+    // Round only the join. Reorient each cross-section so a folded shin
+    // keeps the same thickness as a straight one, including under the boot.
+    const width = .4;
+    for (let i = 0; i <= tubularSegments; i++) {
+      const t = 2 * i / tubularSegments - 1;
+      const w = MathUtils.clamp((t + width) / (2 * width), 0, 1);
+      const arc = width * w * (1 - w);
+      centre.copy(knee)
+        .addScaledVector(upper, t * (1 - w) - arc)
+        .addScaledVector(lower, t * w + arc);
+      tangent.lerpVectors(upper, lower, w).normalize();
+      normal.set(0, -tangent.z, tangent.y).normalize();
+      binormal.crossVectors(tangent, normal);
+      for (let j = 0; j <= radialSegments; j++) {
+        const index = i * ring.length + j;
+        n.copy(normal).multiplyScalar(ring[j].x).addScaledVector(binormal, ring[j].y);
+        normals.setXYZ(index, n.x, n.y, n.z);
+        n.multiplyScalar(radius).add(centre);
+        pos.setXYZ(index, n.x, n.y, n.z);
+      }
+    }
+    pos.needsUpdate = normals.needsUpdate = true;
+    geometry.computeBoundingSphere();
+  };
+}
+
 // Warp from the original sweep every frame. Keep the rounded silhouette at
 // the elbow and knee, with no break between the two halves of a limb.
-export function bend(geometry: BufferGeometry, top: number, bottom: number) {
+export function bend(geometry: BufferGeometry, top: number, bottom: number, chest?: Group) {
   const pos = geometry.getAttribute('position');
   const rest = pos.clone();
   const v = new Vector3(),
     end = new Vector3();
   let straight = true;
-  return (active: boolean, joint: Group, knee = 0, hip = 0) => {
+  const articulate = chest && geometry instanceof TubeGeometry ? articulatedLeg(geometry) : undefined;
+  return (active: boolean, joint: Group, knee = 0, hip = 0, flexion?: number) => {
     if (!active && straight) return;
     straight = !active;
+    if (active && articulate && flexion !== undefined) return articulate(chest!, joint, flexion);
     joint.updateMatrix();
     for (let i = 0; i < pos.count; i++) {
       v.fromBufferAttribute(rest, i);

@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { awayVerdict, buildRunUrl, QUEUE_STEP_ASIDE_MS, chromeArgs, classifyPrograms, cpuPercent, createRunQueue, findChrome, validSharedSlot, yieldQueue, getJson, HEADLESS_WINDOW, HEAVY_PROGRAMS, listHeavyPrograms, loadSidecarName, needsAwaySwitch, noResultMessage, parseArgs, parseProcessNames, percentStats, quietVerdict, startLoadSampler, summarizeLoad } from './triangular-test-run.mjs';
+import { awayVerdict, buildRunUrl, QUEUE_DIR, QUEUE_STEP_ASIDE_MS, chromeArgs, classifyPrograms, cpuPercent, createRunQueue, findChrome, validSharedSlot, waitForRunSlot, yieldQueue, getJson, HEADLESS_WINDOW, HEAVY_PROGRAMS, listHeavyPrograms, loadSidecarName, needsAwaySwitch, noResultMessage, parseArgs, parseProcessNames, percentStats, quietVerdict, startLoadSampler, summarizeLoad } from './triangular-test-run.mjs';
 import { loadText, summaryJson } from './triangular-test-summary.mjs';
 import { collectJob, expectedSaves, jobIssues } from './triangular-test-job.mjs';
 import { comparisonFor, indexEvidence } from './triangular-test-comparison.mjs';
@@ -67,7 +69,7 @@ test('the run queue is first come, first served across launchers, and drops dead
   assert.deepEqual(c.ahead(), [], 'a crashed launcher does not block the queue');
 });
 
-test('jobs that wait for nothing run past a run waiting for quiet, until it has waited 30 min', () => {
+test('ready jobs can always pass a quiet GPU probe, timing runs still queue in order', () => {
   const dir = mkdtempSync(join(tmpdir(), 'tt-queue-'));
   const alive = new Set([1, 2, 3]);
   let clock = 1000;
@@ -86,7 +88,10 @@ test('jobs that wait for nothing run past a run waiting for quiet, until it has 
   clock += QUEUE_STEP_ASIDE_MS;
   const late = make(3);
   late.enter({ suite: 'late' });
-  assert.deepEqual(late.ahead().map((t) => t.suite), ['smoke'], 'after 30 min it stops stepping aside');
+  assert.deepEqual(late.ahead(), [], 'the old 30 minute limit does not block a ready check');
+  late.leave();
+  late.enter({ suite: 'other timing', waitsFor: 'quiet GPU' });
+  assert.deepEqual(late.ahead().map(t => t.suite), ['smoke']);
 });
 
 test('quietVerdict: browsers and the compositor are ignored, a game or a high load is not', () => {
@@ -99,6 +104,116 @@ test('quietVerdict: browsers and the compositor are ignored, a game or a high lo
   assert.match(quietVerdict([], [], { maxPct: 10 }).reason, /not checked/);
 });
 
+test('a ready check can start mid-probe. A lost claim needs fresh quiet readings even after a long queue delay', async t => {
+  const dir = mkdtempSync(join(tmpdir(), 'tt-probe-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  let clock = 1000;
+  const now = () => clock;
+  const make = pid => createRunQueue({ dir, pid, now, alive: () => true });
+  const timing = make(1);
+  const ready = make(2);
+  let probes = 0;
+  const options = parseArgs(['--url', request.url, '--suite', 'timing', '--version', '1', '--profile', 'headless-hardware']);
+  assert.equal(options.queueWaitMin, 120);
+  const result = await waitForRunSlot(timing, options, dir, 1, () => {}, {
+    now,
+    async readings(seconds, index) {
+      assert.equal(index, 1);
+      probes++;
+      clock += seconds * 1000;
+      if (probes === 1) {
+        ready.enter({ suite: 'other' });
+        assert.equal(ready.start(), true);
+      }
+      return { utils: [probes === 2 ? 75 : 1], apps: [] };
+    },
+    async pause(ms) {
+      if (probes === 1) {
+        assert.equal(ms, 2000);
+        assert.equal(ready.ahead().length, 0);
+        clock += 150_000;
+        ready.leave();
+      } else {
+        assert.equal(ms, 30_000);
+        assert.deepEqual(readdirSync(dir), [], 'the busy retry holds no ticket');
+        clock += ms;
+      }
+    },
+  });
+  assert.deepEqual(result, { waitMs: { queue: 150_000, gpu: 60_000, away: 0 } });
+  assert.equal(probes, 3);
+  ready.enter({ suite: 'late check' });
+  assert.equal(ready.start(), false, 'the measurement has exclusive access');
+  timing.leave();
+  assert.equal(ready.start(), true);
+});
+
+test('queue and quiet deadlines stop unstarted jobs and leave no ticket', async t => {
+  const dir = mkdtempSync(join(tmpdir(), 'tt-limits-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  let clock = 1000;
+  const now = () => clock;
+  const make = pid => createRunQueue({ dir, pid, now, alive: () => true });
+  const timing = make(1);
+  const ready = make(2);
+  const options = parseArgs(['--url', request.url, '--suite', 'timing', '--version', '1',
+    '--profile', 'headless-hardware', '--queue-wait-min', '0.05', '--quiet-wait-min', '0.1']);
+  let probes = 0;
+  const attempt = () => waitForRunSlot(timing, options, dir, 0, () => {}, {
+    now, pause: async ms => { clock += ms; },
+    readings: async () => { probes++; clock += 1000; return { utils: [80], apps: [] }; },
+  });
+  ready.enter({ suite: 'earlier' });
+  assert.equal(ready.start(), true);
+  const blocked = await attempt();
+  assert.match(blocked.reason, /queue wait expired/);
+  assert.equal(blocked.waitMs.queue, 3000);
+  assert.equal(probes, 0);
+  ready.leave();
+  assert.deepEqual(readdirSync(dir), []);
+  const busy = await attempt();
+  assert.match(busy.reason, /quiet wait expired/);
+  assert.equal(busy.waitMs.gpu, 6000);
+  assert.equal(probes, 1);
+  options.quietWaitMin = 0;
+  assert.match((await attempt()).reason, /GPU not quiet/);
+  assert.equal(probes, 2);
+  assert.deepEqual(readdirSync(dir), []);
+});
+
+test('standalone queue expiry returns exit 3 and a receipt without launching the browser', async t => {
+  const root = mkdtempSync(join(tmpdir(), 'tt-wait-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const config = { ...loadConfig(root), machineSampling: false };
+  const server = createReceiver(root, config);
+  await new Promise(done => server.listen(0, '127.0.0.1', done));
+  t.after(() => server.close());
+  const dir = join(root, QUEUE_DIR);
+  const active = createRunQueue({ dir });
+  const name = active.enter({ suite: 'earlier' });
+  assert.equal(active.start(), true);
+  const args = [join(import.meta.dirname, 'triangular-test-run.mjs'), '--suite', 'timing', '--version', '1',
+    '--url', 'http://127.0.0.1:' + server.address().port + '/?testCases=a,b', '--profile', 'headless-hardware',
+    '--chrome', join(root, 'unavailable'), '--queue-wait-min', '0.001'];
+  await assert.rejects(promisify(execFile)(process.execPath, args, { cwd: root, windowsHide: true, timeout: 15_000,
+    env: { ...process.env, TMPDIR: root, TEMP: root, TMP: root } }), error => {
+    assert.equal(error.code, 3, error.stderr);
+    assert.match(error.stderr, /queue wait expired/);
+    assert.doesNotMatch(error.stdout, /opening http/);
+    return true;
+  });
+  assert.deepEqual(readdirSync(dir), [name]);
+  const jobs = join(root, config.outputDir, 'jobs');
+  const receipts = readdirSync(jobs);
+  assert.equal(receipts.length, 1);
+  const receipt = JSON.parse(readFileSync(join(jobs, receipts[0]), 'utf8'));
+  assert.equal(receipt.exitCode, 3);
+  assert.ok(receipt.waitMs.queue >= 60);
+  assert.equal(receipt.waitMs.gpu, 0);
+  assert.deepEqual(receipt.missing.map(s => s.scenario), ['a', 'b']);
+  assert.deepEqual(receipt.runs, []);
+});
+
 test('a parked job gives up its place even after the old age limit and rejoins behind ready work', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'tt-park-'));
   let clock = 0;
@@ -109,7 +224,7 @@ test('a parked job gives up its place even after the old age limit and rejoins b
   quiet.enter(fields);
   clock += QUEUE_STEP_ASIDE_MS + 1;
   ready.enter({ suite: 'ready' });
-  assert.equal(ready.ahead().length, 1);
+  assert.deepEqual(ready.ahead(), []);
   await yieldQueue(quiet, fields, 30_000, async delay => {
     assert.deepEqual(ready.ahead(), []);
     assert.equal(ready.start(), true);

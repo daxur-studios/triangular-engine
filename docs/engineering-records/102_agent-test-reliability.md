@@ -52,6 +52,12 @@ Plan: [PLAN-102](/docs/plans/102_agent-test-reliability.md).
 
     </details>
 
+## 2026-12-13 — Waiting for a quiet GPU
+
+23. **[finding]** Yielding only between probes left two gaps. A pending GPU probe could hold up a test with a different condition, and an old probe regained priority over every ready job after 30 minutes. The quiet deadline also charged time behind other tests after a lost claim.
+24. **[change]** Recognise the quiet GPU ticket condition even alongside display permission. Ready checks may pass it at any age. Keep order among GPU probes, leave the queue during retry sleeps, publish claims atomically and recheck after a race. Once the test starts, retain exclusive access. Count queued delay separately from actual sampling and retry time. The standalone queue budget defaults to 120 minutes and the GPU budget remains two minutes. A wait expiry saves a receipt with exit 3, the reason and missing cases.
+25. **[verification]** 42 launcher and summary tests passed. A simulated competitor won admission during the first probe and occupied the queue for 150 seconds. The launcher took fresh readings and used 60 seconds of its GPU budget, including a busy retry. An isolated CLI timeout with a local receiver saved both requested case IDs as missing without opening Chrome. Two mixed-launcher checks with a 31-minute-old ticket let a shared GPU test and a CPU benchmark run while sampling, then blocked a later test for the active measurement. GPU load was simulated. Existing consumers need the updated launcher for the new budgets and receipts.
+
 ## Scope history
 
 <!-- tri:scope-history -->

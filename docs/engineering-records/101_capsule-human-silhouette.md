@@ -105,6 +105,12 @@ An optional local height function lets the host place the pair on a slope. The a
 
 The companion spec checks sole and pad vertices on opposite compound grades, the raised foot and the return to level ground. All 16 astronaut and companion tests and 28 kitty tests passed along with strict TypeScript and the library build.
 
+## 2026-12-13 — Physical leg bends
+
+The external motion input accepts signed flexion in radians for each limb. The suit uses the angle and thigh-to-shin length ratio to place a knee between the hip and the final ankle after the sole has been fitted to the surface. The rounded tube follows both segments with a constant radius. Without a joint angle the authored motion stays available.
+
+The cat keeps its continuous coat. The equal-length links give a signed bend that softens at high flexion and fades to zero above the paw and below the spine. The companion tests measure the two leg directions and ring diameters with a planted boot on a grade, check opposite folds on all four cat legs and verify release. All 46 study tests, strict TypeScript and the library build passed.
+
 ## Scope history
 
 <!-- tri:scope-history -->

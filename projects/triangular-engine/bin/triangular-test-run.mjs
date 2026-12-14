@@ -6,10 +6,10 @@
 //   triangular-test-run --url http://my-app.localhost:4200/lab --suite my-suite --version 1 [options]
 // --noisy: the owner keeps working or playing meanwhile, so do not wait for a quiet GPU, and tag the run `noisy`. Every run
 // samples GPU and CPU load and lists known heavy programs at start and end (saved as <result>.load.json).
-// Exit codes: 0 saved and passed, 1 saved but not passed, 2 no result in time (or Chrome closed), 3 the owner never went
+// Exit codes: 0 saved and passed, 1 saved but not passed, 2 no result in time (or Chrome closed), 3 no turn, the owner never went
 // away or the GPU never got quiet, 4 setup error (no receiver, no Chrome, bad arguments).
 import { execFile, spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { request as httpRequest } from 'node:http';
 import { cpus, tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -30,7 +30,7 @@ const MODES = ['quick', 'standard', 'soak'];
 const PROFILES = ['visible-browser', 'human-observed', 'headless-hardware'];
 const DEFAULTS = {
   version: undefined, profile: 'visible-browser', mode: 'standard', repetitions: 1, thumbnails: true, timeoutMin: 30,
-  noisy: false, quietPct: 10, quietWindowS: 10, quietWaitMin: 2, require: 'auto', awayWaitMin: 480, chrome: undefined, keepOpen: false,
+  noisy: false, quietPct: 10, quietWindowS: 10, quietWaitMin: 2, queueWaitMin: 120, require: 'auto', awayWaitMin: 480, chrome: undefined, keepOpen: false,
 };
 /**
  * Headless window size in CSS pixels plus device scale factor. They are what the headed full-screen runs on the owner's
@@ -43,8 +43,8 @@ const BROWSER_PROCESS = /^(chrome|msedge|firefox|opera|brave|vivaldi)(\.exe)?$/i
 export function parseArgs(argv) {
   const out = { ...DEFAULTS };
   const flags = { '--queue-ticket-env': 'ticketEnv', '--require': 'require', '--url': 'url', '--suite': 'suite', '--version': 'version', '--profile': 'profile', '--mode': 'mode', '--repetitions': 'repetitions',
-    '--timeout-min': 'timeoutMin', '--quiet-pct': 'quietPct', '--quiet-window-s': 'quietWindowS', '--quiet-wait-min': 'quietWaitMin', '--away-wait-min': 'awayWaitMin', '--chrome': 'chrome', '--window-size': 'windowSize' };
-  const numbers = new Set(['version', 'repetitions', 'timeoutMin', 'quietPct', 'quietWindowS', 'quietWaitMin', 'awayWaitMin']);
+    '--timeout-min': 'timeoutMin', '--queue-wait-min': 'queueWaitMin', '--quiet-pct': 'quietPct', '--quiet-window-s': 'quietWindowS', '--quiet-wait-min': 'quietWaitMin', '--away-wait-min': 'awayWaitMin', '--chrome': 'chrome', '--window-size': 'windowSize' };
+  const numbers = new Set(['version', 'repetitions', 'timeoutMin', 'queueWaitMin', 'quietPct', 'quietWindowS', 'quietWaitMin', 'awayWaitMin']);
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     if (arg === '--no-thumbnails') { out.thumbnails = false; continue; }
@@ -65,7 +65,7 @@ export function parseArgs(argv) {
   if (!Number.isInteger(out.version) || out.version < 1) throw new Error('--version must be a whole number from 1');
   if (!MODES.includes(out.mode) || !PROFILES.includes(out.profile)) throw new Error(`--mode is one of ${MODES.join('|')}, --profile one of ${PROFILES.join('|')}`);
   if (!Number.isInteger(out.repetitions) || out.repetitions < 1 || out.repetitions > 5) throw new Error('--repetitions is 1-5');
-  for (const key of ['timeoutMin', 'quietPct', 'quietWindowS', 'quietWaitMin', 'awayWaitMin']) if (!Number.isFinite(out[key]) || out[key] < 0) throw new Error(`--${key} must be a number >= 0`);
+  for (const key of ['timeoutMin', 'queueWaitMin', 'quietPct', 'quietWindowS', 'quietWaitMin', 'awayWaitMin']) if (!Number.isFinite(out[key]) || out[key] < 0) throw new Error(`--${key} must be a number >= 0`);
   if (!['auto', 'functional', 'performance'].includes(out.require)) throw new Error('--require is auto, functional or performance');
   if (out.require === 'performance' && out.noisy) throw new Error('--require performance needs a clean run');
   if (out.ticketEnv !== undefined && (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(out.ticketEnv) ||
@@ -92,22 +92,17 @@ export function buildRunUrl(page, { suite, version, profile, mode, repetitions, 
   return url.toString();
 }
 
-/**
- * How long a run that waits for a condition (the owner away, a quiet GPU or CPU) lets other jobs run past it. After
- * 30 minutes in the queue it stops stepping aside, so a stream of noisy jobs cannot starve it. Shared with other
- * launchers that use the same queue folder.
- */
+/** Conditions other than GPU quiet retain their original fairness window. */
 export const QUEUE_STEP_ASIDE_MS = 30 * 60_000;
 
-/**
- * Does ticket `other` keep the job `me` from starting? A running job blocks everyone. A job ahead blocks, unless it is
- * still waiting for a condition, `me` waits for nothing, and it has been queued under {@link QUEUE_STEP_ASIDE_MS}.
- * So noisy jobs run past a run that waits for quiet, while runs that wait keep their first-come order.
- */
+const waitsForQuietGpu = condition => typeof condition === 'string' && condition.split(', ').includes('quiet GPU');
+
+/** Ready tests can always pass a GPU probe. Keep FIFO among probes and isolate every running job. */
 export function ticketBlocks(other, me, now) {
   if (other.running === true) return true;
   const isAhead = other.ms < me.ms || (other.ms === me.ms && other.pid < me.pid);
   if (!isAhead) return false;
+  if (waitsForQuietGpu(other.waitsFor) && !waitsForQuietGpu(me.waitsFor)) return false;
   return !(other.waitsFor && !me.waitsFor && now - other.ms < QUEUE_STEP_ASIDE_MS);
 }
 
@@ -134,7 +129,22 @@ export function createRunQueue({ dir = join(tmpdir(), QUEUE_DIR), now = Date.now
     }
     return live.sort((a, b) => a.ms - b.ms || a.pid - b.pid);
   };
-  const write = (fields) => { if (ticket) writeFileSync(join(dir, ticket), JSON.stringify(fields)); };
+  // Readers must see either the complete wait condition or the complete exclusive claim.
+  const write = fields => {
+    if (!ticket) return;
+    const path = join(dir, ticket);
+    const partial = path + '.tmp';
+    writeFileSync(partial, JSON.stringify(fields));
+    try {
+      for (let attempt = 1; ; attempt++) {
+        try { renameSync(partial, path); return; }
+        catch (error) {
+          if (attempt >= 8 || !['EPERM', 'EACCES', 'EBUSY'].includes(error.code)) throw error;
+          Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 15 * attempt);
+        }
+      }
+    } finally { rmSync(partial, { force: true }); }
+  };
   /** The live tickets that keep us from starting; empty means it is our turn. */
   const ahead = () => {
     const me = { ms: ticketMs, pid, waitsFor: info.waitsFor };
@@ -310,20 +320,22 @@ export function startLoadSampler({ intervalMs = 3000, gpu = gpuUtilOnce, cpu = c
   return async function stop() { clearInterval(timer); tick(); await busy; return readings; };
 }
 
-async function gpuReadings(windowS, index) {
+async function gpuReadings(windowS, index, until) {
+  const timeout = () => until === undefined ? 15_000 : Math.max(1, Math.min(15_000, until - Date.now()));
   const utils = [];
   let apps = [];
   try {
-    const { stdout } = await execFileAsync('nvidia-smi', ['--query-compute-apps=pid,process_name', '--format=csv,noheader', '-i', String(index)], { windowsHide: true, timeout: 15_000 });
+    const { stdout } = await execFileAsync('nvidia-smi', ['--query-compute-apps=pid,process_name', '--format=csv,noheader', '-i', String(index)], { windowsHide: true, timeout: timeout() });
     apps = stdout.split(/\r?\n/).filter(Boolean).map((line) => {
       const [pid, path] = line.split(',').map((s) => s.trim());
       return { pid: Number(pid), name: path?.split(/[\\/]/).pop() };
     });
     const count = Math.max(1, Math.round(windowS * 2));
     for (let i = 0; i < count; i++) {
-      const { stdout: util } = await execFileAsync('nvidia-smi', ['--query-gpu=utilization.gpu', '--format=csv,noheader,nounits', '-i', String(index)], { windowsHide: true, timeout: 15_000 });
-      if (util.trim()) utils.push(Number(util.trim()));
-      await sleep(500);
+      if (until !== undefined && Date.now() >= until) return { utils: [], apps };
+      const { stdout: util } = await execFileAsync('nvidia-smi', ['--query-gpu=utilization.gpu', '--format=csv,noheader,nounits', '-i', String(index)], { windowsHide: true, timeout: timeout() });
+      utils.push(util.trim() ? Number(util.trim()) : NaN);
+      await sleep(Math.min(500, timeout()));
     }
   } catch { utils.length = 0; }
   return { utils, apps };
@@ -445,17 +457,98 @@ export function validSharedSlot(name, root, dir = join(tmpdir(), QUEUE_DIR), ali
   } catch { return false; }
 }
 
+/** Wait for standalone admission. Queue delay, sampling and display permission use independent budgets. */
+export async function waitForRunSlot(queue, options, root, gpuIndex, note, {
+  now = Date.now, pause = sleep, readings = gpuReadings, away = readAway,
+} = {}) {
+  const waitsAway = needsAwaySwitch(options.profile);
+  const waitsFor = [waitsAway && 'owner away', !options.noisy && 'quiet GPU'].filter(Boolean).join(', ') || undefined;
+  const fields = { suite: options.suite, version: options.version, root, url: options.url, waitsFor };
+  const waitMs = { queue: 0, gpu: 0, away: 0 };
+  const budget = { queue: options.queueWaitMin * 60_000, gpu: options.quietWaitMin * 60_000, away: options.awayWaitMin * 60_000 };
+  const remaining = kind => Math.max(0, budget[kind] - waitMs[kind]);
+  const stop = reason => {
+    queue.leave();
+    return { waitMs, reason };
+  };
+  const delay = async kind => {
+    const before = now();
+    if (kind === 'queue') await pause(Math.min(2000, remaining(kind)));
+    else await yieldQueue(queue, fields, Math.min(30_000, remaining(kind)), pause);
+    waitMs[kind] += now() - before;
+  };
+  const queueExpired = 'queue wait expired after ' + options.queueWaitMin + ' min, retry later';
+  let gpuReason;
+  queue.enter(fields);
+  for (;;) {
+    if (waitMs.queue && !remaining('queue')) return stop(queueExpired);
+    if (gpuReason && !remaining('gpu')) return stop('quiet wait expired: ' + gpuReason);
+    const ahead = queue.ahead();
+    if (ahead.length) {
+      if (!remaining('queue')) return stop(queueExpired);
+      note('waiting for ' + ahead.length + ' run(s): ' + ahead.map(t =>
+        (t.suite ?? '?') + ' (pid ' + t.pid + (t.running ? ', running' : '') + ')').join(', '));
+      await delay('queue');
+      continue;
+    }
+    if (waitsAway) {
+      const verdict = awayVerdict(away(), now());
+      if (!verdict.ok) {
+        if (!remaining('away')) return stop('owner not away: ' + verdict.reason);
+        note('waiting for the owner to be away: ' + verdict.reason, 'away',
+          options.suite + ' is waiting in the test queue because the away switch is off.');
+        await delay('away');
+        continue;
+      }
+    }
+    if (!options.noisy) {
+      const before = now();
+      // Zero permits a single probe, with no retries. Bound nonzero waits even if telemetry hangs.
+      const until = budget.gpu ? before + remaining('gpu') : undefined;
+      const { utils, apps } = await readings(options.quietWindowS, gpuIndex, until);
+      waitMs.gpu += now() - before;
+      const verdict = quietVerdict(utils, apps, { maxPct: options.quietPct });
+      gpuReason = verdict.reason;
+      if (budget.gpu && !remaining('gpu')) return stop('quiet wait expired during GPU probe');
+      if (!verdict.quiet) {
+        if (!remaining('gpu')) return stop('GPU not quiet: ' + gpuReason);
+        note('waiting for a quiet machine: ' + gpuReason, 'quiet',
+          options.suite + ' is waiting in the test queue: ' + gpuReason.replace(/\.exe\b/gi, ''));
+        await delay('gpu');
+        continue;
+      }
+      note('machine quiet: ' + gpuReason);
+    }
+    if (waitsAway && !awayVerdict(away(), now()).ok) continue;
+    if (queue.start()) return { waitMs };
+    if (!remaining('queue')) return stop(queueExpired);
+    note('another job started at the same moment, trying again');
+    await delay('queue');
+  }
+}
+
 export async function main(argv = process.argv.slice(2), root = process.cwd()) {
   let options;
   try { options = parseArgs(argv); } catch (error) { console.error(`[triangular-test-run] ${error.message}`); return 4; }
   const config = loadConfig(root);
-  const index = join(root, config.outputDir, 'index.jsonl');
+  const dir = join(root, config.outputDir);
+  const index = join(dir, 'index.jsonl');
   const problem = await probeReceiver(options.url, root, config);
   if (problem) { console.error(`[triangular-test-run] ${problem}`); return 4; }
   const chromePath = options.chrome ?? findChrome();
   if (!chromePath) { console.error('[triangular-test-run] Chrome not found; pass --chrome <path>'); return 4; }
 
   options.jobId = randomUUID().replaceAll('-', '');
+  const saveReceipt = (waitMs, result) => {
+    const receipt = { schemaVersion: 1, jobId: options.jobId, waitMs, required: options.require,
+      suite: options.suite, version: options.version, profile: options.profile, mode: options.mode,
+      expected: expectedSaves(options), repetitions: options.repetitions, ...result };
+    const receipts = join(dir, 'jobs');
+    mkdirSync(receipts, { recursive: true });
+    const path = join(receipts, options.jobId + '.json');
+    writeFileSync(path, JSON.stringify(receipt, null, 2));
+    log('receipt ' + path);
+  };
   const shared = options.ticketEnv !== undefined;
   if (shared && !validSharedSlot(process.env[options.ticketEnv], root)) {
     console.error('[triangular-test-run] expected a live parallel GPU ticket for this workspace');
@@ -468,11 +561,7 @@ export async function main(argv = process.argv.slice(2), root = process.cwd()) {
   for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => { leave(); process.exit(130); });
   const waitsAway = needsAwaySwitch(options.profile);
   if (waitsAway && readAway() === undefined) { console.error('[triangular-test-run] visible launch needs an away switch, use --profile headless-hardware for hidden work'); return 3; }
-  const waitsFor = [waitsAway && 'owner away', !options.noisy && 'quiet GPU'].filter(Boolean).join(', ') || undefined;
-  const fields = { suite: options.suite, version: options.version, root, url: options.url, waitsFor };
-  const retry = until => yieldQueue(queue, fields, Math.max(0, Math.min(30_000, until - Date.now())));
   if (shared) log('using the existing parallel GPU slot');
-  else queue.enter(fields);
   if (!waitsAway) log('headless profile: not waiting for the owner to be away');
   if (options.noisy) log('noisy run: not waiting for a quiet GPU; load is sampled and saved with the result');
   let lastWait = '';
@@ -491,60 +580,17 @@ export async function main(argv = process.argv.slice(2), root = process.cwd()) {
     lastWait = text;
     lastKey = key;
   };
-  let awayUntil;
-  let quietUntil;
-  while (queue) {
-    if (quietUntil !== undefined && Date.now() >= quietUntil) { console.error('[triangular-test-run] quiet wait expired, retry later'); return 3; }
-    const ahead = queue.ahead();
-    if (ahead.length) {
-      note(
-        `waiting for ${ahead.length} run(s): ${ahead.map((t) => `${t.suite ?? '?'}@v${t.version ?? '?'} (pid ${t.pid}${t.running ? ', running' : ''})`).join(', ')}`,
-      );
-      await sleep(5000);
-      continue;
+  const admission = queue ? await waitForRunSlot(queue, options, root, config.gpuIndex, note) : undefined;
+  if (admission) {
+    log('waits in ms ' + JSON.stringify(admission.waitMs));
+    if (admission.reason) {
+      saveReceipt(admission.waitMs, { missing: expectedSaves(options), issues: [admission.reason], exitCode: 3, runs: [] });
+      console.error('[triangular-test-run] ' + admission.reason);
+      return 3;
     }
-    // A run never takes the screen from someone using it.
-    if (waitsAway) {
-      const verdict = awayVerdict(readAway());
-      awayUntil ??= Date.now() + options.awayWaitMin * 60_000;
-      if (!verdict.ok) {
-        if (Date.now() >= awayUntil) { console.error(`[triangular-test-run] owner not away in ${options.awayWaitMin} min: ${verdict.reason}`); return 3; }
-        note(
-          `waiting for the owner to be away: ${verdict.reason}`,
-          'away',
-          `${options.suite} is waiting in the test queue because the away switch is off.`,
-        );
-        await retry(awayUntil);
-        continue;
-      }
-      if (verdict.reason !== lastWait) log(verdict.reason);
-      lastWait = verdict.reason;
-      lastKey = '';
-    }
-    if (!options.noisy) {
-      const { utils, apps } = await gpuReadings(options.quietWindowS, config.gpuIndex);
-      const verdict = quietVerdict(utils, apps, { maxPct: options.quietPct });
-      quietUntil ??= Date.now() + options.quietWaitMin * 60_000;
-      if (!verdict.quiet) {
-        if (Date.now() >= quietUntil) { console.error(`[triangular-test-run] machine never got quiet in ${options.quietWaitMin} min: ${verdict.reason}`); return 3; }
-        note(
-          `waiting for a quiet machine: ${verdict.reason}`,
-          `quiet:${verdict.reason}`,
-          `${options.suite} is waiting in the test queue: ${verdict.reason.replace(/\.exe\b/gi, '')}.`,
-        );
-        await retry(quietUntil);
-        continue;
-      }
-      log(`machine quiet: ${verdict.reason}`);
-    }
-    if (waitsAway && !awayVerdict(readAway()).ok) continue;
-    if (queue.start()) break;
-    note('another job started at the same moment; trying again');
-    await sleep(5000);
   }
 
   const url = buildRunUrl(options.url, options);
-  const dir = join(root, config.outputDir);
   const programsStart = await listHeavyPrograms();
   if (waitsAway && !awayVerdict(readAway()).ok) { console.error('[triangular-test-run] away permission ended before launch'); return 3; }
   const profileDir = mkdtempSync(join(tmpdir(), 'triangular-test-chrome-'));
@@ -596,16 +642,9 @@ export async function main(argv = process.argv.slice(2), root = process.cwd()) {
     if (rows.some(row => row.file === file)) return load;
     try { return JSON.parse(readFileSync(join(dir, loadSidecarName(file)), 'utf8')); } catch { return null; }
   }, history });
-  const receipt = { schemaVersion: 1, jobId: options.jobId, required: options.require,
-    suite: options.suite, version: options.version, profile: options.profile, mode: options.mode, load,
-    expected: expectedSaves(options), repetitions: options.repetitions, missing, issues, exitCode, runs };
-  const receipts = join(dir, 'jobs');
-  mkdirSync(receipts, { recursive: true });
-  const path = join(receipts, options.jobId + '.json');
-  writeFileSync(path, JSON.stringify(receipt, null, 2));
   for (const row of rows) log(`${row.file}: auto=${row.automatedVerdict} perf=${row.performanceVerdict} visual=${row.visualReview}`);
   for (const issue of issues) console.error('[triangular-test-run] ' + issue);
-  log('receipt ' + path);
+  saveReceipt(admission?.waitMs, { load, missing, issues, exitCode, runs });
   return exitCode;
 }
 

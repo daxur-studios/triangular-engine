@@ -45,6 +45,31 @@ Do not change the meaning of an existing ID/version after sharing it. Inputs mus
 structured-cloneable, JSON-compatible data with finite numbers. Paths and actions are
 registered application code, not executable JSON instructions.
 
+## Checking a follow camera for jitter
+
+Use `measureFollowMotion` from `triangular-engine/testing` or the framework-free
+`triangular-engine/testing/core` in a replay script. During a continuous forward
+drive, sample the same tracked point after each completed render. Project it
+with the camera used for that frame. Convert normalised coordinates to CSS pixels
+using half the canvas client width and height. Supply increasing path progress
+in a stable frame so origin shifts cannot masquerade as backwards motion.
+
+```ts
+const samples = frames.map(f => ({
+  x: f.ndcX * f.width / 2, y: f.ndcY * f.height / 2, travel: f.distance,
+}));
+const report = measureFollowMotion(samples.slice(24));
+```
+
+Use at least three settled samples. For a locked target, check maximum drift
+from the first sample (`jitterPx`) and inspect `peakFrame` (zero based).
+`reversals` counts adjacent screen steps whose dot product is below −0.25 px²
+by default. The optional second argument sets the threshold in pixels before
+squaring. Check `stalls` and `backwards` separately, since tracking can hide a
+repeated or reversed pose. Keep intentional camera easing, stops and turns
+out of this window. This measures transforms and cannot detect dropped frames
+at the display.
+
 ## Adapter lifecycle
 
 The same `TestSession` drives button and URL launches:
@@ -568,7 +593,14 @@ Inside this repository use `npm run test:run -- …`. In order, it:
 2. **Queues.** Each launcher writes a ticket into `triangular-test-queue/` in the OS temp folder, named
    `<ms>-<pid>.json`, holding the suite, version, repo and URL. The oldest ticket whose pid is alive runs, so launchers
    from any app on the machine take turns. Dead tickets are removed by whoever looks, so a crashed launcher never
-   blocks the queue. The ticket is removed on exit.
+   blocks the queue. The ticket is removed on exit. A quiet-GPU ticket lets other work pass during sampling,
+   including CPU checks and ready browser runs, even after 30 minutes. GPU probes keep their relative order.
+   The launcher checks again when claiming exclusive access. If another run started, it samples again after
+   that run finishes. A running measurement always blocks new work.
+
+   Standalone jobs spend up to `--queue-wait-min` (default 120) waiting for other jobs, including retries.
+   Set it to zero to try immediate admission only. This budget is separate from GPU sampling, display permission
+   and browser execution. Do not wrap a standalone launcher in another queue that reserves a slot while it waits.
 
    **Shared functional slot.** For a light, independent check, a parent scheduler can supply
    `--queue-ticket-env <variable-name>` together with `--profile headless-hardware --noisy --require functional`.
@@ -586,7 +618,10 @@ Inside this repository use `npm run test:run -- …`. In order, it:
    the GPU over `--quiet-window-s` (10 s) with a median limit of `--quiet-pct` (10%). Browsers, the compositor and
    known game clients alone do not veto a low reading. A running game on the GPU or unavailable readings prevent a
    clean launch. The default `--quiet-wait-min` is 2. While sleeping between probes the launcher releases its ticket
-   and rejoins at the back. Exit 3 means retry later. The queue wait for earlier jobs is separate from this budget.
+   and rejoins at the back. The GPU budget counts probes and retry sleeps. Zero permits one probe without retries.
+   An expired wait returns exit 3. The launcher reports elapsed milliseconds separately for queue, GPU and display
+   permission in the log and the standalone receipt (`waitMs.queue`, `waitMs.gpu`, `waitMs.away`). If the wait expires
+   before launch, the receipt lists every requested save as missing and includes the reason. No browser run is recorded.
 5. **Opens a dedicated Chrome.** It uses a throwaway profile in the OS temp folder, full screen, with
    `--enable-webgpu-developer-features`: a fresh profile does not carry `chrome://flags`, and without that flag GPU
    timestamps are rounded and the timer self-test fails. The URL is the suite's autostart link (see "Launch links").
@@ -614,7 +649,7 @@ For report-only surveys, a positive maximum of the optional `checksWouldFail (ch
 functional or performance requirements reject these warnings. Run the corresponding strict suite for details.
 
 Exit codes are 0 for a satisfied request, 1 for unsatisfied checks, 2 for missing saves or interruption, 3 for
-permission or quiet conditions unavailable and 4 for setup errors. Other options: `--profile`, `--mode`, `--repetitions`, `--no-thumbnails`, `--chrome <path>`.
+queue, permission or quiet conditions unavailable and 4 for setup errors. Other options: `--profile`, `--mode`, `--repetitions`, `--no-thumbnails`, `--chrome <path>`.
 
 **Headless profile.** `--profile headless-hardware` starts Chrome with `--headless=new` instead of full screen, hidden, with
 `--enable-gpu --ignore-gpu-blocklist --use-angle=d3d11 --enable-unsafe-webgpu` so it uses the real GPU, not SwiftShader. It
