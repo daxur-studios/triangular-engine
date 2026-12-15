@@ -203,6 +203,20 @@ Checked the attachment point and surface normal through a walk and sit at 80%, 1
 
 Replaced both raised strokes and their per-frame attachment with an antialiased X in the coat shader. The rear depth check keeps the marking off the face. The same colour contrast and placement now use the existing coat coordinates on bare and equipped cats.
 
+## 2026-12-15 — Procedural coats
+
+Keep the original viewer and add a second entry to the same study that starts with a black kitten. Use neutral coat coordinates for markings and a face-mounted ruff for silhouette. Keep the ruff optional and compress it under the visor.
+
+The initial render had a dotted border at the hair bounds. Computing the feather width before the branch removed it. Limited the outer hairs to the lower back after checking all 99 variations. Swept the helmet tips forward for the seated pose. The four focused tests passed, including visor clearance at three girths. Checked the viewer in headless Chromium on desktop and at 390 × 844, and type-checked the preview and specs.
+
+## 2026-12-15 — Long-haired kitten
+
+Use swept locks to match the mane. Follow the existing ear flicks, skin and curling tail. Keep the short-haired presets available for comparison.
+
+The first regular rows looked like scales. Concentrated the locks on the shoulders and haunches, blended their shading toward the skin and left the six white hairs exposed. The suit covers the side locks. The ear brushes tuck inside the visor. The plume uses the tail curve's moving frame and compresses against the floor after the tail rotates.
+
+The full study passed 34 tests before the silhouette refinements. Rechecked the four focused coat tests after tuning, including independent controls, recovery from a curled tail and visor clearance. Type-checked the preview and specs.
+
 ## Scope history
 
 <!-- tri:scope-history -->

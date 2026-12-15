@@ -37,6 +37,22 @@ button:hover{background:#f1e8d6}
 #palette{display:flex;gap:10px;margin-top:12px;align-items:center}
 #palette button,input[type=color]{width:36px;height:36px;border-radius:50%;padding:0}
 #palette button[aria-pressed=true]{outline:2px solid #443733;outline-offset:2px}
+#coats{grid-column:1/-1;border-block:1px solid #dfd2bf;padding:12px 0}
+#coats summary{cursor:pointer;font-weight:700}
+#coats summary span{float:right;color:#966143;font-weight:500;font-size:13px}
+#presets{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-block:12px}
+#presets #longhair{grid-column:1/-1}
+#presets button{display:flex;align-items:center;gap:8px;padding:8px;font-size:13px;white-space:nowrap}
+#presets button[aria-pressed=true]{border-color:#b95425;background:#fff0dd}
+#presets button::before{content:"";width:20px;height:20px;border-radius:50%;background:var(--swatch);box-shadow:inset 0 0 0 1px #392e2b22}
+#coats label{margin-top:10px;font-size:14px}
+#coats select{float:right;font:inherit;border:1px solid #dfd2bf;color:inherit;background:#fffbf3;border-radius:6px}
+#coats .actions{margin-top:10px}
+#coats .actions button{padding:7px 4px}
+#variation{align-items:center;font-size:13px;gap:14px}
+#variation[hidden]{display:none}
+#back,#face,#reset{font-size:13px;padding-inline:2px}
+#coats [hidden]{display:none}
 input[type=color]{border:0;background:transparent}
 input::-webkit-color-swatch{border-radius:8px}
 body.still{display:block}
@@ -52,7 +68,22 @@ body.still{display:block}
 <main><canvas aria-label="3D capsule cat"></canvas></main>
 <aside>
   <header><h1>Capsule kitty</h1><p>Drag to turn. Scroll or pinch to zoom.</p></header>
-  <div class="actions"><button id="face">Face view</button><button id="reset">Reset view</button></div>
+  <div class="actions"><button id="face">Face view</button><button id="back">Back view</button><button id="reset">Reset view</button></div>
+  <details id="coats">
+    <summary>Coat studio <span id="coatName"></span></summary>
+    <div id="presets" role="group" aria-label="Coat presets"></div>
+    <label>Pattern <select id="pattern"><option value="plain">Solid</option><option value="tabby">Tabby</option><option value="calico">Calico</option></select></label>
+    <label id="spacingLabel">Pattern size <output id="spacingValue"></output><input type="range" id="spacing" min="65" max="155" step="5" value="100"></label>
+    <label>Mane <output id="maneValue"></output><input type="range" id="mane" min="0" max="100" step="5" value="0"></label>
+    <label>Ear tufts <output id="tuftsValue"></output><input type="range" id="tufts" min="0" max="100" step="5" value="0"></label>
+    <label>Body fur <output id="lengthValue"></output><input type="range" id="length" min="0" max="100" step="5" value="0"></label>
+    <label>Tail plume <output id="plumeValue"></output><input type="range" id="plume" min="0" max="100" step="5" value="0"></label>
+    <label>White hairs <output id="hairsValue"></output><input type="range" id="hairs" min="0" max="16" value="0"></label>
+    <div class="actions" id="variation"><button id="prevCoat" aria-label="Previous variation">−</button><span id="seed" aria-live="polite"></span><button id="nextCoat" aria-label="Next variation">+</button></div>
+  </details>
+  <div id="colours"><label for="fur">Coat colour</label>
+    <div id="palette"><input type="color" id="fur" value="#f0b589" title="Custom colour"></div>
+  </div>
   <section id="reactions">
     <div class="voice"><strong>Expression</strong><button id="sound" aria-pressed="true">Sound on</button></div>
     <div id="moods" role="group" aria-label="Expression"></div>
@@ -72,9 +103,6 @@ body.still{display:block}
   </div>
   <label>Size <output id="scaleValue"></output><input type="range" id="size" min="65" max="125" step="5" value="100"></label>
   <label>Belly <output id="girthValue"></output><input type="range" id="girth" min="8" max="14" step="1" value="10"></label>
-  <div id="colours"><label for="fur">Coat colour</label>
-    <div id="palette"><input type="color" id="fur" value="#f0b589" title="Custom colour"></div>
-  </div>
   <label><input type="checkbox" id="tux">White markings</label>
   <label><input type="checkbox" id="muzzle">Puffy muzzle</label>
   <label><input type="checkbox" id="gear">Space kit</label>

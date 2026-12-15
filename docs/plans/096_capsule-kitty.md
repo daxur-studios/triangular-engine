@@ -50,6 +50,10 @@ Build a fresh standalone study from the supplied cat art. Judge the continuous s
 
 - **stitch** — Add a little X below the tail. Acceptance: check contrast on light and dark coats and attachment as the cat walks and sits.
 
+- **coats** — Explore procedural coats beginning with a black kitten with a lion-like mane and a few white hairs on the lower back. Acceptance: inspect the front and back, compare adjustable patterns in motion and check the original cat still opens as before.
+
+- **longhair** — Add a long-haired black kitten with independently adjustable ear tufts, body fur and plumed tail. Acceptance: inspect the silhouette in motion, the wrapped tail, the visor and the original short coat.
+
 ## Relationships
 
 - builds-on: [BRep proof of concept](/docs/plans/089_brepjs_poc.md)
@@ -75,11 +79,17 @@ Build a fresh standalone study from the supplied cat art. Judge the continuous s
 | personality | done |
 | posture | done |
 | stitch | done |
+| coats | done |
+| longhair | done |
 
-<!-- tri:review version="1" scope-hash="d28db573e096a2b71992d244c8260863ab01fbe402cba7eecfdb1c0d656333b2" reviewed="2026-12-15" reviewer="agent" -->
+<!-- tri:review version="1" scope-hash="c4f2847adf3724af98ec3415b9cab242cf0f058918b04aadec365d917aff891d" reviewed="2026-12-15" reviewer="agent" -->
 <!-- /tri:review -->
 
 ## Delivery progress
+
+- [x] 2026-12-15 — Added Longhair to the coat studio. Checked the ear tufts, shoulder and hip fur, tail plume, seated and curled poses, a striped coat and space kit fit.
+
+- [x] 2026-12-15 — Inspected Little lion, Tabby, Calico and Peach in the offline viewer. Checked the back view, variation controls, mobile layout and visor fit.
 
 - [x] 2026-12-15 — Checked the under-tail X on walking, seated and standing cats. All 30 study tests passed.
 

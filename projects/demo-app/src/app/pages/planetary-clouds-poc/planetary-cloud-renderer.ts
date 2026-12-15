@@ -274,17 +274,17 @@ export class PlanetaryCloudPipeline {
 
   // User-tunable parameters
   readonly uSunDir = uniform(new Vector3(0.4, 0.3, -0.85).normalize());
-  readonly uCoverage = uniform(0.48);
+  readonly uCoverage = uniform(0.46);
   readonly uDensity = uniform(1.35);
   readonly uErosion = uniform(0.95);
-  readonly uGodrayStrength = uniform(1.35);
+  readonly uGodrayStrength = uniform(1.25);
   readonly uMultiScatter = uniform(1.0);
   readonly uCloudSteps = uniform(56);
   readonly uWindOffset = uniform(new Vector3(0, 0, 0));
   readonly uSeedOffset = uniform(new Vector3(0.23, 0.41, 0.67));
 
-  private sunElevationDeg = 16;
-  private sunAzimuthDeg = 12;
+  private sunElevationDeg = 15;
+  private sunAzimuthDeg = 338;
 
   constructor(
     private readonly renderer: WebGPURenderer,
@@ -908,9 +908,12 @@ export class PlanetaryCloudPipeline {
         isOrbit,
       );
 
-      // Coverage threshold creates distinct clear-sky gaps & cumulus continents
-      const covLo = float(0.86).sub(uCoverage.mul(0.56));
-      const covHi = covLo.add(0.26);
+      // Coverage threshold: local view uses a tighter threshold on the plump Worley domes so
+      // 0.46 coverage produces discrete broken cumulus towers with wide clear-sky gaps for godrays!
+      const covLoLocal = float(0.95).sub(uCoverage.mul(0.42));
+      const covLoOrbit = float(0.84).sub(uCoverage.mul(0.50));
+      const covLo = mix(covLoLocal, covLoOrbit, isOrbit);
+      const covHi = covLo.add(mix(float(0.18), float(0.26), isOrbit));
       const macroMask = remap01(combinedField, covLo, covHi);
       const baseDensity = macroMask.mul(heightProfile);
 
@@ -1150,31 +1153,31 @@ export class PlanetaryCloudPipeline {
               const sunset = smoothstep(-0.10, 0.06, ndl).mul(float(1).sub(smoothstep(0.06, 0.34, ndl)));
 
               // 3-tap logarithmic sun shadow march (1 short-range floret tap + 2 macro taps)
-              const s0 = samplePlanetCloud(t, rd, shadowBaseStep.mul(0.45), true, isOrbit).mul(0.65);
-              const s1 = samplePlanetCloud(t, rd, shadowBaseStep.mul(1.5), false, isOrbit).mul(1.35);
-              const s2 = samplePlanetCloud(t, rd, shadowBaseStep.mul(4.0), false, isOrbit).mul(2.35);
-              const sunOptDepth = s0.add(s1).add(s2).mul(uDensityScale).mul(1.65);
+              const s0 = samplePlanetCloud(t, rd, shadowBaseStep.mul(0.45), true, isOrbit).mul(0.75);
+              const s1 = samplePlanetCloud(t, rd, shadowBaseStep.mul(1.5), false, isOrbit).mul(1.55);
+              const s2 = samplePlanetCloud(t, rd, shadowBaseStep.mul(4.0), false, isOrbit).mul(2.85);
+              const sunOptDepth = s0.add(s1).add(s2).mul(uDensityScale).mul(3.4);
 
-              // 3-order Wrenninge multi-scattering
+              // 3-order Wrenninge multi-scattering (strong silver-lining edges, moody dark backlit cores)
               const directT = exp(sunOptDepth.negate());
-              const ms1 = exp(sunOptDepth.mul(-0.34)).mul(0.56);
-              const ms2 = exp(sunOptDepth.mul(-0.11)).mul(0.28);
-              const powder = float(1).sub(exp(sunOptDepth.mul(-2.2)).mul(0.45));
+              const ms1 = exp(sunOptDepth.mul(-0.38)).mul(0.42);
+              const ms2 = exp(sunOptDepth.mul(-0.14)).mul(0.18);
+              const powder = float(1).sub(exp(sunOptDepth.mul(-2.4)).mul(0.52));
               const lightEnergy = directT
                 .mul(powder)
-                .mul(phase.mul(2.4).add(0.42))
-                .add(ms1.add(ms2).mul(uMultiScatter).mul(0.52));
+                .mul(phase.mul(2.8).add(0.32))
+                .add(ms1.add(ms2).mul(uMultiScatter).mul(0.32));
 
-              // Vertical & sky ambient occlusion
+              // Vertical & sky ambient occlusion (deeper moody undersides so backlit silver lining & godrays pop)
               const alt = altitudeAt(t, b);
               const hNorm = clamp(alt.sub(uCloudBase).div(thickness), 0, 1);
-              const skyAo = mix(float(0.32), float(1.0), smoothstep(0.0, 0.85, hNorm));
+              const skyAo = mix(float(0.14), float(1.0), smoothstep(0.0, 0.85, hNorm));
 
-              const sunCol = mix(vec3(2.35, 2.28, 2.15), vec3(2.85, 1.38, 0.62), sunset).mul(dayLight);
-              const skyAmb = mix(vec3(0.012, 0.018, 0.042), mix(vec3(0.18, 0.28, 0.48), vec3(0.28, 0.16, 0.18), sunset), dayLight);
-              const shadowTint = mix(vec3(0.008, 0.012, 0.028), mix(vec3(0.06, 0.10, 0.22), vec3(0.10, 0.06, 0.12), sunset), dayLight);
+              const sunCol = mix(vec3(2.35, 2.28, 2.15), vec3(3.15, 1.42, 0.56), sunset).mul(dayLight);
+              const skyAmb = mix(vec3(0.012, 0.018, 0.042), mix(vec3(0.14, 0.24, 0.44), vec3(0.20, 0.12, 0.17), sunset), dayLight);
+              const shadowTint = mix(vec3(0.008, 0.012, 0.028), mix(vec3(0.024, 0.038, 0.095), vec3(0.042, 0.028, 0.068), sunset), dayLight);
 
-              const sampleCol = sunCol.mul(lightEnergy).add(mix(shadowTint, skyAmb, skyAo).mul(0.68));
+              const sampleCol = sunCol.mul(lightEnergy).add(mix(shadowTint, skyAmb, skyAo).mul(0.48));
 
               // Distance aerial perspective so distant horizon clouds blend cleanly into the atmosphere
               const aerialT = float(1).sub(exp(t.negate().div(max(uMaxMarchKm.mul(1.25), float(24))))).mul(float(1).sub(isOrbit)).mul(0.28);
@@ -1194,53 +1197,66 @@ export class PlanetaryCloudPipeline {
         outCol.assign(accum.add(bgCol.mul(trans)));
       });
 
-      // True 3D Volumetric Godrays (Crepuscular Shafts) when below or inside clouds
+      // True 3D Crepuscular Godrays (World-Space Angular Shafts from Cloud Silhouettes)
+      // Marches along the 3D angular arc from the view ray toward uSunDir through the cloud shell so
+      // individual cumulus turrets carve sharp bright sunbeams & dark shadow lanes without washing out the sky!
       const godrayMask = float(1).sub(smoothstep(uCloudTop, uCloudTop.mul(2.2), uCamAlt));
       If(uGodrayStrength.greaterThan(0.01).and(godrayMask.greaterThan(0.01)), () => {
         const sunUp = dot(uSunDir, uCamUp);
-        const dayFactor = smoothstep(-0.08, 0.16, sunUp);
-        const sunsetFactor = smoothstep(-0.08, 0.10, sunUp).mul(float(1).sub(smoothstep(0.10, 0.42, sunUp)));
+        const dayFactor = smoothstep(-0.06, 0.14, sunUp);
+        const sunsetFactor = smoothstep(-0.06, 0.10, sunUp).mul(float(1).sub(smoothstep(0.10, 0.42, sunUp)));
 
         const cosSun = dot(rd, uSunDir);
-        const rayPhase = hgPhase(cosSun, float(0.68)).mul(0.65).add(hgPhase(cosSun, float(0.25)).mul(0.35));
-
-        const grMax = min(tGround, uMaxGodrayKm);
-        const grEnd = belowClouds.select(min(tStart, grMax), min(tEnd, grMax));
-
-        If(grEnd.greaterThan(0.15).and(dayFactor.greaterThan(0.01)), () => {
-          const grSteps = float(14);
-          const grDt = grEnd.div(grSteps);
-          const grT = grDt.mul(dither).toVar();
-          const rayLight = float(0).toVar();
+        // Only evaluate in the forward hemisphere around the sun (saves GPU work when looking away!)
+        If(cosSun.greaterThan(0.15).and(dayFactor.greaterThan(0.01)), () => {
           const thickness = max(uCloudTop.sub(uCloudBase), float(0.5));
-          const sinSun = max(sunUp, float(0.18));
+          const targetAlt = uCloudBase.add(thickness.mul(0.36));
 
-          Loop(int(14), () => {
-            // Distance from air point up to the middle of the cloud shell along uSunDir
-            const airAlt = altitudeAt(grT, b);
-            const toMidCloud = max(uCloudBase.add(thickness.mul(0.35)).sub(airAlt), float(0.1)).div(sinSun);
-            const toTopCloud = max(uCloudBase.add(thickness.mul(0.72)).sub(airAlt), float(0.2)).div(sinSun);
+          const rayTau = float(0).toVar();
+          const raySteps = float(14);
 
-            const occ1 = samplePlanetCloud(grT, rd, min(toMidCloud, uMaxMarchKm.mul(0.5)), false, isOrbit);
-            const occ2 = samplePlanetCloud(grT, rd, min(toTopCloud, uMaxMarchKm.mul(0.6)), false, isOrbit);
-            const litShaft = exp(occ1.add(occ2).mul(-3.4));
+          Loop(int(14), ({ i }) => {
+            const frac = float(i).add(dither).div(raySteps);
+            // March from current view ray rd radially toward uSunDir through the 3D cloud shell
+            const sampleDir = normalize(mix(rd, uSunDir, frac.mul(0.85)));
+            const sampleUp = dot(sampleDir, uCamUp);
 
-            // Fade rays smoothly near horizon so they don't blow out
-            const distFade = exp(grT.negate().div(max(uMaxGodrayKm.mul(0.65), float(6))));
-            rayLight.addAssign(litShaft.mul(distFade).mul(grDt));
-            grT.addAssign(grDt);
+            // Analytical ray distance from camera altitude to the mid-cloud shell along sampleDir
+            const bS = uCamDist.mul(sampleUp);
+            const cMid = uCamAlt.sub(targetAlt).mul(uRadius.mul(2).add(uCamAlt).add(targetAlt));
+            const hitMid = intersectSphere(bS, cMid);
+            const tShell = belowClouds.select(hitMid.y, hitMid.x.greaterThan(0).select(hitMid.x, hitMid.y));
+
+            const validHit = tShell.greaterThan(0.05).and(tShell.lessThan(uMaxMarchKm.mul(1.15)));
+            const cloudD = validHit.select(samplePlanetCloud(tShell, sampleDir, float(0), true, isOrbit), float(0));
+
+            // Accumulate optical depth along the radial ray so any cumulus turret carves a crisp dark shadow lane!
+            const stepWeight = float(1).sub(frac.mul(0.45));
+            rayTau.addAssign(cloudD.mul(stepWeight));
           });
 
-          const rayColor = mix(vec3(1.18, 1.14, 1.06), vec3(1.75, 0.88, 0.42), sunsetFactor).mul(dayFactor);
-          const shaftIntensity = rayLight
-            .div(max(uMaxGodrayKm.mul(0.35), float(4)))
-            .mul(rayPhase)
+          // Multiplicative Beer-Lambert radial transmittance: gaps = bright golden shafts, behind turrets = dark shadow lanes!
+          const sculptedShaft = exp(rayTau.mul(-3.2));
+
+          // Radial fan envelope around the sun (keeps distant sky deep blue/violet and clouds crisp)
+          const radialCore = pow(max(cosSun, float(0)), float(12)).mul(0.62);
+          const radialFan = pow(max(cosSun, float(0)), float(3.2)).mul(0.32);
+          const angularEnvelope = radialCore.add(radialFan);
+
+          // Fade shafts cleanly at the horizon when standing below clouds so they never streak across the ocean surface
+          const aboveHorizon = belowClouds.select(smoothstep(-0.005, 0.025, dot(rd, uCamUp)), float(1));
+
+          const rayColor = mix(vec3(1.15, 1.08, 0.94), vec3(1.90, 0.96, 0.42), sunsetFactor).mul(dayFactor);
+          const beamIntensity = sculptedShaft
+            .mul(angularEnvelope)
+            .mul(aboveHorizon)
             .mul(uGodrayStrength)
             .mul(godrayMask)
-            .mul(0.50);
+            .mul(0.34);
 
-          // Attenuate rays slightly through opaque clouds in front of them
-          outCol.addAssign(rayColor.mul(shaftIntensity).mul(totalCloudT.mul(0.7).add(0.3)));
+          // Beams shine crisply across dark cloud undersides without washing out the sunlit sky!
+          const cloudBackdropBoost = mix(float(1.18), float(0.72), totalCloudT);
+          outCol.addAssign(rayColor.mul(beamIntensity).mul(cloudBackdropBoost));
         });
       });
 

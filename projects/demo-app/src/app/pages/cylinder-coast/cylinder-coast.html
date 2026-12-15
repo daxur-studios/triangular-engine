@@ -16,13 +16,23 @@
       <div class="live">{{ status() }}</div>
       <div>{{ stats() }}</div>
       <div class="dock" [class.active]="selected()">
-        <strong>Dock 01 · {{mode()==='Ride'?'Following shuttle':selected()?'Selected':'Drag to move'}}</strong>
+        <strong
+          >Dock 01 · {{mode()==='Ride'?'Following':selected()?'Selected':'Drag
+          to move'}}</strong
+        >
         <div>{{dockLabel()}}</div>
       </div>
       <div class="dock live">
-        <strong>Rail shuttle · {{flight?.shuttle?.drive===1?'Forward':flight?.shuttle?.drive===-1?'Reverse':'Brake'}}</strong>
+        <strong
+          >{{rails()?'Rail shuttle':'Coast rover'}} ·
+          {{direction()===1?'Forward':direction()===-1?'Reverse':'Brake'}}</strong
+        >
         <div>{{telemetry()}}</div>
-        @if(flight?.shuttle?.losses){<div role="alert">Contact lost on {{flight?.shuttle?.losses}} steps</div>}
+        @if(flight?.vehicle?.losses){
+        <div role="alert">
+          Contact lost on {{flight?.vehicle?.losses}} steps
+        </div>
+        }
       </div>
       @if(error()) {
       <div role="alert">{{error()}}</div>
@@ -47,9 +57,17 @@
         <button (click)="unfold(1)" [class.on]="flat()===1">Flat map</button>
       </div>
       <div class="line">
-        <label>Seam &nbsp; {{seam().toFixed(1)}}°
-          <input type="range" aria-label="Seam" min="0" max="360" step="0.1"
-            [value]="seam()" (input)="seam.set(+$any($event.target).value)"/>
+        <label
+          >Seam &nbsp; {{seam().toFixed(1)}}°
+          <input
+            type="range"
+            aria-label="Seam"
+            min="0"
+            max="360"
+            step="0.1"
+            [value]="seam()"
+            (input)="seam.set(+$any($event.target).value)"
+          />
         </label>
         <button (click)="placeCut(false)">Cut at dock</button>
         <button (click)="placeCut(true)">Center dock</button>
@@ -59,8 +77,16 @@
           Overview
         </button>
         <button (click)="view('Bay')" [class.on]="mode()==='Bay'">Bay</button>
-        <button (click)="view('Dock')" [class.on]="mode()==='Dock'" title="Focus on Dock 01">Dock</button>
-        <button (click)="resetDock()" title="Return Dock 01 to the map cut">Reset dock</button>
+        <button
+          (click)="view('Dock')"
+          [class.on]="mode()==='Dock'"
+          title="Focus on Dock 01"
+        >
+          Dock
+        </button>
+        <button (click)="resetDock()" title="Return Dock 01 to the map cut">
+          Reset dock
+        </button>
         <button (click)="view('Crossing')" [class.on]="mode()==='Crossing'">
           Fly across
         </button>
@@ -75,12 +101,59 @@
         </button>
       </div>
       <div class="line">
-        <button (click)="view('Ride')" [class.on]="mode()==='Ride'">Follow shuttle</button>
-        <button (click)="land()" title="Drop the shuttle above the rails">Land again</button>
-        <button (click)="drive(-1)" [class.on]="flight?.shuttle?.drive===-1">Reverse</button>
-        <button (click)="drive(0)" [class.on]="flight?.shuttle?.drive===0">Brake</button>
-        <button (click)="drive(1)" [class.on]="flight?.shuttle?.drive===1">Forward</button>
+        <button (click)="view('Ride')" [class.on]="mode()==='Ride'">
+          {{rails()?'Follow shuttle':'Follow rover'}}
+        </button>
+        <button (click)="land()" title="Drop the vehicle above the dock">
+          Land again
+        </button>
+        <button (click)="drive(-1)" [class.on]="direction()===-1">
+          Reverse
+        </button>
+        <button (click)="drive(0)" [class.on]="direction()===0">Brake</button>
+        <button (click)="drive(1)" [class.on]="direction()===1">Forward</button>
+        <button
+          (click)="rails.set(!rails()); resetFlight()"
+          title="Restart in the other vehicle"
+        >
+          {{rails()?'Use rover':'Use rails'}}
+        </button>
       </div>
+      @if(!rails()){
+      <div class="line">
+        <label
+          >Left
+          <input
+            type="range"
+            aria-label="Steer"
+            min="-100"
+            max="100"
+            [value]="steering()*100"
+            (input)="steer(+$any($event.target).value/100)"
+          />
+          Right</label
+        >
+        <button (click)="steer(0)">Straighten</button>
+        <button
+          (click)="lap()"
+          [class.on]="assisted()"
+          title="Start a guided lap from the dock. Steering takes over."
+        >
+          {{assisted()?'Stop lap':'Drive lap'}}
+        </button>
+        @if(assisted()){
+        <button
+          (click)="fast.set(!fast())"
+          [class.on]="fast()"
+          title="Run up to twenty times normal speed using all physics steps"
+        >
+          20× lap
+        </button>
+        } @else {
+        <small>W/S drive · A/D steer</small>
+        }
+      </div>
+      }
       <div class="hint">
         <b>◆ &nbsp; {{pin()}}</b> &nbsp; {{flat()===1?'Click land or water to
         move pin':'Drag to orbit · Scroll to zoom'}} &nbsp;
@@ -89,11 +162,17 @@
     </section>
   </ng-template>
   @if (testing) {
-    <ng-template portalTarget="rightSidebar" lane="content">
-      <div style="max-height:100dvh;overflow:auto">
-        <tri-test-runner [compact]="true" [suites]="suites" [adapter]="adapter"
-          [available]="ready()" [allowAutoStart]="testing" (progressChange)="busy.set(!!$event)" />
-      </div>
-    </ng-template>
+  <ng-template portalTarget="rightSidebar" lane="content">
+    <div style="max-height: 100dvh; overflow: auto">
+      <tri-test-runner
+        [compact]="true"
+        [suites]="suites"
+        [adapter]="adapter"
+        [available]="ready()"
+        [allowAutoStart]="testing"
+        (progressChange)="busy.set(!!$event)"
+      />
+    </div>
+  </ng-template>
   }
 </scene>

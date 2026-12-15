@@ -53,4 +53,6 @@ const bundle = await build({
 const html = await readFile(resolve(here, 'preview.html'), 'utf8');
 const script = bundle.outputFiles[0].text.replaceAll('</script', '<\\/script');
 const data = await readFile(dataPath, 'utf8');
-await writeFile(resolve(out, 'kitty.html'), html.replace('<!-- parts -->', () => data).replace('<!-- bundle -->', () => script));
+const viewer = html.replace('<!-- parts -->', () => data).replace('<!-- bundle -->', () => script);
+await writeFile(resolve(out, 'kitty.html'), viewer);
+await writeFile(resolve(out, 'coats.html'), viewer.replace('<html lang="en">', '<html lang="en" data-coat="longhair">'));

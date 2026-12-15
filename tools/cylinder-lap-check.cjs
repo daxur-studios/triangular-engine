@@ -1,0 +1,167 @@
+const assert = require("node:assert/strict");
+
+module.exports = async function checkLap(page, frame) {
+  const click = (name) =>
+    page.getByRole("button", { name, exact: true }).click();
+  const set = (name, v) =>
+    page.getByRole("slider", { name, exact: true }).fill(String(v));
+  await click("Drive lap");
+  await page.waitForFunction(() => lab.flight.vehicle.landed);
+  await page.evaluate(() => {
+    window.live = lab.flight.deck;
+    while (lab.flight.steps < 2300) lab.flight.advance(1 / 60);
+  });
+  await frame("ramp");
+  await set("Unfold", 500);
+  await set("Seam", 180);
+  await page.evaluate(() => {
+    while (lab.flight.steps < 14500) lab.flight.advance(1 / 60);
+  });
+  await frame("coast");
+  await set("Unfold", 1000);
+  await set(
+    "Seam",
+    await page.evaluate(
+      () =>
+        Math.round(
+          ((lab.flight.vehicle.station * 180) / (Math.PI * 3200)) * 10,
+        ) / 10,
+    ),
+  );
+  await frame("lap-cut");
+  await page.keyboard.down("a");
+  await page.waitForFunction(() => lab.flight.vehicle.forward.x > 0.04);
+  await page.keyboard.up("a");
+  await click("Brake");
+  const result = await page.evaluate(() => {
+    const v = lab.flight.vehicle;
+    return {
+      same: live === lab.flight.deck,
+      manual: !v.assist,
+      off: v.offDeck,
+      contacts: v.contacts,
+      losses: v.losses,
+    };
+  });
+  console.log("Manual takeover", result);
+  assert.deepEqual(result, {
+    same: true,
+    manual: true,
+    off: true,
+    contacts: 4,
+    losses: 0,
+  });
+  if (process.argv.includes("--lap-live")) return;
+  for (const scale of [1, 10]) {
+    const row = await page.evaluate(async (scale) => {
+      const core = await lab.core;
+      const Flight = lab.flight.constructor;
+      const a = new Flight(core, scale),
+        b = new Flight(core, scale);
+      const v = a.vehicle,
+        world = a.deck;
+      v.assist = b.vehicle.assist = true;
+      let cuts = 0,
+        splits = 0,
+        changes = 0,
+        off = 0,
+        last = 0,
+        prev = 0,
+        peak = 0,
+        step = 0,
+        low = Infinity,
+        high = -Infinity;
+      const radius = 3200,
+        ring = 2 * Math.PI * radius;
+      try {
+        for (; step < Math.ceil(55000 * Math.sqrt(scale)); step++) {
+          a.advance(1 / 60);
+          b.advance(1 / 60);
+          const moved = last !== v.ground.station;
+          if (moved) changes++;
+          last = v.ground.station;
+          peak = Math.max(peak, Math.abs(v.distance - prev));
+          prev = v.distance;
+          if (v.offDeck) {
+            off++;
+            const h =
+              radius - Math.hypot(v.centre.z, radius - a.dock.h - v.centre.y);
+            low = Math.min(h, low);
+            high = Math.max(h, high);
+          }
+          if (step % 60 === 0 || moved || !v.assist) {
+            const flat = 1 - Math.abs(1 - (cuts % 40) / 20);
+            const split = cuts % 4 === 0;
+            const shift = split
+              ? (a.dock.s + v.station + 1.5 * ring) % ring
+              : (ring * (cuts % 73)) / 73;
+            lab.roverView.update(v, a.dock, shift);
+            if (lab.roverView.root.children[1].visible) splits++;
+            else if (split) throw Error("Missed cut at " + step);
+            lab.dockView.update(
+              a.dock,
+              flat,
+              false,
+              shift,
+              lab.dockView.sections,
+            );
+            lab.coast.update(
+              lab.engine.camera,
+              1080,
+              flat,
+              a.address(),
+              false,
+              shift,
+            );
+            cuts++;
+            if (
+              a.hash !== b.hash ||
+              a.deck !== world ||
+              world.vessels().ids !== 1 ||
+              a.world.vessels().ids !== 2
+            )
+              throw Error("State or vessel changed at " + step);
+          }
+          if (!v.assist && Math.abs(v.speed) < 0.1) break;
+        }
+        return {
+          scale,
+          steps: a.steps,
+          changes,
+          off,
+          peak,
+          low,
+          high,
+          cuts,
+          splits,
+          losses: v.losses,
+          gap: v.maxGap,
+          angle: (v.distance * 360) / ring,
+          docked: !v.offDeck,
+          contacts: v.contacts,
+          speed: v.speed,
+          hash: a.hash,
+        };
+      } finally {
+        a.dispose();
+        b.dispose();
+      }
+    }, scale);
+    console.log("Lap", row);
+    assert.ok(
+      row.angle >= 360 &&
+        row.angle < 362 &&
+        row.docked &&
+        Math.abs(row.speed) < 0.1,
+    );
+    assert.ok(
+      row.peak < 0.6 &&
+        row.changes === 46 &&
+        row.high - row.low > 300 &&
+        row.off > 40000 &&
+        row.splits > 150,
+    );
+    assert.equal(row.contacts, 4);
+    assert.equal(row.losses, 0);
+  }
+};

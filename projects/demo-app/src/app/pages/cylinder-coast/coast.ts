@@ -21,6 +21,8 @@ import {
   attribute,
   cos,
   float,
+  mix,
+  smoothstep,
   positionLocal,
   sin,
   uniform,
@@ -40,7 +42,9 @@ import {
   radius,
   site,
 } from './habitat';
-import {wrap} from './dock';
+import { wrap } from './dock';
+import { lane, Route, shoulder } from './route';
+const slopeColour = new Color('#77904d');
 
 const cells = 48,
   stride = cells + 1;
@@ -155,7 +159,19 @@ function patch(i0: number, j0: number, material: MeshBasicNodeMaterial) {
   const other = new Mesh(geo, material);
   other.frustumCulled = false;
   other.visible = false;
-  return { mesh, other, pivot, bound, split: coarse.length };
+  return {
+    mesh,
+    other,
+    pivot,
+    bound,
+    split: coarse.length,
+    samples,
+    rgb: Float32Array.from(rgb),
+    i0,
+    j0,
+    peak,
+    graded: false,
+  };
 }
 
 function blockGeometry() {
@@ -224,8 +240,7 @@ export function projectedPosition(
 ) {
   const station = rigid ? attribute('station', 'float') : positionLocal.z;
   const tangent = positionLocal.z.sub(station);
-  const shifted = station.add(shift);
-  const s = rigid ? shifted.add(halfWrap).lessThan(0).select(shifted.add(2*halfWrap), shifted) : shifted;
+  const s = station.add(shift);
   const a = s.mul(k).div(radius);
   const r = float(radius).div(k.max(1e-7));
   const h = positionLocal.y;
@@ -249,6 +264,40 @@ export function projectedPosition(
 }
 const curvature = () => uniform(1);
 
+/** Paint in wall coordinates, before cutting or bending. Fade thin markings
+ * when they become smaller than a pixel in the overview. */
+function roadPaint(axis: ReturnType<typeof curvature>) {
+  const p = varying(attribute('position', 'vec3'));
+  const base = varying(attribute('color', 'vec3'));
+  const x = p.x.sub(axis).abs();
+  const station = p.z.div(dz);
+  const footprint = x.fwidth().max(station.fwidth().mul(dz)).max(0.05);
+  const stripe = (offset: number, halfWidth: number) => {
+    const d = x.sub(offset).abs();
+    return float(1).sub(
+      smoothstep(
+        float(halfWidth).sub(footprint),
+        float(halfWidth).add(footprint),
+        d,
+      ),
+    );
+  };
+  const clear = float(1).sub(smoothstep(1, 4, footprint));
+  const dash = smoothstep(0.22, 0.24, station.fract().sub(0.5).abs());
+  const grit = sin(p.x.mul(0.79).add(sin(p.z.mul(1.4)))).mul(0.032);
+  const pavement = base.mul(
+    float(0.66).add(grit).add(stripe(5.5, 1.7).mul(0.1)),
+  );
+  const white = stripe(26, 0.55).add(stripe(15, 0.42).mul(dash));
+  const amber = stripe(29, 1.15).add(stripe(32, 1.65).mul(dash));
+  const paint = mix(
+    mix(pavement, vec3(0.89, 0.91, 0.84), white.mul(clear)),
+    vec3(1, 0.54, 0.075),
+    amber.mul(clear),
+  );
+  return mix(paint, base, smoothstep(34, 40, x));
+}
+
 /** GPU terrain and independently transformed rigid instances use the same body coordinates. */
 export class Coast {
   readonly root = new Group();
@@ -256,19 +305,29 @@ export class Coast {
   private readonly rigidBend = curvature();
   cpuInstances = false;
   readonly patches: ReturnType<typeof patch>[] = [];
-  private readonly shifts = [uniform(0), uniform(2*halfWrap)];
-  private readonly surfaces = this.shifts.map(shift => {
-    const material=new MeshBasicNodeMaterial({vertexColors:true});
-    material.positionNode=projectedPosition(this.bend,false,shift);
+  private readonly shifts = [uniform(0), uniform(2 * halfWrap)];
+  private readonly roadAxis = uniform(halfLength * 2);
+  private readonly surfaces = this.shifts.map((shift) => {
+    const material = new MeshBasicNodeMaterial();
+    material.colorNode = roadPaint(this.roadAxis);
+    material.positionNode = projectedPosition(this.bend, false, shift);
     // Interpolate the original address, not a wrapped vertex coordinate.
-    material.maskNode=varying(attribute('position','vec3').z).add(shift).abs().lessThanEqual(halfWrap);
+    material.maskNode = varying(attribute('position', 'vec3').z)
+      .add(shift)
+      .abs()
+      .lessThanEqual(halfWrap);
     return material;
   });
-  private readonly townShift = uniform(0);
+  private readonly townShifts = [uniform(0), uniform(2 * halfWrap)];
   private lastShift = 0;
   private readonly lots = villages();
   readonly town = new InstancedMesh(
     blockGeometry(),
+    new MeshBasicNodeMaterial({ vertexColors: true }),
+    this.lots.length,
+  );
+  private readonly wrappedTown = new InstancedMesh(
+    this.town.geometry,
     new MeshBasicNodeMaterial({ vertexColors: true }),
     this.lots.length,
   );
@@ -289,15 +348,53 @@ export class Coast {
     new MeshBasicMaterial({ color: 0xffda12 }),
   );
   anchor = site(nx / 2 + 12, nz / 2 + 12);
+  private route?: Route;
+  /** Regrade just the intersecting columns on placement. Keep the original
+   * samples for siting the dock and restoring the coast when it moves. */
+  fit(route?: Route) {
+    if (route === this.route) return;
+    this.route = route;
+    this.roadAxis.value = route?.site.x ?? halfLength * 2;
+    this.previous = -1;
+    const colour = new Color();
+    for (const patch of this.patches) {
+      const { mesh, pivot, samples, rgb, i0, j0, bound } = patch;
+      const active =
+        !!route &&
+        Math.abs(pivot.x - route.site.x) < shoulder + (cells * dx) / 2;
+      if (!active && !patch.graded) continue;
+      const { position, color } = mesh.geometry.attributes;
+      let peak = patch.peak;
+      for (let n = 0; n < samples.length; n++) {
+        const i = i0 + (n % stride) - nx / 2,
+          j = j0 + Math.floor(n / stride) - nz / 2;
+        const base = Math.max(0, samples[n]);
+        const h = active ? route!.elevation(i, j, base) : base;
+        position.setY(n, h);
+        peak = Math.max(peak, h);
+        colour.fromArray(rgb, 3 * n);
+        if (active) {
+          const d = Math.abs(i * dx - route!.site.x);
+          if (d <= lane) {
+            colour.set(samples[n] > 0 ? '#99856b' : '#5d7884');
+            colour.multiplyScalar(0.95 + 0.08 * Math.cos(j * 3 + i));
+          } else if (d < shoulder)
+            colour.lerp(slopeColour, (shoulder - d) / (shoulder - lane));
+        }
+        color.setXYZ(n, colour.r, colour.g, colour.b);
+      }
+      position.needsUpdate = color.needsUpdate = true;
+      bound.radius = (Math.hypot(dx, dz) * cells) / 2 + peak;
+      patch.graded = active;
+    }
+  }
   /** Read already sampled terrain in grid coordinates relative to the channel. */
   readonly ground = (i: number, j: number) => {
     const x = Math.max(0, Math.min(nx, i + nx / 2));
     const z = (j + nz * 1.5) % nz;
     const col = Math.min(nx / cells - 1, Math.floor(x / cells));
     const tile = this.patches[Math.floor(z / cells) * (nx / cells) + col];
-    return tile.mesh.geometry
-      .getAttribute('position')
-      .getY((z % cells) * stride + x - col * cells);
+    return Math.max(0, tile.samples[(z % cells) * stride + x - col * cells]);
   };
   fine = 0;
   visible = 0;
@@ -311,16 +408,46 @@ export class Coast {
         1,
       ),
     );
-    this.town.material.positionNode = projectedPosition(this.rigidBend, true, this.townShift);
+    // Use complementary masks on both lips when the cut passes through a house.
+    this.town.geometry.setAttribute(
+      'extentZ',
+      new InstancedBufferAttribute(
+        Float32Array.from(this.lots, (lot) => lot.d),
+        1,
+      ),
+    );
+    this.lots.forEach((lot, i) => this.town.setColorAt(i, new Color(lot.c)));
+    this.wrappedTown.instanceMatrix = this.town.instanceMatrix;
+    this.wrappedTown.instanceColor = this.town.instanceColor;
+    [this.town, this.wrappedTown].forEach((mesh, i) => {
+      mesh.frustumCulled = false;
+      const shift = this.townShifts[i];
+      mesh.material.positionNode = projectedPosition(
+        this.rigidBend,
+        true,
+        shift,
+      );
+      const address = attribute('position', 'vec3')
+        .z.mul(attribute('extentZ', 'float'))
+        .add(attribute('station', 'float'));
+      mesh.material.maskNode = varying(address)
+        .add(shift)
+        .abs()
+        .lessThanEqual(halfWrap);
+    });
     for (let j = 0; j < nz; j += cells)
       for (let i = 0; i < nx; i += cells) {
         const tile = patch(i, j, this.surfaces[0]);
         this.patches.push(tile);
-        this.root.add(tile.mesh,tile.other);
+        this.root.add(tile.mesh, tile.other);
       }
-    this.town.frustumCulled = false;
-    this.lots.forEach((lot, i) => this.town.setColorAt(i, new Color(lot.c)));
-    this.root.add(this.town, this.probe, this.pin, this.marker);
+    this.root.add(
+      this.town,
+      this.wrappedTown,
+      this.probe,
+      this.pin,
+      this.marker,
+    );
   }
 
   update(
@@ -332,36 +459,54 @@ export class Coast {
     shift = 0,
   ) {
     this.bend.value = 1 - flat;
-    this.shifts[0].value=-shift;
-    this.shifts[1].value=2*halfWrap-shift;
-    this.townShift.value=this.cpuInstances ? 0 : -shift;
+    this.shifts[0].value = -shift;
+    this.shifts[1].value = 2 * halfWrap - shift;
+    this.townShifts[0].value = this.cpuInstances ? 0 : -shift;
+    this.townShifts[1].value = 2 * halfWrap - shift;
+    this.wrappedTown.visible = shift > 0 && !this.cpuInstances;
+    this.town.visible = shift < 2 * halfWrap || this.cpuInstances;
     this.rigidBend.value = this.cpuInstances ? 0 : 1 - flat;
     // Keep the CPU version as an independent reference for pixel comparisons.
     const layout = this.cpuInstances ? flat : 1;
-    const cpuShift=this.cpuInstances ? shift : 0;
+    const cpuShift = this.cpuInstances ? shift : 0;
     if (layout !== this.previous || this.lastShift !== cpuShift) {
       this.lots.forEach(({ base, w, h, d }, i) => {
         const o = this.helper;
-        const s=wrap(base.s-cpuShift);
+        const s = wrap(base.s - cpuShift);
         project({ ...base, s, h: base.h + h / 2 }, layout, o.position);
         o.rotation.x = (-(1 - layout) * s) / radius;
         o.scale.set(w, h, d);
+        if (
+          this.route &&
+          Math.abs(base.x - this.route.site.x) < shoulder + w / 2
+        )
+          o.scale.setScalar(0);
         o.updateMatrix();
         this.town.setMatrixAt(i, o.matrix);
       });
       this.town.instanceMatrix.needsUpdate = true;
       this.previous = layout;
-      this.lastShift=cpuShift;
+      this.lastShift = cpuShift;
     }
-    const pinS=wrap(this.anchor.s-shift);
-    project({...flight,s:wrap(flight.s-shift)}, flat, this.probe.position);
+    const pinS = wrap(this.anchor.s - shift);
+    const pinHeight =
+      this.route?.elevation(
+        Math.round(this.anchor.x / dx),
+        Math.round(this.anchor.s / dz),
+        this.anchor.h,
+      ) ?? this.anchor.h;
     project(
-      { ...this.anchor, s:pinS, h: this.anchor.h + 225 },
+      { ...flight, s: wrap(flight.s - shift) },
+      flat,
+      this.probe.position,
+    );
+    project(
+      { ...this.anchor, s: pinS, h: pinHeight + 225 },
       flat,
       this.pin.position,
     );
     project(
-      { ...this.anchor, s:pinS, h: this.anchor.h + 450 },
+      { ...this.anchor, s: pinS, h: pinHeight + 450 },
       flat,
       this.marker.position,
     );
@@ -378,41 +523,48 @@ export class Coast {
     );
     this.visible = this.fine = this.triangles = 0;
     for (const { mesh, other, pivot, bound, split } of this.patches) {
-      const s=pivot.s-shift, reach=cells*dz/2;
-      let distance=Infinity;
-      for(let copy=0;copy<2;copy++){
-        const part=copy ? other : mesh;
-        const mid=s+copy*2*halfWrap;
-        part.visible=false;
-        if(mid+reach<=-halfWrap+1e-8 || mid-reach>=halfWrap-1e-8) continue;
-        project({...pivot,s:mid},flat,bound.center);
-        if(!reference && !this.frustum.intersectsSphere(bound))continue;
-        part.visible=true;
-        part.material=this.surfaces[copy];
-        distance=Math.min(distance,Math.max(1,bound.distanceToPoint(camera.position)));
+      const s = pivot.s - shift,
+        reach = (cells * dz) / 2;
+      let distance = Infinity;
+      for (let copy = 0; copy < 2; copy++) {
+        const part = copy ? other : mesh;
+        const mid = s + copy * 2 * halfWrap;
+        part.visible = false;
+        if (mid + reach <= -halfWrap + 1e-8 || mid - reach >= halfWrap - 1e-8)
+          continue;
+        project({ ...pivot, s: mid }, flat, bound.center);
+        if (!reference && !this.frustum.intersectsSphere(bound)) continue;
+        part.visible = true;
+        part.material = this.surfaces[copy];
+        distance = Math.min(
+          distance,
+          Math.max(1, bound.distanceToPoint(camera.position)),
+        );
       }
-      const draws=Number(mesh.visible)+Number(other.visible);
-      if(!draws) continue;
-      this.visible+=draws;
+      const draws = Number(mesh.visible) + Number(other.visible);
+      if (!draws) continue;
+      this.visible += draws;
       const fine =
         !reference &&
         (dx * pixels * camera.projectionMatrix.elements[5]) / (2 * distance) >
           6;
       const count = fine ? cells * cells * 6 : split;
       mesh.geometry.setDrawRange(fine ? split : 0, count);
-      this.triangles += draws*count / 3;
-      if (fine) this.fine+=draws;
+      this.triangles += (draws * count) / 3;
+      if (fine) this.fine += draws;
     }
   }
 
   dispose() {
     for (const { mesh } of this.patches) mesh.geometry.dispose();
-    for(const material of this.surfaces)material.dispose();
+    for (const material of this.surfaces) material.dispose();
     for (const mesh of [this.town, this.probe, this.pin, this.marker]) {
       mesh.geometry.dispose();
       mesh.material.dispose();
     }
     this.town.dispose();
+    this.wrappedTown.material.dispose();
+    this.wrappedTown.dispose();
     this.root.removeFromParent();
   }
 }

@@ -13,6 +13,7 @@ import { wakePose } from './stretch.ts';
 import { layout } from './layout.ts';
 import { emotions, expressionAt, reactBody } from './reaction.ts';
 import { voice, rate } from './voice.ts';
+import { backHairs, coats } from './coat.ts';
 
 test('idle hip and tail controls bend the back without moving the paw targets', () => {
   const rest = idleFrame(.2,1,1);
@@ -435,6 +436,115 @@ test('idle breath, blinks and asymmetric ear flicks loop without moving the paws
   assert.ok(expression(.484,1).ear > expression(.484,-1).ear);
 });
 
+test('coat variations repeat, and all the white hairs fit the lower back', () => {
+  assert.deepEqual(backHairs(9),backHairs(9));
+  assert.notDeepEqual(backHairs(9),backHairs(10));
+  for (let seed=1; seed<=99; seed++) {
+    const hairs = backHairs(seed);
+    assert.equal(hairs.length,16);
+    for (const hair of hairs) {
+      assert.ok(hair.y < -66 && hair.y-hair.z > -166);
+      assert.ok(Math.abs(hair.x)+Math.abs(hair.w)+3 < 66);
+    }
+  }
+});
+
+test('the little lion has its own coat and a mane that stays under the visor', () => {
+  const point = new Vector3();
+  for (const girth of [.8,1,1.4]) {
+    const cat = kitty(parts, {...settings, running:false, girth, tux:false, fur:coats.lion.fur,
+      coat:{...coats.lion,mane:1}});
+    const mane = cat.getObjectByName('Mane') as Mesh;
+    const visor = cat.children.find(c => c.children.some(o => o instanceof Mesh && o.geometry === parts.visor))!;
+    const body = cat.children.find(c => c instanceof Mesh && c.geometry.hasAttribute('limb')) as Mesh;
+    const {hairCount, hairs} = (body.material as ShaderMaterial).uniforms;
+    assert.equal(hairCount.value,6);
+    assert.deepEqual(hairs.value,backHairs(1));
+    for (const posture of [-1,-.5,0,.5,1]) {
+      cat.pose(.29, 1, .75, 'idle', posture);
+      cat.updateMatrixWorld();
+      const transform = visor.matrixWorld.clone().invert().multiply(mane.matrixWorld);
+      const position = mane.geometry.getAttribute('position');
+      let max = 0;
+      for (let i=0; i<position.count; i++) {
+        point.fromBufferAttribute(position,i).applyMatrix4(transform);
+        if (point.z >= -109) max = Math.max(max,point.length());
+      }
+      assert.ok(max<166, 'fur at '+max+' for girth '+girth+', posture '+posture);
+    }
+    const original = hairs.value;
+    cat.adjustCoat({hairs:12, mane:0});
+    assert.equal(mane.visible,false);
+    assert.equal(hairCount.value,12);
+    assert.equal(hairs.value,original);
+    cat.adjustCoat({seed:2, mane:.7});
+    assert.equal(mane.visible,true);
+    assert.deepEqual(hairs.value,backHairs(2));
+    assert.equal(body.parent,cat);
+  }
+});
+
+test('longhair locks follow the skin and tail and adjust independently', () => {
+  const cat = kitty(parts,{...settings, running:false, gear:false, tux:false, coat:coats.longhair});
+  const body = cat.getObjectByName('Body fur') as Mesh;
+  const skin = body.parent as Mesh;
+  const plume = cat.getObjectByName('Plume') as Mesh;
+  const ears = cat.getObjectsByProperty('name','Ear tufts') as Mesh[];
+  assert.equal(ears.length,2);
+  assert.ok(ears.every(e => (e.parent as Mesh).geometry === parts.ear));
+  const coat = body.geometry.getAttribute('coatPosition').array.slice();
+  const locks = body.geometry.getAttribute('position'), tail = plume.geometry.getAttribute('position');
+  const rest = locks.array.slice(), raised = tail.array.slice();
+  cat.pose(.24,1,.75,'run');
+  assert.notDeepEqual(locks.array,rest);
+  assert.deepEqual(body.geometry.getAttribute('coatPosition').array,coat);
+  cat.adjustCoat({plume:1});
+  const full = tail.array.slice();
+  assert.notDeepEqual(full,raised);
+  for (const seat of [-1,-.55,.5,.75,1]) {
+    cat.pose(.29,1,.75,'idle',seat,false,{emotion:'sad',seconds:1.2});
+    cat.updateMatrixWorld();
+    const p = new Vector3();
+    for (let i=0;i<tail.count;i++) {
+      p.fromBufferAttribute(tail,i).applyMatrix4(plume.matrixWorld);
+      assert.ok(p.y>=0,'plume below floor at '+seat);
+    }
+  }
+  cat.pose(null);
+  assert.deepEqual(tail.array,full);
+  cat.adjustCoat({length:0,tufts:0});
+  assert.ok(!body.visible && plume.visible);
+  assert.equal(cat.getObjectByName('Ear tufts'),undefined);
+  cat.adjustCoat({length:.4,plume:0,tufts:.5});
+  assert.ok(body.visible && !plume.visible);
+  assert.equal(cat.getObjectsByProperty('name','Ear tufts').length,2);
+  assert.equal(body.parent,skin);
+  assert.equal(body.material,skin.material);
+});
+
+test('longhair ear tufts fold inside the glass for animated expressions', () => {
+  const point = new Vector3();
+  for (const girth of [.8,1.4]) {
+    const cat = kitty(parts,{...settings, running:false, girth, coat:{tufts:1,length:1}});
+    assert.equal(cat.getObjectByName('Body fur'),undefined);
+    const visor = cat.children.find(c => c.children.some(o => o instanceof Mesh && o.geometry === parts.visor))!;
+    const tufts = cat.getObjectsByProperty('name','Ear tufts') as Mesh[];
+    assert.equal(tufts.length,2);
+    for (const seat of [-1,0,.5,1]) for (const emotion of ['neutral','sad','angry','curious'] as const) {
+      cat.pose(.29,1,.75,'idle',seat,false,{emotion,seconds:1.2});
+      cat.updateMatrixWorld();
+      for (const tuft of tufts) {
+        const local = visor.matrixWorld.clone().invert().multiply(tuft.matrixWorld);
+        const position = tuft.geometry.getAttribute('position');
+        for (let i=0;i<position.count;i++) {
+          point.fromBufferAttribute(position,i).applyMatrix4(local);
+          assert.ok(point.length()<166,emotion+' tuft crosses visor at '+seat);
+        }
+      }
+    }
+  }
+});
+
 test('the under-tail X stays on the coat through walking and sitting without extra meshes', () => {
   for (const girth of [.8, 1, 1.4]) {
     const cat = kitty(parts, {...settings, running:false, gear:girth === 1, girth});
@@ -445,10 +555,15 @@ test('the under-tail X stays on the coat through walking and sitting without ext
     assert.equal(x, 0);
     assert.equal(y, -21);
     const rest = body.geometry.getAttribute('rest');
-    let anchor = 0;
-    while (anchor < rest.count && !(rest.getZ(anchor) < -180 &&
-      Math.hypot(rest.getX(anchor)-x, rest.getY(anchor)-y) < radius)) anchor++;
-    assert.ok(anchor < rest.count);
+    // The coat stretches on sitting. Track the closest sample to the centre,
+    // since a vertex on the fringe can move beyond the stroke radius.
+    let anchor = -1, nearest = Infinity;
+    for (let i = 0; i < rest.count; i++) {
+      if (rest.getZ(i) >= -180) continue;
+      const distance = Math.hypot(rest.getX(i)-x, rest.getY(i)-y);
+      if (distance < nearest) { nearest = distance; anchor = i; }
+    }
+    assert.ok(nearest < radius);
     for (const seat of [0, .45, 1, 0]) {
       cat.pose(.29, 1, .75, seat ? 'idle' : 'walk', seat);
       const coat = body.geometry.getAttribute('coatPosition');

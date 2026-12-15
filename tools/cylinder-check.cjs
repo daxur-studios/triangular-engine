@@ -3,7 +3,10 @@ const fs = require("node:fs");
 const assert = require("node:assert/strict");
 const dockCost = process.argv.includes("--dock-cost");
 const railCost = process.argv.includes("--rail-cost");
-const timing = process.argv.includes("--timing") || dockCost || railCost;
+const lapCost = process.argv.includes("--lap-cost");
+const roverCost = process.argv.includes("--rover-cost") || lapCost;
+const timing =
+  process.argv.includes("--timing") || dockCost || railCost || roverCost;
 const suite = process.argv.includes("--suite");
 const os = require("node:os");
 function loadSnapshot() {
@@ -126,9 +129,23 @@ console.log(dir);
       );
       await page.screenshot({ path: dir + "/" + name + ".jpg", quality: 88 });
     };
+    if (railCost || process.argv.includes("--rail")) {
+      await page.getByRole("button", { name: "Use rails" }).click();
+      await page.waitForFunction(() => lab.rails() && lab.flight.vehicle.feet);
+    }
+    if (process.argv.includes("--lap") || process.argv.includes("--lap-live")) {
+      await require("./cylinder-lap-check.cjs")(page, frame);
+      assert.equal(errors.length, 0);
+      return;
+    }
+    if (process.argv.includes("--rover")) {
+      await require("./cylinder-rover-check.cjs")(page, frame);
+      assert.equal(errors.length, 0);
+      return;
+    }
     if (process.argv.includes("--rail")) {
-      await require("./cylinder-rail-check.cjs")(page,frame);
-      assert.equal(errors.length,0);
+      await require("./cylinder-rail-check.cjs")(page, frame);
+      assert.equal(errors.length, 0);
       return;
     }
     if (process.argv.includes("--dock")) {
@@ -331,31 +348,55 @@ console.log(dir);
     );
     assert.deepEqual([info.width, info.height, info.dpr], [1920, 1080, 1]);
     const runs = [];
+    await page.evaluate((enabled) => (lab.lapCost = enabled), lapCost);
     for (const scale of [1, 10]) {
       await page.evaluate(async (scale) => {
         lab.scale.set(scale);
         await lab.resetFlight();
         lab.view("End");
+        if (lab.lapCost) {
+          lab.lap();
+          while (lab.flight.vehicle.distance < 1150) lab.flight.advance(1 / 60);
+        }
       }, scale);
       for (let repeat = 0; repeat < 3; repeat++)
-        for (const mode of railCost ? ["ride","cut"] : dockCost
-          ? ["sweep", "edit"]
-          : ["closed", "half", "flat", "control", "sweep", "flight"]) {
+        for (const mode of railCost || roverCost
+          ? ["ride", "cut"]
+          : dockCost
+            ? ["sweep", "edit"]
+            : ["closed", "half", "flat", "control", "sweep", "flight"]) {
           const before = loadSnapshot();
           const run = await page.evaluate(async (mode) => {
             const c = lab,
               sampler = c.engine.fpsController.frameSampler;
             const rows = [];
             const editing = mode === "edit";
-            const riding=mode==="ride" || mode==="cut";
+            const riding = mode === "ride" || mode === "cut";
             c.seam.set(0);
-            if(riding){
-              while(!c.flight.shuttle.landed) await new Promise(requestAnimationFrame);
-              c.drive(c.flight.shuttle.centre.z<0?1:-1);
+            if (riding) {
+              while (!c.flight.vehicle.landed)
+                await new Promise(requestAnimationFrame);
+              if (c.lapCost) {
+                if (!c.flight.vehicle.offDeck || !c.flight.vehicle.assist)
+                  throw Error("Not driving on the grade");
+              } else if (c.rails())
+                c.drive(c.flight.vehicle.centre.z < 0 ? 1 : -1);
+              else {
+                c.drive(1);
+                c.steer(mode === "ride" ? 0.65 : -0.65);
+              }
             }
             if (editing) c.resetDock();
             c.coast.cpuInstances = mode === "control";
-            c.view(mode==="ride"?"Ride":editing ? "Dock" : mode === "flight" ? "Bay" : "End");
+            c.view(
+              mode === "ride"
+                ? "Ride"
+                : editing
+                  ? "Dock"
+                  : mode === "flight"
+                    ? "Bay"
+                    : "End",
+            );
             c.scrub({ closed: 0, half: 0.5, flat: 1 }[mode] ?? 0);
             let i = -45,
               editMs = 0,
@@ -410,8 +451,11 @@ console.log(dir);
                     c.move(pointer);
                     editMs = performance.now() - start;
                   }
-                  if(mode==="cut") c.seam.set(((i+181)%180)*2);
-                  if (i >= 0 && (mode === "sweep" || mode === "control" || riding))
+                  if (mode === "cut") c.seam.set(((i + 181) % 180) * 2);
+                  if (
+                    i >= 0 &&
+                    (mode === "sweep" || mode === "control" || riding)
+                  )
                     c.scrub((1 - Math.cos((2 * Math.PI * (i + 1)) / 180)) / 2);
                   if (i >= 0 && mode === "flight") {
                     c.mode.set("Crossing");
@@ -422,7 +466,11 @@ console.log(dir);
               );
             });
             const s = sampler.stop();
-            if(riding && (c.flight.shuttle.losses||c.flight.shuttle.contacts!==4)) throw Error("Contact lost");
+            if (
+              riding &&
+              (c.flight.vehicle.losses || c.flight.vehicle.contacts !== 4)
+            )
+              throw Error("Contact lost");
             const q = (col, f) =>
               rows.map((r) => r[col]).sort((a, b) => a - b)[
                 Math.ceil(rows.length * f) - 1

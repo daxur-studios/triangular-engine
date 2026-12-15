@@ -6,16 +6,21 @@ import {
   World,
 } from '@daxur-studios/ribcage';
 import { Address, fromFlight, radius } from './habitat';
-import { berth, corners, inertial, wrap } from './dock';
-import { firstShoe, Shuttle } from './shuttle';
+import { berth, corners, inertial, roof, wrap } from './dock';
+import { Shuttle } from './shuttle';
+import { Rover } from './rover';
 
 const probe = 0,
   firstFoot = 1;
 
-/** Inertial throw and a co-rotating contact group in one Ribcage world. */
+/** The probe and pinned building ride in inertial space. The contact world
+ * is fixed to the roof, with +Y toward the hub and +Z along the spin. */
 export class Flight {
   readonly world: World;
-  readonly shuttle: Shuttle;
+  readonly deck: World;
+  private readonly initial: Uint8Array;
+  readonly vehicle: Shuttle | Rover;
+  private readonly group = [{ node: firstFoot }];
   private readonly batch = new CommandBatch();
   private remaining = 0;
   private launched = 0;
@@ -31,13 +36,15 @@ export class Flight {
     return Math.sqrt(9.81 / (radius * this.scale));
   }
   get hash() {
-    return this.world.stateHash.toString(16);
+    const dock = this.world.stateHash.toString(16);
+    return dock + '/' + this.deck.stateHash.toString(16);
   }
 
   constructor(
     core: Core,
     readonly scale: number,
     site = berth(),
+    rails = false,
   ) {
     this.world = new World(core);
     this.site = site;
@@ -59,12 +66,23 @@ export class Flight {
           breakStrain: 2,
         });
       }
-    this.shuttle = new Shuttle(scale);
-    this.shuttle.build(cmd,site);
     // Resolve connected components immediately, before the first edit or throw.
     cmd.sendMove([0, 0, 0], [0, 0, 0], [{ node: firstFoot }]);
     this.apply();
     this.launch();
+
+    this.deck = new World(core);
+    this.vehicle = rails ? new Shuttle(scale) : new Rover(scale, site);
+    this.vehicle.build(cmd);
+    this.applyDeck();
+    this.initial = this.deck.save();
+    this.vehicle.read(this.deck);
+  }
+
+  private applyDeck() {
+    const { rejected } = this.deck.apply(this.batch);
+    this.batch.clear();
+    if (rejected) throw Error('Ribcage rejected a deck command');
   }
 
   private apply() {
@@ -97,8 +115,9 @@ export class Flight {
   }
 
   drop() {
-    this.shuttle.relaunch(this.batch,this.world,this.site,this.spin);
-    this.apply();
+    this.deck.load(this.initial);
+    this.vehicle.reset();
+    this.vehicle.read(this.deck);
   }
 
   /** A single rigid rotation around X followed by translation along the new wall normal. */
@@ -113,25 +132,38 @@ export class Flight {
         -dh * Math.sin(a),
       ],
       [-angle, 0, 0],
-      [{ node: firstFoot },{node:firstShoe}],
+      this.group,
     );
     this.apply();
     this.site = site;
+    if (this.vehicle instanceof Rover) this.vehicle.relocate(site);
   }
 
-  advance(dt: number) {
-    this.remaining = Math.min(this.remaining + dt, 4 * STEP_SECONDS);
+  advance(dt: number, rate: 1 | 20 = 1) {
+    // Bound catch-up even in time lapse. Never enlarge a Ribcage step.
+    this.remaining = Math.min(
+      this.remaining + dt * rate,
+      (rate === 1 ? 4 : 32) * STEP_SECONDS,
+    );
     while (this.remaining >= STEP_SECONDS) {
       this.batch.sendMove(
         [0, 0, 0],
         [-STEP_SECONDS * this.omega, 0, 0],
-        [{ node: firstFoot },{node:firstShoe}],
+        this.group,
       );
-      this.shuttle.forces(this.batch,this.site,this.spin+STEP_SECONDS*this.omega,this.omega);
       this.apply();
       this.world.step();
+
+      this.vehicle.controls(this.batch);
+      this.applyDeck();
+      this.deck.stepInFrame({
+        pivot: [0, (radius - this.site.h - roof) * this.scale, 0],
+        omega: [-this.omega, 0, 0],
+        alpha: [0, 0, 0],
+        residual: [0, 0, 0],
+      });
+      this.vehicle.read(this.deck);
       this.steps++;
-      this.shuttle.read(this.world,this.site,this.spin);
       this.remaining -= STEP_SECONDS;
       if (this.steps - this.launched > 2 && this.address().h <= 0)
         this.launch();
@@ -144,6 +176,7 @@ export class Flight {
     return fromFlight(x, y, z, this.spin, this.scale);
   }
   dispose() {
+    this.deck.free();
     this.world.free();
   }
 }

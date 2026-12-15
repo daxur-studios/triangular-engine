@@ -1,11 +1,24 @@
 import { Color, Matrix4, ShaderMaterial, Vector4 } from 'three';
+import { backHairs, type Coat } from './coat.ts';
 
 // A few spheres approximate the volumes that block the broad studio lights.
 // All positions are in the cat's rest units so changing scale preserves shading.
-export function studio(scale: number, tux: boolean, girth: number) {
+export function studio(scale: number, tux: boolean, girth: number, coat: Coat = {}) {
   // Keep the eye planes, mouth and shadow volumes in the cat's local space.
   const toCat = new Matrix4().makeScale(1/scale,1/scale,1/scale);
   const blockers = Array.from({ length: 36 }, () => new Vector4(0, 0, 0, 0));
+  const seed = { value: coat.seed ?? 1 };
+  const spacing = { value: Math.max(.5, coat.scale ?? 1) };
+  const hairs = { value: backHairs(seed.value) };
+  const hairCount = { value: Math.min(16, coat.hairs ?? 0) };
+  function vary(next: Pick<Coat,'seed'|'scale'|'hairs'>) {
+    if (next.seed !== undefined && next.seed !== seed.value) {
+      seed.value = next.seed;
+      hairs.value = backHairs(seed.value);
+    }
+    if (next.scale !== undefined) spacing.value = Math.max(.5, next.scale);
+    if (next.hairs !== undefined) hairCount.value = Math.min(16, next.hairs);
+  }
   let count = 0;
   function block(x: number, y: number, z: number, r: number) {
     return blockers[count++].set(x, y, z, r);
@@ -13,12 +26,20 @@ export function studio(scale: number, tux: boolean, girth: number) {
   function paint(colour: string, pattern = 0, gloss = .06) {
     const base = new Color(colour);
     return new ShaderMaterial({
-      defines: pattern === 1 ? { WALK_SKIN: 1 } : {},
+      defines: {
+        ...(pattern === 1 && { WALK_SKIN: 1 }),
+        ...(pattern === 6 && { TAIL: 1 }),
+      },
       uniforms: {
         base: { value: base }, bib: { value: new Color('#fff4e5') },
         gloss: { value: gloss }, blockers: { value: blockers }, toCat: { value: toCat },
-        pattern: { value: tux || pattern >= 3 ? pattern : 0 }, girth: { value: girth },
+        pattern: { value: pattern !== 6 && (tux || pattern >= 3) ? pattern : 0 }, girth: { value: girth },
+        ...((pattern === 1 || pattern === 6) && {
+          markings: { value: coat.pattern === 'tabby' ? 1 : coat.pattern === 'calico' ? 2 : 0 },
+          spacing, seed,
+        }),
         ...(pattern === 1 && {
+          hairs, hairCount,
           // Centre (x,y), diagonal reach and stroke radius in coat millimetres.
           tailMark: { value: new Vector4(0, -21, 7.5, 2.6) },
           tailInk: { value: new Color(.2126*base.r + .7152*base.g + .0722*base.b < .16 ? '#ffceba' : '#763f3c') },
@@ -35,7 +56,7 @@ export function studio(scale: number, tux: boolean, girth: number) {
     transparent: true, depthWrite: false, vertexShader: vertex, fragmentShader: visor,
     uniforms: { toCat: { value: toCat } },
   });
-  return { block, paint, glass, toCat, blockers: () => blockers.slice(0, count) };
+  return { block, paint, glass, toCat, vary, blockers: () => blockers.slice(0, count) };
 }
 
 const vertex = /* glsl */ `
@@ -53,6 +74,8 @@ const vertex = /* glsl */ `
     n = (vec4(normalMatrix * normal, 0.) * viewMatrix).xyz;
     #ifdef WALK_SKIN
       local = coatPosition;
+    #elif defined(TAIL)
+      local = vec3(uv.x,0.,0.);
     #else
       local = position;
     #endif
@@ -74,7 +97,13 @@ const clay = /* glsl */ `
   uniform mat4 toCat;
   uniform float gloss, girth;
   uniform int pattern;
+  #if defined(WALK_SKIN) || defined(TAIL)
+    uniform int markings;
+    uniform float spacing, seed;
+  #endif
   #ifdef WALK_SKIN
+    uniform vec4 hairs[16];
+    uniform int hairCount;
     uniform vec4 tailMark;
     uniform vec3 tailInk;
     uniform mat4 toFace;
@@ -92,6 +121,50 @@ const clay = /* glsl */ `
     float x = abs(local.x);
     float y = local.y;
     float z = local.z;
+    vec3 colour = base;
+    #ifdef TAIL
+      float band = cos(31.*x/spacing + .4*sin(seed));
+      if (markings == 1) return mix(base, base*vec3(.49,.31,.24), max(edge(9.*(band-.25)),smoothstep(.91,.94,x)));
+      if (markings == 2) return mix(vec3(.86,.32,.08),vec3(.038,.032,.04),smoothstep(.54,.56,x));
+    #endif
+    #ifdef WALK_SKIN
+    if (markings == 1) {
+      // Curve the bands over the spine and taper them at different heights.
+      float u = z/spacing + 13.*sin(y*.025) + 7.*sin(x*.045+seed) + 4.*sin(.061*z+seed);
+      float band = cos(u*.14+seed);
+      float stripe = edge(8.*(band-.27+.002*y));
+      stripe *= smoothstep(-47.,36.,y+24.*sin(.086*z+seed))*(1.-smoothstep(61.,116.,z));
+      vec3 d = local-vec3(0.,48.,147.);
+      float cheek = abs(.982*d.x-.189*d.z);
+      float brow = edge(8.*(cos(.24*cheek-.006*d.y)-.35)) * smoothstep(32.,76.,d.y+cheek*.4);
+      stripe = max(stripe,brow*smoothstep(134.,180.,z)*(1.-smoothstep(40.,57.,cheek)));
+      colour = mix(base,base*vec3(.49,.31,.24),stripe);
+    } else if (markings == 2) {
+      // Two smooth 3D fields wrap around the curved sides without a UV seam.
+      vec3 a = local/(45.*spacing) + seed*vec3(.7,.33,.91);
+      a += .27*sin(a.yzx*2.3 + cos(a.zxy));
+      float charcoal = sin(a.z*1.56+a.x)+cos(a.x*1.37+a.y)+.56*sin(a.y*2.-a.z);
+      float orange = cos(a.y*1.5-a.x)+sin(a.z+a.y)+.7*cos(a.x+a.z*1.8);
+      float mask = 1.-smoothstep(.45,1.6,leg);
+      colour = mix(colour,vec3(.88,.32,.078),smoothstep(.36,.45,orange)*mask);
+      colour = mix(colour,vec3(.038,.032,.04),smoothstep(.42,.51,charcoal)*mask);
+    }
+    // Take derivatives outside the bounds test so neighbouring fragments
+    // agree on the edge width even along the boundary of the patch.
+    float feather = clamp(.45*length(fwidth(local.xz)),.22,2.5);
+    if (hairCount > 0 && y > 25. && z < -64. && z > -168. && x < 66.) {
+      float white = 0.;
+      for (int i=0; i<16; ++i) {
+        if (i>=hairCount) break;
+        vec4 hair = hairs[i];
+        float t = clamp((hair.y-z)/hair.z,0.,1.);
+        float curve = hair.w*t + 1.3*sin(3.14159*t);
+        float dist = length(local.xz - hair.xy - vec2(curve,-t*hair.z));
+        white = max(white,smoothstep(-feather,feather,1.13-.8*t-dist));
+      }
+      colour = mix(colour,bib,white*.74);
+    }
+    #endif
     if (pattern == 1) {
       // Map the blaze into the tilted face frame, then flow into the bib.
       float h = 102. + (girth-1.)*80.;
@@ -106,13 +179,13 @@ const clay = /* glsl */ `
       float bibEdge = mix(belly, chin, smoothstep(42., 208., z));
       float join = max(0., 14. - abs(blaze-bibEdge));
       float bibMask = max(blaze, bibEdge)+join*join/56. - 200.*leg;
-      return mix(base, bib, edge(max(bibMask, (leg-1.5)*20.)));
+      return mix(colour, bib, edge(max(bibMask, (leg-1.5)*20.)));
     }
     if (pattern == 3) {
       float inner = smoothstep(2.,5.,z)*(1.-smoothstep(7.,13.,z))*smoothstep(24.,50.,y);
       return mix(base, base*vec3(.7,.37,.38), .86*inner);
     }
-    return base;
+    return colour;
   }
 
   void main() {

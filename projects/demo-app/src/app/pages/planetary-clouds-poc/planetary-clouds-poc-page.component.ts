@@ -324,10 +324,10 @@ export class PlanetaryCloudsPocPageComponent {
   readonly resolutionScale = signal(1.0);
   readonly cloudSteps = signal(56);
 
-  readonly sunElevation = signal(16);
-  readonly sunAzimuth = signal(12);
-  readonly coverage = signal(0.48);
-  readonly godrayStrength = signal(1.35);
+  readonly sunElevation = signal(15);
+  readonly sunAzimuth = signal(338);
+  readonly coverage = signal(0.46);
+  readonly godrayStrength = signal(1.25);
   readonly erosion = signal(0.95);
   readonly density = signal(1.35);
   readonly windSpeed = signal(0.2);
@@ -474,8 +474,8 @@ export class PlanetaryCloudsPocPageComponent {
       this.sunElevation.set(14);
       this.sunAzimuth.set(112);
     } else if (view === 'ground') {
-      this.sunElevation.set(16);
-      this.sunAzimuth.set(12);
+      this.sunElevation.set(15);
+      this.sunAzimuth.set(338);
     } else if (view === 'fly-through') {
       this.sunElevation.set(12);
       this.sunAzimuth.set(18);

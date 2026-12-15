@@ -8,9 +8,28 @@ import { stretchPoint, wakePose } from './stretch.ts';
 import { seatFold } from './sit.ts';
 import { cadence } from './walk.ts';
 import { layout } from './layout.ts';
+import { coats, type Pattern } from './coat.ts';
 
 const input = (id: string) => document.getElementById(id) as HTMLInputElement;
 const query = new URLSearchParams(location.search);
+const preset = query.get('coat') ?? document.documentElement.dataset.coat;
+let seed = 1;
+const studio = document.querySelector<HTMLDetailsElement>('#coats')!;
+function chooseCoat(key: keyof typeof coats) {
+  const look = coats[key];
+  input('fur').value = look.fur;
+  input('pattern').value = look.pattern;
+  input('size').valueAsNumber = look.size;
+  for (const key of ['mane','tufts','length','plume'] as const) input(key).valueAsNumber = look[key]*100;
+  input('hairs').valueAsNumber = look.hairs;
+  input('spacing').valueAsNumber = 100;
+  input('tux').checked = input('muzzle').checked = false;
+  seed = 1;
+}
+if (preset && Object.hasOwn(coats,preset)) {
+  studio.open = true;
+  chooseCoat(preset as keyof typeof coats);
+}
 if (query.has('still')) document.body.classList.add('still');
 const encoded: Record<string, string[]> = JSON.parse(input('parts').textContent!);
 const decode = (s: string) => Uint8Array.from(atob(s), c => c.charCodeAt(0)).buffer;
@@ -71,14 +90,26 @@ function focusDepth() {
 }
 function reset() {
   faceView = false;
-  const az = Number(query.get('angle') ?? 48) * Math.PI/180;
+  const az = Number(query.get('angle') ?? (preset ? 44 : 48)) * Math.PI/180;
   controls.target.set(0, focusHeight(), focusDepth());
-  camera.position.set(Math.sin(az), Number(query.get("elevation") ?? .114), Math.cos(az)).normalize().multiplyScalar(2000).add(controls.target);
+  const distance = preset ? 18.5*input('size').valueAsNumber : 2000;
+  camera.position.set(Math.sin(az), Number(query.get("elevation") ?? (preset ? .15 : .114)), Math.cos(az)).normalize().multiplyScalar(distance).add(controls.target);
   controls.update();
 }
 reset();
 const render = () => renderer.render(scene, camera);
 controls.addEventListener('change', render);
+input('back').onclick = () => {
+  faceView = false;
+  const scale = input('size').valueAsNumber / 100;
+  previousHeight = focusHeight();
+  previousDepth = focusDepth();
+  controls.target.set(0, previousHeight+34*scale, previousDepth-45*scale);
+  camera.position.set(.52, 1.65, -.68).normalize()
+    .multiplyScalar(192*scale / Math.tan(T.MathUtils.degToRad(camera.fov / 2))).add(controls.target);
+  controls.update();
+  render();
+};
 input('reset').onclick = () => {
   reset();
   previousHeight = controls.target.y;
@@ -261,6 +292,31 @@ function follow() {
   controls.target.y += dy;
   frameCamera(camera.aspect);
 }
+function readCoat() {
+  const fur = input('fur').value;
+  const pattern = input('pattern').value as Pattern;
+  const mane = input('mane').valueAsNumber/100, hairs = input('hairs').valueAsNumber;
+  const scale = input('spacing').valueAsNumber/100;
+  const tufts = input('tufts').valueAsNumber/100, length = input('length').valueAsNumber/100;
+  const plume = input('plume').valueAsNumber/100;
+  for (const key of ['mane','tufts','length','plume']) input(key+'Value').value = input(key).value+'%';
+  input('length').disabled = input('gear').checked;
+  if (input('length').disabled) input('lengthValue').value = 'Under suit';
+  input('hairsValue').value = String(hairs);
+  input('spacingValue').value = input('spacing').value+'%';
+  input('spacingLabel').hidden = pattern === 'plain';
+  input('variation').hidden = pattern === 'plain' && !hairs;
+  input('seed').textContent = 'Variation '+seed;
+  input('coatName').textContent = 'Custom';
+  for (const [key, look] of Object.entries(coats)) {
+    const active = look.fur === fur && pattern === look.pattern && mane === look.mane && hairs === look.hairs
+      && tufts === look.tufts && length === look.length && plume === look.plume;
+    input(key).setAttribute('aria-pressed', String(active));
+    if (active) input('coatName').textContent = look.label;
+  }
+  return {pattern, seed, scale, mane, hairs, tufts, length, plume};
+}
+let adjustCoat: () => void;
 function update() {
   scene.traverse(mesh => {
     if (mesh instanceof T.Mesh) {
@@ -275,7 +331,9 @@ function update() {
   selectMode();
   const fur = input('fur').value;
   follow();
-  const model = kitty(parts, { size, girth, running, fur, tux: input('tux').checked, muzzle: input('muzzle').checked, gear: input('gear').checked });
+  const model = kitty(parts, { size, girth, running, fur, tux: input('tux').checked, muzzle: input('muzzle').checked, gear: input('gear').checked,
+    coat: readCoat() });
+  adjustCoat = () => { model.adjustCoat(readCoat()); render(); };
   if (resting()) model.prepareSeat();
   scene.add(model);
   const trunk = shadow(model,0,0,365*girth,695,.29);
@@ -321,6 +379,24 @@ function update() {
   drawStride();
   playback();
 }
+for (const key of Object.keys(coats) as (keyof typeof coats)[]) {
+  const look = coats[key];
+  const button = document.createElement('button');
+  button.id = key;
+  button.textContent = look.label;
+  button.style.setProperty('--swatch', key === 'tabby' ? 'repeating-linear-gradient(115deg,#eea261 0 4px,#a85024 4px 7px)'
+    : key === 'calico' ? 'conic-gradient(#e88b3c 35%,#fff2dc 35% 65%,#382e30 65%)' : look.fur);
+  button.onclick = () => {
+    const size = input('size').valueAsNumber;
+    chooseCoat(key);
+    camera.position.sub(controls.target).multiplyScalar(input('size').valueAsNumber/size).add(controls.target);
+    controls.update();
+    update();
+  };
+  input('presets').append(button);
+}
+input('prevCoat').onclick = () => { seed = seed === 1 ? 99 : seed-1; adjustCoat(); };
+input('nextCoat').onclick = () => { seed = seed%99+1; adjustCoat(); };
 for (const [name, colour] of [['Charcoal','#302d31'],['Peach','#f0b589'],['Blue grey','#8090a5'],['Cinnamon','#a95737']]) {
   const button = document.createElement('button');
   button.title = name;
@@ -342,6 +418,7 @@ function motionLabels() {
 motionLabels();
 document.querySelector('aside')!.addEventListener('input', event => {
   const target = event.target as HTMLElement;
+  if (studio.contains(target) && target.id !== 'pattern') return adjustCoat();
   if (!input('walkControls').contains(target)) return update();
   if (target.id === 'phase' || target.id === 'seat') {
     stopVoice();

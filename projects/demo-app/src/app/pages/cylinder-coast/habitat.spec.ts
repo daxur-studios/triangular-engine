@@ -1,10 +1,165 @@
-import { Ray, Vector3 } from 'three';
+import { PerspectiveCamera, Ray, Vector3 } from 'three';
 import { berth, corners, inertial, onShell, wrap } from './dock';
-import { panels } from './dock-view';
-import { fromFlight, halfWrap, height, project, radius, site } from './habitat';
+import { apron, carriage, panels } from './dock-view';
+import { Shuttle } from './shuttle';
+import {
+  dx,
+  dz,
+  fromFlight,
+  halfWrap,
+  height,
+  nz,
+  project,
+  radius,
+  site,
+} from './habitat';
 import { Coast, indices } from './coast';
+import { GroundWindow, Route, ring } from './route';
+import type { CommandBatch } from '@daxur-studios/ribcage';
 
 describe('cylindrical coast', () => {
+  it('samples the ungraded hills beyond the shoulders in either travel direction', () => {
+    const dock = berth(),
+      route = new Route(dock);
+    const patch = new GroundWindow();
+    let centre = NaN;
+    const cmd = {
+      sendMove: () => {},
+      setTerrain: () => {},
+      allTerrainHeights: (samples: Float64Array) => {
+        centre = samples[(samples.length - 1) / 2];
+      },
+    } as unknown as CommandBatch;
+    // 750 metres is exactly 18 columns. Every sector is ten whole rows.
+    for (const side of [1, -1]) {
+      patch.reset();
+      for (let step = 1; step <= 48; step++) {
+        const s = (side * step * ring) / 48;
+        const r = radius - Math.max(0, height(750, dock.s + s));
+        const a = (s - patch.station) / radius;
+        patch.prepare(
+          cmd,
+          route,
+          1,
+          750,
+          route.axis - r * Math.cos(a),
+          r * Math.sin(a),
+        );
+        if (Math.abs(patch.station - s) < 1e-5) {
+          expect(centre).toBeCloseTo(route.axis - r, 6);
+        }
+      }
+    }
+  });
+  it('joins the graded ground to both ends of a tangent roof and repeats across a turn', () => {
+    for (const dock of [
+      berth(),
+      berth(1300, 3850),
+      berth(-700, -halfWrap + 60),
+    ]) {
+      const route = new Route(dock);
+      const i = Math.round(dock.x / dx);
+      for (let j = -nz / 2; j < nz / 2; j += 7) {
+        expect(route.vertex(i, j)).toBeCloseTo(route.vertex(i, j + nz), 8);
+        expect(route.vertex(i + 12, j)).toBeCloseTo(
+          Math.max(0, height((i + 12) * dx, j * dz)),
+          8,
+        );
+      }
+      for (const side of [-1, 1]) {
+        const edge = dock.s + radius * Math.atan2(side * 480, route.axis);
+        const j = Math.floor(edge / dz);
+        for (const k of [j, j + 1]) {
+          const r = radius - route.vertex(i, k);
+          expect(r * Math.cos((k * dz - dock.s) / radius)).toBeCloseTo(
+            route.axis,
+            7,
+          );
+        }
+      }
+      expect(wrap(dock.s + ring + 0.5)).toBeCloseTo(wrap(dock.s + 0.5), 6);
+    }
+  });
+  it('renders the same fine heights as the contact source and restores the coast after a move', () => {
+    const coast = new Coast();
+    const patch = coast.patches[8];
+    const position = patch.mesh.geometry.getAttribute('position');
+    const original = position.getY(42 * 49 + 1);
+    try {
+      const route = new Route(berth());
+      coast.fit(route);
+      for (let j = 0; j <= 48; j += 3)
+        for (let i = 0; i <= 14; i++)
+          expect(position.getY(j * 49 + i)).toBeCloseTo(
+            route.vertex(i, j - nz / 2),
+            4,
+          );
+      coast.fit(new Route(berth(3000)));
+      expect(position.getY(42 * 49 + 1)).toBe(original);
+    } finally {
+      coast.dispose();
+    }
+  });
+  it('preserves the full driveable roof area when the cut moves through the apron', () => {
+    for (const offset of [-700, -312, 0, 178, 650]) {
+      const dock = berth(0, halfWrap + offset);
+      let area = 0;
+      panels(
+        dock,
+        (face, paint, light) => {
+          if (paint !== '#465c70' || light !== 1) return;
+          const points = face.map((p) => inertial(p, -dock.s / radius, 1));
+          area += Math.abs(
+            (points[1].x - points[0].x) * (points[3].z - points[0].z),
+          );
+        },
+        apron,
+      );
+      expect(area).toBeCloseTo(1320 * 960, 4);
+    }
+  });
+  it('splits the shuttle on a moving cut without stretching faces across the opening', () => {
+    const shuttle = new Shuttle(1);
+    const station =
+      radius * Math.atan2(shuttle.centre.z, radius - 80 - shuttle.centre.y);
+    for (const offset of [-200, -15, 0, 15, 200]) {
+      let min = Infinity,
+        max = -Infinity,
+        widest = 0;
+      const site = { x: 0, s: wrap(halfWrap - station + offset), h: 80 };
+      panels(
+        site,
+        (face) => {
+          const z = face.map((v) => v.s);
+          widest = Math.max(widest, Math.max(...z) - Math.min(...z));
+          min = Math.min(min, ...z);
+          max = Math.max(max, ...z);
+        },
+        carriage(shuttle),
+      );
+      expect(widest).toBeLessThan(20);
+      if (Math.abs(offset) < 100) {
+        expect(min).toBeCloseTo(-halfWrap, 6);
+        expect(max).toBeCloseTo(halfWrap, 6);
+      } else expect(max - min).toBeLessThan(110);
+    }
+  });
+  it('keeps the flat-map pin at the same address and only splits the intersected tile row', () => {
+    const coast = new Coast();
+    const camera = new PerspectiveCamera();
+    const anchor = coast.anchor;
+    try {
+      for (const angle of [0, 0.1, 36, 148.6, 180, 359.9, 360]) {
+        const shift = (angle * halfWrap) / 180;
+        coast.update(camera, 1080, 1, anchor, true, shift);
+        expect(coast.visible).toBe(angle % 36 === 0 ? 160 : 176);
+        expect(coast.pin.position.z).toBeCloseTo(wrap(anchor.s - shift), 7);
+        expect(coast.anchor).toBe(anchor);
+      }
+    } finally {
+      coast.dispose();
+    }
+  });
   it('reads the same foundation elevation from cached patches across the cut', () => {
     const coast = new Coast();
     try {

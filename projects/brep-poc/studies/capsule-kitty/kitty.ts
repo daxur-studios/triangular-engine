@@ -8,6 +8,8 @@ import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { layout, seatedPoint, seatAngle, type Point } from './layout.ts';
 import { studio } from './studio.ts';
+import { ruff, type Coat } from './coat.ts';
+import { bodyFur, earTufts, tailPlume } from './fluff.ts';
 
 export type Parts = Record<string, T.BufferGeometry>;
 export interface Options {
@@ -18,17 +20,20 @@ export interface Options {
   muzzle: boolean;
   running: boolean;
   gear: boolean;
+  coat?: Coat;
 }
 const vector = (p: Point) => new T.Vector3(...p);
 
-export function kitty(parts: Parts, { girth, size, fur, tux, muzzle, running, gear }: Options) {
+export function kitty(parts: Parts, { girth, size, fur, tux, muzzle, running, gear, coat: style = {} }: Options) {
   const root = new T.Group();
   const { width, height, middle, faceOrigin, legs } = layout(girth, running);
-  const { paint, block, glass, blockers, toCat } = studio(size, tux, girth);
-  const coat = paint(fur, 0, .028);
+  const { paint, block, glass, blockers, toCat, vary } = studio(size, tux, girth, style);
+  const coat = paint(fur, 6, .028);
+  const darkFace = new T.Color(fur).getHSL({h:0,s:0,l:0}).l < .08 && !tux;
   const ivory = paint('#fff5e6');
   const ink = paint('#181519', 0, .035);
-  const wire = paint(tux ? '#eee2ce' : '#62483d');
+  const wire = paint(tux || darkFace ? '#eee2ce' : '#62483d');
+  const mouthInk = darkFace ? paint('#b79086') : ink;
   const orange = paint('#f68635', 0, .08);
   const metal = paint('#92877e', 0, .11);
   const dark = paint('#615852');
@@ -110,6 +115,15 @@ export function kitty(parts: Parts, { girth, size, fur, tux, muzzle, running, ge
     new T.Vector3(side*.94,25,-164), new T.Vector3(side,25,-86), new T.Vector3(side+8,31,-26),
   ];
   const {tube,tip} = curve(coat, 19, path.map(p => p.toArray()), tailPivot);
+  // The tube runs root to tip in U. The round cap has its own spherical UVs.
+  if (style.pattern === 'tabby' || style.pattern === 'calico') {
+    tip.material = paint(style.pattern === 'tabby'
+      ? '#'+new T.Color(fur).multiply(new T.Color(.49,.31,.24)).getHexString() : '#373239');
+  }
+  let tailShape = tube.geometry as T.TubeGeometry;
+  let plume: ReturnType<typeof tailPlume> | undefined;
+  let plumeMesh: T.Mesh | undefined;
+  let plumeSize = 0;
   let lastCurl = 0;
   function curlTail(fold: number, loaf: number, sink: number) {
     const key = fold-loaf;
@@ -134,6 +148,9 @@ export function kitty(parts: Parts, { girth, size, fur, tux, muzzle, running, ge
       attribute.needsUpdate = true;
     }
     tip.position.copy(points[points.length-1]);
+    tube.geometry.computeBoundingSphere();
+    tailShape = shape;
+    if (plumeSize) plume!.fit(shape,plumeSize);
     lastCurl = key;
   }
   const pupils: { pivot: T.Group; eye: T.Group; ear: T.Mesh; iris: T.Mesh; glint: T.Mesh; fleck: T.Mesh; side: number; lids: T.ShaderMaterial[] }[] = [];
@@ -145,6 +162,70 @@ export function kitty(parts: Parts, { girth, size, fur, tux, muzzle, running, ge
   travel.set(face,faceTravel);
   face.position.set(...faceOrigin);
   face.rotation.set(-.15, .19, 0, 'YXZ');
+  let mane: T.Mesh | undefined;
+  let fullness = 0;
+  let tuftSize = 0, length = 0;
+  let tuftPaint: T.Material | undefined;
+  let fluff: ReturnType<typeof bodyFur> | undefined;
+  let furMesh: T.Mesh | undefined;
+  const clamp = (n: number) => T.MathUtils.clamp(n,0,1);
+  function adjustCoat(next: Omit<Coat,'pattern'>) {
+    vary(next);
+    if (next.tufts !== undefined && next.tufts !== tuftSize) {
+      tuftSize = clamp(next.tufts);
+      for (const {ear} of pupils) {
+        const previous = ear.getObjectByName('Ear tufts') as T.Mesh | undefined;
+        if (previous) {
+          previous.geometry.dispose();
+          ear.remove(previous);
+        }
+        if (tuftSize) {
+          const tuft = new T.Mesh(earTufts(tuftSize,gear),tuftPaint ??= paint(fur,0,.045));
+          tuft.name = 'Ear tufts';
+          ear.add(tuft);
+        }
+      }
+    }
+    if (next.plume !== undefined && next.plume !== plumeSize) {
+      plumeSize = clamp(next.plume);
+      if (!plume) {
+        plume = tailPlume();
+        plumeMesh = put(plume.geometry,coat,[0,0,0],tailPivot);
+        plumeMesh.name = 'Plume';
+      }
+      plumeMesh!.visible = plumeSize>0;
+      if (plumeSize) {
+        plume.fit(tailShape,plumeSize);
+        plume.settle(tailPivot,lastCurl!==0);
+      }
+    }
+    if (!gear && next.length !== undefined && next.length !== length) {
+      length = clamp(next.length);
+      if (!fluff) {
+        fluff = bodyFur(surface.geometry,width,height);
+        furMesh = new T.Mesh(fluff.geometry,surface.material);
+        furMesh.name = 'Body fur';
+        surface.add(furMesh);
+      }
+      furMesh!.visible = length>0;
+      if (length) {
+        fluff.fit(length,true);
+        fluff.fit(length);
+      }
+    }
+    if (next.mane === undefined || next.mane === fullness) return;
+    fullness = next.mane;
+    if (!mane) {
+      mane = put(ruff(fullness, gear), paint(fur, 0, .054), [0,0,0], face);
+      mane.name = 'Mane';
+    } else {
+      mane.visible = fullness > 0;
+      if (mane.visible) {
+        mane.geometry.dispose();
+        mane.geometry = ruff(fullness, gear);
+      }
+    }
+  }
   const smile = new T.Group();
   face.add(smile);
   const cheeks: T.Mesh[] = [];
@@ -199,20 +280,21 @@ export function kitty(parts: Parts, { girth, size, fur, tux, muzzle, running, ge
       cheeks.push(cheek);
       faceBlock([13*s, -24, 99], 16);
     } else {
-      curve(ink, 2.1, [[0, -18, 105], [0, -27, 103], [9*s, -33, 100], [17*s, -30, 100]], smile);
+      curve(mouthInk, 2.1, [[0, -18, 105], [0, -27, 103], [9*s, -33, 100], [17*s, -30, 100]], smile);
     }
     for (const j of [0, 1]) {
       curve(wire, muzzle ? 1.55 : 2.35, [[36*s, -25-8*j, 85], [54*s, -25-13*j, 100], [84*s, -27-22*j, 109]], face);
       if (muzzle) curve(wire, 1.25, [[(29+j*10)*s, 56, 90-6*j], [(40+15*j)*s, 80-12*j, 100], [(60+15*j)*s, 97-19*j, 98]], face);
     }
   }
+  adjustCoat(style);
   const nose = new T.Shape();
   nose.moveTo(-12, 4);
   nose.bezierCurveTo(-12, 12, 12, 12, 12, 4);
   nose.bezierCurveTo(12, 1, 4, -8, 0, -8);
   nose.bezierCurveTo(-4, -8, -12, 1, -12, 4);
   const snout = put(new T.ExtrudeGeometry(nose, { depth: 3, bevelSegments: 6, bevelThickness: 4, bevelSize: 1 }),
-    muzzle ? paint('#ed91a1') : ink, [0, -15, muzzle ? 109 : 103], face);
+    muzzle || darkFace ? paint('#ed91a1') : ink, [0, -15, muzzle ? 109 : 103], face);
   snout.scale.setScalar(.9);
   faceBlock([0, -15, 105], 10);
 
@@ -388,6 +470,7 @@ export function kitty(parts: Parts, { girth, size, fur, tux, muzzle, running, ge
       deform(frame, motion, gait);
     }
     curlTail(fold,loaf?.fold ?? 0,sink);
+    if (length) fluff!.fit(length);
     for (const { o, position, rotation: rest } of fittings) {
       o.position.copy(fit(o,position,fold,sink,stretch)).applyMatrix4(motion);
       o.quaternion.copy(rest);
@@ -400,6 +483,7 @@ export function kitty(parts: Parts, { girth, size, fur, tux, muzzle, running, ge
       tailPivot.rotateY(frame.tailYaw * (1-.55*fold));
       tailPivot.rotateX(frame.tailPitch);
     }
+    if (plumeSize) plume!.settle(tailPivot,lastCurl!==0);
     expressionPose(loaf?.yawn ?? 0,loaf?.tongue ?? 0,expressionAt(reaction,1));
     for (const { pivot, side, ear, eye, iris, glint, fleck, lids } of pupils) {
       const mood = expressionAt(reaction,side);
@@ -451,5 +535,5 @@ export function kitty(parts: Parts, { girth, size, fur, tux, muzzle, running, ge
     }
     return frame;
   }
-  return Object.assign(root, { pose, prepareSeat });
+  return Object.assign(root, { pose, prepareSeat, adjustCoat });
 }

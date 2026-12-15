@@ -13,40 +13,28 @@ export default defineVideo({
   audioProvider: kokoroNarration(),
   segments: [
     {
-      id: 'earth-ground',
-      caption: 'Earth 1× (6,371 km) · Ground (2 m) · 4×4 temporal reprojection',
+      id: 'earth-godrays',
+      caption: 'Earth 1× (6,371 km) · Ground (2 m) · 3D crepuscular godrays (~4 ms)',
       narration:
-        'Here is our planetary volumetric cloud renderer on a full Earth-sized planet, standing two meters above the ocean with four-by-four temporal reprojection running around five to six milliseconds on WebGPU.',
+        'Standing two meters above an Earth-sized ocean, world-space Beer-Lambert crepuscular godrays fan out from behind the broken backlit cumulus clouds at around four milliseconds on WebGPU.',
+    },
+    {
+      id: 'godray-ab',
+      caption: '3D Godrays A/B · off vs. boosted radial shafts',
+      narration:
+        'Turning the godrays slider down to zero and then boosting it up makes the radial light shafts and dark cloud shadow lanes immediately clear.',
     },
     {
       id: 'earth-cloud-deck',
-      caption: 'Cloud Deck (7.8 km) · skimming sunlit cumulus tops',
+      caption: 'Cloud Deck (7.8 km) · skimming sunlit cumulus towers',
       narration:
-        'Jumping up to the cloud deck at seven point eight kilometers, we skim across sunlit cumulus formations with clear views down to the ocean below.',
-    },
-    {
-      id: 'earth-high-altitude',
-      caption: 'High Altitude (29 km) · curved cloud sea & horizon',
-      narration:
-        'At twenty-nine kilometers high, the cloud sea stretches out toward the curved planetary horizon without any float-thirty-two precision jitter.',
+        'Climbing up to the cloud deck at seven point eight kilometers, we skim past sunlit cumulus formations above the ocean.',
     },
     {
       id: 'earth-orbit',
-      caption: 'Orbit (11,149 km) · synoptic fronts, continents & Rayleigh limb',
+      caption: 'Orbit (11,149 km) · synoptic weather, continents & Rayleigh limb',
       narration:
-        'From orbit at eleven thousand kilometers, the shader blends into synoptic planetary weather fronts with continents, a glowing Rayleigh limb, and a soft day-night terminator.',
-    },
-    {
-      id: 'planet-scales',
-      caption: 'Scaling seamlessly · Small (0.01×) → Medium (0.1×) → Earth (1×)',
-      narration:
-        'The same double-precision camera math scales smoothly from a tiny sixty-three kilometer planetoid, to a medium planet, all the way up to full Earth scale.',
-    },
-    {
-      id: 'temporal-toggle',
-      caption: 'Temporal reprojection · 2×2 vs 4×4 native 1× budget',
-      narration:
-        'Toggling between two-by-two and four-by-four temporal reprojection shows how spreading the raymarch across sixteen Bayer frames brings native resolution into a five millisecond game budget.',
+        'From orbit at eleven thousand kilometers, the renderer blends cleanly into synoptic planetary weather fronts with continents and a glowing Rayleigh limb.',
     },
   ],
   async ready(page) {
@@ -56,45 +44,32 @@ export default defineVideo({
       const panel = document.querySelector('.metrics');
       return Boolean(canvas && canvas.width > 400 && panel && panel.textContent?.includes('WebGPU'));
     }, undefined, { timeout: 30_000 });
-    // Let the 16-frame Bayer buffer and GPU timer settle cleanly before capture starts
     await page.waitForTimeout(1500);
   },
   async run({ page, video }) {
-    await video.segment('earth-ground', async () => {
+    await video.segment('earth-godrays', async () => {
+      await video.hold(2200);
+    });
+
+    await video.segment('godray-ab', async () => {
+      // Smoothly set 3D Godrays to 0 then 2.0 via the slider so the viewer sees a clean A/B comparison
+      const slider = page.locator('label', { hasText: '3D Godrays' }).locator('input[type="range"]');
+      await slider.fill('0');
+      await slider.dispatchEvent('input');
       await video.hold(1800);
+      await slider.fill('2.0');
+      await slider.dispatchEvent('input');
+      await video.hold(2400);
     });
 
     await video.segment('earth-cloud-deck', async () => {
       await video.click(page.getByRole('button', { name: 'Cloud Deck', exact: true }));
-      await video.hold(2200);
-    });
-
-    await video.segment('earth-high-altitude', async () => {
-      await video.click(page.getByRole('button', { name: 'High Altitude', exact: true }));
-      await video.hold(2200);
+      await video.hold(2000);
     });
 
     await video.segment('earth-orbit', async () => {
       await video.click(page.getByRole('button', { name: 'Orbit', exact: true }));
-      await video.hold(2400);
-    });
-
-    await video.segment('planet-scales', async () => {
-      await video.click(page.getByRole('button', { name: 'Small 0.01×', exact: true }));
-      await video.hold(1600);
-      await video.click(page.getByRole('button', { name: 'Med 0.1×', exact: true }));
-      await video.hold(1600);
-      await video.click(page.getByRole('button', { name: 'Earth 1×', exact: true }));
-      await video.hold(1200);
-    });
-
-    await video.segment('temporal-toggle', async () => {
-      await video.click(page.getByRole('button', { name: 'Ground (2 m)', exact: true }));
-      await video.hold(1200);
-      await video.click(page.getByRole('button', { name: '2×2 (4×)', exact: true }));
-      await video.hold(1800);
-      await video.click(page.getByRole('button', { name: '4×4 (16×)', exact: true }));
-      await video.hold(2000);
+      await video.hold(2200);
     });
   },
 });

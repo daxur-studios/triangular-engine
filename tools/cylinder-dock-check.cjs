@@ -75,10 +75,10 @@ module.exports = async function checkDock(page, frame) {
         f.world !== originalWorld ||
         f.dock !== site ||
         !lab.selected() ||
-        ids.length !== 17 ||
+        ids.length !== 9 ||
         ids[0] === ids[1] ||
-        ids.slice(1,13).some((id) => id !== 1) ||
-        ids.slice(13).some((id)=>id!==2)
+        ids.slice(1).some((id) => id !== 1) ||
+        f.deck.vessels().ids !== 1
       )
         throw Error("Animated unfold changed dock identity");
       await new Promise(requestAnimationFrame);
@@ -114,8 +114,8 @@ module.exports = async function checkDock(page, frame) {
       let worst = 0,
         relaunches = 0;
       if (
-        ids.ids !== 3 ||
-        ids.nodeVessel.length !== 17 ||
+        ids.ids !== 2 ||
+        ids.nodeVessel.length !== 9 ||
         ids.nodeVessel[0] === ids.nodeVessel[1]
       )
         throw Error("Bad initial vessels");
@@ -139,9 +139,9 @@ module.exports = async function checkDock(page, frame) {
           const pos = a.world.positions(),
             v = a.world.vessels();
           if (
-            v.ids !== 3 ||
-            v.nodeVessel.length !== 17 ||
-            a.world.beamCount !== 30 ||
+            v.ids !== 2 ||
+            v.nodeVessel.length !== 9 ||
+            a.world.beamCount !== 18 ||
             a.world.snapshot().beams.flags.some((flag) => (flag & 3) !== 1)
           )
             throw Error("Topology changed");

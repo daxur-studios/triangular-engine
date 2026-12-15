@@ -101,6 +101,127 @@ Raw runs in `artifacts/cylinder-coast/1797363687838` and `1797363813503`. All 24
 
 The [narrated walkthrough](../../tools/scene-tests/cylinder-dock.video.mjs) produced `artifacts/videos/cylinder-dock/run-NqNOnW/demo.mp4` (25.9 s, HEVC and mono AAC). It shows dragging on the closed wall, moving from both map edges, then folding back together. Checked the contact sheet, transcript and non-silent audio levels. Human review is open.
 
+## 2026-12-15 — Landing and driving over a movable seam
+
+**Try it.** On the [coastline](http://triangular-demo.localhost:4200/cylinder-coast), choose **Land again**, wait for **4/4 contacts**, then choose **Forward** and **Flat map**. The follow camera changes lips as the red shuttle crosses. Brake, switch to **Overview** and move **Seam**. **Center dock** puts the cut on the opposite side of the habitat. **Cut at dock** restores it through the building at its current address. **Reset dock** moves the building to the current cut. **Land again** resets just the shuttle, and the size switch restarts the world.
+
+**Physics.** The dock now includes two 840 m rail beams anchored to its roof at 1×. A separate six-beam shuttle drops 19 m onto them. All dimensions scale together in the 10× fixture. The 17 nodes and 30 beams in the same Ribcage world form three vessels including the free probe. Spin is prescribed. Transport the dock and shuttle together about the cylinder axis each step, rotating the shuttle's relative velocities with them. Solve contact in the rotating frame with centrifugal and Coriolis terms. The free probe remains inertial and has no collision flags. A dock edit explicitly carries the shuttle. Changing the cut or projection sends no physics command.
+
+The shuttle has four sliding shoes, a longitudinal motor, braking near both ends and damped lateral guides. The normal reaction comes from Ribcage sphere-to-beam contact. There is no height clamp. Count unique matching shoe and rail pairs within 1 mm using the solver's start-of-step gaps. Track every step after the first four-contact sample until an explicit relaunch. Pair presence measures contact geometry, not load. The first undamped guide lost contact after thousands of steps. Adding lateral damping kept the shuttle on the rails in a longer local check of 25,000 steps at each size including a second drop. This fixture does not model rolling tyres, free steering over a solid deck, load transfer to the habitat or inertial craft entering the rotating contact group.
+
+**Projection.** A 0–360° offset moves the cut from its original location. Keep addresses in the physical frame and subtract the offset for display. Terrain straddling the cut shares an index range across two masked draws. Cull both pieces and choose the finer required detail. Instanced scenery uses complementary masks and shared transforms. The dock and shuttle clip against the radial plane at each height. Outside the cut, an offset uniform slides the intact building. Undo the shift when picking, dragging and placing the survey mark. A single marker or free probe switches edges at its centre. The follow camera deliberately switches edges with the shuttle centre.
+
+**Checks.** Ten headless specs passed. Run `node tools/cylinder-check.cjs --rail` for a live browser landing, forward and reverse crossings while changing projection, moving the seam through six offsets and dragging from a shifted map. The browser preserved the same world, dock site and pin through the view changes, then moved the dock by about 253 m on an axial drag. Separately compare a projected and an unprojected world at every fixed step, including a relocation, 700 changes of projection and seam per size, and three crossings of the track midpoint. All 8,400 hashes matched their controls at each scale. Contact began at steps 130 and 407. No steps lost any of the four contacts after touchdown. The worst absolute solver gap was below 0.000001 m. Raw run in `artifacts/cylinder-coast/1797365712341`. The dock drag checks passed in `1797365494435`. The coast regression in `1797365712432` found zero missed sampled vertices and at most three different pixels between GPU and CPU instance crops with the default cut.
+
+**Cost.** Run `node tools/cylinder-check.cjs --rail-cost` exclusively. Chrome headless WebGPU, RTX 3080 Laptop, 1920 × 1080 at DPR 1, 3,932 instances. Drive with the follow camera during a full unfold and return, then drive with the overview camera while unfolding and sweeping the seam around the entire circumference. Each window follows 45 warm frames. Numbers are medians of three p95 values from 180 intervals each, in milliseconds. The two camera modes show different amounts of terrain, so their difference cannot isolate the cost of clipping.
+
+| Radius | Follow interval | Follow CPU update | Moving seam interval | Moving seam CPU update |
+| --- | ---: | ---: | ---: | ---: |
+| 3.2 km | 7.3 | 1.5 | 7.3 | 2.7 |
+| 32 km | 7.3 | 1.3 | 8.9 | 2.8 |
+
+All twelve timer checks passed and all windows were marked noisy. System CPU usage ranged from 36% to 86%. The longest interval was 18.0 ms. See `artifacts/cylinder-coast/1797365816089/runs.json`. No combined game performance claim.
+
+The [shuttle walkthrough recipe](../../tools/scene-tests/cylinder-rail.video.mjs) produced `artifacts/videos/cylinder-rail/run-XJeRUD/demo.mp4` (34 s, 2.73 MB, HEVC and mono AAC). Reviewed the contact sheet and transcript, checked audio levels, and verified the final four-contact count with zero missed steps. Human review is open.
+
+## 2026-12-15 — Free steering on Dock 01
+
+The rover is the default. **Use rails** selects the previous experiment. The shared dock/probe world has nine nodes in rover mode. The eight attached corners remain one connected vessel. Ribcage 0.10 wheel units interact with terrain, so a second world runs in the co-rotating frame of that vessel at the same 60 Hz. Its 47 × 35 samples give a flat 1,320 × 960 m deck with a 30 m drop-off strip around it. This avoids an infinite driveable surface when the core extends the last sample. The lower level is a test boundary. There is no transfer to the landscape, reaction force on the pinned building or damage model. Moving the building carries the whole local simulation. Only explicit re-landing restores the rover save.
+
+Four actual wheel units use suspension, front steering and separate spin drives. Positive drive follows the nose. Steering angles and wheel speeds account for the different turning radii. The body is rigid for this experiment. The 10× case scales lengths, masses and torque by 10, 10 and 100 respectively and speed by √10. This is a similar fixture for projection tests. Centrifugal and Coriolis forces use physical coordinates and node velocities estimated over one fixed step. The view inputs never reach the solver.
+
+Measure the hub height minus the rolling radius projected onto the deck normal, taking wheel tilt from the simulated axle. The HUD counts wheels inside the deck within 15 mm at 1× and 150 mm at 10×. This is a geometric measure. Ribcage exposes no per-wheel normal impulse here. An early reverse braking test lifted a wheel even with a fixed view. Capping brake torque at the drive limit and smoothing steering under load improved contact. There is no height clamp or lateral guide.
+
+The renderer uses the five body transforms, including spin and suspension. Each vertex gets a continuous wall address. Two masks split the single mesh across the moving cut when needed. The camera follows the chassis centre onto the other lip. The split itself is visible in planning mode.
+
+Run `node tools/cylinder-check.cjs --rover` in the functional GPU queue. Chrome drove with W and A, then reversed using the buttons and steering slider, moving the cut while opening and closing the map. The camera changed edges. No vehicle or world replacement occurred. The largest live clearance error was 0.0071 mm. The world queries sampled 5,785 points across each roof and a lower point outside every side. Screenshots are in `artifacts/cylinder-coast/1797367558672`.
+
+Two synchronized replays per scale moved the building once and compared the combined dock and rover hashes on **every** step. Only one replay changed the projection. Angles are headings relative to the dock's X axis at crossings of its local centre line. The separate moving-cut test includes repeatedly placing the cut through the chassis. The two runs at each scale agreed, with zero steps outside tolerance after touchdown.
+
+| Scale | Paired steps | Projection changes | Split samples | Crossing headings | Peak absolute tyre clearance |
+| --- | ---: | ---: | ---: | --- | ---: |
+| 1× | 2,250 | 225 | 58 | +33.1°, −30.3° | 4.17 mm |
+| 10× | 7,116 | 712 | 180 | +33.2°, −30.3° | 44.71 mm |
+
+### Rover frame costs
+
+The exclusive `--rover-cost` check recorded 12 windows at 1920 × 1080 and DPR 1 in hardware Chrome on an RTX 3080 Laptop GPU. Each window had 45 warmup frames and 180 measured frames with steering and a full morph round trip. The second view also sweeps the cut through 360°. Values are the medians of three p95s, in milliseconds. The view changes as well as the seam, so these numbers cannot isolate the cost of moving the cut.
+
+| Scale | Follow frame interval | Follow CPU update | Moving seam in overview, frame interval | Moving seam in overview, CPU update |
+| --- | ---: | ---: | ---: | ---: |
+| 1× | 7.0 | 1.2 | 7.8 | 2.9 |
+| 10× | 7.2 | 1.3 | 8.7 | 2.9 |
+
+All twelve timer checks passed. All windows were marked noisy. Peak frame interval was 16.5 ms and system CPU ranged from 24% to 70%. The measurement predates a reduction in control padding to leave room to grab the lower map edge. See `artifacts/cylinder-coast/1797367723603/runs.json`. No representative game load was present.
+
+All eleven headless specs passed. The extra steering row initially intercepted the lower map grab. With reduced padding the dock test passed both lips and all 2,600 paired steps at each scale. The rail test retained four pairs on all post-landing steps in the original two 8,400-step runs repeated with **Use rails**. The [narrated rover walkthrough](../../tools/scene-tests/cylinder-rover.video.mjs) produced `artifacts/videos/cylinder-rover/run-84Vija/demo.mp4` (32.1 s, 2.18 MB, HEVC, mono AAC). Checked the contact sheet, transcript and audio levels, and asserted tyre clearance at the end.
+
+### Native frame compatibility
+
+The installed 0.10.0 TypeScript and packaged WASM lack `stepInFrame` and `rc_frame_step`. A separate local Node experiment used the development TypeScript source and its release WASM. It removed the local planet and manual force loop, kept drive commands and called `world.stepInFrame` with a pivot at [0, (radius − site height − roof) × scale, 0], angular velocity [−ω, 0, 0], zero residual and zero angular acceleration. Never apply both fields. The rail experiment has a different coordinate system.
+
+On the same steering schedule, paired native-frame hashes agreed at every step with and without a CPU projection of the five body centres. Touchdown indices were 49 and 157, peak tyre clearance errors were 4.13 and 44.60 mm and no step exceeded tolerance. This checked the prototype in isolation, without a browser rendering run on that version. The live demo keeps the installed package. Once both package and WASM expose frame stepping, replace the manual field, rerun the browser checks and account for host-owned frame history when loading a save.
+
+### 2026-12-15 — Shared frame trial in an isolated Angular build
+
+The trial uses the local Ribcage package build with `World.stepInFrame` and its matching WASM. The probe and the pinned dock stay in the inertial world. One roof-relative world holds either the steerable rover and terrain or the pinned rail pair and sliding carriage. The rail ends follow the roof through the frame transform. They no longer share beam connections with the inertial building, so this arrangement assumes a rigid dock and provides no structural feedback from the track. The shuttle controller supplies a lateral guide, drive and speed feedback for holding at rest. The frame supplies all spin forces for either vehicle.
+
+The standalone Angular page passed headless browser controls, seam changes and paired fixed-step replays at 1× and 10×. Rover tyre clearance peaked at 4.13 and 44.60 mm over 9,366 paired steps with zero losses. The shuttle retained four contacts after touchdown through three crossings per size over 16,800 paired steps. Moving the dock retained its vessel identity over 5,200 paired steps. The projection pairs matched at every step within each run. Separate Node and Chrome rover runs ended with different deck hashes, so this does not establish cross-runtime replay. A Node check also held Forward against the rail stop for two simulated minutes per size without losing contact. These are functional checks only.
+
+The local candidate and browser logs are under `artifacts/cylinder-coast/shared-frame/`. The six-file `consolidate.patch` passed `git apply --check`. The local archive is `ignore/packages/daxur-studios-ribcage-0.20.0-2f959bf8.tgz`. The shared app still uses 0.10 at the time of this trial.
+
+### 2026-12-15 — Shared demo on Ribcage 0.20.0 and steering replay
+
+The shared app now pins the local archive above in both npm files. Restore the ignored snapshot on a fresh checkout. The package and its matching WASM provide the moving frame for both rover and shuttle. The two worlds, pinned rails and rigid dock assumption from the trial still apply. Reloading the deck restores its initial state and resets the vehicle controller. Subsequent steps supply the frame field again. The hash pair covers the two physics worlds, while the host still owns the controller, the frame inputs and their history.
+
+A trace using one JS bundle and one WASM binary reproduced the original deck mismatch on step 352 at 1× and 1,108 at 10× (counting from one). Previous hashes, speed and forward vectors agreed. On the first divergent step at 1×, identical steering inputs produced 0.018978097222034113 radians in Node and 0.01897809722203411 in Chrome. Replacing just the steering angle in the original fixture eliminated both mismatches. The controller now uses the half-angle identity with a bounded arctangent series and computes the wheel speed factor with the same square-root length. There is no tolerance or rounding in the hash comparison.
+
+The shared page passed the updated `node tools/cylinder-check.cjs --rover` check. It feeds the same inputs through a Node replay, a fixed browser world and a reprojected browser world. Both physics hashes matched on all 9,366 steps. At 1× and 10× respectively, tyre clearance errors peaked at 4.13 and 44.60 mm with zero missed contacts after landing. This covers manual driving on the deck and moving the dock. It does not cover automatic driving around the cylinder. The eleven habitat specs passed in headless Chrome. Ribcage Lab served the exact installed WASM, staged at step 499 and reached upper-stage burnout at step 2,748. Both stages stayed framed at the sampled camera checks.
+
+The live rail and dock checks also passed at both scales. The rail shuttle retained all four contacts over six crossings in 16,800 steps, and the dock vessel kept its identity over 5,200 steps. An installed-package Node check reproduced both browser end hashes for each vehicle, held the rail end for two simulated minutes per size, and restored four contacts after each reset. After 24 simulated seconds of braking, the rover still reported about 0.013 m/s forward speed at both scales. The shuttle settled below 0.000001 m/s.
+
+## 2026-12-15 — Full turn over the coast
+
+**Drive lap** lands the rover and steers it down the central ramp. Steering or driving manually cancels guidance. The controller aims 110 reference metres ahead and uses the same steering servos, speed limits and wheel motors as the driver. It brakes after the first 360° of net travel from touchdown. The optional **20× lap** setting caps catch-up at 32 fixed steps per render, so it can run slower on a busy machine. The normal setting keeps its four-step cap.
+
+### Surface and frame
+
+The water channels cut across the route. Grade a narrow strip of the existing fine coast grid, smoothing the sampled centreline over four passes, raising crossings above water, and easing into the physical roof tangent from either direction. The shoulders blend back to the original coast by 380 reference metres either side. The grade follows the dock when edited. Keep the unmodified grid for choosing a foundation height. Omit decorative buildings along the earthwork. Render the stripe pattern from the original wall coordinates.
+
+The vehicle world uses one 60 Hz Ribcage stepInFrame call per tick. In local metres the pivot is at [0, (radius − site height − roof) × scale, 0], with angular velocity [−ω, 0, 0] and zero residual and angular acceleration. There are no host-applied spin forces. Near a roof edge, replace the full apron heightfield with an 88 m square moving window sampled at 2 m spacing at 1×. Intersect the fine coast triangles in the current tangent basis, including the diagonal inside each quad. Refresh after 24 m of motion on either axis and whenever the basis changes. The 10× fixture scales all lengths together.
+
+The 48 sectors share a continuous station counter. Keep a single basis over the dock and ramps near the deck edges. Between sectors, rotate the same connected craft and velocities around the cylinder axis using sendMove and express the next terrain window in that basis. The display cut, slider, camera and rendering detail never enter the step. A future mid-lap save needs the host's station, terrain window, site and controller state in addition to the Ribcage save.
+
+### Evidence
+
+The initial 2,200 m descent exceeded the existing 150 mm clearance threshold on one step at 10× (150.16 mm). Lengthen the transition to 2,700 reference metres. Keep the 15 mm × scale threshold. Clearance measures the rolling circle projected against the Ribcage ground plane under each hub. It is a geometric check. The public API does not report tyre loads.
+
+Run `node tools/cylinder-check.cjs --lap` through the shared queue. In headless Chrome, compare paired physics runs with a fixed view and with projection updates every 60 steps, on each basis change and throughout braking. Force a cut through the rover on every fourth update. The replay advances fixed steps in batches and exercises mesh updates without rasterizing every step. The live input check separately opens the map while driving, moves the cut and takes over with A, then brakes on the coast.
+
+| Size | Steps to rest below 0.1 m/s | Steps away from deck | Basis changes | Hash comparisons | Split views | Peak tyre gap | Missed steps after landing |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1× | 47,473 | 44,475 | 46 | 1,228 | 311 | 11.42 mm | 0 |
+| 10× | 150,052 | 140,574 | 46 | 3,780 | 969 | 123.45 mm | 0 |
+
+All sampled dock and vehicle hashes agreed within Chrome. The rover returned with four wheels down at 361.68° on both sizes, including braking distance. Peak step travel was 0.479 and 0.152 reference metres or less. Results and stills before the marking pass are in `artifacts/cylinder-coast/terrain-lap.log` and `artifacts/cylinder-coast/1797374163393/`.
+
+The full-lap gate covers the original dock site. Steep natural slopes, other dock placements, jumps off the unprotected edges and cross-runtime hash parity on the circuit are outside this result. The contact grid approximates the triangles between samples. The old water surface is still a solid height clamp outside the raised crossings. Buildings and rim walls have no vehicle collision. Editing the dock carries its local world with it and can change ground under a moving vehicle.
+
+### Frame cost on the descent
+
+The post-marking live takeover check passed in Chrome (`--lap-live`, stills in `artifacts/cylinder-coast/1797374442670/`). All 14 headless habitat specs passed, including independent samples of the original terrain 750 reference metres off the centreline, travelling both ways. The shared demo build succeeded.
+
+Exclusive `node tools/cylinder-check.cjs --lap-cost` run on Chrome WebGPU, RTX 3080 Laptop GPU, 1920 × 1080, DPR 1. Begin on the descent after 1,150 reference metres of progress and drive at normal simulation speed. Each window warms 45 frames then samples 180 frames through a full projection sweep. Median of three p95 measurements, milliseconds:
+
+| View | 1× interval | 1× CPU update | 10× interval | 10× CPU update |
+| --- | ---: | ---: | ---: | ---: |
+| Follow rover | 7.4 | 1.4 | 7.1 | 1.2 |
+| Overview and moving seam | 8.1 | 3.2 | 8.0 | 2.8 |
+
+All 12 GPU timer checks passed. The sampler marked all windows noisy. Machine CPU was 26–89% and the worst frame interval was 15.1 ms. These are short provisional windows. They do not measure every sector handoff, accelerated playback or a populated game. Raw samples are in `artifacts/cylinder-coast/1797374692923/runs.json`.
+
+The 54.4 second [narrated full turn](../../artifacts/videos/cylinder-lap/run-jfG0vK/demo.mp4) uses `tools/scene-tests/cylinder-lap.video.mjs` with local Kokoro speech. Recording is continuous. It runs the small fixture in real time on the dock and uses the demo's 20× simulation control for the circuit. The final check required a full turn, the original deck, four wheels within tolerance, zero missed contact steps after landing and speed below 0.15 m/s.
+
 ## Scope history
 
 <!-- tri:scope-history -->
