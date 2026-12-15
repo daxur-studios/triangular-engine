@@ -39,6 +39,27 @@
       }
     </section>
   </ng-template>
+  @if(!testing) {
+  <ng-template portalTarget="overlay" lane="topEnd" [order]="12">
+    <section class="climate" [inert]="busy()">
+      <div class="line">
+        <button (click)="view('Grove')" [class.on]="mode()==='Grove'">Grove</button>
+        <button (click)="details.set(!details())" [class.on]="details()">{{details()?'Planet layers':'Bare coast'}}</button>
+      </div>
+      @if(details()){
+      <div class="line">
+        <button (click)="water.set(!water())" [class.on]="water()">Water</button>
+        <button (click)="air.set(!air())" [class.on]="air()">Air</button>
+        <button (click)="clouds.set(!clouds())" [class.on]="clouds()">Clouds</button>
+      </div>
+      <div class="line">
+        <button (click)="models.set(!models())" [class.on]="models()">{{models()?'Trees · Auto LOD':'Trees · Paint only'}}</button>
+      </div>
+      <div class="live">{{forestStats()}}</div>
+      }
+    </section>
+  </ng-template>
+  }
   <ng-template portalTarget="overlay" lane="bottomCenter">
     <section class="desk" [inert]="busy()">
       <div class="line">

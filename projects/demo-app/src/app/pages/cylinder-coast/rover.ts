@@ -129,12 +129,15 @@ export class Rover {
     return { ...p, s: p.s + this.ground.station };
   }
 
+  private get forwardAlongRing() {
+    const radial = this.route.axis + roof - this.centre.y;
+    const z = this.centre.z;
+    const r = Math.sqrt(radial * radial + z * z);
+    return r ? (this.forward.z * radial + this.forward.y * z) / r : 0;
+  }
+
   get heading() {
-    const a = (this.station - this.ground.station) / radius;
-    return Math.atan2(
-      this.forward.x,
-      this.forward.z * Math.cos(a) + this.forward.y * Math.sin(a),
-    );
+    return Math.atan2(this.forward.x, this.forwardAlongRing);
   }
 
   constructor(
@@ -171,8 +174,14 @@ export class Rover {
     if (this.assist && this.landed) {
       // Pure pursuit to the centreline. Only the driver's inputs change.
       const ahead = 110;
-      const angle = Math.atan2(-x, ahead) - this.heading;
-      const turn = (2 * Math.sin(angle)) / Math.hypot(ahead, x);
+      // Cross the projected heading with the target (-x, ahead) directly.
+      // Converting through angles feeds runtime-specific rounding into the servo.
+      const along = this.forwardAlongRing;
+      const side = this.forward.x;
+      const length = Math.sqrt(along * along + side * side);
+      const turn = length
+        ? (-2 * (x * along + ahead * side)) / ((ahead * ahead + x * x) * length)
+        : 0;
       this.steer = Math.max(
         -1,
         Math.min(1, turn * (40 + this.speed ** 2 / (2.75 * scale))),

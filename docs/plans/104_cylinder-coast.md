@@ -43,6 +43,8 @@ Keep the physical habitat rotating while its interior opens to a rectangle. A pl
 - **rover** — Drive a sprung, steerable Ribcage rover freely across the dock. Acceptance: Check the full roof and its edges, drive across the moving cut at oblique angles during projection changes, measure all four tyre clearances, compare both world hashes with a fixed view at both sizes and record driving and moving-cut frame costs.
 - **lap** — Leave the roof and drive around the curved terrain in the shared moving frame. Acceptance: Return to the same dock with one live vehicle after a full turn at both scales. Compare the moving view against a fixed replay, check tyre clearance and continuity across changes of basis, take over manually, and measure driving during morph and seam changes.
 
+- **environment** — Use the cell-planet materials inside the wall. Acceptance: Inspect the same shoreline, lit cloud volumes and trees through the bend and moving cut. Near models must give way to surface paint from the same placements on the opposite wall. Compare frame cost with the bare coast while the rover runs.
+
 ## Relationships
 
 - Related to [surface detail](059_lod_surface_core.md). This is an independent fixture with no new public engine API.
@@ -59,6 +61,7 @@ Keep the physical habitat rotating while its interior opens to a rectangle. A pl
 | rail | done |
 | rover | done |
 | lap | done |
+| environment | in_progress |
 
 <!-- tri:review version="1" scope-hash="c4db46bddbea79ac943bfde80db06a5a5fd9ec4ea8aa11ce575753dd0875142b" reviewed="2026-12-15" reviewer="agent" -->
 <!-- /tri:review -->

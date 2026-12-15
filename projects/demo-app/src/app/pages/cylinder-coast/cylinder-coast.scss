@@ -11,6 +11,11 @@ section {
   box-shadow: 0 6px 26px #0003;
   font-variant-numeric: tabular-nums;
 }
+.climate {
+  pointer-events:auto;
+  padding:12px;
+  margin-top:4px;
+}
 .readout {
   pointer-events: none;
   min-width: 235px;

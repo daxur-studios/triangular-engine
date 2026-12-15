@@ -39,11 +39,16 @@ console.log(dir);
       deviceScaleFactor: 1,
     });
     const errors = [];
+    const layers = process.argv.includes("--layers");
     page.on("pageerror", (e) => {
       if (errors.length < 5) console.log(e.message);
       errors.push(e.message);
     });
     page.on("console", (m) => {
+      if(layers && m.type()==="warning" && /shader|invalid|WGSL|TSL|error/i.test(m.text()) && errors.length<6) {
+        console.log(m.text().slice(0,1200));
+        errors.push(m.text());
+      }
       if (m.type() === "error" && errors.length < 5) {
         console.log(m.text().slice(0, 500));
         errors.push(m.text());
@@ -132,6 +137,11 @@ console.log(dir);
     if (railCost || process.argv.includes("--rail")) {
       await page.getByRole("button", { name: "Use rails" }).click();
       await page.waitForFunction(() => lab.rails() && lab.flight.vehicle.feet);
+    }
+    if(layers){
+      await require("./cylinder-layers-check.cjs")(page,frame);
+      assert.equal(errors.length,0);
+      return;
     }
     if (process.argv.includes("--lap") || process.argv.includes("--lap-live")) {
       await require("./cylinder-lap-check.cjs")(page, frame);

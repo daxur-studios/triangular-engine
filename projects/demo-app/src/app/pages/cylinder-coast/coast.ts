@@ -16,9 +16,17 @@ import {
   SphereGeometry,
   Vector3,
 } from 'three';
-import { MeshBasicNodeMaterial } from 'three/webgpu';
+import { MeshBasicNodeMaterial, type Node, type WebGPURenderer } from 'three/webgpu';
+import { PlanetSurfaceMaterial, macroVariationLayer } from 'triangular-engine/planet-material';
+import { shelfColour } from '../planet-showcase/shelf-water';
+import { Weather } from './weather';
+import { Woodland } from './woodland';
 import {
   attribute,
+  cameraPosition,
+  length,
+  normalize,
+  positionWorld,
   cos,
   float,
   mix,
@@ -123,7 +131,8 @@ export function indices(samples: Float32Array, fine: boolean) {
   return result;
 }
 
-function patch(i0: number, j0: number, material: MeshBasicNodeMaterial) {
+type Surface = MeshBasicNodeMaterial | PlanetSurfaceMaterial;
+function patch(i0: number, j0: number, material: Surface) {
   const xyz: number[] = [],
     rgb: number[] = [],
     samples = new Float32Array(stride * stride);
@@ -143,6 +152,7 @@ function patch(i0: number, j0: number, material: MeshBasicNodeMaterial) {
   const geo = new BufferGeometry();
   geo.setAttribute('position', new Float32BufferAttribute(xyz, 3));
   geo.setAttribute('color', new Float32BufferAttribute(rgb, 3));
+  geo.setAttribute('bed', new Float32BufferAttribute(samples, 1));
   const coarse = indices(samples, false);
   geo.setIndex(coarse.concat(indices(samples, true)));
   const mesh = new Mesh(geo, material);
@@ -237,16 +247,17 @@ export function projectedPosition(
   k: ReturnType<typeof curvature>,
   rigid: boolean,
   shift = uniform(0),
+  point: Node<'vec3'> = positionLocal,
 ) {
-  const station = rigid ? attribute('station', 'float') : positionLocal.z;
-  const tangent = positionLocal.z.sub(station);
+  const station = rigid ? attribute('station', 'float') : point.z;
+  const tangent = point.z.sub(station);
   const s = station.add(shift);
   const a = s.mul(k).div(radius);
   const r = float(radius).div(k.max(1e-7));
-  const h = positionLocal.y;
+  const h = point.y;
   const halfSin = sin(a.mul(0.5));
   return vec3(
-    positionLocal.x,
+    point.x,
     halfSin
       .mul(halfSin)
       .mul(r)
@@ -266,7 +277,7 @@ const curvature = () => uniform(1);
 
 /** Paint in wall coordinates, before cutting or bending. Fade thin markings
  * when they become smaller than a pixel in the overview. */
-function roadPaint(axis: ReturnType<typeof curvature>) {
+function roadPaint(axis: ReturnType<typeof curvature>, terrain?:Node<'vec3'>) {
   const p = varying(attribute('position', 'vec3'));
   const base = varying(attribute('color', 'vec3'));
   const x = p.x.sub(axis).abs();
@@ -295,7 +306,7 @@ function roadPaint(axis: ReturnType<typeof curvature>) {
     vec3(1, 0.54, 0.075),
     amber.mul(clear),
   );
-  return mix(paint, base, smoothstep(34, 40, x));
+  return mix(paint, terrain ?? base, smoothstep(34, 40, x));
 }
 
 /** GPU terrain and independently transformed rigid instances use the same body coordinates. */
@@ -307,6 +318,49 @@ export class Coast {
   readonly patches: ReturnType<typeof patch>[] = [];
   private readonly shifts = [uniform(0), uniform(2 * halfWrap)];
   private readonly roadAxis = uniform(halfLength * 2);
+  readonly weather=new Weather();
+  readonly woods=new Woodland();
+  readonly water=uniform(1);
+  detailed=false;
+  private readonly planet=this.shifts.map((shift)=>{
+    const material=new PlanetSurfaceMaterial();
+    const point=attribute('position','vec3');
+    const p=varying(point);
+    const a=p.z.add(shift).mul(this.bend).div(radius);
+    const up=vec3(0,cos(a),sin(a).negate());
+    const body=(q:Node<'vec3'>)=>vec3(q.x,float(radius).sub(q.y).mul(cos(q.z.div(radius))),float(radius).sub(q.y).mul(sin(q.z.div(radius))));
+    const mask=p.z.add(shift).abs().lessThanEqual(halfWrap);
+    const view=cameraPosition.sub(positionWorld);
+    const range=length(view);
+    material.positionNode=projectedPosition(this.bend,false,shift);
+    material.setStageOverride({id:'inner-wall',context:{bodyFixedLocal:body(point),cameraDistance:range,morphedPosition:positionWorld},shadingNormal:up,maskNode:mask,maskShadowNode:mask});
+    material.addSurfaceLayer({id:'macro',order:300,layer:macroVariationLayer({landMaskAttribute:null,strength:1,scaleM:24}).layer});
+    material.addSurfaceLayer({id:'shelf-and-groves',order:1000,layer:(_,below)=>{
+      const land=this.woods.paint(p,below.albedo,range,this.roadAxis);
+      const floor=varying(attribute('bed','float'));
+      const depth=floor.negate().div(125).clamp();
+      const sun=normalize(up.add(vec3(-0.46,0,0)));
+      const water=shelfColour(depth,float(0),body(p).mul(0.055),float(1).sub(smoothstep(700,5200,range)),up,normalize(view),sun);
+      const wet=float(1).sub(smoothstep(-0.9,0.3,floor)).mul(float(1).sub(smoothstep(0,0.8,p.y))).mul(this.water);
+      return {...below,albedo:roadPaint(this.roadAxis,mix(land,water,wet))};
+    }});
+    material.setLightingStage({id:'axis-light',stage:(_,input)=>input.surface.albedo.mul(this.weather.light(p))});
+    material.setAtmosphereStage({id:'interior',stage:(_,rgb)=>this.weather.haze(rgb,range)});
+    return material;
+  });
+  environment(renderer:WebGPURenderer,camera:PerspectiveCamera,flat:number,shift:number,dock:Address,details:boolean,air:boolean,clouds:boolean,water:boolean,models:boolean){
+    this.detailed=details;
+    this.weather.root.visible=this.woods.root.visible=details;
+    if(!details) return;
+    this.shifts[0].value=-shift;
+    this.shifts[1].value=2*halfWrap-shift;
+    if(!this.woods.count) this.woods.plant(this.ground);
+    this.water.value=+water;
+    this.woods.models.value=+models;
+    this.woods.dock.value.set(dock.x,dock.s,0);
+    this.weather.update(renderer,camera.position,flat,shift,air,clouds);
+    this.woods.update(camera.position,flat);
+  }
   private readonly surfaces = this.shifts.map((shift) => {
     const material = new MeshBasicNodeMaterial();
     material.colorNode = roadPaint(this.roadAxis);
@@ -401,6 +455,9 @@ export class Coast {
   triangles = 0;
 
   constructor() {
+    this.woods.build(this.shifts,this.roadAxis,this.weather,(p,shift)=>projectedPosition(this.bend,false,shift,p));
+    this.root.add(this.weather.root,this.woods.root);
+    this.weather.root.visible=this.woods.root.visible=false;
     this.town.geometry.setAttribute(
       'station',
       new InstancedBufferAttribute(
@@ -535,7 +592,7 @@ export class Coast {
         project({ ...pivot, s: mid }, flat, bound.center);
         if (!reference && !this.frustum.intersectsSphere(bound)) continue;
         part.visible = true;
-        part.material = this.surfaces[copy];
+        part.material = this.detailed?this.planet[copy]:this.surfaces[copy];
         distance = Math.min(
           distance,
           Math.max(1, bound.distanceToPoint(camera.position)),
@@ -556,6 +613,9 @@ export class Coast {
   }
 
   dispose() {
+    this.woods.dispose();
+    this.weather.dispose();
+    for(const material of this.planet) material.dispose();
     for (const { mesh } of this.patches) mesh.geometry.dispose();
     for (const material of this.surfaces) material.dispose();
     for (const mesh of [this.town, this.probe, this.pin, this.marker]) {

@@ -65,24 +65,31 @@ export class ShelfWater extends MeshBasicNodeMaterial {
     const shelf = floor.r.mul(7).min(1);
     const depth = this.includeBay ? mix(shelf, floor.r, smoothstep(0.92, 0.975, up.z)) : shelf;
     const river = floor.g;
-    const sea = mix(color('#40ccbd'), color('#007ea9'), smoothstep(0, 0.34, depth));
-    const ocean = mix(sea, color('#073564'), smoothstep(0.34, 1, depth));
-    const channel = mix(color('#468876'), color('#084451'), smoothstep(0, 0.2, depth));
-    const base = mix(ocean, channel, river);
     const fade = float(1).sub(smoothstep(12000, 145000, length(nodes.position)));
-    const swell = up.mul(5200).add(time.mul(0.7));
-    const waves = vec3(mx_noise_float(swell), mx_noise_float(swell.yzx.add(39)), 0);
-    // Sample geography on the globe but shade reflections against the displayed surface.
     const facing = normalize(vec3(nodes.bentUp ?? nodes.up));
-    const normal = normalize(facing.add(waves.mul(fade).mul(0.064)));
-    const fresnel = pow(float(1).sub(dot(normal, view).clamp(0, 1)), 4);
-    const glint = pow(max(dot(normal, normalize(view.add(sun))), 0), 180);
-    const light = smoothstep(-0.1, 0.65, dot(facing, sun)).mul(0.96).add(0.04);
-    this.colorNode = this.borders.paint(up, mix(base, color('#b6deef'), fresnel.mul(0.52)).add(glint.mul(0.65)).mul(light).mul(this.shade.at(up)));
+    const water = shelfColour(depth, river, up.mul(5200), fade, facing, view, sun);
+    this.colorNode = this.borders.paint(up, water.mul(this.shade.at(up)));
   }
 
   override dispose(): void {
     this.shelf.dispose();
     super.dispose();
   }
+}
+
+/** Geography supplies depth and wave coordinates. Reflections use the displayed tangent frame. */
+export function shelfColour(depth: Node<'float'>, river: Node<'float'>, wavePosition: Node<'vec3'>,
+  fade: Node<'float'>, facing: Node<'vec3'>, view: Node<'vec3'>, sun: Node<'vec3'>) {
+    const sea = mix(color('#40ccbd'), color('#007ea9'), smoothstep(0, 0.34, depth));
+    const ocean = mix(sea, color('#073564'), smoothstep(0.34, 1, depth));
+    const channel = mix(color('#468876'), color('#084451'), smoothstep(0, 0.2, depth));
+    const base = mix(ocean, channel, river);
+    const swell = wavePosition.add(time.mul(0.7));
+    const waves = vec3(mx_noise_float(swell), mx_noise_float(swell.yzx.add(39)), 0);
+    // Sample geography on the globe but shade reflections against the displayed surface.
+    const normal = normalize(facing.add(waves.mul(fade).mul(0.064)));
+    const fresnel = pow(float(1).sub(dot(normal, view).clamp(0, 1)), 4);
+    const glint = pow(max(dot(normal, normalize(view.add(sun))), 0), 180);
+    const light = smoothstep(-0.1, 0.65, dot(facing, sun)).mul(0.96).add(0.04);
+    return mix(base, color('#b6deef'), fresnel.mul(0.52)).add(glint.mul(0.65)).mul(light);
 }
