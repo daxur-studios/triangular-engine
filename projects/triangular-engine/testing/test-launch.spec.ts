@@ -54,6 +54,19 @@ describe('test launch selection', () => {
     const parse = (query: string, suites = history) => parseTestLaunch(new URL(`http://localhost/?${query}`), suites);
     const test = (suiteId: string, suiteVersion: number, scenarioId: string) => ({ suiteId, suiteVersion, scenarioId });
 
+    it('shares a passive selection and overrides inherited recording and job flags', () => {
+      const base = 'http://localhost/lab?backend=gpu&testLoad=clean&testJob=old&testAutoStart=1&testRecordings=1';
+      const cases = [test('reference', 1, 'third'), test('second-suite', 3, 'zoom')];
+      const url = new URL(buildTestBatchLaunchUrl(base, cases, 'visible-browser', 2, 'quick', false,
+        { autoStart: false, recordings: false }));
+      expect(url.searchParams.get('backend')).toBe('gpu');
+      expect(parseTestLaunch(url, history)).toEqual({ key: 'reference@1', cases, profile: 'visible-browser',
+        repetitions: 2, mode: 'quick', thumbnails: false, autoStart: false, recordings: false });
+      const rerun = new URL(buildTestLaunchUrl(url.href, multi, 'visible-browser', 1, 'standard', true, { recordings: true }));
+      expect(parseTestLaunch(rerun, history)).toEqual(jasmine.objectContaining({ autoStart: true, recordings: true }));
+      expect(rerun.searchParams.has('testCases')).toBeFalse();
+    });
+
     it('resolves bare, qualified and mixed entries in link order, and omits cases without the parameter', () => {
       expect(parse('testSuite=reference&testVersion=1&testCases=other,check')?.cases).toEqual([test('reference', 1, 'other'), test('reference', 1, 'check')]);
       expect(parse('testSuite=reference&testVersion=1&testCases=second-suite@3/zoom')?.cases).toEqual([test('second-suite', 3, 'zoom')]);

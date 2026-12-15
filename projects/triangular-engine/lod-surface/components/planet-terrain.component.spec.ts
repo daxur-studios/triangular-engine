@@ -211,6 +211,7 @@ describe('PlanetTerrainComponent', () => {
       const fixture = create();
       const terrain = fixture.componentInstance.terrain()!;
       beforeRender$.next();
+      await flush();
       expect(compileAsync).toHaveBeenCalledTimes(1);
       expect(compileAsync.calls.mostRecent().args).toEqual([terrain.surface.mesh, camera, scene]);
       // The mesh is compiled, not its group: the group is hidden, which compileAsync would skip.
@@ -233,6 +234,7 @@ describe('PlanetTerrainComponent', () => {
       const fixture = create();
       const terrain = fixture.componentInstance.terrain()!;
       beforeRender$.next();
+      await flush();
       pending[0].resolve();
       await flush();
       beforeRender$.next();
@@ -250,6 +252,7 @@ describe('PlanetTerrainComponent', () => {
       expect(terrain.surface.mesh).not.toBe(firstMesh);
       beforeRender$.next();
       expect(terrain.object.visible).toBeFalse();
+      await flush();
       expect(compileAsync).toHaveBeenCalledTimes(2);
       expect(compileAsync.calls.mostRecent().args[0]).toBe(terrain.surface.mesh);
 
@@ -264,6 +267,7 @@ describe('PlanetTerrainComponent', () => {
       const fixture = create();
       const terrain = fixture.componentInstance.terrain()!;
       beforeRender$.next();
+      await flush();
       fixture.componentRef.setInput('leafCap', 512);
       fixture.detectChanges();
       beforeRender$.next();
@@ -291,6 +295,7 @@ describe('PlanetTerrainComponent', () => {
       const fixture = create();
       const terrain = fixture.componentInstance.terrain()!;
       beforeRender$.next();
+      await flush();
       const failure = new Error('pipeline failed');
       pending[0].reject(failure);
       await flush();
@@ -307,12 +312,47 @@ describe('PlanetTerrainComponent', () => {
       (engine as any).error$ = error$;
       const fixture = create();
       beforeRender$.next();
+      await flush();
       fixture.destroy();
       pending[0].reject(new Error('too late'));
       await flush();
       expect(() => beforeRender$.next()).not.toThrow();
       expect(errors).toEqual([]);
       expect(compileAsync).toHaveBeenCalledTimes(1);
+    });
+
+    it('compiles same-frame surfaces together without moving them out of the scene', async () => {
+      const fixtures = [create(), create()];
+      const bodies = fixtures.map(f => f.componentInstance.terrain()!);
+      const meshes = bodies.map(b => b.surface.mesh);
+      const parents = meshes.map(m => m.parent);
+      beforeRender$.next();
+      await flush();
+      expect(compileAsync).toHaveBeenCalledTimes(1);
+      const [root, view, target] = compileAsync.calls.first().args;
+      expect(root.visible).toBeTrue();
+      expect(root.children).toEqual(meshes);
+      expect(view).toBe(camera);
+      expect(target).toBe(scene);
+      meshes.forEach((mesh, i) => expect(mesh.parent).toBe(parents[i]));
+      expect(bodies.every(b => !b.object.visible)).toBeTrue();
+      pending[0].resolve();
+      await flush();
+      beforeRender$.next();
+      expect(bodies.every(b => b.object.visible)).toBeTrue();
+      fixtures.forEach(f => f.destroy());
+    });
+
+    it('drops a destroyed mesh before starting a batch', async () => {
+      const land = create();
+      const sea = create();
+      beforeRender$.next();
+      sea.destroy();
+      await flush();
+      expect(compileAsync).toHaveBeenCalledOnceWith(land.componentInstance.terrain()!.surface.mesh, camera, scene);
+      pending[0].resolve();
+      await flush();
+      land.destroy();
     });
 
     it('does not warm and stays hidden on a renderer that is not WebGPURenderer', () => {

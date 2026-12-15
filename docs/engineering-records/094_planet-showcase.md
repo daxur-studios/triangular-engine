@@ -302,6 +302,263 @@ ae queue run --exclusive --label "triangular valley comparison" '--' node tools/
 ae queue run --exclusive --label "triangular valley flight" '--' node node_modules/@daxur-studios/stop-motion-ui/bin/stop-motion-ui.mjs run tools/scene-tests/valley.video.mjs --codec h264 --out artifacts/videos/valley --json
 ```
 
+### 2026-12-15 · Miniature scale
+
+The owner's review found the first village too small. [Miniature](http://triangular-demo.localhost:4200/planet-showcase?seed=3&detail=valley) now opens at Village. [Original scale](http://triangular-demo.localhost:4200/planet-showcase?seed=3&detail=valley&scale=real) remains available. The ordinary generated planet and authored bay retain their own routes. Compare the two at the identical globe camera before judging apparent size.
+
+- Kept the 600 km radius and seed 3 site. Each miniature layout unit spans 512 scene metres. Mesh scale, grade, texture coordinates, painted shadows, camera framing and distance thresholds follow that convention. Nine broader houses, one double-size hall, wider lane and fewer, larger trees. The nominal wooded area spans roughly 9% of planet diameter. It is an art test. A render metre says nothing about travel cost.
+- Shortened the automatic path to about 31× from globe to closest view. Use Region for context and Village to inspect spacing. At 720p the hall keeps full coverage from orbit, while small trees use paint. With the flight's closest pose even the smallest pebbles stay painted at 720p. There are 312 logical features and 852 instanced parts. Automatic drew 690 parts close and 476 at globe distance in the 720p browser check.
+- Six colocated specs passed, including road and lot clearance on 3, 17 and 42 and return to the orbital thresholds. Shared build passed. Checked the 720p route and handoff captures on seed 3. The first render showed a pale rim because a wide tangent surface crossed mountain colour thresholds. Preserve the area's lowland tint across that shoulder. Raised the camera target to keep the spire in frame.
+- The first recording stopped on the camera match check. Clamped the original close-up offset to zero beyond its high preset. Also wait for ocean colour at the seed 3 west bay. Repeated successfully with a held reference still and live miniature flight. Reviewed the contact sheet and sampled full frames. Local H.264 at 1440 × 810, 38.5 s, five narration clips. Verify by running the preceding video command with `tools/scene-tests/miniature.video.mjs` and `artifacts/videos/miniature`. The original video recipe selects real scale. The check script now defaults to miniature and accepts `--real` for the earlier route.
+- Limits visible in Terrain versus Auto. A neighbourhood dry at the original scale can span river branches when enlarged. Meadow paint obscures them. Lane ends fade without connecting anywhere. Keep this single-plot experiment isolated until a region-scale footprint respects shorelines and river crossings. Test several adjacent settlements, including a bridge, before selecting final dimensions. No new library API.
+
+#### Miniature flight cost
+
+Same machine and protocol as the first trial, now using the full globe-to-street return flight (46.08 to 1,440 km). The old benchmark followed a local route. Compare modes within the new flight. Do not attribute differences between routes to scale alone. Chrome 158, headless 1080p, WebGPU, RTX 3080 Laptop, fixed light and no clouds. Three 360-frame windows per mode. Times in ms, median of medians and range of p95s.
+
+| Mode | Frame median | Frame p95 | Worst gap | GPU median | Gaps over 16.7 ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Bare | 6.0 | 6.8–7.0 | 9.4 | 1.890 | 0 |
+| Paint | 6.1 | 6.6–16.1 | 24.7 | 2.542 | 13 |
+| Meshes | 6.1 | 6.7–13.7 | 21.5 | 2.634 | 13 |
+| Auto | 6.0 | 6.6–6.9 | 11.9 | 2.621 | 0 |
+
+All timer self-tests passed, all windows flagged noisy. Long gaps clustered in the first Paint and Meshes windows. At least one early frame in each of the first bare and Paint passes had three draws instead of four. Verify the water pipeline before timing cold starts. Automatic retained 476 parts and 12 draws from orbit versus 852 parts and 17 draws close. There is no meaningful measured GPU win over forced meshes here. Detailed startup sample was 6.78 s for world preparation, then 25 ms search, 1 ms layout, 14.1 ms tile painting, 3.4 ms batches and 4.6 ms CPU texture submission. Estimated 29.33 MiB for mipmapped tiles plus 63 KiB for instance transforms and colours. Measure a packed regional texture before repeating this cost per village.
+
+### 2026-12-15 — River towns
+
+[Seed 3 towns](http://triangular-demo.localhost:4200/planet-showcase?seed=3&detail=valley) replace the single miniature by default. Use Follow road for a 14 s pass and Fly for a 20 s globe–bridge–globe zoom. Retain the [single miniature](http://triangular-demo.localhost:4200/planet-showcase?seed=3&detail=valley&layout=single) and metre-scale routes. No change to the public library.
+
+- The earlier plot hid a river under the hall. Use the baked drainage lattice in the same tangent frame as the ground shader. Hand place two streets and a route for this seed. Fit both decks across their full widths, carry the road to their ends, veto wet lots, keep trees out of streets and fields. Cut the meadow back from the banks and draw fixed shadows and water streaks on the base tile. Both deck markings share their bearings with the 3D spans.
+- Two halls, ten houses, two spans, 118 conifers, 139 broadleaf trees, 153 rocks and 15 field strips. Shared build passed. Nine ChromeHeadless tests passed including bilinear sampling, unbounded water rejection, repeatability and road connections. First browser attempt timed out waiting for visible terrain. Extended that wait and added the sea colour check before timing. The 720p check passed, including the alternate camera, full loop of presets and transition samples.
+- Scope is one flat, graded miniature patch. The ground material depicts water and still highlights. Fixed light, no clouds. The road pass pans a camera. No routing, moving units, river simulation or claim of general placement on other seeds. Check fit across a second drainage network and profile the world bake before repeating this cost for many regions.
+
+**Zoom performance.** Chrome 158 headless, RTX 3080 Laptop, WebGPU 1920 × 1080 at 1×. Same seed, grade and poses for each mode, 80 warmup frames then 360 measured frames in each of three passes. Bare omits the detail layer. The other modes rotate order. Time in ms, median of medians and range of p95s. The lateral road pass was excluded.
+
+| Mode | Frame median | Frame p95 | Worst gap | GPU median | Draws |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Bare | 6.1 | 6.5–6.6 | 9.2 | 1.961 | 4 |
+| Paint | 6.1 | 6.5–6.9 | 11.6 | 2.552 | 4 |
+| Meshes | 6.1 | 6.5–7.2 | 8.4 | 2.588 | 17 |
+| Auto | 6.1 | 6.6 | 11.6 | 2.601 | 12–17 |
+
+All 12 timer self-tests passed with no invalid windows. All windows rated noisy. Zero gaps over 16.7 ms in 4,320 frames. Auto had 1,594 active parts close and 585 at globe distance. No measured GPU advantage over forced meshes. The camera target and yaw changed from the single miniature trial. Compare modes within this run.
+
+Detailed startup sample was 9.79 s for world preparation, 30.5 ms search, 19.9 ms layout, 29.6 ms tile paint, 6 ms batches and 6.7 ms CPU texture submission. Bare world preparation took 10.37 s. These are individual startup samples, excluding the wait for all rendering pipelines. Estimated 29.33 MiB mipmapped texture storage shared by both towns and 118 KiB for matrices and colours.
+
+Local-only evidence under `artifacts/094/valley/` comes from `node tools/valley-check.cjs --thresholds` for stills and `node tools/valley-check.cjs --measure` for `results.json`. Run timings in isolation. Specs use `node node_modules/@angular/cli/bin/ng.js test demo-app --watch=false --browsers=ChromeHeadless --include=**/valley.spec.ts`.
+
+The narrated zoom and street pass ran at 1× for 53.33 s with six local voice clips. Checked the contact sheet and sampled encoded frames at 15, 27, 46 and 50 s including the return from paint to meshes. Local-only H.264/AAC recording at 1440 × 810, 30 fps under `artifacts/videos/river-towns/run-kD1Vl4/`. Regenerate in isolation with `node node_modules/@daxur-studios/stop-motion-ui/bin/stop-motion-ui.mjs run tools/scene-tests/river-towns.video.mjs --codec h264 --out artifacts/videos/river-towns --json`.
+
+## 2026-12-15 — Settled planets
+
+[Interactive trial](http://triangular-demo.localhost:4200/planet-showcase?seed=17&detail=world) · [plan](../plans/094_planet-showcase.md#generated-surface-detail-trial)
+
+The opt-in world trial samples the baked six-face river and height arrays for each seed. The same seed gives a repeatable sequence of potentially usable sites. The first must be sunlit for the tour. Later sites may be on either hemisphere. Each candidate gets a river bearing estimate and up to two alternative orientations. The sampler tests both deck edges, each approach across its width, streets and dry lots. Each accepted district has a single bridge and two towns. It stops at 48 pairs or exhaustion. The observed counts are for this spacing and search policy, not a theoretical population limit.
+
+Trees start on a jittered equal-area spiral. Patch noise, latitude, elevation, drainage, street and lot clearance determine cover. A quarter-density test takes a repeatable subset. Buildings use the previous trial's part shapes in three shared geometry batches. A spatial grid groups the woods for distance culling. Mesh coverage fades into ground paint with distance. A six-face atlas at 1536 px per face holds the roads, fields and distant crowns. A separate 1536 px texture holds the selected crossing's road and bank detail and fixed-light shadows. Selection repaints it, zooming does not. Estimated mipmapped RGBA8 storage is 84 MiB across all counts, excluding CPU canvases, driver overhead and the underlying planet. The earlier single-district mode is still available.
+
+Run `node tools/inhabited-check.cjs` for headless stills and `node tools/inhabited-check.cjs --measure` in isolation for the complete comparison. The latter also captures stills before timing. Inspect `artifacts/094/inhabited/results.json` with `node tools/inhabited-summary.cjs`. Use `node node_modules/@angular/cli/bin/ng.js test demo-app --watch=false --browsers=ChromeHeadless --include=**/valley.spec.ts` for the placement and existing detail tests.
+
+### Results
+
+Headless Chrome 158 on an RTX 3080 Laptop GPU, WebGPU, 1920 × 1080 at 1×, clouds and clipmap off. Within each seed all five configurations reused the terrain, primary site and camera route. Each window warmed for 80 frames and measured 360 frames over the globe → bridge → globe trip. Each setting ran three times. Values below are the medians of the three GPU medians and of the three wall-frame p95s, in ms. Wall times include browser pacing. The two-town control includes both surface textures. Zero trees means no placed tree instances or crown stamps, with the planet's background biome material retained.
+
+| Seed | Towns | Trees | GPU median | Frame p95 | Worst frame | Peak draws |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 3 | 2 | 0 | 2.115 | 6.8 | 9.2 | 7 |
+| 3 | 24 | 0 | 2.126 | 6.9 | 11.0 | 7 |
+| 3 | 46 | 0 | 2.124 | 6.8 | 17.6 | 7 |
+| 3 | 46 | 2,828 | 2.144 | 6.6 | 22.7 | 56 |
+| 3 | 46 | 10,986 | 2.210 | 6.7 | 19.8 | 64 |
+| 17 | 2 | 0 | 2.106 | 6.5 | 8.0 | 7 |
+| 17 | 24 | 0 | 2.095 | 6.7 | 8.0 | 7 |
+| 17 | 74 | 0 | 2.140 | 6.6 | 11.8 | 7 |
+| 17 | 74 | 4,160 | 2.150 | 6.5 | 7.5 | 58 |
+| 17 | 74 | 16,246 | 2.216 | 6.8 | 16.4 | 63 |
+| 42 | 2 | 0 | 2.169 | 6.6 | 14.8 | 7 |
+| 42 | 24 | 0 | 2.186 | 6.6 | 8.9 | 7 |
+| 42 | 72 | 0 | 2.235 | 6.5 | 22.7 | 7 |
+| 42 | 72 | 3,627 | 2.193 | 6.7 | 18.3 | 55 |
+| 42 | 72 | 14,758 | 2.237 | 6.7 | 12.8 | 60 |
+
+All 45 GPU timer self-tests passed with samples and no invalid reasons. All windows were noisy. Counts and densities ran in increasing order. Treat the measured 0.068–0.110 ms change from the two-town control to full density as descriptive. Across the complete sweep 5 of 16,200 frame gaps exceeded 16.67 ms, including 1 of 3,240 in the fully populated settings. Peak full-density draws ranged from 60–64, falling to 7 at orbit. Architecture remains in 3D. Tree coverage changes with projected scale. These are static views with a moving camera, without unit simulation, map morphing, dynamic clouds or live construction.
+
+| Seed | Bridges | Houses | Day / night pairs | Initial terrain (s) | Search (s) | Full population incl. search (s) | CPU texture submission (ms) | Instance data (MiB) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 3 | 23 | 216 | 19 / 4 | 7.21 | 1.46 | 1.73 | 7.8 | 2.95 |
+| 17 | 37 | 346 | 31 / 6 | 7.91 | 1.74 | 2.00 | 9.6 | 4.43 |
+| 42 | 36 | 345 | 13 / 23 | 9.06 | 1.47 | 1.76 | 9.0 | 4.09 |
+
+Each startup is a single sample. Terrain includes bake, shaping and water lookup preparation. Population includes search, woodland, canvas commands and batching. Neither figure captures all asynchronous shader compilation, GPU transfers or first visible frame latency. Rebuilding populations against existing terrain took 54–69 ms for two towns, 171–432 ms for 24 towns and 1.62–2.99 s for the full scene. Search dominates the full cost. Cache the bake and the list of accepted crossings by world and layout version, then measure repeated loads and crossing changes. The current synchronous search can block the page.
+
+Twelve headless specs passed. The three seeds each yielded both day and night placements. An early check saw water before a usable first view. The capture and timing tools now check land pixels and reapply a preset if necessary. Inspect the sample images under `artifacts/094/inhabited/`. The model uses one two-street pattern with varying lots, fields, bending and orientation. It does not route between districts. Foundation and deck alignment are approximate on slopes. Shadows use the fixed light, and the detailed texture follows only the selected crossing. Other camera angles, every individual site, arbitrary seeds, mobile hardware and physical traversal remain unverified.
+
+The generated bridge centres occupied 6, 8 and 7 octants on seeds 3, 17 and 42 respectively. Minimum pairwise separation exceeded 194 miniature units on all three. Review the repeated town pattern, isolated fields on snow and foreground tree occlusion in the recording.
+
+To repeat the narrated capture, set `SHOWCASE_SEED` to each of 3, 17 and 42 and run `node node_modules/@daxur-studios/stop-motion-ui/bin/stop-motion-ui.mjs run tools/scene-tests/inhabited.video.mjs --codec h264 --out artifacts/videos/inhabited/seed-<seed> --json` in isolation. The three local clips (run-YeG4mw, run-Jmd6Q0, run-Yi3frT) are joined in that order without re-encoding in `artifacts/videos/inhabited/three-worlds.mp4`. Checked all three contact sheets, sampled encoded frames and verified non-silent AAC. 74.44 s, 1440 × 810, H.264, nine narration clips. No full listening pass.
+
+## 2026-12-15 — Regional roads
+
+[Follow road on seed 17](http://triangular-demo.localhost:4200/planet-showcase?seed=17&detail=world) · [Plan](../plans/094_planet-showcase.md#generated-surface-detail-trial)
+
+**Placement.** Streets vary in length, drift, frontage, farm depth and gaps. Each bank gets a striped market, twin-towered keep or spire. The roofs and landmark parts share the existing geometry batches. Both banks still need a hall and at least two homes.
+
+**Routing.** Try nearby districts in order of increasing separation, within 460 miniature units. Each edge links two already bridged districts. A bounded weighted A* search uses a local tangent plane, multiple street ends and junctions on the bridge approaches. It penalizes elevation change and checks dry shoulders, lot clearance and relief. Shortcuts and rounded bends must also fit. A clearance pass removes intersecting fields and keeps trees off the route. Project the same line onto the global atlas and the close plot. Short alternate routes are allowed. These are regional connections, with neither a shortest-path guarantee nor a proof that an unlinked pair is unreachable. Intersecting painted lines outside towns do not create extra routing nodes.
+
+**Cache.** IndexedDB keeps the last three writes, keyed by generator revision, bake arguments including layout and world, seed, light, pair limit and density. Bump the revision in `planet-cache.ts` for relevant generator changes. Store heights, drainage, plot descriptions, routes and packed forest records. Rebuild the height pyramid, terrain queries, painted textures and instance buffers. Disk failure falls back to generating locally. Reload can beat renderer startup, so wait for the graphics backend before uploading textures. The first smoke saw unfinished writes. The test now waits for the transaction and compares checksums over height bytes, drainage, plots, roads and trees after a real reload.
+
+**Verification.** 17 headless valley specs passed, including synthetic wetlands, disconnected land, repeatable placement, serialization and three-entry eviction. The shared host rebuilt during an early seed 42 reload. Discarded that attempt. The final comparison uses `node tools/inhabited-check.cjs --measure` and `node tools/inhabited-summary.cjs` with outputs in `artifacts/094/networks/`. The script without the flag checks the same three reloads and writes stills. Reproduce the narrated pan and zoom with `node node_modules/@daxur-studios/stop-motion-ui/bin/stop-motion-ui.mjs run tools/scene-tests/regional-roads.video.mjs --codec h264 --out artifacts/videos/regional-roads --json`.
+
+### Cold and cached
+
+One new browser context per seed, then reload in that context. Preparation starts at the terrain request and includes scene population, texture submission and any cache write. The longer navigation time is measured until the page's scene-ready and preparation flags were observed. It includes browser and development host overhead. It does not guarantee the first fully shaded frame. All three pairs of checksums matched. Numeric payloads were 30.6–30.9 MiB per seed, excluding objects and database overhead. The mipmapped 84 MiB surface budget is unchanged. Follow road prepares the next plot in a temporary 9 MiB canvas before switching at midpoint.
+
+| Seed | Towns | Trees | Regional links | Towns in multi-crossing networks | Largest network | Routing | Preparation first → cached | Navigation first → cached |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 3 | 46 | 10,804 | 18 | 40 | 20 | 157 ms | 11.10 → 0.33 s | 13.36 → 6.62 s |
+| 17 | 76 | 15,591 | 30 | 68 | 28 | 267 ms | 9.82 → 0.58 s | 11.70 → 8.35 s |
+| 42 | 72 | 14,175 | 26 | 62 | 16 | 153 ms | 7.84 → 0.45 s | 9.40 → 6.45 s |
+
+### Rendering
+
+Headless Chrome 158, WebGPU on RTX 3080 Laptop, 1920 × 1080 at 1×. Same five population settings and 80 + 360 frame zoom protocol as above. Full-density columns use the median across three windows for each seed, with the worst individual gap reported separately. Limits include new layout counts, different runs, development builds and 42 noisy windows out of 45. All 45 GPU timer checks passed. Treat as indicative. Comparable median GPU time gives no evidence of a substantial new rendering cost. The prior trial had 5 gaps over 16.67 ms across all settings, now 51 of 16,200. These occurred even with only two towns. The cause is unresolved.
+
+| Seed | Prior → current GPU median | Prior → current frame p95 | Worst full zoom | Peak draws | Road pan p95 / worst | Handoff frame |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 3 | 2.210 → 2.225 ms | 6.7 → 7.0 ms | 221.4 ms | 63 | 7.7 / 61.6 ms | 6.0 ms |
+| 17 | 2.216 → 2.213 ms | 6.8 → 7.3 ms | 11.2 ms | 62 | 7.4 / 34.2 ms | 6.6 ms |
+| 42 | 2.237 → 2.238 ms | 6.7 → 6.6 ms | 8.2 ms | 60 | 7.0 / 27.6 ms | 6.2 ms |
+
+One of 3,240 full-density zoom frames exceeded 16.67 ms. Worst gap across the entire matrix was 475.1 ms at 72 towns without trees. Separate 360-frame pans over the second daylight route per seed had eight gaps over 16.67 ms out of 1,080. The pan excludes preparation on button press. Stills and the video use the first daylight route. Investigate long frames and navigation latency separately before claiming smooth playback. The demo does not implement traffic, trade, access rights or unit movement.
+
+## 2026-12-15 — Startup and flight costs
+
+**Keep the existing cell representation.** In the inhabited showcase the large cold cost was sampling 6,303,750 positions, then shaping the surface and finding dry town sites. The 1,000-cell world itself took about 0.12–0.22 s in the initial browser traces. At 10,000 cells the old hull scan did become expensive. Address those costs separately.
+
+### Shared cell generator
+
+Every 64 insertions, the incremental hull can retire faces whose visibility region cannot contain any remaining point. For a unit normal n, a face vertex a and a visible point p of squared length at most R², |p−n|² < R² + |n|² − 2 n·a. Compare the southern edge of this ball to the highest remaining y, with a conservative rounding margin. No assumption that the input is sorted. Keep surviving faces in insertion order, including retired ones, since the dual graph uses the first neighbour for cyclic ordering. There is no graph format or numerical rule change. Unordered inputs may still take quadratic time.
+
+`node tools/planet-cell-bench.cjs 57a5f610` compares the previous hull file against the current one in an otherwise identical Node 22 build. Timing covers jittered Fibonacci sites (0.15), two Lloyd passes, final triangulation and dual cells. It excludes hashing, ecology, terrain and persistence. One paired observation per size and seed, reversed order on seed 17, after a small warm-up. SHA-256 of sites, ordered faces, neighbours and corners matched on all nine pairs. Original raw results in `artifacts/094/startup/cells.json`. The repeat command writes into a reference-specific subdirectory.
+
+| Cells | Previous median | New median | New range |
+| ---: | ---: | ---: | ---: |
+| 1,000 | 57.8 ms | 23.0 ms | 22–28 ms |
+| 3,000 | 398.6 ms | 88.6 ms | 84–89 ms |
+| 10,000 | 18,102 ms | 960 ms | 957–997 ms |
+
+### Navigation and generation
+
+[Inhabited seed 17](http://triangular-demo.localhost:4200/planet-showcase?detail=world&seed=17) uses up to six temporary workers on a cache miss. Each samples whole faces using the engine's texel coordinates and height sampler. Transfer buffers to one remaining worker for shaping, drainage, siting, routing and tree placement. The page rehydrates the same packed map used by persistent storage. The pool closes on completion, cancellation or failure. A worker error falls back to the stock baker. On cache hits, skip mounting the flat terrain placeholder. The other showcase modes retain their existing baker. Only the hull optimization is in the shared library.
+
+`node tools/planet-startup.cjs paired --compare --all --check-image --flight` then `node tools/planet-startup-summary.cjs paired`. Chrome 158 headless, WebGPU, RTX 3080 Laptop, 1920×1080, development host. New browser context per seed and variant, followed by a real reload. The serial control (`startup=serial` in development) also includes the improved hull. One pair per seed with order reversed on 17. Navigation ends at the first completed render submission containing the actual baked terrain, population and water. This is later than the old readiness flag. It does not measure physical presentation. Pixel checks run afterwards at town zoom. No timed screenshots. All 12 loads passed the green-land check and matched their seed's pre-change height, river, settlement, road and tree checksum. Reviewed sample images of all three seeds. Seed 42 still has a sharp snow boundary.
+
+| Seed | Cold serial → parallel | Reload serial → parallel | Face sampling serial → parallel | Longest cold main task |
+| ---: | ---: | ---: | ---: | ---: |
+| 3 | 12.71 → 9.61 s | 6.70 → 5.23 s | 6.20 → 1.64 s | 2.11 → 0.88 s |
+| 17 | 13.93 → 8.11 s | 4.74 → 4.30 s | 6.11 → 1.31 s | 3.33 → 0.83 s |
+| 42 | 11.79 → 7.33 s | 4.72 → 4.74 s | 5.41 → 1.45 s | 2.24 → 0.89 s |
+
+Parallel face timing includes worker startup and world construction. Serial face timing sums the six sampling loops only. Parallelism increases peak CPU demand and memory. Worker count follows available logical cores, with six on this machine. Low-memory devices and other games remain untested. On reload, 0.36–0.46 s of world preparation left 2.66–3.22 s after preparation before the combined frame. Direct WebGPU timing showed one terrain pipeline and one water pipeline compiled in sequence (previously two terrain and one water). A flat preview still overlaps generation on a miss. Investigate reusing the final terrain and water pipelines across world changes and the CPU atmosphere lookup build before changing the terrain representation. Do not overlap calls to the same renderer’s single-slot compile state.
+
+### Frame intervals
+
+[Testing entry](http://triangular-demo.localhost:4200/planet-showcase?seed=17&detail=world&testSuite=inhabited-17&testVersion=1). `npm run test:run '--' --url "http://triangular-demo.localhost:4200/planet-showcase?seed=17&detail=world" --suite inhabited-17 --version 1 --profile headless-hardware --repetitions 3 --no-thumbnails --require functional`. Read with `npm run test:summary '--' --suite inhabited-17 --last 2`. Each case performs two 360-frame orbit–bridge–orbit passes at crossing 1. Cloud layer off, fresh water on. Track each interval from render completion to the following tick (including the camera command), tick to render submission, selector time and GPU median. Abort releases subscriptions and the sampler. The host restores the camera, selector and crossing.
+
+In the first run (13:53), the largest 134.5 ms render gap included 131.8 ms between ticks. No tick-to-render sample exceeded 6.8 ms. Median land selection was 0.9 ms with quadtree and 0.2 ms with clipmap. The runner warned of GPU throttling. An independent Chrome trace of a 99.5 ms gap showed no overlapping page task above 4.9 ms. On the later three-seed quadtree diagnostic (1,440 frames per seed), no interval exceeded 16.67 ms, worst 9.8 ms, p95 6.5–6.6 ms, GPU medians 2.21–2.26 ms. These instrumented windows include an independent animation callback and a queue completion observer and were rated noisy. The earlier intermittent stalls are unresolved. No evidence identifies the selector, garbage collection or a particular driver as their cause.
+
+The 14:32 repeat used the improved hull and waited for the combined frame. Both selectors passed the automated checks across three repetitions each. Quadtree versus clipmap median land cost was 0.70 versus 0.20 ms, median GPU 2.60 versus 2.53 ms and frame p95 7.4 versus 7.0 ms. Quadtree peaked at 16.6 ms. A clipmap repetition had 20 gaps above 16.67 ms and the worst reached 27.1 ms. Tick-to-render peaked at 22.5 ms while clipmap selection never exceeded 1.7 ms. The ordering of the worst gaps reversed from the earlier run. The runner again warned of throttling, and headless hardware power was unverified, so both performance verdicts are inconclusive. Leave the current selector default in place. A follow-up should profile browser scheduling, GPU submission and presentation in the same trace during a reproduced hitch.
+
+Verification passed for 362 worldgen specs, 19 showcase specs, the package build and the demo build. The first package build lost the cache entry while another package build was writing the same output directory. The isolated rebuild succeeded. No public API change.
+
+## 2026-12-15 — Land and water startup
+
+**Keep the planet geometry and the quadtree default.** Reloading the three showcase worlds took a median 3.24 s, down from 4.95 s. The six final frames showed the populated terrain and water together. A separate diagnostic points to long waits between browser callbacks. The hitches remain open.
+
+- In the populated showcase, preload the existing persistent Earth atmosphere tables at the current radius while reading the saved map. Attach the atmosphere before warming the terrain. A storage miss still does a full bake. A cold air model took 865–1,022 ms to construct, versus 2–3 ms on reload. Other showcase modes retain eager setup.
+- In the shared terrain components, collect same-turn meshes by renderer and engine. Pass one traversal group to Three without moving any mesh from its parent. WebGPU can build the two pipelines concurrently inside one call. Keep the renderer's call queue, stale mesh checks, error reporting and timeout. Each batch waits for its slowest member. This can delay a simple surface sharing the frame with an expensive one. No API change.
+- The preview still compiles on cold loads. Existing saved worlds remain valid. Keep a cold-start worker for atmosphere tables as a possible follow-up.
+
+### Startup measurements
+
+Chrome 158 headless, WebGPU, RTX 3080 Laptop, 1920×1080. One run per seed per build on the development host in order 3, 17, 42. Same parallel world generation, new context for each seed and reload in that context. Navigation to the first submitted populated land and water frame, excluding the image and flight checks. Pipeline overlap is the intersection of the final two asynchronous creation intervals. Separate machine runs with variable clock speeds, so these are sample times.
+
+| Seed | Cold before → after | Reload before → after | Reload pipeline overlap before → after | Longest reload task after |
+| ---: | ---: | ---: | ---: | ---: |
+| 3 | 11.83 → 10.24 s | 4.95 → 3.39 s | 0 → 1.42 s | 280 ms |
+| 17 | 11.02 → 8.28 s | 6.21 → 2.24 s | 0 → 0.74 s | 191 ms |
+| 42 | 9.56 → 7.73 s | 4.62 → 3.24 s | 0 → 1.27 s | 214 ms |
+
+All heights, river, settlement, road and tree checksums matched. All town images passed the land check. Mean absolute RGB channel difference across the central 1520×690 crop was below 0.01 on the 0–255 scale for each of the six pairs. Reviewed the three reloads. The snow boundary on 42 remains. Local data under `artifacts/094/startup/prior-warmup` and `joint2`. Reproduce the new run with `node tools/planet-startup.cjs <fresh-directory> --all --check-image --flight --both --gpu-trace` then `node tools/planet-startup-summary.cjs <fresh-directory>`. The existing `startup=serial` control also changes generation, so it cannot isolate this change.
+
+### Frame pacing
+
+Each run included 1,440 warm submitted frames per selector and seed. All twelve windows were noisy. In the earlier trace 57 of 8,640 intervals exceeded 16.67 ms. All 57 coincided with late browser animation callbacks and 56 with late delivery of the preceding queue completion. Six also spent more than 16.67 ms between tick and submission. The worst gap was 116.2 ms including 3.8 ms from tick to submission. Use the first trace for interval counts only on clipmap, as its second trace anchor was stale. The diagnostic now clears the anchor between flights.
+
+The later trace also captured Chrome GPU and compositor threads, so do not attribute a difference in hitch counts to startup changes. There were 13 long intervals in 8,640 frames, 11 quadtree and 2 clipmap. All 13 had late animation callbacks, 12 had late queue notifications and none exceeded 5.7 ms of tick-to-submit work. GPU pass checks passed in all six flights. No measured frame's summed render passes exceeded 3.63 ms. Readbacks arrive in batches and do not include every browser or presentation cost.
+
+On seed 42 the worst 56.9 ms gap included 54.2 ms before the next tick. Both Chrome GPU main and Viz compositor threads had about 53.4 ms without recorded activity while the vsync thread kept ticking. On seed 3 one 29.3 ms gap overlapped a 31.4 ms raster task in Chrome's GPU process. These traces can reveal a gap in reported work, but they cannot identify the precise browser, OS or driver wait or establish screen presentation. Next compare identical flights with normal and reduced HUD updates, including a stationary view. Keep the engine FPS panel visible. Do not choose a terrain selector on these outliers.
+
+Verification passed for 61 terrain component tests, the package and shared demo builds, and the untraced `inhabited-17@v1` flight checks at 16:09 UTC (three repetitions per selector, 4,320 frames). The runner reported GPU throttling and an unverified headless power profile. Performance remains inconclusive. Quadtree / clipmap median land selection was 0.90 / 0.20 ms, frame p95 was 7.50 / 6.70 ms and peak interval was 58.40 / 58.10 ms. Both showed gaps over 55 ms between render and next tick. Clipmap also had a tick-to-render maximum of 22.60 ms, with selection never over 2.80 ms. Earlier checks caught two flat terrain specs expecting immediate compilation and an invalid DOM lookup for the air model. The specs now await scheduling while checking serialization. The probe reads the Angular view child. Both checks passed on repeat.
+
+## 2026-12-15 · HUD and browser frame pacing
+
+A stationary town view also hitches. Hiding the entire planet control panel and FPS display did not prevent long zoom frames. Keep the renderer and the normal HUD. This is a development-page diagnostic alongside [inhabited-17 v1](http://triangular-demo.localhost:4200/planet-showcase?detail=world&seed=17&testSuite=inhabited-17&testVersion=1). The existing suite and its settings are unchanged.
+
+### Untraced comparison
+
+Chrome 158 headless, 1920 × 1080, WebGPU on RTX 3080 Laptop, seed 17, first crossing, quadtree, fresh water, clouds off. Four rounds, 1,080 measured intervals each after 180 warm-up frames. Reverse order within each pair of rounds. The camera either rests at Towns (0.32) or completes three identical 360-frame orbit to bridge and back paths. The probe checks camera displacement per frame, the slider, compact FPS header mutations, land, water, population and active selector. Frozen holds the visible slider and FPS display constant while telemetry continues. Hidden also hides both panels, removing the glass blur. The same tab ran controls before and after the planet with no engine or UI. Clear draws a changing colour on a full-size WebGPU canvas on the same adapter.
+
+| Case | Over 16.67 ms in each round | Total / 4,320 | Interval p95 ms | Worst ms | Tick to submission p95 ms |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Blank page | 5 / 1 / 3 / 2 | 11 | 6.4 | 31.1 | — |
+| Clear only | 3 / 6 / 7 / 2 | 18 | 6.2 | 28.0 | — |
+| Still, live | 4 / 5 / 3 / 2 | 14 | 6.5 | 89.4 | 1.3 |
+| Still, frozen | 6 / 5 / 7 / 6 | 24 | 6.5 | 38.1 | 1.3 |
+| Still, hidden | 5 / 4 / 2 / 1 | 12 | 6.5 | 37.7 | 1.4 |
+| Zoom, live | 29 / 10 / 0 / 5 | 44 | 6.8 | 127.8 | 4.1 |
+| Zoom, frozen | 10 / 7 / 0 / 4 | 21 | 6.6 | 50.6 | 3.2 |
+| Zoom, hidden | 10 / 12 / 1 / 26 | 49 | 6.7 | 54.3 | 3.4 |
+
+All 164 long planet intervals overlapped delayed animation callbacks. The time from previous submission to next tick accounted for 92% of the total duration of these intervals. That includes camera setup, UI and other work between renders. Only 15 also had an animation timestamp delta above budget. In 152 cases the preceding queue completion arrived over budget in JS. This notification is only an upper bound on completion. The 127.8 ms interval included 124.4 ms before the tick and 3.4 ms from tick to submission. The 89.4 ms stationary interval split into 88.3 and 1.1 ms respectively. All 24 GPU self-tests passed, measured complete GPU pass sums stayed below 3.63 ms. The samples arrive in batches and exclude browser compositing and presentation.
+
+Machine-wide CPU load varied from 11% to 51% during planet cases. All 24 windows were noisy. One round contributed 29 of the 44 live zoom misses, another 26 of the 49 hidden zoom misses. The blank page shows some misses can happen without game code. It cannot establish a percentage caused by Chrome, the OS or the driver. The two controls had no gaps over 33.33 ms, compared with 27 on the planet. Check callback spacing separately from displayed frames and do not extrapolate these headless results to visible gameplay.
+
+### Separate Chrome trace
+
+Two reverse-order rounds with the same scene and adapter, 2,160 intervals per condition. This run adds tracing overhead and a zoom variant that updates only the displayed slider every 100 ms plus endpoints. Never combine the counts with the untraced comparison. All 14 planet GPU checks passed and all 14 sampler verdicts were noisy.
+
+| Case | Over budget by round | Peak ms | Long gaps on both browser threads | Long raster tasks overlapping a miss |
+| --- | --- | ---: | ---: | ---: |
+| Blank | 0 / 0 | 15.0 | 0 | 0 |
+| Clear only | 11 / 1 | 62.2 | 11 | 0 |
+| Still, live | 1 / 3 | 23.3 | 0 | 1 |
+| Still, frozen | 21 / 2 | 55.3 | 21 | 0 |
+| Still, hidden | 5 / 7 | 46.6 | 10 | 0 |
+| Zoom, live | 18 / 12 | 85.6 | 22 | 3 |
+| Zoom, frozen | 7 / 1 | 57.4 | 8 | 0 |
+| Zoom, hidden | 2 / 14 | 49.6 | 14 | 0 |
+| Zoom, slider limited | 6 / 13 | 60.9 | 17 | 0 |
+
+Of 112 planet misses, 92 contained gaps above 16.67 ms in recorded activity on both CrGpuMain and VizCompositorThread while the vsync thread kept reporting events. The same pattern occurred in 11 of 12 clear-only misses, including 61.5 ms without GPU main events in the 62.2 ms interval. Gaps are absences of trace events, not proof that a GPU went idle. In four other planet misses Chrome's GPU process reported a RendererRasterWorker task over budget, all with the live HUD. The longest ran for 90.15 ms inside a command buffer flush overlapping an 85.6 ms zoom interval. The trace cannot identify a particular element responsible for the flush.
+
+The slider changed 1,044 times per normal flight window and 67 / 68 times with the limit. Total recorded layout duration fell from 321 to 23 ms across the two windows (93% less), paint from 294 to 122 ms (59% less). These are browser event durations, not frame savings. Slow intervals fell from 18 to 6 in the first pair and rose from 12 to 13 in the second. Leave manual input responsive. Before changing the game, compare the same planet and clear-only canvas under a visible hardware profile with actual presentation timestamps. Separate a headless scheduling artifact from visible dropped frames.
+
+### Reproduction
+
+Local only, from the workspace root with the shared demo already serving. Use fresh names in place of `matrix1` and `lanes1`. Run each benchmark separately on an isolated machine. No production changes or UI switches required.
+
+```text
+node --test tools/planet-pacing.test.cjs
+node tools/planet-pacing.cjs matrix1
+node tools/planet-pacing-summary.cjs matrix1
+node tools/planet-pacing.cjs lanes1 --trace
+node tools/planet-pacing-summary.cjs lanes1
+```
+
+Per-window measurements and compact summaries live under `artifacts/094/pacing/<name>/`. The four local analysis checks cover callback attribution, queue delivery, GPU validity, trace alignment and error cleanup.
+
 <!-- tri:scope-history -->
 <!-- tri:scope-baseline state="unconfirmed" -->
 <!-- /tri:scope-baseline -->

@@ -1,19 +1,83 @@
-<section aria-label="Test runner" class="test-runner" [class.is-running]="running()">
+<section aria-label="Test runner" class="test-runner" [class.is-running]="running()" [class.compact]="compact()"
+  [attr.data-test-catalog]="catalog()" [attr.inert]="pendingAutoStart ? '' : null">
   @if (running()) {
     <div class="running" role="status" aria-live="polite">
-      <p class="headline">{{ runningTitle() }}</p>
+      <div class="watch">
+      <p class="headline">{{ compact() ? progress()?.label || runningTitle() : runningTitle() }}</p>
       @if (progress(); as state) {
+        @if (compact()) {
+          <p class="context" [class.paused]="state.phase === 'paused'">
+            @if (batchSize() > 1) { Test {{ batchEntries().length + 1 }} of {{ batchSize() }} · }
+            @if (state.total > 1) { {{ caseText(state, false) }} · }
+            {{ phaseText(state) }}
+          </p>
+          @if (batchSize() > 1 || state.total > 1) {
+            <div class="bar"><div [style.width.%]="100 * (batchEntries().length + progressFraction()) / (batchSize() || 1)"></div></div>
+          }
+        } @else {
         <p class="case">{{ caseText(state) }}</p>
         <div class="bar"><div [style.width.%]="progressFraction() * 100"></div></div>
         <p class="muted" [class.paused]="state.phase === 'paused'">{{ phaseText(state) }}</p>
-      }
+        }
+      } @else if (compact()) { <p class="muted">Saving results…</p> }
+      </div>
       <div class="actions">
         <button type="button" class="primary wide" (click)="cancel()">Cancel</button>
       </div>
     </div>
   } @else {
-  <h3>Repeatable tests</h3>
-  <form [formGroup]="form" (ngSubmit)="runSelected()">
+  @if (compact()) {
+    @let selected = selectedSuite();
+    @let tests = batchTests();
+    <div class="ready">
+      <div class="choice">
+        <div class="kicker">
+          @if (tests.length > 1) { Batch }
+          @else if (selected) {
+            {{ selected.purpose === 'performance' ? 'Performance' : selected.requiresVisualReview ? 'Visual' : 'Scenario' }}
+            · v{{ selected.version }}
+          } @else { Tests }
+          <button type="button" class="settings" [attr.aria-expanded]="settingsOpen()" (click)="settingsOpen.set(!settingsOpen())">Settings</button>
+        </div>
+        <label class="picker">
+          {{ selectionTitle() }}
+          <select aria-label="Choose test or suite" (change)="pickTest($event)">
+            @if (!selected || tests.length > 1) { <option value="current" selected disabled>{{ selectionTitle() }}</option> }
+            @for (suite of suites(); track suiteKey(suite); let i = $index) {
+              <optgroup [label]="suite.title + ' · v' + suite.version">
+                <option [value]="i" [selected]="!tests.length && selected === suite">Whole suite ({{ suite.scenarios.length }})</option>
+                @for (scenario of suite.scenarios; track scenario.id; let j = $index) {
+                  <option [value]="i + '/' + j" [selected]="tests.length === 1 && selected === suite && tests[0].scenarioId === scenario.id">{{ scenario.label }}</option>
+                }
+              </optgroup>
+            }
+          </select>
+        </label>
+        @if (selected) {
+          <p class="context">{{ tests.length || selected.scenarios.length }} case{{ (tests.length || selected.scenarios.length) === 1 ? '' : 's' }}
+            · {{ form.controls.mode.value }} · {{ form.controls.repetitions.value }}×
+            @if (form.controls.profile.value !== 'visible-browser') { · {{ form.controls.profile.value }} }
+            @if (form.controls.recordings.value) { · video }
+          </p>
+        }
+      </div>
+      <div class="controls">
+        <button type="button" (click)="copySelectionLink()" [disabled]="form.invalid" title="Open the same selection without running">Copy link</button>
+        <button type="button" class="primary" (click)="runSelection()" [disabled]="externalBusy() || !available() || form.invalid">
+          <svg viewBox="0 0 12 14" aria-hidden="true"><path d="M1 1v12l10-6z"/></svg>
+          {{ lastSelection() === selectionKey() ? 'Run again' : tests.length > 1 ? 'Run batch' : tests.length ? 'Run test' : 'Run suite' }}
+        </button>
+      </div>
+    </div>
+    @if (tests.length > 1) {
+      <ol class="order">@for (test of tests; track $index) { <li>{{ batchLabel(test) }}</li> }</ol>
+    }
+    @if (externalBusy()) { <p class="muted">Waiting for the page to finish other work.</p> }
+    @if (form.controls.repetitions.invalid) { <p class="issue">Set repetitions to 1–{{ maxRepetitions }} in Settings.</p> }
+  }
+  @if (!compact() || settingsOpen()) {
+  <h3>{{ compact() ? 'Test settings' : 'Repeatable tests' }}</h3>
+  <form [formGroup]="form" (ngSubmit)="compact() ? runSelection() : runSelected()">
     <div class="finder">
       <label>Find a test
         <input type="search" [value]="testQuery()" (input)="onTestQueryInput($event)" (keydown.enter)="$event.preventDefault()"
@@ -37,7 +101,7 @@
         }
       }
     </div>
-    <label>Test
+    <label>{{ compact() ? 'Suite for batch picker' : 'Test' }}
       <select formControlName="suite">
         @for (suite of suites(); track suiteKey(suite)) {
           <option [value]="suiteKey(suite)">{{ suite.title }} · v{{ suite.version }}</option>
@@ -49,8 +113,8 @@
         <label class="mode"><input type="radio" formControlName="mode" [value]="mode" /><span>{{ mode }}</span></label>
       }
     </div>
-    <details class="more">
-      <summary>More options</summary>
+    <details class="more" [open]="compact()">
+      <summary>{{ compact() ? 'Options and batch' : 'More options' }}</summary>
       <label>Execution profile
         <select formControlName="profile">
           @for (profile of profiles; track profile) { <option [value]="profile">{{ profile }}</option> }
@@ -62,7 +126,7 @@
         <input type="checkbox" formControlName="recordings" /> Record short video around each case
       </label>
       @if (!recordingAvailable()) { <p class="muted">Video recording needs a recording adapter and the development result sink.</p> }
-      @if (copyOnFinish()) {
+      @if (!compact() && copyOnFinish()) {
         <label class="check"><input type="checkbox" [formControl]="copyWhenDone" /> Copy for agent when done</label>
       }
       <fieldset class="batch">
@@ -82,6 +146,7 @@
       </fieldset>
       <button type="button" (click)="runLatest()" [disabled]="running() || externalBusy() || !available() || !latest() || form.invalid">Run latest test</button>
     </details>
+    @if (!compact()) {
     <div class="actions">
       <button type="submit" class="primary wide" [disabled]="externalBusy() || !available() || form.invalid">Run suite</button>
       <button type="button" (click)="copyLaunchLink()" [disabled]="form.invalid" title="Copy launch link" aria-label="Copy launch link">Link</button>
@@ -94,11 +159,32 @@
         </div>
       </details>
     </div>
+    } @else {
+      <button type="submit" [disabled]="externalBusy() || !available() || form.invalid">Run selection</button>
+      <button type="button" (click)="settingsOpen.set(false)">Close settings</button>
+    }
   </form>
+  }
   }
   @if (!available()) { <p class="muted">Waiting for the page to be ready.</p> }
   @if (message()) { <p role="status" class="message">{{ message() }}</p> }
-  @if (batchEntries().length && !running()) {
+  @if (compact() && !running() && outcomes().length) {
+    <div class="outcome" role="status">
+      @for (outcome of outcomes(); track $index) {
+        @if (outcomes().length > 1 || lastSelection() !== selectionKey()) { <p>Last run · {{ outcome.title }}</p> }
+        <p class="summary" [class.warning]="outcome.warning" [class.failed]="outcome.failed">{{ outcome.text }}</p>
+        @if (outcome.detail) { <p class="context">{{ outcome.detail }}</p> }
+      }
+      @if (missingSave()) {
+        <p class="warning">Some evidence was not saved. Check results below.</p>
+      }
+      <button type="button" [attr.aria-expanded]="detailsOpen()" (click)="detailsOpen.set(!detailsOpen())">
+        {{ detailsOpen() ? 'Hide results' : reviewable() ? 'Review result' : 'Show results' }}
+      </button>
+    </div>
+  }
+  @if (!compact() || detailsOpen()) {
+  @if (batchEntries().length && !running() && !result()) {
     <div class="result-card" role="status">
       <p class="headline">Batch · {{ batchEntries().length }} test{{ batchEntries().length > 1 ? 's' : '' }} finished</p>
       <div class="actions"><button type="button" class="primary wide" (click)="copyAll()">Copy all</button></div>
@@ -133,7 +219,7 @@
         <button type="button" class="primary wide" (click)="copyForAgent()">Copy for agent</button>
       </div>
     </div>
-    @if (run.visualReview === 'pending' && run.status !== 'failed' && run.status !== 'cancelled') {
+    @if (reviewable()) {
       <label>Observer notes <textarea [formControl]="reviewNotes" rows="2"></textarea></label>
       <div class="actions">
         <button type="button" (click)="review('accepted')">Accept visual result</button>
@@ -165,5 +251,6 @@
       </div>
       <textarea class="result-json" aria-label="Test result JSON" readonly rows="6" [value]="resultText()"></textarea>
     </details>
+  }
   }
 </section>

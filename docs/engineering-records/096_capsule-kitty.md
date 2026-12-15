@@ -187,6 +187,12 @@ Plan: [PLAN-096](/docs/plans/096_capsule-kitty.md).
 
 **[verification]** All 28 study tests, strict TypeScript and headless expression checks passed. Reviewed the bare and helmeted portraits and moved the tear just above the whisker. The three audio cues in `artifacts/videos/capsule-kitty/run-L4er14/reactions.mp4` (13.73 seconds, 273 source frames) start at 320, 4840 and 9540 ms to follow the captured motion. Reviewed the frames and listened to the final mix. The workspace records check still flags unrelated plans 081, 087 and 088.
 
+## 2026-12-15 — Idle posture
+
+Blend a signed hindquarter lift and a tail sweep into the standing frame before terrain fitting. Leave facial timing and paw choreography to the caller.
+
+Compared a bow and a squat against the same neutral reaction at rest. The initial assertion compared against an unposed frame and distinguished negative zero roll from zero. All 29 tests passed after comparing like poses. Reviewed bare and equipped renders in a consumer preview.
+
 ## Scope history
 
 <!-- tri:scope-history -->

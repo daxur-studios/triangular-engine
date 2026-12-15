@@ -9,7 +9,9 @@ function gpuSnapshot() {
       {encoding:'utf8',windowsHide:true}).trim();
   } catch { return 'No hardware telemetry'; }
 }
-const dir = 'artifacts/094/valley/';
+const original = process.argv.includes('--real');
+const dir = original ? 'artifacts/094/valley-real/' : 'artifacts/094/valley/';
+const village = original ? 0.26 : 0.29, region = original ? 0.6 : 0.57;
 const measure = process.argv.includes('--measure');
 fs.mkdirSync(dir,{ recursive:true });
 
@@ -24,7 +26,7 @@ async function check() {
       page.on('pageerror',e => { console.log(e.message.slice(0,300)); errors.push(e.message); });
       page.on('console',m => { if (m.type()==='error' || /validation error|uncaptured|invalid shader/i.test(m.text())) console.log(m.text().slice(0,450)); });
       page.setDefaultTimeout(90000);
-      await page.goto('http://triangular-demo.localhost:4200/planet-showcase?seed=3&detail=valley'+(bare?'&bare':''));
+      await page.goto('http://triangular-demo.localhost:4200/planet-showcase?seed=3&detail=valley'+(original?'&scale=real':'')+(bare?'&bare':''));
       await page.waitForFunction(() => document.querySelector('app-planet-showcase') && window.ng?.getComponent(document.querySelector('app-planet-showcase'))?.ready());
       const info = await page.evaluate(() => {
         const c = window.demo = ng.getComponent(document.querySelector('app-planet-showcase'));
@@ -36,11 +38,12 @@ async function check() {
           list.push(e.phase+' '+String(e.error));
         });
         if (!c.valley()) throw Error('No site');
-        return { env:c.adapter.environment(), costs:c.valley().costs, grade:c.valley().grade,
+        return { connected:c.connected, miniature:c.miniature, env:c.adapter.environment(), costs:c.valley().costs, grade:c.valley().grade,
           browser:navigator.userAgent, ratio:devicePixelRatio, backend:c.engine.renderer.backend?.constructor.name };
 
       });
       console.log(info);
+      if (info.miniature!==!original) throw Error('Unexpected scene scale');
       await page.waitForFunction(() => window.demo.valleyReady());
       await page.evaluate(async () => {
         const c = window.demo;
@@ -55,10 +58,17 @@ async function check() {
         });
       });
       await require('./valley-ready.cjs')(page);
+      if (!original) {
+        if (!info.connected || (!bare && (info.costs.bridge!==2 || info.costs.hall!==2 || info.costs.house!==10))) {
+          throw Error('Unexpected river towns');
+        }
+        await page.evaluate(()=>demo.seek(1));
+        await require('./valley-ready.cjs').globe(page);
+      }
       info.startupWarnings = await page.evaluate(()=>window.startup.slice());
       if (info.startupWarnings.length) console.warn('Before sampling',info.startupWarnings);
       if (!measure) {
-        for (const [mode,t] of [['Auto',0.26],['Auto',0],['Paint',0.26],['Auto',0.6],['Auto',1],['Meshes',0.6],['Terrain',0.26],['Auto',2]]) {
+        for (const [mode,t] of [['Auto',village],['Auto',0],['Paint',village],['Auto',region],['Auto',0.8],['Auto',1],['Meshes',region],['Terrain',village],['Auto',original?2:village]]) {
           await page.evaluate(([m,t]) => {demo.detail.set(m);demo.seek(t);}, [mode,t]);
           await page.waitForTimeout(420);
           await page.screenshot({path:dir+mode+t+'.jpg',quality:92});
@@ -67,9 +77,21 @@ async function check() {
             weights:demo.valley().bands.map(b=>b.opacity.value),distance:demo.distance()
           }));
           console.log(mode,t,view);
-          if (!view.drawn || (mode==='Auto' && t>=1 && view.instances) ||
+          const farCorrect = original ? !view.instances : view.weights[5]===1 && view.weights[2]===0 && view.instances;
+          if (!view.drawn || (mode==='Auto' && t>=1 && !farCorrect) ||
               (mode==='Auto' && t===0 && !view.instances) || (mode==='Paint' && view.instances)) throw Error('Incorrect view');
         }
+      }
+      if (!measure && info.connected) {
+        await page.getByRole('button',{name:'Follow road'}).click();
+        await page.waitForFunction(()=>demo.zoom()===0);
+        for (const t of [0,0.36,0.86,1]) {
+          await page.evaluate(t=>{demo.roadStart=undefined;demo.valleyPose(0,t);},t);
+          await page.waitForTimeout(360);
+          await page.screenshot({path:dir+'road-'+t+'.jpg',quality:94});
+        }
+        await page.getByRole('button',{name:'Towns',exact:true}).click();
+        await page.waitForFunction(()=>demo.zoom()===demo.villageZoom);
       }
       if (measure) {
         if (info.env['gpu.backend']!=='webgpu' || !info.env['gpu.vendor'] || info.env.canvas!=='1920x1080' || info.ratio!==1) throw Error('Unexpected resolution');
@@ -132,13 +154,16 @@ async function check() {
         }
       }
       if (!measure && process.argv.includes('--thresholds')) {
+        await page.evaluate(()=>demo.detail.set('Auto'));
         const focal = 720/(2*Math.tan(22*Math.PI/180));
-        for (const size of [0.22,2,5,8,11,21]) for (const pixels of [13,8,3.8]) {
+        const {sizes,unit} = await page.evaluate(()=>({sizes:demo.valley().bands.map(b=>b.size),unit:demo.valley().unit}));
+        const near = original ? 36 : 90, far = original ? 7200 : 1440000/unit;
+        for (const size of sizes) for (const pixels of [13,8,3.8]) {
           const distance = size*focal/pixels;
-          if (distance < 36 || distance > 7200) continue;
-          await page.evaluate(t=>demo.seek(t), Math.log(distance/36)/Math.log(200));
+          if (distance < near || distance > far) continue;
+          await page.evaluate(t=>demo.seek(t), Math.log(distance/near)/Math.log(far/near));
           await page.waitForTimeout(240);
-          await page.screenshot({path:dir+'handoff-'+size+'m-'+pixels+'px.jpg',quality:94});
+          await page.screenshot({path:dir+'handoff-'+size+'u-'+pixels+'px.jpg',quality:94});
         }
       }
       errors.push(...await page.evaluate(()=>window.faults));

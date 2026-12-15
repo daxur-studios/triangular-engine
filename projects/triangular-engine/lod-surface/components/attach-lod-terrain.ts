@@ -1,5 +1,5 @@
 import { DestroyRef, effect, signal, untracked, type Signal } from '@angular/core';
-import type { Camera, Object3D, PerspectiveCamera, Scene } from 'three';
+import { Group, type Camera, type Object3D, type PerspectiveCamera, type Scene } from 'three';
 import type { WebGPURenderer } from 'three/webgpu';
 import type { EngineService } from 'triangular-engine';
 import { LodTerrainBody, type LodTerrainSettings, type LodView, type MorphUniformsLike, type Vec3 } from 'triangular-engine/lod-surface/core';
@@ -62,6 +62,54 @@ function serialCompile(renderer: object, run: () => Promise<void>): void {
   compileTails.set(renderer, next);
   void next.then(() => {
     if (compileTails.get(renderer) === next) compileTails.delete(renderer);
+  });
+}
+
+/** A batch borrows references for traversal only. The meshes stay under their real,
+ * hidden terrain groups, with their transforms and render cache identities intact. */
+interface WarmRequest {
+  readonly engine: EngineService;
+  readonly mesh: Object3D;
+  current(): boolean;
+  finish(failure?: { readonly error: unknown }): void;
+}
+
+const batches = new WeakMap<CompilingRenderer, WarmRequest[]>();
+
+/**
+ * Three has just one precompile state per renderer. Let it compile independent pipelines
+ * in parallel INSIDE one call, never race two compileAsync calls. Collect requests from
+ * the same beforeRender turn. Later batches wait until the renderer is free.
+ */
+function enqueueCompile(renderer: CompilingRenderer, request: WarmRequest): void {
+  const pending = batches.get(renderer);
+  if (pending) {
+    pending.push(request);
+    return;
+  }
+  const batch = [request];
+  batches.set(renderer, batch);
+  queueMicrotask(() => {
+    batches.delete(renderer);
+    serialCompile(renderer, async () => {
+      for (const engine of new Set(batch.map(item => item.engine))) {
+        const live = batch.filter(item => item.engine === engine && item.current());
+        if (!live.length) continue;
+        let root = live[0].mesh;
+        if (live.length > 1) {
+          root = new Group();
+          root.matrixWorldAutoUpdate = false;
+          // Group.add would reparent the meshes. This read-only view is never rendered.
+          root.children.push(...live.map(item => item.mesh));
+        }
+        try {
+          await renderer.compileAsync!(root, engine.camera, engine.scene);
+          for (const item of live) item.finish();
+        } catch (error) {
+          for (const item of live) item.finish({ error });
+        }
+      }
+    });
   });
 }
 
@@ -137,16 +185,7 @@ export function attachLodTerrain(engine: EngineService, destroyRef: DestroyRef, 
       if (failure) report(failure.error);
     };
     guard = setTimeout(() => finish({ error: new Error(`Pipeline compilation did not finish in ${COMPILE_GUARD_MS / 1000} s`) }), COMPILE_GUARD_MS);
-    serialCompile(renderer, async () => {
-      // A rebuild (or the end of this terrain) while it waited for an earlier compile makes this one pointless.
-      if (destroyed || warming !== mesh) return;
-      try {
-        await renderer.compileAsync!(mesh, engine.camera, engine.scene);
-        finish();
-      } catch (error) {
-        finish({ error });
-      }
-    });
+    enqueueCompile(renderer, { engine, mesh, current: () => !destroyed && warming === mesh, finish });
   };
 
   const frame = engine.beforeRender$.subscribe(() => {

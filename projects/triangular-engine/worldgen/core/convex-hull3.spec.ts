@@ -55,6 +55,19 @@ describe('computeConvexHull3', () => {
     }
   });
 
+  it('preserves ordered faces with jitter, late northern sites and off-sphere points', () => {
+    const points = fibonacciSpherePoints({ count: 768, seed: 17, jitter: 0.15 });
+    // A late northern site must still remove the faces above the current band.
+    points.push(points.splice(23, 1)[0]);
+    points.push({ x: 0, y: 0, z: 0 });
+    const actual = computeConvexHull3(points);
+    // Uniform scaling by a power of two keeps the normals bit-identical,
+    // while a large bounding ball defeats the unit-sphere pruning.
+    const scaled = points.map(({x,y,z}) => ({x:x*16,y:y*16,z:z*16}));
+    expect(actual.faces).toEqual(computeConvexHull3(scaled).faces);
+    expect(actual.faces.length).toBe(2*768-4);
+  });
+
   it('throws on fewer than 4 points', () => {
     expect(() =>
       computeConvexHull3([

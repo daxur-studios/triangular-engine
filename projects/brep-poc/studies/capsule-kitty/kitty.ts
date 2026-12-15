@@ -341,7 +341,7 @@ export function kitty(parts: Parts, { girth, size, fur, tux, muzzle, running, ge
     toCat.copy(root.matrixWorld).invert();
     const frame: Frame | null = phase === null || running ? null : sample(phase, girth, wobble, gear);
     if (seat < 0) reaction = {emotion:'neutral',seconds:0};
-    if (frame && gait === 'idle') reactBody(frame,reaction);
+    if (frame && gait === 'idle') reactBody(frame,seat ? {emotion:reaction.emotion, seconds:reaction.seconds} : reaction);
     // External paw offsets in rest units, ordered +X fore/hind then -X fore/hind.
     if (frame && paws && !seat) {
       paws.forEach(({y,z}, i) => frame.offsets[i].set(0,y,z));

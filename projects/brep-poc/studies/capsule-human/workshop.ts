@@ -8,6 +8,8 @@ import {
 import { crewMember, type Data } from './human.ts';
 import { groundShadow } from './ground.ts';
 import { stride } from './action.ts';
+import { moods, type Mood } from './expressions.ts';
+import { speaker } from './voice.ts';
 import {
   accents,
   decode,
@@ -34,6 +36,7 @@ const portraits: (() => void)[] = [];
 let firstFrame = true;
 shadow.rotation.order = 'YXZ';
 let gait: 'idle' | 'walk' | 'run' = 'idle';
+let mood: Mood = 'Natural';
 const camera = new OrthographicCamera(-1, 1, 1, -1, 1, 2500);
 let look = decode(location.hash.slice(1)) ?? original();
 let model = crewMember(data, look);
@@ -116,6 +119,8 @@ function render(
           wave: 0,
           hop: 0,
         },
+    portrait ? 'Natural' : mood,
+    portrait || !playing ? 1 : channel.jaw(),
   );
   if (!portrait)
     boots.forEach((boot, i) => {
@@ -352,12 +357,57 @@ function change(rebuild = true) {
   } catch {}
 }
 function choose(recipe: Look, seed = '') {
+  channel.stop();
   look = { ...recipe };
   input('seed').value = seed;
   controls();
   change();
 }
 id('reset').onclick = () => choose(original(look.preset));
+const channel = speaker();
+const sound = id('sound') as HTMLButtonElement;
+let audible = false;
+function speak() {
+  if (audible)
+    channel.play(mood, (100 / look.head) * (0.95 + look.goofy * 0.0015));
+  else channel.stop();
+}
+sound.disabled = typeof AudioContext === 'undefined';
+sound.onclick = () => {
+  audible = !audible;
+  press(sound, audible);
+  sound.querySelector('span')!.textContent = audible ? 'Sound on' : 'Sound off';
+  speak();
+};
+const icons: Record<Mood, string> = {
+  Natural: 'M8 10v1m8-1v1M8 15q4 4 8 0',
+  Excited: 'M8 9v2m8-2v2M7 14q5 1 10 0a5 5 0 0 1-10 0Z',
+  Terrified: 'M6.5 9l3-2m5 0 3 2M8 11h.1m7.9 0h.1M8 18q4-8 8 0Z',
+  Delighted: 'M6 11q2-4 4 0m4 0q2-4 4 0M7 14h10a5 5 0 0 1-10 0Z',
+  Clueless:
+    'M6 9a2 2 0 1 0 4 0a2 2 0 1 0-4 0M17 11h.3M8 15h8m-5 0v2a2 2 0 0 0 4 0v-2',
+  Angry: 'M5.5 8l5 2m3 0 5-2M8 11v.3m8-.3v.3M8 17q4-4 8 0',
+  Suspicious: 'M5.5 10h5m3-2 4-.8M7.5 11v.3m7.5-1v.5M9 15l6 1',
+  Sad: 'M6 9l4-2m4 0 4 2M8 11v.7m8-.7v.7M9 18q3-4 6 0',
+  Mischievous: 'M6 8l4 1m4 1 4-2M9 10.5v.5m8-1v.5M7 15q6 5 10-1',
+};
+for (const name of moods) {
+  const b = button(name, () => {
+    mood = name;
+    for (const item of id('moods').children)
+      press(item as HTMLElement, item === b);
+    requestDraw();
+    speak();
+  });
+  b.insertAdjacentHTML(
+    'afterbegin',
+    '<svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="' +
+      icons[name] +
+      '"/></svg>',
+  );
+  press(b, name === mood);
+  id('moods').append(b);
+}
 const tabs = ['shape', 'hair', 'gear'];
 for (const name of tabs)
   id(name).onclick = () => {

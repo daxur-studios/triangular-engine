@@ -1,5 +1,14 @@
 import { TestRunnerComponent, describeRendererGpu, type TestRunAdapter, type TestContext } from 'triangular-engine/testing';
+import { flightSuites, measureFlight, type Flight } from './inhabited-tests';
 import { morphSuites, type MorphCase } from './morph-tests';
+import { Inhabited, LandUse } from './inhabited';
+import { parallelWorld } from './parallel-world';
+import { readPlanet, savePlanet, worldKey } from './planet-cache';
+import type { SettlementMap } from './settled-world';
+import { RoadTrip } from './road-trip';
+import { position } from './settlements';
+import { miniatureScale } from './valley-layout';
+import { Matrix4 } from 'three';
 import { Valley } from './valley';
 import { ValleyFloor } from './valley-floor';
 import { modes as detailModes, valleySite, type DetailMode } from './valley-layout';
@@ -13,9 +22,9 @@ import { Component, DestroyRef, computed, inject, isDevMode, signal, viewChild }
 import { AmbientLight, DirectionalLight, PerspectiveCamera, Vector3, Vector4 } from 'three';
 import { EngineModule, EngineService } from 'triangular-engine';
 import { PlanetCloudsComponent } from 'triangular-engine/cloud-volumes';
-import { PlanetAtmosphereComponent } from 'triangular-engine/atmosphere';
+import { PlanetAtmosphereComponent, createAtmospherePreset, prewarmAtmosphereLuts } from 'triangular-engine/atmosphere';
 import { PlanetComponent, PlanetSurfaceDetailComponent, PlanetTerrainComponent, TerrainPlanetMaterial } from 'triangular-engine/lod-surface';
-import { cellPlanetFor, texelPoint, type BakedHeights, type BakeClient, type LodSelector, type Vec3 } from 'triangular-engine/lod-surface/core';
+import { cellPlanetWorld, cellPlanetFor, texelPoint, type BakedHeights, type BakeClient, type LodSelector, type Vec3 } from 'triangular-engine/lod-surface/core';
 import { bakeInWorker } from '../lod-surface-lab/lod-height-bake-client';
 import { createWaterLodSpikeSphereScene } from '../../water-lod-spike/core/create-water-lod-spike-sphere-scene';
 import { waterLodSpikeSphereQuality } from '../../water-lod-spike/core/water-lod-spike-quality';
@@ -89,44 +98,76 @@ function regionTarget({ side, texels, layout }: BakedHeights, rivers: Uint8Array
   template: `
     <scene [showFps]="true">
       <planet #body [morph]="morph()" [radius]="radius" [sunDirection]="sun" [world]="world" [bake]="bake">
-        <planetTerrain #land [grade]="valley()?.grade ?? base()?.grade" [detailNoise]="0" />
+        @if (preview() || body.heights()) {
+          <planetTerrain #land [grade]="valley()?.grade ?? base()?.grade" [detailNoise]="0" />
+        }
         <planetSurfaceDetail [surface]="surfaces()[0]" [layers]="layers" />
-        <planetAtmosphere [haze]="false" preset="earth" [surfaces]="surfaces()" />
+        @if (airReady()) {
+          <planetAtmosphere [haze]="false" preset="earth" [surfaces]="surfaces()" />
+        }
         <planetClouds [layered]="layered()" [enabled]="clouds() && morph() < 1" [altitude]="cloudHeight" [scale]="weatherScale" [coverage]="0.395 * (1 - morph())" [softness]="0.21" [drift]="weatherDrift" />
       </planet>
       @if (mode() !== 'Off' && ready()) {
-        <planetTerrain [radius]="radius" [planetMorph]="body.morphUniforms" [detailNoise]="0"
+        <planetTerrain #sea [radius]="radius" [planetMorph]="body.morphUniforms" [detailNoise]="0"
           [sunDirection]="sun" [cellPixels]="tier.cellPixels" [leafCap]="tier.leafCap" [horizonCull]="true"
           [heights]="rig()?.heights" [material]="rig()?.material ?? fresh" />
       }
       <ng-template portalTarget="overlay" lane="bottomStart">
         <section [attr.inert]="busy() ? true : null">
-          @if (trial) {
-            <strong>First valley</strong> · {{ valleyReady() ? (distance() >= 10000 ? (distance()/1000).toFixed(0) + ' km' : distance() + ' m') : ready() ? valley() ? 'Preparing terrain…' : 'No dry site found' : 'Finding dry land…' }}
+          @if (populated) {
+            <strong>Earth {{ world.seed }}</strong>
+            @if (population(); as worldMap) {
+              · {{ worldMap.sites.length*2 }} towns · {{ worldMap.costs['links'] }} routes · {{ worldMap.costs['trees'] }} trees
+              {{ worldMap.costs['cached'] ? '· cached' : '' }}
+              @if (worldMap.sites.length) {
+                <div>
+                  <button (click)="moveSite(-1)">‹</button> Crossing {{ focus()+1 }}
+                  <button (click)="moveSite(1)">›</button>
+                  <button (click)="trip=undefined; tourStart = now()">Fly</button>
+                  @if (worldMap.layout.roads.length) {
+                    <button (click)="travel()">Follow road</button>
+                  }
+                  <button (click)="seek(0)">Bridge</button>
+                  <button (click)="seek(0.32)">Towns</button>
+                  <button (click)="seek(0.68)">Region</button>
+                  <button (click)="seek(1)">Globe</button>
+                </div>
+                <input aria-label="Distance" type="range" min="0" max="1" step="0.001" [value]="zoom()"
+                       (input)="seek(+$any($event.target).value)" />
+              } @else { <span>No suitable crossing</span> }
+            } @else { Building terrain… }
+            @for (seed of seeds; track seed) {
+              <button [attr.aria-pressed]="world.seed===seed" (click)="loadWorld(seed)">{{seed}}</button>
+            }
+          } @else if (trial) {
+            <strong>{{ connected ? 'River towns' : miniature ? 'Miniature' : 'First valley' }}</strong> · {{ valleyReady() ? miniature ? (zoom() === 1 ? 'Globe' : (1440000/distance()).toFixed(1) + '×') : (distance() >= 10000 ? (distance()/1000).toFixed(0) + ' km' : distance() + ' m') : ready() ? valley() ? 'Preparing terrain…' : 'No dry site found' : 'Finding dry land…' }}
             @if (valleyReady()) {
               <div>
                 @for (m of details; track m) {
                   <button [attr.aria-pressed]="detail() === m" (click)="detail.set(m)">{{m}}</button>
                 }
+                @if (connected) { <button (click)="followRoad()">Follow road</button> }
               </div>
               <div>
                 <button (click)="flyValley()">Fly</button>
                 <input aria-label="Distance" type="range" min="0" max="1" step="0.001" [value]="zoom()"
                   (input)="seek(+$any($event.target).value)" />
-                <button (click)="seek(0)">Street</button>
-                <button (click)="seek(0.26)">Village</button>
-                <button (click)="seek(1)">High</button>
+                <button (click)="seek(0)">{{ connected ? 'Bridge' : 'Street' }}</button>
+                <button (click)="seek(villageZoom)">{{ connected ? 'Towns' : 'Village' }}</button>
+                @if (miniature) { <button (click)="seek(0.57)">Region</button> }
+                <button (click)="seek(1)">{{ miniature ? 'Globe' : 'High' }}</button>
               </div>
             }
             <div>
-              <button [disabled]="!valleyReady()" (click)="flyValley(true)">From orbit</button>
+              @if (!miniature) { <button [disabled]="!valleyReady()" (click)="flyValley(true)">From orbit</button> }
+              <a [href]="'?seed=' + world.seed + '&detail=valley' + (miniature ? '&scale=real' : '')">{{ miniature ? 'Original scale' : 'Miniature' }}</a> ·
               <a href="?seed=3">Exit valley</a>
             </div>
           } @else {
           <strong>{{ generated ? 'Generated Earth' : 'Caldera Bay' }}</strong> · {{ ready() ? 'Seed ' + world.seed : 'Building shoreline…' }}
           <button [attr.aria-pressed]="rings()" (click)="rings.set(!rings())">Clipmap {{ activeRings() ? 'active' : rings() ? 'standby' : 'off' }}</button>
           @if (!generated && !testing && dev) { <a href="?testSuite=bay-morph&amp;testVersion=1">Tests</a> }
-          <a href="?seed=3&amp;detail=valley">First valley</a>
+          <a href="?seed=3&amp;detail=valley">First valley</a> · <a href="?seed=3&amp;detail=world">Settlements</a>
           <div>World
             <button [attr.aria-pressed]="!generated" (click)="loadWorld()">Caldera Bay</button>
             @for (seed of seeds; track seed) {
@@ -165,8 +206,13 @@ function regionTarget({ side, texels, layout }: BakedHeights, rivers: Uint8Array
       @if (testing) {
         <ng-template portalTarget="rightSidebar" lane="content">
           <aside>
-            <tri-test-runner [suites]="suites" [adapter]="adapter" [available]="testReady()"
-              [allowAutoStart]="true" (progressChange)="busy.set(!!$event)" (completed)="result = $event" />
+            @if (populated) {
+              <tri-test-runner [suites]="flights" [adapter]="flightAdapter" [available]="testReady()"
+                [allowAutoStart]="true" (progressChange)="busy.set(!!$event)" (completed)="result = $event" />
+            } @else {
+              <tri-test-runner [suites]="suites" [adapter]="adapter" [available]="testReady()"
+                [allowAutoStart]="true" (progressChange)="busy.set(!!$event)" (completed)="result = $event" />
+            }
           </aside>
         </ng-template>
       }
@@ -214,6 +260,7 @@ export class PlanetShowcaseComponent {
   }
 
   private readonly land = viewChild<PlanetTerrainComponent>('land');
+  private readonly sea = viewChild<PlanetTerrainComponent>('sea');
   readonly surfaces = computed(() => {
     const surface = this.land()?.surface();
     return surface instanceof TerrainPlanetMaterial ? [surface] : [];
@@ -232,31 +279,66 @@ export class PlanetShowcaseComponent {
   }
   readonly sun: Vec3 = [-0.6, -0.48, 0.64];
   readonly tier = waterLodSpikeSphereQuality('ultra');
-  private readonly atlas = biomeMap(this.world);
+  readonly startup = { component: performance.now(), cellsMs: cellPlanetWorld(this.world).buildMs,
+    cells: performance.now(), atlas: 0, bake: 0, readMs: 0, workerMs: 0, workerCellsMs: 0, heightsMs: 0,
+    shapeMs: 0, ready: 0, rendered: 0, combined: 0 };
+  private readonly atlas = (() => {
+    const atlas = biomeMap(this.world);
+    this.startup.atlas = performance.now();
+    return atlas;
+  })();
   private readonly borders = new CellBorders(this.world, this.atlas.ids);
   private readonly sky = viewChild.required(PlanetCloudsComponent);
+  readonly air = viewChild(PlanetAtmosphereComponent);
   readonly shadows = signal(true);
   private readonly shade = new CloudShade(() => this.sky().shell());
   readonly fresh = new ShelfWater(this.sun, this.borders, this.shade, !this.generated);
   private readonly bay = this.generated ? undefined : { floor: new ForestFloor(), paving: new TownFloor() };
   private readonly canopyEnabled = this.bay?.floor.enabled ?? uniform(1);
   private readonly pad = uniform(new Vector4(0, 0, 0, 0));
+  readonly populated = this.generated && new URLSearchParams(location.search).get('detail')==='world';
+  // A cache hit used to compile a disposable flat surface before the real one.
+  // Only show that preview during a long cold bake or in the other demos.
+  private readonly serial = isDevMode() && new URLSearchParams(location.search).get('startup') === 'serial';
+  readonly preview = signal(!this.populated || this.serial);
+  readonly airReady = signal(!this.populated || this.serial);
+  // Load the exact recipe used by <planetAtmosphere> while reading the saved world.
+  // Keep the sky and its lighting stages in place before warming any terrain shader.
+  private async prepareAir(): Promise<void> {
+    if (this.airReady()) return;
+    const profile = createAtmospherePreset('earth', { radiusM: this.radius });
+    if (profile.kind === 'physical') await prewarmAtmosphereLuts([{ profile }]);
+    this.generation.signal.throwIfAborted();
+    this.airReady.set(true);
+  }
+  private readonly generation = new AbortController();
+  readonly population = signal<Inhabited|undefined>(undefined);
+  readonly focus = signal(0);
+  readonly now = () => performance.now();
+  tourStart?:number;
+  trip?:RoadTrip;
+  private routeIndex=0;
+  private readonly landUse = this.populated ? new LandUse() : undefined;
+  private drainage?:{baked:BakedHeights;rivers:Uint8Array;worldMs:number};
   readonly trial = this.generated && new URLSearchParams(location.search).get('detail') === 'valley';
   readonly valleyReady = signal(false);
   readonly valley = signal<Valley | undefined>(undefined);
   readonly details = detailModes;
   readonly detail = signal<DetailMode>('Auto');
-  readonly zoom = signal(0.26);
+  readonly miniature = this.trial && new URLSearchParams(location.search).get('scale') !== 'real';
+  readonly connected = this.miniature && this.world.seed===3 && new URLSearchParams(location.search).get('layout') !== 'single';
+  readonly villageZoom = this.miniature ? 0.29 : 0.26;
+  readonly zoom = signal(this.villageZoom);
   readonly distance = signal(0);
-  private readonly floor = this.trial && !new URLSearchParams(location.search).has('bare') ? new ValleyFloor() : undefined;
-  readonly layers = inletLayers(this.fresh, this.canopyEnabled, this.bay, this.atlas.map, this.generated && !this.trial ? this.pad : undefined, this.floor);
+  private readonly floor = this.trial && !new URLSearchParams(location.search).has('bare') ? new ValleyFloor(this.miniature,this.connected) : undefined;
+  readonly layers = inletLayers(this.fresh, this.canopyEnabled, this.bay, this.atlas.map, this.generated && !this.trial && !this.populated ? this.pad : undefined, this.floor,this.landUse);
   readonly rig = signal<ReturnType<typeof createWaterLodSpikeSphereScene> | undefined>(undefined);
   readonly names: View[] = this.generated ? ['Globe', 'Cells', 'Region', 'Dusk'] : Object.keys(views).filter(v => v !== 'Base') as View[];
   readonly modes: Water[] = ['Off', 'Existing', 'Fresh'];
   readonly mode = signal<Water>('Fresh');
   readonly pose = signal<View>('Bay');
   readonly trees = signal(true);
-  readonly clouds = signal(!this.trial);
+  readonly clouds = signal(!this.trial && !this.populated);
   readonly layered = signal(true);
   readonly cloudHeight = CLOUD_HEIGHT;
   readonly weatherScale = WEATHER_SCALE;
@@ -369,16 +451,53 @@ export class PlanetShowcaseComponent {
   private region?: Vector3;
   readonly bake: BakeClient = async (...args) => {
     const started = performance.now();
-    const result = await bakeInWorker(...args);
-    const { terrain: baked, rivers } = shapeEarth(result.baked, !this.generated);
+    const trace = this.startup;
+    trace.bake = started;
+    const count=48, density=1;
+    const key=this.populated ? worldKey(args,this.world.seed,this.sun,count,density) : undefined;
+    const cached = key ? (await Promise.all([readPlanet(key), this.prepareAir()]))[0] : undefined;
+    const read = performance.now();
+    trace.readMs = read-started;
+    this.generation.signal.throwIfAborted();
+    if (!cached) this.preview.set(true);
+    const parallel = !this.serial && !cached && this.populated && args[2] && typeof Worker !== 'undefined'
+      ? await parallelWorld(args[1],args[2],this.sun,count,density,this.generation.signal).catch(error => {
+        this.generation.signal.throwIfAborted();
+        console.warn('Parallel generation unavailable. Retrying with the standard baker.',error);
+        return undefined;
+      }) : undefined;
+    const prepared = cached ?? parallel;
+    const result=prepared?.terrain ?? await bakeInWorker(...args);
+    const shaped = performance.now();
+    trace.workerMs = shaped-read;
+    trace.workerCellsMs = 'worldBuildMs' in result ? result.worldBuildMs ?? 0 : 0;
+    trace.heightsMs = parallel?.costs.sampleMs ?? result.baked.bakeMsPerFace.reduce((a,b)=>a+b,0);
+    const { terrain: baked, rivers } = prepared ? {terrain:result.baked,rivers:prepared.rivers}
+      : shapeEarth(result.baked, !this.generated);
+    trace.shapeMs = parallel?.costs.shapeMs ?? performance.now()-shaped;
+    // A cache hit can beat WebGPU startup. Texture upload needs an initialized backend.
+    const renderer=this.engine.renderer;
+    if (this.populated && !this.destroyRef.destroyed && 'init' in renderer) await renderer.init();
     if (!this.destroyRef.destroyed) {
       this.fresh.setFloor(baked, rivers);
-      if (this.trial) {
+      if (this.populated) {
+        this.drainage = {baked,rivers,worldMs:performance.now()-started};
+        this.populate(count,density,prepared?.map);
+        const map=this.population()!;
+        if (parallel) Object.assign(map.costs,parallel.costs,{cached:0});
+        const saving=performance.now();
+        if (key && !cached) {
+          map.costs['savedBytes']=await savePlanet(key,{...result,baked},rivers,map.layout);
+          map.costs['saveMs']=performance.now()-saving;
+        }
+        map.costs['readyMs']=performance.now()-started;
+      } else if (this.trial) {
         const search = performance.now();
-        const site = valleySite(baked,rivers,this.sun);
+        const site = valleySite(baked,rivers,this.sun,this.miniature);
         const found = performance.now();
         this.valley()?.release();
-        const valley = site && new Valley(site,this.world.seed,this.sun,this.floor);
+        const valley = site && new Valley(site,this.world.seed,this.sun,this.floor,this.miniature,
+          this.connected ? {baked,rivers} : undefined);
         this.valleyReady.set(false);
         this.valley.set(valley);
         if (valley) {
@@ -414,6 +533,7 @@ export class PlanetShowcaseComponent {
         this.forest.updateDistance(this.engine.camera.position);
         this.engine.scene.add(this.forest);
       }
+      this.startup.ready = performance.now();
       this.ready.set(true);
     }
     return { ...result, baked };
@@ -421,6 +541,21 @@ export class PlanetShowcaseComponent {
   private readonly destroyRef = inject(DestroyRef);
 
   constructor() {
+    this.destroyRef.onDestroy(() => this.generation.abort());
+    if (this.populated) {
+      const first = this.engine.renderComplete$.subscribe(() => {
+        const land = this.land()?.terrain();
+        if (!this.valleyReady() || !this.population()?.visible || !land?.object.visible ||
+            land.settings.heights.id !== 'cell-planet' || !land.stats.drawn) return;
+        if (!this.startup.rendered) this.startup.rendered = performance.now();
+        const sea = this.sea()?.terrain();
+        if (this.mode()==='Off' || (sea?.object.visible && sea.stats.drawn)) {
+          this.startup.combined = performance.now();
+          first.unsubscribe();
+        }
+      });
+      this.destroyRef.onDestroy(() => first.unsubscribe());
+    }
     if (this.testing) {
       // The bake marks ready before the first land upload. Let outstanding startup
       // timestamp queries drain before the runner switches materials and camera.
@@ -429,7 +564,7 @@ export class PlanetShowcaseComponent {
         this.renderCount++;
         const canvas = this.engine.renderer.domElement;
         if (this.testReady()) return;
-        if (this.ready() && this.land()?.terrain()?.stats.drawn && canvas.isConnected && canvas.clientWidth && canvas.clientHeight) {
+        if (this.ready() && (!this.populated || this.startup.combined) && this.land()?.terrain()?.stats.drawn && canvas.isConnected && canvas.clientWidth && canvas.clientHeight) {
           if (++populatedFrames >= 90) this.testReady.set(true);
         } else populatedFrames = 0;
       });
@@ -445,11 +580,31 @@ export class PlanetShowcaseComponent {
     const light = new DirectionalLight(0xfff3df, 3);
     light.position.set(...this.sun);
     this.engine.scene.add(this.limb, light, light.target, new AmbientLight(0xbad6ff, 0.68));
-    if (this.trial) this.syncShade();
+    if (this.trial || this.populated) this.syncShade();
     this.go(this.generated ? 'Globe' : 'Bay');
     this.engine.scene.add(this.band.mesh);
     const frame = this.engine.beforeRender$.subscribe(() => {
       this.chooseTerrain();
+      const population = this.population();
+      if (this.ready() && population && this.engine.camera instanceof PerspectiveCamera) {
+        const land = this.land()?.terrain();
+        population.visible = !!land?.object.visible && land.settings.heights.id === 'cell-planet';
+        if (!population.visible) return;
+        if (!this.valleyReady()) {
+          this.seek(0.68);
+          this.valleyReady.set(true);
+        }
+        if (this.trip) {
+          const t=Math.min(1,(performance.now()-this.trip.start)/14500);
+          this.routePose(t);
+          if (t===1) this.trip=undefined;
+        } else if (this.tourStart!==undefined) {
+          const t = Math.min(1,(performance.now()-this.tourStart)/18000);
+          this.worldPose(0.5+0.5*Math.cos(2*Math.PI*t));
+          if (t===1) this.tourStart=undefined;
+        }
+        population.update(this.engine.camera,this.engine.renderer.domElement.height);
+      }
       const valley = this.valley();
       if (valley && this.engine.camera instanceof PerspectiveCamera) {
         // The selector reports drawn leaves during async shader compilation too.
@@ -460,7 +615,11 @@ export class PlanetShowcaseComponent {
           this.seek(this.zoom());
           this.valleyReady.set(true);
         }
-        if (this.flightStart !== undefined) {
+        if (this.roadStart !== undefined) {
+          const t = Math.min(1,(performance.now()-this.roadStart)/14000);
+          this.valleyPose(0,0.5-0.5*Math.cos(Math.PI*t));
+          if (t>=1) this.roadStart = undefined;
+        } else if (this.flightStart !== undefined) {
           const elapsed = performance.now()-this.flightStart;
           if (this.fromOrbit && elapsed < 6000) {
             const t = elapsed / 6000;
@@ -480,6 +639,9 @@ export class PlanetShowcaseComponent {
       this.base()?.release();
       this.valley()?.release();
       this.floor?.dispose();
+      this.population()?.release();
+      this.landUse?.map.dispose();
+      this.landUse?.close.map.dispose();
       this.band.dispose();
       cancelAnimationFrame(this.flight);
       this.rig()?.dispose();
@@ -497,7 +659,7 @@ export class PlanetShowcaseComponent {
   }
 
   readonly dev = isDevMode();
-  readonly testing = this.dev && !this.generated && new URLSearchParams(location.search).has('testSuite');
+  readonly testing = this.dev && (!this.generated || this.populated) && new URLSearchParams(location.search).has('testSuite');
   readonly suites = morphSuites;
   readonly busy = signal(false);
   readonly testReady = signal(false);
@@ -615,29 +777,170 @@ export class PlanetShowcaseComponent {
     },
   };
 
+  readonly flights = flightSuites(this.world.seed);
+  readonly flightAdapter: TestRunAdapter<Flight, {
+    rings:boolean; focus:number; zoom:number; camera:PerspectiveCamera;
+  }> = {
+    capture: () => {
+      const camera=this.engine.camera;
+      if (!(camera instanceof PerspectiveCamera) || this.trip || this.tourStart!==undefined) throw Error('Stop the tour before testing');
+      return {rings:this.rings(),focus:this.focus(),zoom:this.zoom(),camera:camera.clone()};
+    },
+    apply: ({settings}) => {
+      this.testError=this.timingError='';
+      if (settings.seed!==this.world.seed || this.clouds()!==settings.clouds || this.mode()!==settings.water ||
+        !this.population()?.sites[settings.crossing]) throw Error('World does not match the requested flight');
+      this.rings.set(settings.rings);
+      if (this.focus()!==settings.crossing) this.moveSite(settings.crossing-this.focus());
+      this.seek(1);
+    },
+    ready: async (context,{settings}) => {
+      for (const t of [1,0.5,0,0.5,1]) {
+        this.seek(t);
+        await this.rendered(context);
+      }
+      if (!this.population()?.visible || this.activeRings()!==settings.rings) throw Error('Flight unavailable');
+    },
+    measure: ({settings},context) => {
+      const body=this.land()!.terrain()!;
+      return measureFlight({
+        engine:this.engine, seek:t=>this.seek(t),
+        selection:()=>body.selectionMs,
+        visible:()=>!!body.stats.drawn && body.object.visible && !!this.sea()?.terrain()?.object.visible && !!this.population()?.visible &&
+          this.activeRings()===settings.rings && !document.hidden,
+        error:()=>this.testError, timingError:()=>this.timingError,
+      },settings.frames,context);
+    },
+    restore: async (state,context) => {
+      if (this.destroyRef.destroyed) return;
+      this.testError='';
+      this.rings.set(state.rings);
+      if (this.focus()!==state.focus) this.moveSite(state.focus-this.focus());
+      this.seek(state.zoom);
+      if (this.engine.camera instanceof PerspectiveCamera) this.engine.camera.copy(state.camera,false);
+      await this.rendered(context);
+    },
+    environment: () => ({...this.adapter.environment!(),seed:this.world.seed,cached:!!this.population()?.costs['cached']}),
+  };
+
   private flightStart?: number;
 
   private fromOrbit = false;
+  private roadStart?: number;
+
+  followRoad(): void {
+    this.flightStart = undefined;
+    this.roadStart = performance.now();
+  }
 
   flyValley(orbit = false): void {
+    this.roadStart = undefined;
     this.fromOrbit = orbit;
     this.flightStart = performance.now();
   }
 
+  populate(pairs:number,density:number,restored?:SettlementMap) {
+    if (!this.drainage || !this.landUse) return;
+    const {baked,rivers,worldMs} = this.drainage;
+    this.population()?.release();
+    this.trip=undefined;
+    this.routeIndex=0;
+    const map = new Inhabited(baked,rivers,this.world.seed,this.sun,this.landUse,pairs,density,restored);
+    map.costs['cached']=Number(!!restored);
+    this.focus.set(0);
+    this.population.set(map);
+    map.visible = false;
+    this.engine.scene.add(map);
+    const renderer = this.engine.renderer;
+    map.costs['worldMs'] = worldMs;
+    if ('initTexture' in renderer) {
+      const start = performance.now();
+      renderer.initTexture(this.landUse.map);
+      renderer.initTexture(this.landUse.close.map);
+      map.costs['submitMs'] = performance.now()-start;
+    }
+  }
+
+  travel() {
+    const plan=this.population()!.layout;
+    const sun=new Vector3(...this.sun);
+    const score=(r:SettlementMap['roads'][number])=>Math.min(plan.sites[r.a].origin.dot(sun),plan.sites[r.b].origin.dot(sun));
+    const routes=plan.roads.map((_,i)=>i).sort((a,b)=>score(plan.roads[b])-score(plan.roads[a]));
+    this.tourStart=undefined;
+    this.trip=new RoadTrip(plan,routes[this.routeIndex++%routes.length]);
+    this.routePose(0);
+    const to=this.trip.to;
+    this.landUse!.prepare(plan.sites[to],to,this.world.seed,this.sun);
+  }
+
+  routePose(t:number) {
+    if (!this.trip || !(this.engine.camera instanceof PerspectiveCamera)) return;
+    const index=t<0.5?this.trip.from:this.trip.to;
+    if (this.focus()!==index) {
+      this.focus.set(index);
+      this.landUse!.focus(this.population()!.sites[index],index,this.world.seed,this.sun);
+    }
+    this.zoom.set(0.19);
+    this.trip.place(this.engine.camera,t);
+  }
+
+  moveSite(delta:number) {
+    const count = this.population()?.sites.length;
+    if (!count) return;
+    this.focus.set((this.focus()+delta+count)%count);
+    this.landUse!.focus(this.population()!.sites[this.focus()],this.focus(),this.world.seed,this.sun);
+    this.seek(this.zoom());
+  }
+
+  private worldPose(t:number) {
+    const site = this.population()?.sites[this.focus()], camera = this.engine.camera;
+    if (!site || !(camera instanceof PerspectiveCamera)) return;
+    this.zoom.set(t);
+    const distance = 90*miniatureScale*Math.pow(1440000/(90*miniatureScale),t);
+    const pitch = 0.56+0.94*t, yaw = 0.12+0.39*t+1.1*t**4;
+    const up = site.origin.clone().normalize();
+    const frame = new Matrix4().makeBasis(site.east,up,site.south);
+    const target = position(site,site.features[0].x*(1-t),0).addScaledVector(up,5*miniatureScale*(1-t));
+    camera.up.copy(up);
+    camera.position.set(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch))
+      .applyMatrix4(frame).multiplyScalar(distance).add(target);
+    camera.lookAt(target);
+    camera.near = distance*0.01;
+    camera.fov = 44;
+    camera.updateProjectionMatrix();
+  }
+
   seek(t: number): void {
+    if (this.populated) {
+      this.tourStart = undefined;
+      this.trip=undefined;
+      this.worldPose(t);
+      return;
+    }
     this.flightStart = undefined;
+    this.roadStart = undefined;
     this.valleyPose(t);
   }
 
-  private valleyPose(t: number): void {
+  private valleyPose(t: number, road?:number): void {
     const camera = this.engine.camera, site = this.valley();
     if (!site || !(camera instanceof PerspectiveCamera)) return;
     this.zoom.set(Math.min(1,t));
-    const distance = 36 * Math.pow(200,t);
+    const distance = this.miniature ? 90*site.unit * Math.pow(1440000/(90*site.unit),t) : 36 * Math.pow(200,t);
     this.distance.set(Math.round(distance));
-    const pitch = 0.43 + 0.82 * Math.sqrt(Math.min(t,1)) + Math.max(0,t-1)*0.28;
-    const yaw = 0.27 + 1.35*t;
-    const target = new Vector3(-7,5,-3).multiplyScalar(1-t).applyQuaternion(site.quaternion).add(site.position);
+    let pitch = this.miniature ? 0.54 + 0.99*t : 0.43 + 0.82 * Math.sqrt(Math.min(t,1)) + Math.max(0,t-1)*0.28;
+    let yaw = this.miniature ? 0.42 + 0.55*t + 2*t**4 : 0.27 + 1.35*t;
+    const target = this.miniature ? new Vector3(-8,18,-3) : new Vector3(-7,5,-3);
+    if (road!==undefined) {
+      // Turn inwards at the ends to see both hall entrances.
+      yaw = 0.52-road;
+      pitch = 0.59 + 0.23*Math.sin(Math.PI*road);
+      target.set(-65+138*road,10+5*Math.cos(Math.PI*road)**2,9-6*road);
+    } else if (this.connected) {
+      yaw = 0.14 + 0.32*t + 2.51*t**4;
+      target.set(-15*(1-t)**5,6,8);
+    }
+    target.multiplyScalar(site.unit*Math.max(0,1-t)).applyQuaternion(site.quaternion).add(site.position);
     camera.up.set(0,1,0).applyQuaternion(site.quaternion);
     camera.position.set(Math.sin(yaw)*Math.cos(pitch), Math.sin(pitch), Math.cos(yaw)*Math.cos(pitch))
       .multiplyScalar(distance).applyQuaternion(site.quaternion).add(target);

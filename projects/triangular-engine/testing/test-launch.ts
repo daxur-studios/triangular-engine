@@ -133,10 +133,18 @@ export function parseTestLaunch<T extends object>(url: URL, suites: readonly Tes
   };
 }
 
+/** Options for sharing a selection without starting it, or explicitly requesting a recording. */
+export interface TestLinkOptions {
+  /** Defaults to true for existing launch and rerun links. */
+  readonly autoStart?: boolean;
+  /** Override a recording flag inherited from the page URL. */
+  readonly recordings?: boolean;
+}
+
 /** Exact-version evidence links retain the host's backend flags while replacing runner selection. */
 export function buildTestLaunchUrl(
   base: string, suite: Pick<TestSuite<object>, 'id' | 'version'>, profile: TestProfile, repetitions: number, mode: TestMode = 'standard',
-  thumbnails = true,
+  thumbnails = true, link: TestLinkOptions = {},
 ): string {
   const url = new URL(base);
   // A suite link never inherits a batch from the page it was made on.
@@ -151,7 +159,9 @@ export function buildTestLaunchUrl(
   url.searchParams.set('testRepetitions', String(repetitions));
   if (!thumbnails) url.searchParams.set('testThumbnails', '0');
   else url.searchParams.delete('testThumbnails');
-  url.searchParams.set('testAutoStart', '1');
+  if (link.recordings) url.searchParams.set('testRecordings', '1');
+  else if (link.recordings === false) url.searchParams.delete('testRecordings');
+  url.searchParams.set('testAutoStart', link.autoStart === false ? '0' : '1');
   return url.toString();
 }
 
@@ -163,7 +173,7 @@ export function buildTestLaunchUrl(
  */
 export function buildTestBatchLaunchUrl(
   base: string, tests: readonly TestBatchTest[], profile: TestProfile, repetitions: number, mode: TestMode = 'standard',
-  thumbnails = true,
+  thumbnails = true, link: TestLinkOptions = {},
 ): string {
   const first = tests[0];
   if (!first) throw new Error('A batch link needs at least one test');
@@ -174,7 +184,7 @@ export function buildTestBatchLaunchUrl(
     // A bare id that looks qualified would be read as another suite, so it is written in full.
     return same && !QUALIFIED_CASE.test(test.scenarioId) ? test.scenarioId : `${test.suiteId}@${test.suiteVersion}/${test.scenarioId}`;
   });
-  const url = new URL(buildTestLaunchUrl(base, { id: first.suiteId, version: first.suiteVersion }, profile, repetitions, mode, thumbnails));
+  const url = new URL(buildTestLaunchUrl(base, { id: first.suiteId, version: first.suiteVersion }, profile, repetitions, mode, thumbnails, link));
   url.searchParams.set('testCases', entries.join(','));
   return url.toString();
 }

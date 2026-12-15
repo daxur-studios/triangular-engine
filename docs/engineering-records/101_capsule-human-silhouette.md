@@ -153,6 +153,22 @@ Checked 1,000 seed round trips, live edits, eye clearance during idle and runnin
 
 Headless Chrome passed at 1280 × 820, 1024 × 720 and 390 × 844. Checked the pigtail pilot (seed 2000000) on the phone layout, a running astronaut with curls and headphones on the compact layout, and an edited C2 look through reset, reload and the code dialog.
 
+## 2026-12-15 — Crew expressions
+
+Use a temporary expression alongside the gait. Keep the recipe and gallery portraits independent of the performance. Preserve the automatic wave and jump smile when the caller leaves the expression at its default.
+
+Excited opens a two-tooth grin and enlarges the pupils. Terrified shrinks the pupils and trembles. Delighted curves the closed lids and nods with the laugh. Clueless tilts the head, drifts each pupil independently and pokes out a tongue. The beard drops with the jaw. The pose is sampled from the playback time, including when paused. Choosing another character keeps the selected expression. Reloading a look from the URL starts in Natural.
+
+Checked three-quarter, front and side views with and without accessories. Lowered the frightened mouth to leave space below the nose. All 43 character and companion tests passed, including mouth visibility with all facial hair options, repeatable poses, unchanged foot transforms and release to natural reactions. Strict TypeScript and the library build passed. Headless Chrome exercised the expression controls, saved codes and motion at 1280 × 820, 390 × 844 and 1024 × 720. The workshop capture in the study README reproduces the four close-ups.
+
+## 2026-12-15 — Character voices and four more expressions
+
+Slanted upper lids keep the scowl, side-eye, worried eyes and smirk visible even under a fringe. The pupil and its highlight use the same opening as the white of the eye. Both lids meet at the original blink seam. The selected expression stays independent of motion and saved looks.
+
+The eight reactions have short wordless voices. Each syllable uses a pitch curve, breath and three moving vowel resonances. Head size and Goofiness affect pitch. The same syllable timings drive the mouth and beard while playing. Sound starts off, pauses leave the face still and selecting a new expression fades out the previous call. The shared character code can still run without a browser audio context.
+
+All 44 character and companion tests and strict TypeScript passed. Checked facial hair visibility at both ends of the jaw movement and listened to the synthesized calls. Headless Chrome exercised the eight calls, repeat, interruption, mute and silent reload. Reviewed phone and desktop views of the workshop with gear.
+
 ## Scope history
 
 <!-- tri:scope-history -->

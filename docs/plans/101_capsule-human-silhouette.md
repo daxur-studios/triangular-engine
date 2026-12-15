@@ -40,6 +40,10 @@ Compare the straight capsule in the second reference with a short neck inspired 
 
 - **gear** — Combine facial hair, round glasses, raised goggles and radio headphones with all nine cuts. Acceptance: check moving eyes and mouth clearance, saved looks, seed compatibility and responsive controls.
 
+- **expressions** — Try excited, terrified, delighted and clueless faces on the crew. Acceptance: check moving and paused faces with and without gear, preserve saved looks, foot placement and automatic reactions, and inspect the controls on desktop and phone.
+
+- **voices** — Add angry, suspicious, sad and mischievous expressions and optional cartoon voices. Acceptance: check the four faces with accessories, keep the workshop silent by default and verify replay, interruption and mute for the eight reactions.
+
 ## Relationships
 
 The [kitty study](/docs/plans/096_capsule-kitty.md) supplies the visual direction. The [character studio](/docs/plans/074_procedural-character-studio.md) remains unchanged.
@@ -60,11 +64,17 @@ The [kitty study](/docs/plans/096_capsule-kitty.md) supplies the visual directio
 | workshop | done |
 | haircuts | done |
 | gear | done |
+| expressions | done |
+| voices | done |
 
-<!-- tri:review version="1" scope-hash="a2e4934477aaa662ae724040008334db82cd56e62ff287301fe1c7b190d0c058" reviewed="2026-12-15" reviewer="agent" -->
+<!-- tri:review version="1" scope-hash="4e5d8d1bf78718fcaec50a49dac9636dbbb48e5cba7694d4469ae708f6e05671" reviewed="2026-12-15" reviewer="agent" -->
 <!-- /tri:review -->
 
 ## Delivery progress
+
+- [x] 2026-12-15 — Added four more expressions and optional voices for all eight reactions. Verified sound controls, jaw movement, gear clearance and the responsive layout.
+
+- [x] 2026-12-15 — Added four expressions to the workshop. Verified playback, facial hair clearance, gait independence and the return to natural reactions.
 
 - [x] 2026-12-15 — Added facial hair, glasses, pilot goggles and radio headphones. Checked fit across all nine cuts, saved codes and the phone and desktop controls.
 

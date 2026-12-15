@@ -22,7 +22,7 @@ export default defineVideo({
       narration: 'On the way back out, the small stones go first. The grove and the larger roofs stay visible much longer.' },
   ],
   async ready(page) {
-    await page.goto('/planet-showcase?seed=3&detail=valley');
+    await page.goto('/planet-showcase?seed=3&detail=valley&scale=real');
     await page.getByRole('button', { name: 'Village', exact: true }).waitFor({timeout:90000});
     // Reserve the bottom strip for the recorder's captions.
     await page.addStyleTag({content: 'app-planet-showcase section:has(input[aria-label="Distance"]) {margin-bottom:74px} .capture-controls {display:none!important}'});

@@ -46,6 +46,8 @@ Build a fresh standalone study from the supplied cat art. Judge the continuous s
 
 - **personality** — Add Curious, Sad and Mischievous. Acceptance: distinguish the three expressions in motion and at rest, listen to each voice and verify the bare and helmeted faces, expression controls and return to neutral.
 
+- **posture** — Allow an idle cat to lift its haunches, crouch and sweep the tail. Acceptance: check planted feet, neutral recovery and both equipment states.
+
 ## Relationships
 
 - builds-on: [BRep proof of concept](/docs/plans/089_brepjs_poc.md)
@@ -69,11 +71,14 @@ Build a fresh standalone study from the supplied cat art. Judge the continuous s
 | reactions | done |
 | attitude | done |
 | personality | done |
+| posture | done |
 
-<!-- tri:review version="1" scope-hash="c0a5858c208e713c7f88e276469dc3bf84717e5859c918926039ac4e4de63dd6" reviewed="2026-12-13" reviewer="agent" -->
+<!-- tri:review version="1" scope-hash="141f77229c1ca7a0f4a10a2a9020f42ab466d35ece30a9fd301ac939ba7be858" reviewed="2026-12-15" reviewer="agent" -->
 <!-- /tri:review -->
 
 ## Delivery progress
+
+- [x] 2026-12-15 — Checked the new hip and tail weights in both bare and equipped standing poses. All 29 study tests passed.
 
 - [x] 2026-12-12 — Built and checked the [standalone study](/projects/brep-poc/studies/capsule-kitty/README.md). Visual acceptance remains open before animation or integration.
 - [x] 2026-12-12 — Replaced the two-piece shape with a single rising loft. Checked the bare silhouette and refitted the space kit.

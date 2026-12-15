@@ -169,6 +169,10 @@ const MAX_FOUND_TESTS = 40;
 export class TestRunnerComponent<TSettings extends object = Record<string, unknown>, TSnapshot = unknown> implements OnInit {
   readonly suites = input.required<readonly TestSuite<TSettings>[]>();
   readonly adapter = input.required<TestRunAdapter<TSettings, TSnapshot>>();
+  /** Show the watchable selection first. Full controls remain available under Settings. */
+  readonly compact = input(false);
+  /** Initial compact selection when no test link is present. Pin the suite version and scenario. */
+  readonly defaultTest = input<TestBatchTest>();
   /** Readiness must be supplied by the page, not inferred from network-idle. */
   readonly available = input(true);
   readonly externalBusy = input(false);
@@ -183,7 +187,7 @@ export class TestRunnerComponent<TSettings extends object = Record<string, unkno
   /**
    * Copy the agent hand-off text (`testRunAgentText`) to the clipboard when a run finishes, once its save has settled so
    * the text names the saved file. The viewer can switch it off with the "Copy for agent when done" checkbox (remembered
-   * in `localStorage`). Not after a cancelled run, not after a visual review, and only in a focused tab.
+   * in `localStorage`). Expanded layout only, in a focused tab, except after cancellation or visual review.
    */
   readonly copyOnFinish = input(true);
   readonly progressChange = output<TestProgress | null>();
@@ -219,6 +223,7 @@ export class TestRunnerComponent<TSettings extends object = Record<string, unkno
   readonly agentText = computed(() => { const run = this.result(); return run ? testRunAgentText(run, this.savedFile()) : ''; });
   /** Fraction of cases done, for the progress bar. */
   readonly progressFraction = computed(() => { const state = this.progress(); return state && state.total ? state.completed / state.total : 0; });
+  readonly batchSize = signal(0);
   /** The batch being built: tests run in this order, one at a time. */
   readonly batchTests = signal<readonly TestBatchTest[]>([]);
   /** Scenario picked for "Add to batch" (from the selected suite). */
@@ -232,9 +237,23 @@ export class TestRunnerComponent<TSettings extends object = Record<string, unkno
   readonly totalTests = computed(() => findTestScenarios(this.suites(), '').length);
   /** Tests finished so far in the current or last batch. */
   readonly batchEntries = signal<readonly TestBatchEntry[]>([]);
+  private readonly droppedEvidence = signal(false);
+  readonly missingSave = computed(() => isDevMode() && !!this.resultSink() &&
+    (this.droppedEvidence() || (this.result() ? !this.savedFile() : this.batchEntries().some(entry => !entry.savedFile))));
   readonly batchText = computed(() => testBatchAgentText(this.batchEntries()));
   readonly latest = computed(() => this.suites().at(-1));
   readonly activeSuite = signal<TestSuite<TSettings> | null>(null);
+  readonly settingsOpen = signal(false);
+  readonly detailsOpen = signal(false);
+  readonly lastSelection = signal('');
+  /** Only opted-in development pages publish a machine-readable index. Never include settings or snapshots. */
+  readonly catalog = computed(() => this.compact() && isDevMode() && this.allowAutoStart() ? JSON.stringify({
+    modes: this.modes(), profiles: this.profiles, recording: this.recordingAvailable(),
+    suites: this.suites().map(({ id, version, title, purpose, requiresVisualReview, ablation, scenarios }) => ({
+      id, version, title, purpose, requiresVisualReview: !!requiresVisualReview, paired: !!ablation,
+      scenarios: scenarios.map(({ id, label, durationMs }) => ({ id, label, durationMs })),
+    })),
+  }) : null);
   readonly resultText = computed(() => JSON.stringify(this.result(), null, 2));
   readonly activeSettings = computed(() => {
     const id = this.progress()?.scenarioId;
@@ -245,11 +264,10 @@ export class TestRunnerComponent<TSettings extends object = Record<string, unkno
   private readonly destroyRef = inject(DestroyRef);
   private readonly session = new TestSession<TSettings, TSnapshot>();
   private readonly initialized = signal(false);
-  private pendingAutoStart = false;
+  protected pendingAutoStart = false;
   private pendingJob?: string;
   /** The `testLoad` of the launch link, passed on to every run this page starts. */
   private launchLoad: TestLoad | undefined;
-  private pendingCases: { tests: readonly TestBatchTest[]; mode: TestMode } | undefined;
   private destroyed = false;
   private abort?: AbortController;
   private lastRunThumbnails: TestCaseThumbnails[] = [];
@@ -259,15 +277,16 @@ export class TestRunnerComponent<TSettings extends object = Record<string, unkno
     effect(() => {
       if (this.initialized() && this.available() && !this.externalBusy() && this.pendingAutoStart && !this.running()) {
         this.pendingAutoStart = false;
-        const cases = this.pendingCases;
-        this.pendingCases = undefined;
         const jobId = this.pendingJob;
         this.pendingJob = undefined;
-        void (cases ? this.runBatch(cases.tests, cases.mode, jobId) : this.runSelected(undefined, jobId));
+        void this.runSelection(jobId);
       }
     });
     this.copyWhenDone.valueChanges.pipe(takeUntilDestroyed()).subscribe((value) => writeStoredFlag(COPY_WHEN_DONE_KEY, value));
-    this.form.controls.suite.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => this.syncRecordingAvailability());
+    this.form.controls.suite.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => {
+      this.batchScenario.reset();
+      this.syncRecordingAvailability();
+    });
     this.destroyRef.onDestroy(() => { this.destroyed = true; this.abort?.abort(); });
   }
 
@@ -278,26 +297,81 @@ export class TestRunnerComponent<TSettings extends object = Record<string, unkno
       if (latest) this.form.controls.suite.setValue(testSuiteKey(latest));
       // Quick by default where the page supports it: the runner is mostly for checking work as you go.
       if (this.adapter().windowModes) this.form.controls.mode.setValue('quick');
+      const initial = this.compact() && this.defaultTest();
       const launch = parseTestLaunch(new URL(this.doc.location.href), this.suites());
       if (launch) {
         this.launchLoad = launch.load;
         this.pendingJob = launch.jobId;
         if (!this.modes().includes(launch.mode)) throw new Error(`This page runs standard mode only, not ${launch.mode}`);
         this.form.setValue({ suite: launch.key, repetitions: launch.repetitions, profile: launch.profile, mode: launch.mode, thumbnails: launch.thumbnails, recordings: launch.recordings });
-        if (launch.autoStart && !this.allowAutoStart()) this.message.set('Autostart is disabled by this application. Use Run selected.');
+        if (launch.autoStart && !this.allowAutoStart()) this.message.set('Autostart is disabled by this application.');
         this.pendingAutoStart = launch.autoStart && this.allowAutoStart();
-        if (launch.cases) {
-          this.batchTests.set(launch.cases);
-          if (this.pendingAutoStart) this.pendingCases = { tests: launch.cases, mode: launch.mode };
-        }
+        if (launch.cases) this.batchTests.set(launch.cases);
+      } else if (initial) {
+        const suite = this.owner(initial);
+        if (!suite?.scenarios.some(item => item.id === initial.scenarioId)) throw new Error('Unknown default test');
+        this.form.patchValue({ suite: testSuiteKey(suite), repetitions: initial.repetitions ?? 1 });
+        this.batchTests.set([{ suiteId: suite.id, suiteVersion: suite.version, scenarioId: initial.scenarioId }]);
       }
-    } catch (error) { this.message.set(error instanceof Error ? error.message : String(error)); }
+    } catch (error) {
+      if (this.compact()) this.form.controls.suite.reset();
+      this.message.set(error instanceof Error ? error.message : String(error));
+    }
     this.initialized.set(true);
     this.syncRecordingAvailability();
   }
 
+  private owner(test: TestBatchTest): TestSuite<TSettings> | undefined {
+    return this.suites().find(suite => suite.id === test.suiteId && suite.version === test.suiteVersion);
+  }
+
+  /** The compact action and URL autostart share the same ordered, versioned selection. */
+  runSelection(jobId?: string): Promise<void> {
+    const tests = this.batchTests();
+    return tests.length ? this.runBatch(tests, undefined, jobId) : this.runSelected(undefined, jobId);
+  }
+
+  selectionKey(tests: readonly TestBatchTest[] = this.batchTests()): string {
+    return JSON.stringify([this.form.getRawValue(), tests]);
+  }
+
+  selectedSuite(): TestSuite<TSettings> | undefined {
+    const [first] = this.batchTests();
+    return first ? this.owner(first) : this.suites().find(item => testSuiteKey(item) === this.form.controls.suite.value);
+  }
+
+  selectionTitle(): string {
+    const tests = this.batchTests();
+    const suite = this.selectedSuite();
+    if (!suite) return 'Choose a test';
+    if (!tests.length) return suite.title;
+    if (tests.length > 1) return `${tests.length} tests in order`;
+    return suite.scenarios.find(item => item.id === tests[0].scenarioId)?.label ?? tests[0].scenarioId;
+  }
+
+  pickTest(event: Event): void {
+    const [suiteIndex, caseIndex] = (event.target as HTMLSelectElement).value.split('/').map(Number);
+    const suite = this.suites()[suiteIndex];
+    if (!suite) return;
+    const scenario = suite.scenarios[caseIndex];
+    this.form.controls.suite.setValue(testSuiteKey(suite));
+    this.batchTests.set(scenario ? [{ suiteId: suite.id, suiteVersion: suite.version, scenarioId: scenario.id }] : []);
+    this.message.set('');
+  }
+
+  private beginSelection(tests: readonly TestBatchTest[], mode?: TestMode): void {
+    if (this.compact() && mode) this.form.controls.mode.setValue(mode);
+    this.lastSelection.set(this.selectionKey(tests));
+    this.batchSize.set(tests.length);
+    this.droppedEvidence.set(false);
+    this.settingsOpen.set(false);
+    this.detailsOpen.set(false);
+    this.reviewNotes.reset();
+  }
+
   runLatest(): Promise<void> {
     if (this.running()) return Promise.resolve();
+    if (this.compact()) this.clearBatch();
     const latest = this.latest();
     if (latest) this.form.controls.suite.setValue(testSuiteKey(latest));
     return this.runSelected();
@@ -312,6 +386,7 @@ export class TestRunnerComponent<TSettings extends object = Record<string, unkno
       this.message.set('Video recording needs a dev result sink and a visual/functional suite with a recording adapter.');
       return;
     }
+    this.beginSelection([], mode);
     this.running.set(true);
     this.form.disable({ emitEvent: false });
     this.result.set(null);
@@ -319,7 +394,6 @@ export class TestRunnerComponent<TSettings extends object = Record<string, unkno
     this.savedFile.set(undefined);
     this.savedRecordings.set([]);
     this.saveStatus.set('');
-    this.reviewNotes.reset();
     this.message.set('');
     this.activeSuite.set(suite);
     this.abort = new AbortController();
@@ -337,13 +411,13 @@ export class TestRunnerComponent<TSettings extends object = Record<string, unkno
         this.progressChange.emit(progress);
       }, this.abort.signal);
       if (!this.destroyed) {
-        const withLink = { ...result, rerunUrl: buildTestLaunchUrl(this.doc.location.href, result.suite, options.profile, options.repetitions, options.mode, options.thumbnails) };
+        const withLink = { ...result, rerunUrl: buildTestLaunchUrl(this.linkBase(), result.suite, options.profile, options.repetitions, options.mode, options.thumbnails, options) };
         this.lastRunThumbnails = thumbnails;
         this.lastRunRecordings = recordings;
         this.result.set(withLink);
         this.completed.emit(withLink);
         const saved = this.saveResult(withLink, thumbnails, recordings);
-        if (jobId) await saved;
+        if (jobId || this.compact()) await saved;
         else void saved.then(() => this.copyWhenFinished(withLink));
       }
     } catch (error) {
@@ -364,7 +438,13 @@ export class TestRunnerComponent<TSettings extends object = Record<string, unkno
   onTestQueryInput(event: Event): void { this.testQuery.set((event.target as HTMLInputElement).value); }
 
   /** Runs one found scenario with the form's current mode, profile and repetitions. */
-  runFound(test: TestBatchTest): Promise<void> { return this.runBatch([test]); }
+  runFound(test: TestBatchTest): Promise<void> {
+    if (this.compact() && !this.running()) {
+      this.selectFoundSuite(test);
+      this.batchTests.set([test]);
+    }
+    return this.runBatch([test]);
+  }
 
   addFoundToBatch(test: TestBatchTest): void { this.batchTests.update((tests) => [...tests, test]); }
 
@@ -407,10 +487,14 @@ export class TestRunnerComponent<TSettings extends object = Record<string, unkno
   async runBatch(tests: readonly TestBatchTest[] = this.batchTests(), mode?: TestMode, jobId?: string): Promise<void> {
     if (this.running() || !this.available() || this.externalBusy() || this.form.invalid || !tests.length) return;
     const options = { ...this.form.getRawValue(), ...(mode ? { mode } : {}) };
-    if (options.recordings && !this.recordingAvailable()) {
-      this.message.set('Video recording needs a dev result sink and a recording adapter.');
+    if (options.recordings && (!this.recordingAvailable() || tests.some(test => {
+      const suite = this.owner(test);
+      return suite?.purpose === 'performance' || suite?.evidence === 'cpu';
+    }))) {
+      this.message.set('Video recording needs a dev result sink, a recording adapter and visual or functional tests.');
       return;
     }
+    this.beginSelection(tests, mode);
     this.running.set(true);
     this.form.disable({ emitEvent: false });
     this.result.set(null);
@@ -440,15 +524,20 @@ export class TestRunnerComponent<TSettings extends object = Record<string, unkno
         try {
           const result = await this.session.run(single, this.adapter(), { ...options, jobId, recordings: !!onRecordings, repetitions, ...(this.launchLoad ? { load: this.launchLoad } : {}), machineSink, onThumbnails, onRecordings }, (progress) => {
             if (this.destroyed) return;
-            this.progress.set(progress ? { ...progress, label: `test ${index + 1} of ${tests.length}${progress.label ? ` · ${progress.label}` : ''}` } : progress);
+            this.progress.set(progress && !this.compact() ? { ...progress, label: `test ${index + 1} of ${tests.length}${progress.label ? ` · ${progress.label}` : ''}` } : progress);
             this.progressChange.emit(progress);
           }, this.abort.signal);
           if (this.destroyed) break;
-          const withLink = { ...result, rerunUrl: test.scenarioId.includes(',') ? undefined : buildTestBatchLaunchUrl(this.doc.location.href, [test], options.profile, repetitions, options.mode, options.thumbnails) };
+          const withLink = { ...result, rerunUrl: test.scenarioId.includes(',') ? undefined : buildTestBatchLaunchUrl(this.linkBase(), [test], options.profile, repetitions, options.mode, options.thumbnails, options) };
           this.completed.emit(withLink);
           // Saved before the next test starts, so a later crash keeps this result.
           const savedFile = await this.saveResult(withLink, thumbnails, recordings);
           this.batchEntries.update((entries) => [...entries, { run: withLink, savedFile, recordings: [...this.savedRecordings()] }]);
+          if (this.compact() && tests.length === 1) {
+            this.lastRunThumbnails = thumbnails;
+            this.lastRunRecordings = recordings;
+            this.result.set(withLink);
+          }
           if (result.status === 'cancelled') { cancelled = true; break; }
         } catch (error) {
           if (!this.destroyed) this.message.set(error instanceof Error ? error.message : String(error));
@@ -459,7 +548,7 @@ export class TestRunnerComponent<TSettings extends object = Record<string, unkno
       this.form.enable({ emitEvent: false });
       this.syncRecordingAvailability();
     }
-    if (!jobId && !this.destroyed && !cancelled && this.batchEntries().length) await this.copyBatchWhenFinished();
+    if (!this.compact() && !jobId && !this.destroyed && !cancelled && this.batchEntries().length) await this.copyBatchWhenFinished();
   }
 
   /** Copies every test's summary; the button covers a tab that was not focused when the batch ended. */
@@ -486,6 +575,7 @@ export class TestRunnerComponent<TSettings extends object = Record<string, unkno
     if (!result || result.visualReview !== 'pending' || result.status === 'failed' || result.status === 'cancelled') return;
     const reviewed = { ...result, visualReview: verdict, reviewNotes: this.reviewNotes.value };
     this.result.set(reviewed);
+    if (this.batchEntries().length === 1) this.batchEntries.update(([entry]) => [{ ...entry, run: reviewed }]);
     this.completed.emit(reviewed);
     void this.saveResult(reviewed, this.lastRunThumbnails, this.lastRunRecordings);
   }
@@ -537,6 +627,7 @@ export class TestRunnerComponent<TSettings extends object = Record<string, unkno
       const images = body?.thumbnails?.length ? ` with ${body.thumbnails.length} thumbnail${body.thumbnails.length > 1 ? 's' : ''}` : '';
       const videos = body?.recordings?.length ? ` with ${body.recordings.length} video recording${body.recordings.length > 1 ? 's' : ''}` : '';
       const dropped = body?.dropped?.length ? `; ${body.dropped.length} artifact${body.dropped.length > 1 ? 's' : ''} dropped (${body.dropped[0]})` : '';
+      if (dropped) this.droppedEvidence.set(true);
       this.saveStatus.set(body ? `Result saved${body.file ? `: ${body.file}` : ''}${images}${videos}${dropped}` : `${failed} (HTTP ${response.status})`);
       return body?.file;
     } catch { if (!this.destroyed) this.saveStatus.set(failed); return undefined; }
@@ -573,6 +664,33 @@ export class TestRunnerComponent<TSettings extends object = Record<string, unkno
 
   /** The card shows at most this many problem lines; Details and the agent text have them all. */
   readonly maxProblemLines = 8;
+  readonly reviewable = computed(() => {
+    const run = this.result();
+    return run?.visualReview === 'pending' && run.status !== 'cancelled' && run.status !== 'failed';
+  });
+
+  /** Keep diagnostics, budget outcomes and a human decision independent of session completion. */
+  readonly outcomes = computed(() => {
+    const result = this.result();
+    const runs = result ? [result] : this.batchEntries().map(entry => entry.run);
+    return runs.map(run => {
+      const survey = run.cases.some(item => item.metrics.some(metric =>
+        metric.name === 'checksWouldFail' && metric.unit === 'checks' && metric.samples.some(value => value > 0)));
+      const failed = run.status === 'failed' || run.performanceVerdict === 'fail' || run.visualReview === 'rejected';
+      const checks = survey ? 'Survey found issues' : run.automatedVerdict === 'pass' ? 'Checks passed'
+        : run.automatedVerdict === 'fail' ? 'Checks failed' : 'No automated checks';
+      const timing = run.performanceVerdict === 'not-run' ? '' : ` · Timing ${run.performanceVerdict}`;
+      const visual = run.visualReview === 'not-required' || run.status === 'failed' ? '' : ` · Visual review ${run.visualReview}`;
+      const title = run.suite.scenarios.length === 1 ? run.suite.scenarios[0].label : run.suite.title;
+      const reason = run.cases.flatMap(item => item.checks).find(check => !check.passed || check.detail?.startsWith('WOULD FAIL'));
+      const detail = reason ? [reason.name, reason.detail?.replace(/^WOULD FAIL: /, '')].filter(Boolean).join(' — ')
+        : run.errors[0] ?? run.cases.flatMap(item => item.validityIssues)[0] ?? run.performanceNotes?.[0];
+      const status = run.status === 'inconclusive' ? 'Inconclusive · ' : '';
+      return { title, failed, warning: survey || run.status !== 'completed' || run.performanceVerdict === 'inconclusive',
+        text: run.status === 'cancelled' ? 'Cancelled' : status + checks + timing + visual,
+        detail: run.status === 'cancelled' ? undefined : detail };
+    });
+  });
 
   /** Title of the suite being run, shown alone while a run is active so the viewer still sees what is running. */
   runningTitle(): string {
@@ -580,9 +698,9 @@ export class TestRunnerComponent<TSettings extends object = Record<string, unkno
     return suite ? `${suite.title} · v${suite.version}` : 'Running test';
   }
 
-  caseText(state: TestProgress): string {
+  caseText(state: TestProgress, showLabel = true): string {
     const current = state.phase === 'preparing' || state.phase === 'restoring' ? state.completed : Math.min(state.total, state.completed + 1);
-    return `${current} of ${state.total}${state.label ? ` · ${state.label}` : ''}`;
+    return `${current} of ${state.total}${showLabel && state.label ? ` · ${state.label}` : ''}`;
   }
 
   phaseText(state: TestProgress): string {
@@ -595,23 +713,46 @@ export class TestRunnerComponent<TSettings extends object = Record<string, unkno
     catch { this.message.set('Clipboard unavailable; select the result text or download JSON.'); }
   }
 
-  async copyBatchLink(): Promise<void> {
-    const tests = this.batchTests();
-    if (!tests.length) return;
-    const options = this.form.getRawValue();
-    let url: string;
-    try { url = buildTestBatchLaunchUrl(this.doc.location.href, tests, options.profile, options.repetitions, options.mode, options.thumbnails); }
-    catch (error) { this.message.set(error instanceof Error ? error.message : String(error)); return; }
-    try { await this.doc.defaultView?.navigator.clipboard.writeText(url); this.message.set('Batch launch link copied'); }
-    catch { this.message.set(url); }
+  /** Copies a passive link to the current selection, even when this page was opened by an agent. */
+  copySelectionLink(): Promise<void> {
+    return this.copyLink(this.batchTests(), false);
   }
 
-  async copyLaunchLink(): Promise<void> {
+  async copyBatchLink(): Promise<void> {
+    if (this.batchTests().length) await this.copyLink(this.batchTests(), true);
+  }
+
+  copyLaunchLink(): Promise<void> { return this.copyLink([], true); }
+
+  private linkBase(): string {
+    const base = new URL(this.doc.location.href);
+    base.username = base.password = '';
+    // Keep page settings such as backend. Do not forward stale test options or common sign-in parameters.
+    new URLSearchParams(base.search).forEach((_, name) => {
+      if (name.startsWith('test') || /^(?:access_token|token|auth|code|session|api[_-]?key)$/i.test(name)) base.searchParams.delete(name);
+    });
+    return base.href;
+  }
+
+  private async copyLink(tests: readonly TestBatchTest[], autoStart: boolean): Promise<void> {
     const suite = this.suites().find((item) => testSuiteKey(item) === this.form.controls.suite.value);
-    if (!suite) return;
+    if (!suite || this.form.invalid) return;
     const options = this.form.getRawValue();
-    const url = buildTestLaunchUrl(this.doc.location.href, suite, options.profile, options.repetitions, options.mode, options.thumbnails);
-    try { await this.doc.defaultView?.navigator.clipboard.writeText(url); this.message.set('Exact-version launch link copied'); }
+    const link = { autoStart, recordings: options.recordings };
+    let url: string;
+    try {
+      const base = this.linkBase();
+      url = tests.length
+        ? buildTestBatchLaunchUrl(base, tests, options.profile, options.repetitions, options.mode, options.thumbnails, link)
+        : buildTestLaunchUrl(base, suite, options.profile, options.repetitions, options.mode, options.thumbnails, link);
+      parseTestLaunch(new URL(url), this.suites());
+    } catch (error) { this.message.set(error instanceof Error ? error.message : String(error)); return; }
+    try {
+      const clipboard = this.doc.defaultView?.navigator.clipboard;
+      if (!clipboard) throw new Error();
+      await clipboard.writeText(url);
+      this.message.set(!autoStart ? 'Link copied · opens without running' : tests.length ? 'Batch launch link copied' : 'Exact-version launch link copied');
+    }
     catch { this.message.set(url); }
   }
 

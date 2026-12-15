@@ -105,12 +105,12 @@ const VIEWS: readonly ViewPreset[] = [
     '(wheel)': 'onWheel($event)',
   },
   template: `
-    <scene />
-
-    <aside class="panel" (pointermove)="$event.stopPropagation()" (wheel)="$event.stopPropagation()">
-      <a routerLink="/">← Examples</a>
-      <h2>Atmosphere lab · plain sphere</h2>
+    <scene [showFps]="true">
+    <ng-template portalTarget="overlay" lane="bottomCenter">
+      <div class="observer" (pointermove)="$event.stopPropagation()" (wheel)="$event.stopPropagation()">
       <tri-test-runner
+        [compact]="true"
+        [defaultTest]="{ suiteId: 'bent-atmosphere-look', suiteVersion: 3, scenarioId: 'horizon-ground-noon-m0' }"
         [suites]="testHistory"
         [adapter]="testAdapter"
         [available]="testAvailable()"
@@ -119,9 +119,13 @@ const VIEWS: readonly ViewPreset[] = [
         [resultSink]="true"
         (progressChange)="onTestProgress($event)"
       />
-      @if (testBusy()) {
-        <p class="note" role="status">Test {{ testStatus() }}. Controls are locked until it finishes or is cancelled.</p>
-      }
+      </div>
+    </ng-template>
+    <ng-template portalTarget="overlay" lane="topStart">
+    <aside class="panel" (pointermove)="$event.stopPropagation()" (wheel)="$event.stopPropagation()">
+      <a routerLink="/">← Examples</a>
+      <details>
+      <summary>Atmosphere lab · controls</summary>
       <fieldset class="locked" [disabled]="testBusy()">
       <p class="row">
         <button (click)="switchBackend('webgpu')" [disabled]="backend === 'webgpu'">WebGPU</button>
@@ -250,25 +254,37 @@ const VIEWS: readonly ViewPreset[] = [
         {{ backend }} · {{ sizeLabel() }} {{ presetId() }} · bake {{ bakeMs() }} ms · drag = look, wheel = altitude
       </p>
       </fieldset>
+      </details>
     </aside>
+    </ng-template>
+    </scene>
   `,
   styles: `
-    :host {
-      position: relative;
+    .observer {
+      width: min(740px, calc(100vw - 2rem));
+      max-height: 54dvh;
+      overflow: auto;
+      border-radius: 18px;
+      pointer-events: auto;
+    }
+    /* Leave the neighbouring bottomEnd capture control and topEnd FPS readout accessible. */
+    @media (max-width: 1080px) {
+      .observer { margin-bottom: 76px; max-height: min(50dvh, calc(100dvh - 145px)); }
+    }
+    @media (max-width: 660px) {
+      .panel { margin-top: 42px; max-height: 30dvh; }
     }
     .panel {
-      position: absolute;
-      top: 1rem;
-      left: 1rem;
+      pointer-events: auto;
       background: rgba(10, 14, 20, 0.85);
       color: #eee;
       padding: 1rem;
       border-radius: 8px;
-      max-width: 340px;
-      max-height: calc(100vh - 2rem);
+      box-sizing: border-box;
+      max-width: min(340px, calc(100vw - 2rem));
+      max-height: 38dvh;
       overflow-y: auto;
       font: 13px/1.4 system-ui;
-      z-index: 20;
     }
     .panel fieldset.locked {
       border: 0;
@@ -279,7 +295,8 @@ const VIEWS: readonly ViewPreset[] = [
     .panel input[type='range'] {
       width: 100%;
     }
-    .panel h2 {
+    .panel summary {
+      cursor: pointer;
       margin: 0.3rem 0;
       font-size: 15px;
     }
@@ -689,7 +706,6 @@ export class AtmosphereLabPageComponent {
   readonly testHistory = ATMOSPHERE_LAB_TEST_HISTORY;
   readonly allowTestAutoStart = isDevMode();
   readonly testBusy = signal(false);
-  readonly testStatus = signal('');
   private readonly firstFrameRendered = signal(false);
   readonly testAvailable = computed(() => this.firstFrameRendered());
   /** A rebake or the page's own animations would disturb a scripted run. */
@@ -737,9 +753,6 @@ export class AtmosphereLabPageComponent {
       if (busy) this.watchTestErrors();
       else this.stopErrorWatch?.();
     }
-    this.testStatus.set(progress
-      ? `${progress.phase} ${progress.completed}/${progress.total} · repetition ${progress.repetition}${progress.label ? ` · ${progress.label}` : ''}`
-      : '');
   }
 
   /** Window errors, unhandled rejections and `console.error` (where three.js logs shader and pipeline failures) while a run is active. */

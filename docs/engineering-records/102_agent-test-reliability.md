@@ -64,6 +64,14 @@ Plan: [PLAN-102](/docs/plans/102_agent-test-reliability.md).
 27. **[change]** Recognise the existing CPU threshold condition. Both ready browser jobs and GPU probes can pass it regardless of age. The running flag still takes priority over the condition. Existing consumers need the updated launcher.
 28. **[verification]** Added an isolated 55-minute-old CPU ticket. Both browser modes could pass it and neither could overlap a running measurement. The new test failed before the fix and passed with all 43 launcher and summary checks.
 
+## 2026-12-15 — First compact runner pilot
+
+29. **[finding]** A passive case link filled the batch while the prominent action still ran the entire suite. Launch links always requested autostart and could inherit stale recording choices.
+30. **[change]** Keep the expanded layout as the default. The compact layout runs the selected case, ordered batch or whole suite through the same path as autostart. A pinned default applies only without a test link. Keep manual review separate, suppress automatic clipboard writes, expose a development catalog on opted-in pages and distinguish survey issues from an automated pass. Atmosphere Lab uses the bottom centre overlay with controls outside the measured canvas.
+31. **[verification]** 228 headless specs passed. The browser pilot used a stub receiver and clipboard at 1280 × 800 and 390 × 844. A passive link waited, Enter ran only the named case, the canvas dimensions stayed fixed through capture and review, Cancel stopped a replay and two cases ran in link order. The real headless launcher saved both cases in order on the RTX 3080 Laptop GPU. Its noisy functional gate correctly failed on existing coverage diagnostics of 3.06 and 2.26 uncovered pixels against a one-pixel limit. No visual acceptance or timing claim. A second host, large history paging and permitted visible checks remain open.
+
+32. **[verification]** The library built successfully. The moving low-orbit morph case also saved through the launcher and flagged 3.01 uncovered pixels. Some quick windows hit their cap without settling. The compact runner reported inconclusive measurements separately from the coverage warning. No threshold changes.
+
 ## Scope history
 
 <!-- tri:scope-history -->

@@ -51,7 +51,7 @@ A developer can leave routine verification to an agent across apps, keep working
 | comparisons | done |
 | scheduling | done |
 | display | in_progress |
-| observer | planned |
+| observer | in_progress |
 | visuals | planned |
 | motion | planned |
 | trends | planned |
@@ -65,6 +65,7 @@ A developer can leave routine verification to an agent across apps, keep working
 - [x] Check comparative history against negative fixtures and archived index rows.
 - [x] Simulate queue contention, unavailable readings and game-client-only load.
 - [ ] Verify display permission and hardware on an explicitly permitted host. This repository's automated checks remain headless.
+- [x] Pilot the opt-in compact runner on Atmosphere Lab with one case, ordered links, explicit review and unattended saves.
 - [ ] Pilot the compact observer and visual evidence in two apps, then expand trend coverage.
 
 ## Operating policy

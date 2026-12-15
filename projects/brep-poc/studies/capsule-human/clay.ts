@@ -12,6 +12,10 @@ import {
 export function eyelid(centre: Vector3, skin: string) {
   return {
     blink: { value: 0 },
+    delighted: { value: false },
+    upper: { value: 31 },
+    lower: { value: -31 },
+    slope: { value: 0 },
     skin: { value: new Color(skin) },
     centre: { value: centre },
     toHead: { value: new Matrix4() },
@@ -63,7 +67,8 @@ export function clay(
       #ifdef EYE
         uniform mat4 toHead;
         uniform vec3 centre, skin;
-        uniform float blink;
+        uniform float blink, upper, lower, slope;
+        uniform bool delighted;
       #endif
       varying vec3 n, v, p;
       #ifdef SMOOTH_SHADOW
@@ -78,13 +83,21 @@ export function clay(
           // when the eyes look up or the entire head is tilted.
           vec3 eye=(toHead*vec4(p,1.)).xyz-centre;
           float seam=blink*(.009*eye.x*eye.x-5.);
-          float edge=abs(eye.y-seam)-31.*(1.-blink);
+          float top=seam+(upper+slope*eye.x)*(1.-blink);
+          float bottom=seam+lower*(1.-blink);
+          float edge=max(eye.y-top,bottom-eye.y);
           #ifdef PUPIL
             if(edge>=-1.) discard;
           #else
             pigment=mix(base,skin,smoothstep(-.7,.7,edge));
             pigment=mix(pigment,vec3(.08,.037,.025),1.-smoothstep(.65,1.7,abs(edge)));
             sheen=mix(gloss,.014,smoothstep(-1.,1.,edge));
+            if(delighted){
+              // A short upturned arc with soft, rounded ends on the closed lid.
+              float x=clamp(eye.x,-15.,15.);
+              float d=length(eye.xy-vec2(x,5.-.041*x*x));
+              pigment=mix(skin,vec3(.036,.015,.012),1.-smoothstep(1.5,2.7,d));
+            }
           #endif
         #endif
         vec3 N=normalize(n), V=normalize(v);

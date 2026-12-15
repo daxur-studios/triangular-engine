@@ -45,6 +45,41 @@ Do not change the meaning of an existing ID/version after sharing it. Inputs mus
 structured-cloneable, JSON-compatible data with finite numbers. Paths and actions are
 registered application code, not executable JSON instructions.
 
+## Compact runner for a live scene
+
+Use the same adapter for a developer watching a scenario and an agent opening a test link.
+The expanded layout remains the default. To offer one short check on page load, pin a
+registered case with `defaultTest`. Omitting that input selects the latest whole suite.
+
+```html
+<tri-test-runner [compact]="true" [suites]="history" [adapter]="adapter"
+  [available]="ready()" [allowAutoStart]="testModeEnabled"
+  [defaultTest]="{ suiteId: 'feature-check', suiteVersion: 1, scenarioId: 'enabled' }" />
+```
+
+- **Run test** executes the displayed case. The title opens the case and suite picker.
+  Choose the whole suite for paired A/B measurements. Settings exposes search, modes,
+  repetitions, recordings and an ordered batch. Cancel uses the adapter's normal restore path.
+- **Copy link** opens the same selection and waits for a click. For example,
+  `?testSuite=feature-check&testVersion=1&testCases=enabled&testAutoStart=0`.
+  A link overrides the page default, including a whole-suite link without cases.
+  A stale selection disables the compact action until a valid selection is made.
+  Compact runs never automatically write to the clipboard.
+- **Run again** repeats the current selection. The summary distinguishes checks, performance
+  and pending visual review. Open results to investigate, download a single run or review it.
+  Ordered batches retain separate saves and summaries for each case.
+- **Agents** can read the JSON attribute on `tri-test-runner [data-test-catalog]` in a
+  development build with compact mode and autostart enabled. It lists modes, profiles,
+  recording capability and versioned suites with scenario IDs, labels and nominal durations.
+  Use the launcher with the chosen suite, version, mode, profile and URL containing
+  `testCases`. It creates a fresh job and checks for saves. A page URL cannot grant display
+  permission. Use a visible run to judge presentation cadence and a hidden run for routine checks.
+
+The URL builders accept a final `{ autoStart: false, recordings: false }` option for passive
+links. By default they still create autostart links. The runner keeps host query settings
+such as the renderer, drops job and load information, and uses the current recording choice.
+Only share pages whose remaining URL parameters and fragment are safe to disclose.
+
 ## Checking a follow camera for jitter
 
 Use `measureFollowMotion` from `triangular-engine/testing` or the framework-free

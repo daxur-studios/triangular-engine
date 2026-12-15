@@ -20,6 +20,16 @@ try {
   });
   page.setDefaultTimeout(90000);
   const url = pathToFileURL(resolve(out, 'workshop.html')).href;
+  await page.addInitScript(() => {
+    window.calls = [];
+    for (const method of ['start', 'stop']) {
+      const original = AudioBufferSourceNode.prototype[method];
+      AudioBufferSourceNode.prototype[method] = function (...args) {
+        window.calls.push(method);
+        return original.apply(this, args);
+      };
+    }
+  });
   const save = async (name) => {
     await page.evaluate(
       () =>
@@ -41,6 +51,50 @@ try {
   assert.equal(await page.locator('#gallery canvas').count(), 9);
   assert.equal(await page.textContent('#play span'), 'Play');
   await save('desktop');
+  const express = async (name) => {
+    await page.getByRole('button', { name, exact: true }).click();
+    assert.equal(await page.textContent('#moods [aria-pressed="true"]'), name);
+  };
+  await page.click('#zoom');
+  const calls = () => page.evaluate(() => window.calls);
+  await express('Angry');
+  assert.deepEqual(await calls(), []);
+  await page.click('#sound');
+  assert.deepEqual(await calls(), ['start']);
+  await page.evaluate(() => {
+    const repeat = document.querySelector('#moods [aria-pressed="true"]');
+    repeat.click();
+    repeat.click();
+    document.querySelector('#sound').click();
+  });
+  assert.deepEqual((await calls()).slice(-4), [
+    'start',
+    'stop',
+    'start',
+    'stop',
+  ]);
+  await express('Natural');
+  await page.click('#sound');
+  const before = (await calls()).length;
+  for (const name of [
+    'Excited',
+    'Terrified',
+    'Delighted',
+    'Clueless',
+    'Angry',
+    'Suspicious',
+    'Sad',
+    'Mischievous',
+  ]) {
+    await express(name);
+    await save(name.toLowerCase());
+  }
+  assert.equal(
+    (await calls()).slice(before).filter((c) => c === 'start').length,
+    8,
+  );
+  await express('Natural');
+  await page.click('#zoom');
   await page.click('text=3D guide');
   assert.equal(await page.inputValue('#head'), '91');
   assert.equal(await page.inputValue('#legs'), '66');
@@ -119,14 +173,26 @@ try {
   await save('gear');
   const dressed = await hash();
   assert.match(dressed, /^#C2-/);
+  await express('Delighted');
+  await save('gear-laugh');
+  assert.equal(await hash(), dressed);
   await page.click('#reset');
+  assert.equal(
+    await page.textContent('#moods [aria-pressed="true"]'),
+    'Delighted',
+  );
   assert.match(await hash(), /^#C1-/);
   await page.click('#codes');
   await page.fill('#code', dressed.slice(1));
   await page.click('#load');
   await page.reload();
+  assert.equal(await page.getAttribute('#sound', 'aria-pressed'), 'false');
   await page.waitForSelector('#gallery button:last-child[data-ready]');
   assert.equal(await page.textContent('#name'), 'Shaggy');
+  assert.equal(
+    await page.textContent('#moods [aria-pressed="true"]'),
+    'Natural',
+  );
   await page.click('#gear');
   for (const item of ['Beard', 'Glasses', 'Radio', 'Sky'])
     assert.equal(
@@ -140,8 +206,10 @@ try {
   await page.click('#roll');
   assert.equal(await page.textContent('#name'), 'Pigtails');
   await page.click('#zoom');
+  await express('Mischievous');
   await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
   await save('phone-pilot');
+  await express('Natural');
   await page.click('#zoom');
   await page.evaluate(() => scrollTo(0, 0));
   await select(4);
@@ -168,6 +236,8 @@ try {
   await page.click('[aria-label="Goggles"]');
   await page.click('[aria-label="Radio"]');
   await page.selectOption('#gait', 'run');
+  await express('Clueless');
+  await page.click('#play');
   await save('compact-radio');
 } finally {
   await browser.close();

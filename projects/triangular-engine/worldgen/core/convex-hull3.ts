@@ -21,8 +21,8 @@ const VISIBILITY_EPSILON = 1e-9;
  * points on a sphere, this convex hull *is* their Delaunay triangulation, and
  * its dual is the spherical Voronoi diagram (see `planet-graph.ts`).
  *
- * O(n^2) — fine for planet-scale cell counts (hundreds to low thousands),
- * not intended for huge point clouds.
+ * Worst case O(n²). Planet sites progress roughly north to south, so most
+ * completed faces can leave the active set well before the last insertion.
  */
 export function computeConvexHull3(points: IVec3[]): IConvexHull3 {
   if (points.length < 4) {
@@ -32,13 +32,37 @@ export function computeConvexHull3(points: IVec3[]): IConvexHull3 {
   const seedIndices = findNonCoplanarQuad(points);
   let faces = buildInitialTetrahedron(points, seedIndices);
   const seedSet = new Set(seedIndices);
-
-  for (let i = 0; i < points.length; i++) {
-    if (seedSet.has(i)) continue;
-    faces = insertPoint(points, faces, i);
+  // Set preserves creation order even when a face retires early. Dual cells
+  // depend on that order for their first neighbour and Lloyd's summation.
+  const live = new Set(faces);
+  const block = 64;
+  const maxY = new Float64Array(Math.ceil(points.length / block));
+  let radius2 = 0, north = -Infinity;
+  for (let i = points.length - 1; i >= 0; i--) {
+    const p = points[i];
+    radius2 = Math.max(radius2, dot(p, p));
+    north = Math.max(north, p.y);
+    if (i % block === 0) maxY[i / block] = north;
   }
 
-  return { faces };
+  for (let i = 0; i < points.length; i++) {
+    if (i > 0 && i % block === 0) {
+      const limit = maxY[i / block];
+      faces = faces.filter(face => {
+        // Any point p seeing the face has n·p > n·a. Therefore it lies in
+        // the ball |p-n|² < radius² + |n|² - 2 n·a. Only retire if the
+        // entire remaining suffix lies strictly south of this ball.
+        const n = face.normal;
+        const dy = n.y - limit;
+        const bound = radius2 + dot(n, n) - 2 * dot(n, points[face.a]);
+        return !(dy > 0 && dy * dy > bound + 1e-12 * Math.max(1, radius2));
+      });
+    }
+    if (seedSet.has(i)) continue;
+    faces = insertPoint(points, faces, i, live);
+  }
+
+  return { faces: [...live] };
 }
 
 function faceNormal(points: IVec3[], a: number, b: number, c: number): IVec3 {
@@ -125,7 +149,7 @@ function orientOutward(
     : { a: b, b: a, c, normal: faceNormal(points, b, a, c) };
 }
 
-function insertPoint(points: IVec3[], faces: IHullFace[], pointIndex: number): IHullFace[] {
+function insertPoint(points: IVec3[], faces: IHullFace[], pointIndex: number, live: Set<IHullFace>): IHullFace[] {
   const point = points[pointIndex];
 
   const visible: IHullFace[] = [];
@@ -142,6 +166,7 @@ function insertPoint(points: IVec3[], faces: IHullFace[], pointIndex: number): I
 
   const directedEdges = new Set<string>();
   for (const face of visible) {
+    live.delete(face);
     directedEdges.add(`${face.a}_${face.b}`);
     directedEdges.add(`${face.b}_${face.c}`);
     directedEdges.add(`${face.c}_${face.a}`);
@@ -171,5 +196,9 @@ function insertPoint(points: IVec3[], faces: IHullFace[], pointIndex: number): I
     normal: faceNormal(points, u, v, pointIndex),
   }));
 
-  return [...kept, ...newFaces];
+  for (const face of newFaces) {
+    live.add(face);
+    kept.push(face);
+  }
+  return kept;
 }

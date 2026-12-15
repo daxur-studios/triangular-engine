@@ -440,6 +440,110 @@ describe('TestRunnerComponent testCases launch links', () => {
     for (let i = 0; i < 200 && !condition(); i++) await new Promise((resolve) => setTimeout(resolve, 5));
   };
 
+  async function compact(query = '', allowAutoStart = false) {
+    const { fixture, measured } = await create(query, allowAutoStart);
+    fixture.componentRef.setInput('compact', true);
+    fixture.componentRef.setInput('copyOnFinish', true);
+    fixture.componentRef.setInput('defaultTest', { suiteId: suite.id, suiteVersion: 1, scenarioId: 'b' });
+    const root = fixture.nativeElement as HTMLElement;
+    const run = () => root.querySelector<HTMLButtonElement>('.controls .primary')!;
+    return { fixture, measured, root, run, component: fixture.componentInstance };
+  }
+
+  it('runs only the pinned default, then the new pick, keeping manual review and clipboard control', async () => {
+    const { fixture, measured, root, run, component } = await compact();
+    fixture.componentRef.setInput('suites', [{ ...suite, requiresVisualReview: true }]);
+    const write = spyOn(navigator.clipboard, 'writeText').and.resolveTo();
+    fixture.detectChanges();
+    expect(root.querySelector('[data-test-catalog]')).toBeNull();
+    expect(root.querySelector('form')).toBeNull();
+    expect(component.selectionTitle()).toBe('Case b');
+    run().click();
+    await until(() => !component.running());
+    fixture.detectChanges();
+    expect(measured).toEqual(['b']);
+    expect(run().textContent).toContain('Run again');
+    expect(root.querySelector('.outcome')?.textContent).toContain('Visual review pending');
+    component.review('accepted');
+    expect(component.batchEntries()[0].run.visualReview).toBe('accepted');
+    const picker = root.querySelector<HTMLSelectElement>('.picker select')!;
+    expect(picker.selectedOptions[0].textContent).toBe('Case b');
+    picker.value = '0/0';
+    picker.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    expect(run().textContent).toContain('Run test');
+    run().click();
+    await until(() => !component.running());
+    expect(measured).toEqual(['b', 'a']);
+    expect(write).not.toHaveBeenCalled();
+    fixture.destroy();
+  });
+
+  it('shares and replays the ordered selection even when autostart is blocked', async () => {
+    const { fixture, measured, component, run } = await compact(link + '&testAutoStart=1&backend=gpu&token=secret&testJob=' + 'a'.repeat(32));
+    const write = spyOn(navigator.clipboard, 'writeText').and.resolveTo();
+    fixture.detectChanges();
+    expect(measured).toEqual([]);
+    await component.copySelectionLink();
+    const url = new URL(write.calls.mostRecent().args[0]);
+    expect(url.searchParams.get('testAutoStart')).toBe('0');
+    expect(url.searchParams.get('testCases')).toBe('c,a');
+    expect(url.searchParams.get('backend')).toBe('gpu');
+    expect(url.searchParams.has('testJob')).toBeFalse();
+    expect(url.searchParams.has('token')).toBeFalse();
+    for (let i = 0; i < 2; i++) {
+      run().click();
+      await until(() => !component.running());
+      fixture.detectChanges();
+    }
+    expect(measured).toEqual(['c', 'a', 'c', 'a']);
+    expect(write).toHaveBeenCalledTimes(1);
+    fixture.destroy();
+  });
+
+  it('lists safe dev metadata and waits for readiness to launch a whole suite without the default case filter', async () => {
+    const { fixture, measured, root, component } = await compact('testSuite=latest&testAutoStart=1&testProfile=headless-hardware', true);
+    fixture.componentRef.setInput('available', false);
+    fixture.detectChanges();
+    const catalog = JSON.parse(root.querySelector('section')!.getAttribute('data-test-catalog')!);
+    expect(catalog.suites[0].scenarios[1]).toEqual({ id: 'b', label: 'Case b', durationMs: 1 });
+    expect(measured).toEqual([]);
+    fixture.componentRef.setInput('available', true);
+    fixture.detectChanges();
+    await until(() => !!component.result());
+    expect(measured).toEqual(['a', 'b', 'c']);
+    fixture.destroy();
+  });
+
+  it('keeps a stale case link from falling back to a wider run', async () => {
+    const { fixture, measured, root, run } = await compact(link + ',missing&testAutoStart=1', true);
+    fixture.detectChanges();
+    expect(root.textContent).toContain('unknown case');
+    expect(run().disabled).toBeTrue();
+    run().click();
+    expect(measured).toEqual([]);
+    fixture.destroy();
+  });
+
+  it('shows suppressed survey failures and missing saves before opening details', async () => {
+    const { fixture, root, run, component } = await compact(link.replace('c,a', 'a'));
+    fixture.componentRef.setInput('resultSink', true);
+    spyOn(globalThis, 'fetch').and.rejectWith(new Error('offline'));
+    fixture.componentRef.setInput('adapter', { ...component.adapter(), measure: async () => ({
+      metrics: [{ name: 'checksWouldFail', unit: 'checks', source: 'survey', samples: [1] }],
+      checks: [{ name: 'landing', passed: true, detail: 'WOULD FAIL: off target' }],
+    }) });
+    fixture.detectChanges();
+    run().click();
+    await until(() => !component.running());
+    fixture.detectChanges();
+    const text = root.querySelector('.outcome')?.textContent;
+    expect(text).toContain('Survey found issues');
+    expect(text).toContain('off target');
+    expect(text).toContain('not saved');
+    fixture.destroy();
+  });
+
   it('pre-fills the batch without running when the link does not autostart', async () => {
     const { fixture, measured } = await create(link, true);
     fixture.detectChanges();

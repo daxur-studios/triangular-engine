@@ -11,8 +11,21 @@ import { cadence, expression, idleFrame, gaze, jumpFrame, runFrame, walkFrame } 
 import { loafMotion } from './loaf.ts';
 import { wakePose } from './stretch.ts';
 import { layout } from './layout.ts';
-import { emotions, expressionAt } from './reaction.ts';
+import { emotions, expressionAt, reactBody } from './reaction.ts';
 import { voice, rate } from './voice.ts';
+
+test('idle hip and tail controls bend the back without moving the paw targets', () => {
+  const rest = idleFrame(.2,1,1);
+  reactBody(rest,{emotion:'neutral',seconds:0});
+  for (const weight of [-1,0,1]) {
+    const frame = idleFrame(.2,1,1);
+    reactBody(frame,{emotion:'neutral',seconds:0,haunches:weight,tailSweep:weight});
+    assert.deepEqual(frame.offsets,rest.offsets);
+    assert.equal(Math.sign(frame.pitch-rest.pitch),weight);
+    assert.equal(Math.sign(frame.tailYaw-rest.tailYaw),weight);
+    if (!weight) assert.deepEqual(frame,rest);
+  }
+});
 
 const parts = Object.fromEntries(
   ['ear', 'paw', 'tank', 'visor', ...Array.from({ length: 7 }, (_, i) => 'body' + (i + 8))].map((k) => [

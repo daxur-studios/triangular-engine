@@ -6,7 +6,13 @@ export const emotions = [
   'curious', 'sad', 'mischievous',
 ] as const;
 export type Emotion = typeof emotions[number];
-export type Reaction = { emotion: Emotion; seconds: number };
+export type Reaction = {
+  emotion: Emotion;
+  seconds: number;
+  /** Signed idle weights. Positive haunches bows forward, negative squats. */
+  haunches?: number;
+  tailSweep?: number;
+};
 
 // Attack once on selection, then hold a living expression for portraits.
 // Time is in real seconds so a slow walk still matches the voice.
@@ -171,4 +177,9 @@ export function reactBody(frame: Frame, reaction: Reaction) {
   frame.pitch -= lift*.004;
   frame.roll += tilt;
   frame.tailYaw += flick;
+  const hips = MathUtils.clamp(reaction.haunches ?? 0,-1,1);
+  frame.pitch += hips > 0 ? .23*hips : .14*hips;
+  frame.shift.y += hips > 0 ? 6*hips : 21*hips;
+  frame.tailPitch += .46*Math.abs(hips);
+  frame.tailYaw += .98*MathUtils.clamp(reaction.tailSweep ?? 0,-1,1);
 }

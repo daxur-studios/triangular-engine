@@ -17,6 +17,18 @@ node --test projects/brep-poc/studies/capsule-human/looks.spec.ts
 ae queue run --parallel --short --gpu --label "triangular crew workshop" '--' node projects/brep-poc/studies/capsule-human/workshop.capture.mjs
 ```
 
+### Expressions
+
+Choose **Face** to zoom in. Try **Excited** for a wide-eyed grin, **Terrified** for a trembling jaw, **Delighted** for a closed-eye laugh or **Clueless** for a wandering stare. Try changing characters while paused to compare the same expression across the crew. **Natural** restores the usual reactions.
+
+**Angry** scowls, **Suspicious** gives a sideways glance, **Sad** looks up with a quivering lip and **Mischievous** grins with one tooth showing.
+
+Tap **Sound off** to enable voices. Select a face again to replay its call. Head size and Goofiness affect pitch. The mouth follows the syllables while playing and holds still when paused. Select **Natural** or mute to cut a call short. The workshop starts silent on each load.
+
+Pass the optional third argument to `update(seconds, action, mood)`, for example `actor.update(1.2, undefined, 'Clueless')`. Omitting the mood restores normal behaviour, including the laugh during waves and jumps. The expression, motion and sound settings stay out of look codes.
+
+For an offline mix, `voice(mood)` in `voice.ts` returns mono 24 kHz samples for any of the eight reactions. Use `articulation(mood, elapsedSeconds)` as the fourth argument to the actor update to match the jaw to the call. Measure elapsed time from the start of the sound.
+
 ## Moon buddies
 
 Open `artifacts/capsule-human/companions.html` for a self-contained 3D short. Shaggy explores with the peach kitty and Orange Pigtails with the tuxedo space cat. The short-neck astronauts lead the way. Each cat follows the same bends a few steps behind, offset towards the camera. The three scenes use a scripted path and timing.

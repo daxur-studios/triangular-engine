@@ -3,11 +3,12 @@ import { canopyDistance, forestExtent, type ForestFloor } from './forest';
 import { uniform, cross, dFdx, dFdy, dot, cameraPosition, texture, color, float, length, mix, normalize, modelWorldMatrix, mx_noise_float, smoothstep, vec2, vec4 } from 'three/tsl';
 import type { PlanetSurfaceDetailLayer } from 'triangular-engine/lod-surface';
 import { RADIUS } from './inlet';
+import { miniatureScale } from './valley-layout';
 
 import type { ShelfWater } from './shelf-water';
 
 /** Blend the authored bay into the generated biomes using the same rock and grain at both scales. */
-export const inletLayers = (water: ShelfWater, canopyEnabled: ForestFloor["enabled"], bay: { floor: ForestFloor, paving: TownFloor } | undefined, biomes: import('three').DataTexture, pad?: ReturnType<typeof uniform<'vec4'>>, valley?: import('./valley-floor').ValleyFloor): PlanetSurfaceDetailLayer[] => [{
+export const inletLayers = (water: ShelfWater, canopyEnabled: ForestFloor["enabled"], bay: { floor: ForestFloor, paving: TownFloor } | undefined, biomes: import('three').DataTexture, pad?: ReturnType<typeof uniform<'vec4'>>, valley?: import('./valley-floor').ValleyFloor, settlement?: import('./inhabited').LandUse): PlanetSurfaceDetailLayer[] => [{
   id: 'calderaGround',
   layer: (context, below) => {
     const p = modelWorldMatrix.mul(vec4(context.bodyFixedLocal, 1)).xyz;
@@ -77,12 +78,31 @@ export const inletLayers = (water: ShelfWater, canopyEnabled: ForestFloor["enabl
     const gravelBar = smoothstep(0.36, 0.68, patch.add(broad.mul(0.42)).add(grain.mul(0.22)));
     const riparian = mix(color('#124431'), reeds, strata.mul(0.58));
     const bankCover = mix(riparian, stone, gravelBar.mul(smoothstep(0.29, 0.5, river)));
-    const fringe = mix(wild, bankCover, smoothstep(0.02, 0.45, river).mul(0.94));
+    // Lifting a flat miniature plot above the sphere adds kilometres of artificial relief.
+    // Keep lowland colours across the shoulder. Rivers still use the original river sample.
+    const lowland = valley?.miniature
+      ? mix(soil,wild,smoothstep(128,153,length(p.sub(valley.origin)).div(miniatureScale)))
+      : wild;
+    const fringe = mix(lowland, bankCover, smoothstep(0.02, 0.45, river).mul(0.94));
     const channel = smoothstep(0.49, 0.63, bankLevel);
     const current = mix(color('#19605b'), color('#064157'), smoothstep(0.57, 0.97, river))
       .mul(patch.mul(0.28).add(1));
-    let stream = mix(fringe, current, channel);
-    if (valley) stream = valley.apply(p, stream);
+    const shallows = settlement || valley?.connected
+      ? mix(color('#309b8b'), current, smoothstep(0.54,0.87,bankLevel))
+      : current;
+    let stream = mix(fringe, shallows, channel);
+    if (settlement) {
+      const ink = texture(settlement.map,water.atlasUv(up,float(1-1/settlement.side)));
+      const delta = p.sub(settlement.centre);
+      const offset = vec2(dot(p,settlement.east),dot(p,settlement.south))
+        .mul(RADIUS*RADIUS/miniatureScale).div(dot(p,settlement.centre).max(RADIUS*RADIUS*0.85));
+      const plot = texture(settlement.close.map,offset.div(256).add(0.5));
+      const close = float(1).sub(smoothstep(87,116,length(delta).div(miniatureScale)))
+        .mul(float(1).sub(smoothstep(260000,540000,length(cameraPosition.sub(p)))));
+      const wide = mix(stream,ink.rgb,ink.a.mul(float(1).sub(smoothstep(0.22,0.54,river))));
+      stream = mix(wide,mix(stream,plot.rgb,plot.a),close);
+    }
+    if (valley) stream = valley.apply(p, stream,river);
     if (pad) {
       const local = p.sub(pad.xyz);
       // Keep the ground pattern anchored as the pad moves vertically.

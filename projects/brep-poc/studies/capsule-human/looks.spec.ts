@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { Box3, Matrix4, Mesh, Raycaster, Vector3 } from 'three';
+import { Box3, Matrix4, Mesh, Raycaster, ShaderMaterial, Vector3 } from 'three';
 import { crewMember, type Data } from './human.ts';
+import { moods } from './expressions.ts';
+import { articulation, voice, rate } from './voice.ts';
 import {
   decode,
   encode,
@@ -68,6 +70,114 @@ test('live edits match a rebuilt look at the same time and reset without drift',
   assert.deepEqual(snapshot(live), snapshot(crewMember(data, end)));
   live.tune(start);
   assert.deepEqual(snapshot(live), rest);
+});
+
+test('eight short distinct voices replay deterministically without clipping', () => {
+  const calls = new Set<string>();
+  for (const mood of moods) {
+    if (mood === 'Natural') continue;
+    const normal = voice(mood);
+    assert.equal(articulation(mood, 0), 1);
+    assert.equal(articulation(mood, normal.length / rate), 1);
+    assert.ok(articulation(mood, 0.1) !== 1);
+    assert.deepEqual(normal, voice(mood));
+    assert.notDeepEqual(normal, voice(mood, 1.15));
+    calls.add(Buffer.from(normal.buffer).toString('base64'));
+    for (const samples of [normal, voice(mood, 0.89), voice(mood, 1.36)]) {
+      assert.ok(samples.length < rate);
+      assert.ok(samples.every((s) => Math.abs(s) < 0.5));
+      assert.ok(samples.some((s) => Math.abs(s) > 0.3));
+      assert.ok(
+        Math.abs(samples[0]) < 0.001 &&
+          Math.abs(samples[samples.length - 1]) < 0.001,
+      );
+    }
+  }
+  assert.equal(calls.size, 8);
+});
+
+test('moods leave the gait alone and release to the automatic wave and blink', () => {
+  const model = crewMember(data, { ...original(3), moustache: 3, eyewear: 1 });
+  const run = { gait: 'run', phase: 0.31, look: 0.6, hop: 0, wave: 1 } as const;
+  const soles = model.root.getObjectsByProperty('name', 'sole');
+  const snapshot = () =>
+    model.root
+      .getObjectsByProperty('isMesh', true)
+      .map((m) => [m.matrixWorld.clone(), m.visible]);
+  const lids = model.root
+    .getObjectsByProperty('name', 'eye')
+    .map((m) => ((m as Mesh).material as ShaderMaterial).uniforms);
+  const smile = model.root.getObjectByName('smile')!.parent!;
+  model.update(0.8, run);
+  const wave = snapshot();
+  const feet = soles.map((m) => m.matrixWorld.clone());
+  assert.equal(smile.visible, false);
+  for (const mood of moods.slice(1)) {
+    model.update(1.3, run, mood);
+    assert.equal(smile.visible, false);
+    assert.ok(lids.every((u) => u.delighted.value === (mood === 'Delighted')));
+    const pose = snapshot();
+    model.update(0.8, run, mood);
+    assert.deepEqual(
+      soles.map((m) => m.matrixWorld),
+      feet,
+    );
+    model.update(1.3, run, mood);
+    assert.deepEqual(snapshot(), pose);
+    model.update(0.8, run);
+    assert.deepEqual(snapshot(), wave);
+    assert.ok(lids.every((u) => u.blink.value === 1 && !u.delighted.value));
+    assert.ok(
+      lids.every(
+        (u) =>
+          u.upper.value === 31 && u.lower.value === -31 && u.slope.value === 0,
+      ),
+    );
+  }
+  model.update();
+  assert.equal(smile.visible, true);
+});
+
+test('each expression stays visible through the facial hair at both extremes', () => {
+  for (const moustache of [0, 1, 2, 3]) {
+    const model = crewMember(data, { ...original(), moustache, eyewear: 1 });
+    const surfaces: Mesh[] = [];
+    const centre = new Vector3();
+    for (const end of [0, 1] as const) {
+      model.tune({
+        ...original(),
+        eyes: limits.eyes[end],
+        spacing: limits.spacing[end],
+        goofy: limits.goofy[end],
+      });
+      for (const mood of moods.slice(1))
+        for (const jaw of [0.62, 1.1]) {
+          model.update(0.1, undefined, mood, jaw);
+          surfaces.length = 0;
+          model.root.traverseVisible((m) => {
+            if (m instanceof Mesh) surfaces.push(m);
+          });
+          const mouth = model.root.getObjectByName(mood)!;
+          const forward = new Vector3(0, 0, 1).transformDirection(
+            mouth.matrixWorld,
+          );
+          mouth.getWorldPosition(centre).addScaledVector(forward, 100);
+          const ray = new Raycaster(centre, forward.negate());
+          assert.equal(
+            ray.intersectObjects(surfaces, false)[0]?.object.name,
+            mood,
+            mood + ' moustache ' + moustache,
+          );
+          assert.ok(
+            !surfaces.some(
+              (m) =>
+                m.name === 'smile' ||
+                moods.some((other) => other !== mood && m.name === other),
+            ),
+          );
+        }
+    }
+  }
 });
 
 test('the smile remains visible inside the beard and the frames track each eye', () => {

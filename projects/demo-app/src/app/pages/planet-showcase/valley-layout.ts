@@ -2,6 +2,9 @@ import { domainPoint, type BakedHeights, type LocalGrade, type Vec3 } from 'tria
 import { computeScatterPixelFadeBand } from 'triangular-engine/scatter';
 
 export const sizes = [0.22, 2, 5, 8, 11, 21] as const;
+// Miniature units are art-directed. Only the scene boundary converts them to metres.
+export const miniatureScale = 512;
+export const miniatureSizes = [0.32, 3, 8, 15, 16, 44] as const;
 export const modes = ['Terrain', 'Paint', 'Meshes', 'Auto'] as const;
 export type DetailMode = typeof modes[number];
 export const extent = 256;
@@ -14,7 +17,7 @@ export function coverage(size: number, distance: number, focalPixels: number) {
 }
 
 // Require a dry neighbourhood, then rank for low relief, side lighting and river access.
-export function valleySite({ side, layout, texels }: BakedHeights, rivers: Uint8Array, sun: Vec3) {
+export function valleySite({ side, layout, texels }: BakedHeights, rivers: Uint8Array, sun: Vec3, miniature = false) {
   const point: Vec3 = [0,0,0], up: Vec3 = [0,0,0];
   let best = Infinity;
   let site: LocalGrade | undefined;
@@ -37,7 +40,7 @@ export function valleySite({ side, layout, texels }: BakedHeights, rivers: Uint8
       const score = relief + Math.abs(light - 0.76) * 80 - access / 5;
       if (score < best) {
         best = score;
-        site = { direction: [...up], heightM: h, radiusM: 118, shoulderM: 100 };
+        site = { direction: [...up], heightM: h, radiusM: miniature ? 118 * miniatureScale : 118, shoulderM: miniature ? 32 * miniatureScale : 100 };
       }
     }
   }
@@ -55,7 +58,7 @@ export function randomStream(seed: number) {
 export const lane = (z: number) => Math.sin(z / 22) * 4 + 0.00076 * z * z;
 export interface Feature {
   id: string;
-  kind: 'house' | 'hall' | 'tree' | 'pine' | 'rock';
+  kind: 'house' | 'hall' | 'tree' | 'pine' | 'rock' | 'bridge';
   x: number;
   z: number;
   band: number;
@@ -63,9 +66,16 @@ export interface Feature {
   depth: number;
   height: number;
   tone: number;
+  /** Uniform enlargement of the architectural details, already included in the bounds. */
+  modelScale?: number;
+  /** Local street frontage for a building, or deck bearing in the x,z plane. */
+  streetX?: number;
+  landmark?: 'market' | 'keep' | 'spire';
+  bearing?: number;
 }
 
-export function village(seed: number) {
+export function village(seed: number, miniature = false) {
+  if (miniature) return miniatureVillage(seed);
   const features: Feature[] = [];
   const lots = randomStream(seed + 1);
   const add = (f: Feature) => features.push(f);
@@ -105,6 +115,50 @@ export function village(seed: number) {
     const width = (big ? 2.4 : 0.25) * (0.45 + rock());
     add({ id: 'stone-' + i, kind: 'rock', x,z,width,depth: width * 0.84,
       height: width * 0.62, band: big ? 1 : 0, tone: rock() });
+  }
+  return features;
+}
+
+// A landmark, two short terraces and clumps of oversized trees read across several zoom levels.
+function miniatureVillage(seed: number) {
+  const features: Feature[] = [];
+  const lots = randomStream(seed+1);
+  const hall = 2.1;
+  features.push({ id:'hall', kind:'hall', x:-21, z:-8, width:12*hall, depth:21*hall,
+    height:7.3*hall, band:5, tone:0, modelScale:hall });
+  for (const [side, rows] of [[-1,[-46,31,53]], [1,[-51,-30,-10,12,34,54]]] as const) {
+    for (const z of rows) {
+      const scale = 1.7 + lots()*0.24;
+      const width = (6.8+lots()*1.3)*scale;
+      const depth = (7.5+lots()*1.4)*scale;
+      const x = lane(z)+side*(width/2+6.4+lots()*2.2);
+      features.push({ id:'home-'+side+'-'+z, kind:'house', x,z, width,depth,
+        height:(lots()<0.34?5.6:3.6)*scale, band:3, tone:lots(), modelScale:scale });
+    }
+  }
+  for (let i=-10;i<=10;i++) for (let j=-10;j<=10;j++) {
+    const key = (i+10)*21+j+10;
+    const rng = randomStream(seed ^ Math.imul(key,2654435761));
+    const x = 10*i + rng()*6-3, z = 10*j + rng()*6-3;
+    const radius = Math.hypot(x,z);
+    const margin = 93 + Math.sin(x/14)*10 + Math.cos(z/12)*9;
+    if (radius > Math.min(margin,103) || Math.abs(x-lane(z)) < 12) continue;
+    if (x>0 && x<79 && z>-51 && z<54) continue;
+    if (features.some(f => f.modelScale && Math.abs(x-f.x)<f.width/2+9 && Math.abs(z-f.z)<f.depth/2+8)) continue;
+    if (rng() < 0.14) continue;
+    const pine = rng() < (x<0 ? 0.5 : 0.2);
+    const width = 7+rng()*7;
+    features.push({id:'tree-'+key,kind:pine?'pine':'tree',x,z,width,depth:width,
+      height:width*(pine?1.73:1.15),band:width<10?2:4,tone:rng()});
+  }
+  const rng = randomStream(seed+503);
+  for (let i=0; i<200; i++) {
+    const z = (rng()-0.5)*184;
+    const large = i<38;
+    const x = lane(z)+(rng()<0.5?-1:1)*(large?42+rng()*43:3.5+rng()*1.25);
+    if (Math.hypot(x,z)>100 || (large && x>0 && x<76 && Math.abs(z)<50)) continue;
+    const width = (large?3.7:0.39)*(0.45+rng());
+    features.push({id:'stone-'+i,kind:'rock', x,z,width,depth:width*0.84,height:width*0.62,band:large?1:0,tone:rng()});
   }
   return features;
 }

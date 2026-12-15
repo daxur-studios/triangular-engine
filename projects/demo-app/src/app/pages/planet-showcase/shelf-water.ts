@@ -40,12 +40,11 @@ export class ShelfWater extends MeshBasicNodeMaterial {
     this.shelf.needsUpdate = true;
   }
 
-  private tile(plane: Node<'vec2'>, origin: Node<'vec2'>) {
-    const uv = atan(plane).mul(2 / Math.PI).mul(this.scale).add(0.5);
-    return texture(this.shelf, origin.add(uv).div(vec2(3, 2)));
+  sample(up: Node<'vec3'>) {
+    return texture(this.shelf,this.atlasUv(up));
   }
 
-  sample(up: Node<'vec3'>) {
+  atlasUv(up: Node<'vec3'>, scale:Node<'float'> = this.scale) {
     const a = up.abs();
     const major = max(a.x, max(a.y, a.z));
     const x = a.x.equal(major), y = a.y.equal(major);
@@ -55,7 +54,8 @@ export class ShelfWater extends MeshBasicNodeMaterial {
     const plane = select(x, vec2(up.z.negate().mul(sign), up.y),
       select(y, vec2(up.x, up.z.negate().mul(sign)), vec2(up.x.mul(sign), up.y)));
     const column = select(x, float(0), select(y, float(1), float(2)));
-    return this.tile(plane.div(major), vec2(column, select(back, float(1), float(0))));
+    const uv = atan(plane.div(major)).mul(2 / Math.PI).mul(scale).add(0.5);
+    return vec2(column, select(back, float(1), float(0))).add(uv).div(vec2(3,2));
   }
   bindLodSurfaceNodes(nodes: LodSurfaceNodes): void {
     const up = normalize(vec3(nodes.up));

@@ -1,5 +1,9 @@
 # Changelog
 
+- `triangular-engine/lod-surface` now warms same-frame terrain meshes together. Land and water can compile in parallel within one renderer call and appear together.
+
+- `triangular-engine/testing` adds an opt-in compact `tri-test-runner` with a pinned `defaultTest`, passive selection links, live progress, cancellation, replay and an opted-in development catalog. Launch URL builders accept optional autostart and recording choices. The expanded layout stays the default.
+
 - `triangular-engine/spline` evaluates centripetal Catmull-Rom strokes with tension and reflected open endpoints. Distance sampling now detects symmetric S bends in cubic curves.
 
 - Browser checks can pass a pending quiet CPU request even after 30 minutes. Active measurements remain exclusive.

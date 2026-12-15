@@ -55,7 +55,7 @@ export function planetGraphCacheKey(params: IPlanetGraphCoreParams): string {
 
 /**
  * Loads stored graphs for these recipes into memory, so the next `buildPlanetGraphCore` with the same
- * params returns at once instead of building (about 5 s for 3000 cells). Await it before the planet is built.
+ * params clones the graph instead of rebuilding the hull. Await it before the planet is built.
  * A recipe with nothing stored is built as before and stored afterwards.
  */
 export function prewarmPlanetGraphs(recipes: readonly IPlanetGraphCoreParams[]): Promise<void> {

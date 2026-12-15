@@ -89,6 +89,7 @@ describe('FlatTerrainComponent', () => {
     fixture.detectChanges();
     const terrain = fixture.componentInstance.terrain()!;
     beforeRender$.next();
+    await flush();
     expect(compileAsync).toHaveBeenCalledOnceWith(terrain.surface.mesh, camera, scene);
     expect(terrain.object.visible).toBeFalse();
     expect(terrain.stats.drawn).toBeGreaterThan(0);
@@ -102,6 +103,7 @@ describe('FlatTerrainComponent', () => {
     fixture.detectChanges();
     beforeRender$.next();
     expect(terrain.object.visible).toBeFalse();
+    await flush();
     expect(compileAsync).toHaveBeenCalledTimes(2);
     resolvers[1]();
     await flush();
@@ -126,12 +128,14 @@ describe('FlatTerrainComponent', () => {
     const first = fixture.componentInstance.terrain()!;
     const firstMesh = first.surface.mesh;
     beforeRender$.next();
+    await flush();
     expect(compileAsync).toHaveBeenCalledTimes(1);
 
     // Two rebuilds while the first compile is still running: nothing starts yet.
     fixture.componentRef.setInput('patchCells', 32);
     fixture.detectChanges();
     beforeRender$.next();
+    await flush();
     const secondMesh = first.surface.mesh;
     fixture.componentRef.setInput('patchCells', 64);
     fixture.detectChanges();

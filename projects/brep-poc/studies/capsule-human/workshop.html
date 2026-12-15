@@ -185,6 +185,7 @@
         color: #a23710;
       }
       #stage {
+        container-type: inline-size;
         height: clamp(580px, 83svh, 1050px);
         min-width: 0;
         position: relative;
@@ -221,6 +222,44 @@
       #model:active {
         cursor: grabbing;
       }
+      .expressions {
+        display: grid;
+        grid-template-columns: repeat(5, minmax(0, 84px));
+        justify-content: center;
+        gap: 3px;
+        margin: 8px auto 10px;
+      }
+      #moods {
+        display: contents;
+      }
+      .expressions button {
+        flex-direction: column;
+        gap: 3px;
+        padding: 5px 0;
+        font-size: clamp(9px, 3cqw, 12px);
+        color: #735341;
+      }
+      .expressions svg {
+        width: 23px;
+        height: 23px;
+      }
+      #sound {
+        border-color: var(--line);
+      }
+      #sound[aria-pressed='true'] {
+        color: #256963;
+        background: #e0f1e9;
+        border-color: #76b6a5;
+      }
+      #sound[aria-pressed='true'] .mute,
+      #sound[aria-pressed='false'] .waves {
+        display: none;
+      }
+      #moods button[aria-pressed='true'] {
+        color: #a23710;
+        border-color: #ed9760;
+        background: #ffe5ce;
+      }
       .tools {
         border-radius: 22px;
         display: inline-flex;
@@ -247,13 +286,6 @@
       .tools .rule {
         height: 19px;
         border-left: 1px solid var(--line);
-      }
-      .hint {
-        display: block;
-        color: var(--muted);
-        font-size: 13px;
-        margin-bottom: 10px;
-        font-weight: 500;
       }
       #reset {
         font-size: 13px;
@@ -485,7 +517,7 @@
       }
       @media (max-width: 700px) {
         html {
-          scroll-padding-top: calc(clamp(270px, 43svh, 460px) + 8px);
+          scroll-padding-top: calc(clamp(295px, 47svh, 488px) + 8px);
         }
         #model:focus-visible {
           outline-offset: -3px;
@@ -523,15 +555,24 @@
           position: sticky;
           top: 0;
           z-index: 2;
-          height: clamp(270px, 43svh, 460px);
+          height: clamp(335px, 52svh, 528px);
           padding: 6px 0 9px;
           background: #faeedc;
           border-radius: 18px;
         }
         #stage .kicker,
-        #library > .row,
-        .hint {
+        #library > .row {
           display: none;
+        }
+        .expressions {
+          margin: 4px auto 5px;
+        }
+        .expressions button {
+          padding: 3px 0;
+        }
+        .expressions svg {
+          width: 19px;
+          height: 19px;
         }
         #stage h2 {
           font-size: 19px;
@@ -655,12 +696,23 @@
           </svg>
           <canvas
             id="model"
+            title="Drag to turn"
             tabindex="0"
             aria-label="3D character. Drag or use arrow keys to rotate."
           ></canvas>
         </div>
         <div>
-          <span class="hint">Drag to turn</span>
+          <div class="expressions">
+            <div id="moods" role="group" aria-label="Expression"></div>
+            <button id="sound" aria-label="Voices" aria-pressed="false">
+              <svg aria-hidden="true" viewBox="0 0 24 24">
+                <path d="M3 9h4l5-4v14l-5-4H3Z" />
+                <path class="waves" d="M15.5 8.5q3.5 3.5 0 7M18.5 5q7 7 0 14" />
+                <path class="mute" d="m16 10 5 5m0-5-5 5" />
+              </svg>
+              <span>Sound off</span>
+            </button>
+          </div>
           <div class="tools paper">
             <select id="gait" aria-label="Motion">
               <option value="idle">Idle</option>

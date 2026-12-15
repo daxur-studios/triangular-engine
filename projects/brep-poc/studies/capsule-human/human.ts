@@ -14,6 +14,7 @@ import {
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { clay, eyelid, shadows } from './clay.ts';
 import { hinge, idle } from './idle.ts';
+import { eyePose, mouths, reaction, type Mood } from './expressions.ts';
 import { afro, bob } from './haircuts.ts';
 import { equipment } from './gear.ts';
 import {
@@ -182,6 +183,8 @@ export function crewMember(data: Data, look: Look) {
     lid: ReturnType<typeof eyelid>;
     socket: Joint;
     gaze: Joint;
+    pupil: Joint;
+    brow: Joint;
     lashes: Joint;
   }[] = [];
   const tufts: { tuft: Joint; side: number; weight: number }[] = [];
@@ -450,9 +453,11 @@ export function crewMember(data: Data, look: Look) {
     block([eye[0] + s * 3, eye[1], 59], 24);
     const gaze = hinge(parent, ...eye);
     const lashes = hinge(parent, ...eye);
-    eyes.push({ s, lid, gaze, lashes, socket });
-    parent = gaze.group;
     const pupil: P = [eye[0] + 4.5, eye[1] + 1, 76.4];
+    const focus = hinge(gaze.group, ...pupil);
+    const brow = hinge(head.group, s * 32, 407, 50);
+    eyes.push({ s, lid, gaze, lashes, socket, pupil: focus, brow });
+    parent = focus.group;
     const iris = oval(
       clay('#352c2c', 0.054, false, lid, true),
       pupil,
@@ -461,6 +466,7 @@ export function crewMember(data: Data, look: Look) {
       3.5,
     );
     iris.rotation.y = 0.16;
+    iris.name = 'pupil';
     oval(
       clay('#fff3da', 0.025, false, lid, true),
       [pupil[0] + 2, pupil[1] + 3, 79.05],
@@ -473,6 +479,7 @@ export function crewMember(data: Data, look: Look) {
     lobe.name = 'ear';
     // Mirror the sweep so the front edge sits inside the temple on both sides.
     lobe.rotation.y = (s * Math.PI) / 4;
+    parent = brow.group;
     if (style !== 'bob')
       tube(dark, 2.25, [s * 21, 404, 56], [s * 32, 409, 50], [s * 43, 407, 42]);
     if (style === 'pigtails' || style === 'pony') {
@@ -505,6 +512,7 @@ export function crewMember(data: Data, look: Look) {
   parent = expression;
   const laugh = oval('#492426', [0, 330, 58.8], 14, 9, 3.9);
   const tongue = oval('#f58975', [0, 326, 61.7], 8, 3, 1.2);
+  const showMouth = mouths(expression, (colour) => clay(colour), o.moustache);
   parent = head.group;
   laugh.visible = tongue.visible = false;
 
@@ -1017,14 +1025,16 @@ export function crewMember(data: Data, look: Look) {
   }
   parent = head.group;
   const fitFrames = equipment(o, { add, oval, tube, block });
+  const beard = new Group();
+  expression.add(beard);
   if (o.moustache === 3) {
     // Sweep the beard around the chin and up into the sideburns. Leave a
     // notch in the front for the smile, even with the lowest eye pose.
-    parent = expression;
+    parent = beard;
     oval(dark, [0, 305, 41], 48, 19, 24).name = 'lock';
     block([0, 308, 48], 18);
     for (const s of [-1, 1]) {
-      parent = expression;
+      parent = beard;
       oval(dark, [s * 42, 325, 24], 21, 24, 26).name = 'lock';
       block([s * 44, 322, 27], 18);
       for (let i = 0; i < 5; i++) {
@@ -1033,7 +1043,7 @@ export function crewMember(data: Data, look: Look) {
           z = Math.cos(a);
         const top = 316 + 41 * (1 - z);
         const bottom = 282 + 27 * (1 - z) + 2 * Math.sin(3 * i + s);
-        parent = expression;
+        parent = beard;
         sweep(
           i % 2 ? lower : hair,
           13,
@@ -1105,7 +1115,12 @@ export function crewMember(data: Data, look: Look) {
   }
   tune(look);
   const shade = shadows(root, blocks);
-  function update(seconds = 0, action?: Action) {
+  function update(
+    seconds = 0,
+    action?: Action,
+    mood: Mood = 'Natural',
+    jaw = 1,
+  ) {
     const pose = idle(seconds);
     const a = action && motion(action);
     if (a) {
@@ -1117,15 +1132,24 @@ export function crewMember(data: Data, look: Look) {
       pose.roll = 0.1 * a.hello;
       pose.hairPitch += 0.004 * a.bob + 0.07 * (a.spring - a.air);
     }
-    mouth.visible = !(a && (a.air > 0.05 || a.hello > 0.38));
-    laugh.visible = tongue.visible = !mouth.visible;
+    const face = reaction(mood, seconds);
+    const natural = mood === 'Natural';
+    laugh.visible = tongue.visible =
+      natural && !!a && (a.air > 0.05 || a.hello > 0.38);
+    mouth.visible = natural && !laugh.visible;
+    showMouth(mood, face.opening * jaw);
+    beard.position.y = natural ? 0 : -10 * face.opening * jaw;
     chest.turn(-0.008 * pose.breath + (a?.lean ?? 0), 0, pose.sway);
     if (a) chest.group.position.y += a.bob + a.bounce;
     chest.group.position.y += 3.2 * pose.breath + fit.legs;
     torso.scale.set(1 + 0.012 * pose.breath, 1, 1 + 0.022 * pose.breath);
     badge.position.z = 58 * torso.scale.z;
     for (const limb of limbs) limb(a, pose.breath, pose.sway);
-    head.turn(pose.pitch, pose.yaw, pose.roll + 0.09 * fit.fun);
+    head.turn(
+      pose.pitch + face.pitch,
+      pose.yaw,
+      pose.roll + 0.09 * fit.fun + face.roll,
+    );
     for (const { tuft, side, weight } of tufts) {
       const bounce = side * 0.024 * pose.breath;
       tuft.turn(
@@ -1134,14 +1158,24 @@ export function crewMember(data: Data, look: Look) {
         weight * pose.hairRoll + bounce + (side ? 0.13 * fit.fun : 0),
       );
     }
-    for (const { s, lid, gaze, lashes } of eyes) {
+    for (const { s, lid, gaze, lashes, pupil, brow } of eyes) {
+      const eye = eyePose(mood, seconds, s, fit.fun);
+      pupil.group.scale.set(eye.size, eye.size, 1);
+      pupil.turn(0, 0, 0);
+      brow.turn(0, 0, s * eye.tilt);
+      brow.group.position.y += eye.brow;
+      lid.upper.value = eye.top ?? 31;
+      lid.lower.value = eye.bottom ?? -31;
+      lid.slope.value = s * (eye.slope ?? 0);
+      const tracking = mood === 'Clueless' || eye.top != null ? 0.17 : 1;
       gaze.turn(
-        pose.lift + s * 0.11 * fit.fun,
-        pose.glance + s * 0.36 * fit.fun,
+        tracking * pose.lift + eye.pitch,
+        tracking * pose.glance + eye.yaw,
         0,
       );
-      lashes.turn(0, 0, -s * 0.49 * pose.blink);
-      lid.blink.value = pose.blink;
+      lid.delighted.value = mood === 'Delighted';
+      lid.blink.value = lid.delighted.value ? 1 : pose.blink;
+      lashes.turn(0, 0, -s * 0.49 * lid.blink.value);
     }
     shade();
     for (const { lid, socket } of eyes)
