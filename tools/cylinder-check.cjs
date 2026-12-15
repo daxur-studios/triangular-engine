@@ -1,8 +1,9 @@
 const { chromium } = require("playwright");
 const fs = require("node:fs");
 const assert = require("node:assert/strict");
-const dockCost=process.argv.includes("--dock-cost");
-const timing = process.argv.includes("--timing") || dockCost;
+const dockCost = process.argv.includes("--dock-cost");
+const railCost = process.argv.includes("--rail-cost");
+const timing = process.argv.includes("--timing") || dockCost || railCost;
 const suite = process.argv.includes("--suite");
 const os = require("node:os");
 function loadSnapshot() {
@@ -125,9 +126,14 @@ console.log(dir);
       );
       await page.screenshot({ path: dir + "/" + name + ".jpg", quality: 88 });
     };
-    if (process.argv.includes("--dock")) {
-      await require("./cylinder-dock-check.cjs")(page,frame);
+    if (process.argv.includes("--rail")) {
+      await require("./cylinder-rail-check.cjs")(page,frame);
       assert.equal(errors.length,0);
+      return;
+    }
+    if (process.argv.includes("--dock")) {
+      await require("./cylinder-dock-check.cjs")(page, frame);
+      assert.equal(errors.length, 0);
       return;
     }
     if (!timing) {
@@ -332,27 +338,29 @@ console.log(dir);
         lab.view("End");
       }, scale);
       for (let repeat = 0; repeat < 3; repeat++)
-        for (const mode of dockCost?["sweep","edit"]:[
-          "closed",
-          "half",
-          "flat",
-          "control",
-          "sweep",
-          "flight",
-        ]) {
+        for (const mode of railCost ? ["ride","cut"] : dockCost
+          ? ["sweep", "edit"]
+          : ["closed", "half", "flat", "control", "sweep", "flight"]) {
           const before = loadSnapshot();
           const run = await page.evaluate(async (mode) => {
             const c = lab,
               sampler = c.engine.fpsController.frameSampler;
             const rows = [];
-            const editing = mode==="edit";
-            if(editing) c.resetDock();
+            const editing = mode === "edit";
+            const riding=mode==="ride" || mode==="cut";
+            c.seam.set(0);
+            if(riding){
+              while(!c.flight.shuttle.landed) await new Promise(requestAnimationFrame);
+              c.drive(c.flight.shuttle.centre.z<0?1:-1);
+            }
+            if (editing) c.resetDock();
             c.coast.cpuInstances = mode === "control";
-            c.view(editing?"Dock":mode === "flight" ? "Bay" : "End");
+            c.view(mode==="ride"?"Ride":editing ? "Dock" : mode === "flight" ? "Bay" : "End");
             c.scrub({ closed: 0, half: 0.5, flat: 1 }[mode] ?? 0);
-            let i = -45, editMs=0,
+            let i = -45,
+              editMs = 0,
               last;
-            await new Promise((resolve,reject) => {
+            await new Promise((resolve, reject) => {
               const sub = c.engine.renderComplete$.subscribe(
                 ({ renderedAt }) => {
                   if (i === 0) sampler.start();
@@ -373,19 +381,37 @@ console.log(dir);
                     resolve();
                     return;
                   }
-                  if(editing && i>=-30) {
-                    const t=2*Math.PI*(i+1)/180;
-                    const pointer={isPrimary:true,pointerId:1,clientX:960+160*Math.sin(t),clientY:465+55*Math.sin(2*t)};
-                    if(i===-30) {
-                      const hit=c.dockView.pick(c.aim({clientX:960,clientY:465}));
-                      if(!hit) {sub.unsubscribe();reject(Error("Missed dock"));return;}
-                      c.grab={pointer:1,h:hit.h,distance:hit.distance,dx:c.flight.dock.x-hit.x,ds:c.flight.dock.s-hit.s};
+                  if (editing && i >= -30) {
+                    const t = (2 * Math.PI * (i + 1)) / 180;
+                    const pointer = {
+                      isPrimary: true,
+                      pointerId: 1,
+                      clientX: 960 + 160 * Math.sin(t),
+                      clientY: 465 + 55 * Math.sin(2 * t),
+                    };
+                    if (i === -30) {
+                      const hit = c.dockView.pick(
+                        c.aim({ clientX: 960, clientY: 465 }),
+                      );
+                      if (!hit) {
+                        sub.unsubscribe();
+                        reject(Error("Missed dock"));
+                        return;
+                      }
+                      c.grab = {
+                        pointer: 1,
+                        h: hit.h,
+                        distance: hit.distance,
+                        dx: c.flight.dock.x - hit.x,
+                        ds: c.flight.dock.s - hit.s,
+                      };
                     }
-                    const start=performance.now();
+                    const start = performance.now();
                     c.move(pointer);
-                    editMs=performance.now()-start;
+                    editMs = performance.now() - start;
                   }
-                  if (i >= 0 && (mode === "sweep" || mode === "control"))
+                  if(mode==="cut") c.seam.set(((i+181)%180)*2);
+                  if (i >= 0 && (mode === "sweep" || mode === "control" || riding))
                     c.scrub((1 - Math.cos((2 * Math.PI * (i + 1)) / 180)) / 2);
                   if (i >= 0 && mode === "flight") {
                     c.mode.set("Crossing");
@@ -396,6 +422,7 @@ console.log(dir);
               );
             });
             const s = sampler.stop();
+            if(riding && (c.flight.shuttle.losses||c.flight.shuttle.contacts!==4)) throw Error("Contact lost");
             const q = (col, f) =>
               rows.map((r) => r[col]).sort((a, b) => a - b)[
                 Math.ceil(rows.length * f) - 1
@@ -405,7 +432,7 @@ console.log(dir);
               p95: q(0, 0.95),
               worst: q(0, 1),
               cpu95: q(1, 0.95),
-              edit95: q(6,0.95),
+              edit95: q(6, 0.95),
               engineCpu95: s.cpuP95Ms,
               gpu95: s.gpuPasses?.total?.p95Ms,
               verdict: s.verdict,

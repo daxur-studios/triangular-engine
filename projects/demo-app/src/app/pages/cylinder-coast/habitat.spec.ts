@@ -2,9 +2,19 @@ import { Ray, Vector3 } from 'three';
 import { berth, corners, inertial, onShell, wrap } from './dock';
 import { panels } from './dock-view';
 import { fromFlight, halfWrap, height, project, radius, site } from './habitat';
-import { indices } from './coast';
+import { Coast, indices } from './coast';
 
 describe('cylindrical coast', () => {
+  it('reads the same foundation elevation from cached patches across the cut', () => {
+    const coast = new Coast();
+    try {
+      for (const x of [-12500, 0, 7100])
+        for (const s of [-halfWrap, halfWrap - 80, 0, 4000])
+          expect(berth(x, s, coast.ground).h).toBeCloseTo(berth(x, s).h, 3);
+    } finally {
+      coast.dispose();
+    }
+  });
   it('keeps a rigid frame across the cut at any elevation', () => {
     for (const s of [-halfWrap, halfWrap - 0.01, 0, 3456]) {
       const site = berth(16000, s);
@@ -30,7 +40,7 @@ describe('cylindrical coast', () => {
       });
       // Upper and lower corners subtend different angles on steep sites.
       // Bound every face by the whole roof's angular footprint at that elevation.
-      const fullWidth=2*radius*Math.atan2(480,radius-site.h-240);
+      const fullWidth = 2 * radius * Math.atan2(480, radius - site.h - 240);
       expect(span).toBeLessThan(fullWidth);
       expect(max).toBeLessThanOrEqual(halfWrap + 1e-7);
       expect(min).toBeGreaterThanOrEqual(-halfWrap - 1e-7);

@@ -19,7 +19,11 @@ export function wrap(s: number) {
   return s - circumference * Math.floor((s + halfWrap) / circumference);
 }
 
-export function berth(x = 0, s = -halfWrap): Address {
+export function berth(
+  x = 0,
+  s = -halfWrap,
+  sample = (i: number, j: number) => height(i * dx, j * dz),
+): Address {
   x = Math.max(-halfLength + width / 2, Math.min(halfLength - width / 2, x));
   s = wrap(s);
   // Clear both detail levels, including coarse triangles reaching in from outside.
@@ -29,7 +33,7 @@ export function berth(x = 0, s = -halfWrap): Address {
   const j0 = Math.floor((s - reach) / dz) - 1;
   for (let i = i0; i <= Math.ceil((x + width / 2) / dx) + 1; i++)
     for (let j = j0; j <= Math.ceil((s + reach) / dz) + 1; j++)
-      top = Math.max(top, height(i * dx, j * dz));
+      top = Math.max(top, sample(i, j));
   return { x, s, h: top + 55 };
 }
 

@@ -16,8 +16,13 @@
       <div class="live">{{ status() }}</div>
       <div>{{ stats() }}</div>
       <div class="dock" [class.active]="selected()">
-        <strong>Dock 01 · {{selected()?'Selected':'Drag to move'}}</strong>
+        <strong>Dock 01 · {{mode()==='Ride'?'Following shuttle':selected()?'Selected':'Drag to move'}}</strong>
         <div>{{dockLabel()}}</div>
+      </div>
+      <div class="dock live">
+        <strong>Rail shuttle · {{flight?.shuttle?.drive===1?'Forward':flight?.shuttle?.drive===-1?'Reverse':'Brake'}}</strong>
+        <div>{{telemetry()}}</div>
+        @if(flight?.shuttle?.losses){<div role="alert">Contact lost on {{flight?.shuttle?.losses}} steps</div>}
       </div>
       @if(error()) {
       <div role="alert">{{error()}}</div>
@@ -42,6 +47,14 @@
         <button (click)="unfold(1)" [class.on]="flat()===1">Flat map</button>
       </div>
       <div class="line">
+        <label>Seam &nbsp; {{seam().toFixed(1)}}°
+          <input type="range" aria-label="Seam" min="0" max="360" step="0.1"
+            [value]="seam()" (input)="seam.set(+$any($event.target).value)"/>
+        </label>
+        <button (click)="placeCut(false)">Cut at dock</button>
+        <button (click)="placeCut(true)">Center dock</button>
+      </div>
+      <div class="line">
         <button (click)="view('End')" [class.on]="mode()==='End'">
           Overview
         </button>
@@ -60,6 +73,13 @@
         <button (click)="reference.set(!reference())">
           {{reference()?'All coarse':'Auto LOD'}}
         </button>
+      </div>
+      <div class="line">
+        <button (click)="view('Ride')" [class.on]="mode()==='Ride'">Follow shuttle</button>
+        <button (click)="land()" title="Drop the shuttle above the rails">Land again</button>
+        <button (click)="drive(-1)" [class.on]="flight?.shuttle?.drive===-1">Reverse</button>
+        <button (click)="drive(0)" [class.on]="flight?.shuttle?.drive===0">Brake</button>
+        <button (click)="drive(1)" [class.on]="flight?.shuttle?.drive===1">Forward</button>
       </div>
       <div class="hint">
         <b>◆ &nbsp; {{pin()}}</b> &nbsp; {{flat()===1?'Click land or water to

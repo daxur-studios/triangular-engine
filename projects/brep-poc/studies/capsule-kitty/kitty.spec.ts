@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { BufferGeometry, Float32BufferAttribute, Mesh, Raycaster, TorusGeometry, Vector3 } from 'three';
+import { BufferGeometry, Float32BufferAttribute, Mesh, Raycaster, type ShaderMaterial, TorusGeometry, Vector3 } from 'three';
 import { OcctKernel } from 'occt-wasm';
 import { mesh, OcctWasmAdapter, registerKernel, withScope } from 'brepjs';
 import capsule from './body.brep.ts';
@@ -435,20 +435,24 @@ test('idle breath, blinks and asymmetric ear flicks loop without moving the paws
   assert.ok(expression(.484,1).ear > expression(.484,-1).ear);
 });
 
-test('the little X follows the same spot below the tail through walking and sitting', () => {
+test('the under-tail X stays on the coat through walking and sitting without extra meshes', () => {
   for (const girth of [.8, 1, 1.4]) {
     const cat = kitty(parts, {...settings, running:false, gear:girth === 1, girth});
-    const stitch = cat.getObjectByName('Tail stitch')!;
-    const {position, normal} = (stitch.parent as Mesh).geometry.attributes;
-    assert.ok(Math.abs(stitch.position.x) < 2 && Math.abs(stitch.position.y + 21) < 3 && stitch.position.z < -180);
-    const point = new Vector3();
-    const anchor = Array.from({length:position.count}, (_,i) => i)
-      .find(i => point.fromBufferAttribute(position,i).equals(stitch.position))!;
+    const body = cat.children.find(c => c instanceof Mesh && c.geometry.hasAttribute('limb')) as Mesh;
+    assert.equal(body.children.length, 0);
+    const {tailMark} = (body.material as ShaderMaterial).uniforms;
+    const {x, y, w: radius} = tailMark.value;
+    assert.equal(x, 0);
+    assert.equal(y, -21);
+    const rest = body.geometry.getAttribute('rest');
+    let anchor = 0;
+    while (anchor < rest.count && !(rest.getZ(anchor) < -180 &&
+      Math.hypot(rest.getX(anchor)-x, rest.getY(anchor)-y) < radius)) anchor++;
+    assert.ok(anchor < rest.count);
     for (const seat of [0, .45, 1, 0]) {
       cat.pose(.29, 1, .75, seat ? 'idle' : 'walk', seat);
-      assert.ok(point.fromBufferAttribute(position,anchor).equals(stitch.position));
-      const outward = new Vector3(0,0,-1).applyQuaternion(stitch.quaternion);
-      assert.ok(outward.dot(point.fromBufferAttribute(normal,anchor)) > .999);
+      const coat = body.geometry.getAttribute('coatPosition');
+      assert.ok(coat.getZ(anchor) < -160 && Math.hypot(coat.getX(anchor)-x, coat.getY(anchor)-y) < radius);
     }
   }
 });

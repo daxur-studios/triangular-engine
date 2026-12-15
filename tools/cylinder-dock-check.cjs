@@ -65,22 +65,30 @@ module.exports = async function checkDock(page, frame) {
   // Inspect the actual live world throughout an animated unfold, before
   // comparing two deterministic fixed-step replays below.
   await press("Flat map");
-  const frames=await page.evaluate(async()=>{
-    const site=lab.flight.dock;
-    let frames=0;
-    while(lab.flat()!==1) {
-      const f=lab.flight, ids=f.world.vessels().nodeVessel;
-      if(f.world!==originalWorld || f.dock!==site || !lab.selected() ||
-        ids.length!==9 || ids[0]===ids[1] || ids.slice(1).some(id=>id!==1))
+  const frames = await page.evaluate(async () => {
+    const site = lab.flight.dock;
+    let frames = 0;
+    while (lab.flat() !== 1) {
+      const f = lab.flight,
+        ids = f.world.vessels().nodeVessel;
+      if (
+        f.world !== originalWorld ||
+        f.dock !== site ||
+        !lab.selected() ||
+        ids.length !== 17 ||
+        ids[0] === ids[1] ||
+        ids.slice(1,13).some((id) => id !== 1) ||
+        ids.slice(13).some((id)=>id!==2)
+      )
         throw Error("Animated unfold changed dock identity");
       await new Promise(requestAnimationFrame);
       frames++;
-      if(frames>2500) throw Error("Unfold timed out");
+      if (frames > 2500) throw Error("Unfold timed out");
     }
     return frames;
   });
-  assert.ok(frames>5);
-  console.log("Live unfold frames",frames);
+  assert.ok(frames > 5);
+  console.log("Live unfold frames", frames);
   await frame("dock-flat");
   for (const side of [-1, 1]) {
     await page.mouse.click(300, 455);
@@ -106,8 +114,8 @@ module.exports = async function checkDock(page, frame) {
       let worst = 0,
         relaunches = 0;
       if (
-        ids.ids !== 2 ||
-        ids.nodeVessel.length !== 9 ||
+        ids.ids !== 3 ||
+        ids.nodeVessel.length !== 17 ||
         ids.nodeVessel[0] === ids.nodeVessel[1]
       )
         throw Error("Bad initial vessels");
@@ -131,10 +139,10 @@ module.exports = async function checkDock(page, frame) {
           const pos = a.world.positions(),
             v = a.world.vessels();
           if (
-            v.ids !== 2 ||
-            v.nodeVessel.length !== 9 ||
-            a.world.beamCount !== 18 ||
-            a.world.snapshot().beams.flags.some(flag=>(flag&3)!==1)
+            v.ids !== 3 ||
+            v.nodeVessel.length !== 17 ||
+            a.world.beamCount !== 30 ||
+            a.world.snapshot().beams.flags.some((flag) => (flag & 3) !== 1)
           )
             throw Error("Topology changed");
           const t = a.spin + a.dock.s / 3200;

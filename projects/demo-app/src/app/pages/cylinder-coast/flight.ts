@@ -7,13 +7,15 @@ import {
 } from '@daxur-studios/ribcage';
 import { Address, fromFlight, radius } from './habitat';
 import { berth, corners, inertial, wrap } from './dock';
+import { firstShoe, Shuttle } from './shuttle';
 
 const probe = 0,
   firstFoot = 1;
 
-/** Probe and dock share a single inertial world. Only spin and edits move the attached frame. */
+/** Inertial throw and a co-rotating contact group in one Ribcage world. */
 export class Flight {
   readonly world: World;
+  readonly shuttle: Shuttle;
   private readonly batch = new CommandBatch();
   private remaining = 0;
   private launched = 0;
@@ -57,6 +59,8 @@ export class Flight {
           breakStrain: 2,
         });
       }
+    this.shuttle = new Shuttle(scale);
+    this.shuttle.build(cmd,site);
     // Resolve connected components immediately, before the first edit or throw.
     cmd.sendMove([0, 0, 0], [0, 0, 0], [{ node: firstFoot }]);
     this.apply();
@@ -92,6 +96,11 @@ export class Flight {
     this.launched = this.steps;
   }
 
+  drop() {
+    this.shuttle.relaunch(this.batch,this.world,this.site,this.spin);
+    this.apply();
+  }
+
   /** A single rigid rotation around X followed by translation along the new wall normal. */
   moveDock(site: Address) {
     const angle = wrap(site.s - this.site.s) / radius;
@@ -104,7 +113,7 @@ export class Flight {
         -dh * Math.sin(a),
       ],
       [-angle, 0, 0],
-      [{ node: firstFoot }],
+      [{ node: firstFoot },{node:firstShoe}],
     );
     this.apply();
     this.site = site;
@@ -116,11 +125,13 @@ export class Flight {
       this.batch.sendMove(
         [0, 0, 0],
         [-STEP_SECONDS * this.omega, 0, 0],
-        [{ node: firstFoot }],
+        [{ node: firstFoot },{node:firstShoe}],
       );
+      this.shuttle.forces(this.batch,this.site,this.spin+STEP_SECONDS*this.omega,this.omega);
       this.apply();
       this.world.step();
       this.steps++;
+      this.shuttle.read(this.world,this.site,this.spin);
       this.remaining -= STEP_SECONDS;
       if (this.steps - this.launched > 2 && this.address().h <= 0)
         this.launch();

@@ -33,7 +33,7 @@ h1 {
 }
 .desk {
   pointer-events: auto;
-  width: min(618px, 85vw);
+  width: min(680px, 85vw);
 }
 .dock {
   margin-top: 9px;
@@ -44,6 +44,8 @@ h1 {
 .dock.active {
   color: #83e6d7;
 }
+.dock.live { color:#9fe5ff; }
+[role=alert] {color:#ff849a;}
 .line,
 label {
   display: flex;
@@ -54,7 +56,7 @@ label {
   margin-top: 9px;
 }
 label {
-  flex: 1;
+  flex: 1 1 48%;
   white-space: nowrap;
   min-width: 0;
   justify-content: space-between;
@@ -86,7 +88,7 @@ button.on {
   color: #092438;
 }
 .hint {
-  margin-top: 10px;
+  margin-top: 6px;
   text-align: center;
   color: #adbdc9;
   font-size: 12px;
@@ -105,6 +107,13 @@ span {
     padding: 6px;
     font-size: 11px;
   }
+  label {flex-basis:40%;}
+  .readout {font-size:11px; min-width:0;}
+  .desk {width:90vw;}
+  h1 {font-size:17px;}
+  .line + .line {margin-top:4px;}
+  .line {gap:3px;}
+  .hint {display:none;}
   section {
     margin: 4px;
     padding: 9px;

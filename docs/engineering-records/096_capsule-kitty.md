@@ -199,6 +199,10 @@ Anchor two short rounded strokes to the moving rump so that the tail can swing i
 
 Checked the attachment point and surface normal through a walk and sit at 80%, 100% and 140% girth. Inspected the peach, charcoal and blue-grey portraits, including the space kit. All 30 study tests passed.
 
+## 2026-12-15 — Flat coat marking
+
+Replaced both raised strokes and their per-frame attachment with an antialiased X in the coat shader. The rear depth check keeps the marking off the face. The same colour contrast and placement now use the existing coat coordinates on bare and equipped cats.
+
 ## Scope history
 
 <!-- tri:scope-history -->

@@ -11,13 +11,17 @@ export function studio(scale: number, tux: boolean, girth: number) {
     return blockers[count++].set(x, y, z, r);
   }
   function paint(colour: string, pattern = 0, gloss = .06) {
+    const base = new Color(colour);
     return new ShaderMaterial({
       defines: pattern === 1 ? { WALK_SKIN: 1 } : {},
       uniforms: {
-        base: { value: new Color(colour) }, bib: { value: new Color('#fff4e5') },
+        base: { value: base }, bib: { value: new Color('#fff4e5') },
         gloss: { value: gloss }, blockers: { value: blockers }, toCat: { value: toCat },
         pattern: { value: tux || pattern >= 3 ? pattern : 0 }, girth: { value: girth },
         ...(pattern === 1 && {
+          // Centre (x,y), diagonal reach and stroke radius in coat millimetres.
+          tailMark: { value: new Vector4(0, -21, 7.5, 2.6) },
+          tailInk: { value: new Color(.2126*base.r + .7152*base.g + .0722*base.b < .16 ? '#ffceba' : '#763f3c') },
           toFace: { value: new Matrix4() }, yawn: { value: 0 },
           mouth: { value: new Vector4() }, corners: { value: new Vector4() },
         }),
@@ -71,6 +75,8 @@ const clay = /* glsl */ `
   uniform float gloss, girth;
   uniform int pattern;
   #ifdef WALK_SKIN
+    uniform vec4 tailMark;
+    uniform vec3 tailInk;
     uniform mat4 toFace;
     uniform float yawn;
     uniform vec4 mouth;
@@ -137,6 +143,13 @@ const clay = /* glsl */ `
     float rim = pow(1.-clamp(dot(N,V),0.,1.), 2.);
     vec3 fill = vec3(.72,.81,1.)*max(0.,dot(N,normalize(vec3(-.93,.32,.15))));
     vec3 pigment = coat();
+    #ifdef WALK_SKIN
+      // Fold both diagonals onto a single rounded line in the first quadrant.
+      vec2 q = abs(local.xy - tailMark.xy);
+      float along = min(.5 * (q.x + q.y), tailMark.z);
+      float mark = edge(tailMark.w - length(q - along));
+      pigment = mix(pigment, tailInk, mark * step(local.z, -160.));
+    #endif
     if (blink > 0. || expression.y > 0. || expression.z > 0.) {
       // The same lid plane clips both the pupil and its glint.
       float h = dot(lid,vec4(p,1.));

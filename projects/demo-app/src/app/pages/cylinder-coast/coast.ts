@@ -24,6 +24,7 @@ import {
   positionLocal,
   sin,
   uniform,
+  varying,
   vec3,
 } from 'three/tsl';
 import {
@@ -39,6 +40,7 @@ import {
   radius,
   site,
 } from './habitat';
+import {wrap} from './dock';
 
 const cells = 48,
   stride = cells + 1;
@@ -148,7 +150,12 @@ function patch(i0: number, j0: number, material: MeshBasicNodeMaterial) {
     new Vector3(),
     (Math.hypot(dx, dz) * cells) / 2 + peak,
   );
-  return { mesh, pivot, bound, split: coarse.length };
+  // Only tiles straddling the moving cut need a second draw. Share the index
+  // range so the two pieces always agree about shoreline detail.
+  const other = new Mesh(geo, material);
+  other.frustumCulled = false;
+  other.visible = false;
+  return { mesh, other, pivot, bound, split: coarse.length };
 }
 
 function blockGeometry() {
@@ -210,9 +217,15 @@ function villages() {
 
 // After Three applies the instance matrix, bend at the rigid centre and
 // rotate the remaining tangent offset. Terrain bends at each vertex instead.
-function projectedPosition(k: ReturnType<typeof curvature>, rigid: boolean) {
-  const s = rigid ? attribute('station', 'float') : positionLocal.z;
-  const tangent = positionLocal.z.sub(s);
+export function projectedPosition(
+  k: ReturnType<typeof curvature>,
+  rigid: boolean,
+  shift = uniform(0),
+) {
+  const station = rigid ? attribute('station', 'float') : positionLocal.z;
+  const tangent = positionLocal.z.sub(station);
+  const shifted = station.add(shift);
+  const s = rigid ? shifted.add(halfWrap).lessThan(0).select(shifted.add(2*halfWrap), shifted) : shifted;
   const a = s.mul(k).div(radius);
   const r = float(radius).div(k.max(1e-7));
   const h = positionLocal.y;
@@ -226,7 +239,7 @@ function projectedPosition(k: ReturnType<typeof curvature>, rigid: boolean) {
       .add(h.mul(cos(a)))
       .add(tangent.mul(sin(a))),
     k.equal(0).select(
-      positionLocal.z,
+      s.add(tangent),
       r
         .sub(h)
         .mul(sin(a))
@@ -243,7 +256,16 @@ export class Coast {
   private readonly rigidBend = curvature();
   cpuInstances = false;
   readonly patches: ReturnType<typeof patch>[] = [];
-  private readonly surface = new MeshBasicNodeMaterial({ vertexColors: true });
+  private readonly shifts = [uniform(0), uniform(2*halfWrap)];
+  private readonly surfaces = this.shifts.map(shift => {
+    const material=new MeshBasicNodeMaterial({vertexColors:true});
+    material.positionNode=projectedPosition(this.bend,false,shift);
+    // Interpolate the original address, not a wrapped vertex coordinate.
+    material.maskNode=varying(attribute('position','vec3').z).add(shift).abs().lessThanEqual(halfWrap);
+    return material;
+  });
+  private readonly townShift = uniform(0);
+  private lastShift = 0;
   private readonly lots = villages();
   readonly town = new InstancedMesh(
     blockGeometry(),
@@ -267,12 +289,21 @@ export class Coast {
     new MeshBasicMaterial({ color: 0xffda12 }),
   );
   anchor = site(nx / 2 + 12, nz / 2 + 12);
+  /** Read already sampled terrain in grid coordinates relative to the channel. */
+  readonly ground = (i: number, j: number) => {
+    const x = Math.max(0, Math.min(nx, i + nx / 2));
+    const z = (j + nz * 1.5) % nz;
+    const col = Math.min(nx / cells - 1, Math.floor(x / cells));
+    const tile = this.patches[Math.floor(z / cells) * (nx / cells) + col];
+    return tile.mesh.geometry
+      .getAttribute('position')
+      .getY((z % cells) * stride + x - col * cells);
+  };
   fine = 0;
   visible = 0;
   triangles = 0;
 
   constructor() {
-    this.surface.positionNode = projectedPosition(this.bend, false);
     this.town.geometry.setAttribute(
       'station',
       new InstancedBufferAttribute(
@@ -280,12 +311,12 @@ export class Coast {
         1,
       ),
     );
-    this.town.material.positionNode = projectedPosition(this.rigidBend, true);
+    this.town.material.positionNode = projectedPosition(this.rigidBend, true, this.townShift);
     for (let j = 0; j < nz; j += cells)
       for (let i = 0; i < nx; i += cells) {
-        const tile = patch(i, j, this.surface);
+        const tile = patch(i, j, this.surfaces[0]);
         this.patches.push(tile);
-        this.root.add(tile.mesh);
+        this.root.add(tile.mesh,tile.other);
       }
     this.town.frustumCulled = false;
     this.lots.forEach((lot, i) => this.town.setColorAt(i, new Color(lot.c)));
@@ -298,37 +329,44 @@ export class Coast {
     flat: number,
     flight: Address,
     reference: boolean,
+    shift = 0,
   ) {
     this.bend.value = 1 - flat;
+    this.shifts[0].value=-shift;
+    this.shifts[1].value=2*halfWrap-shift;
+    this.townShift.value=this.cpuInstances ? 0 : -shift;
     this.rigidBend.value = this.cpuInstances ? 0 : 1 - flat;
     // Keep the CPU version as an independent reference for pixel comparisons.
     const layout = this.cpuInstances ? flat : 1;
-    if (layout !== this.previous) {
+    const cpuShift=this.cpuInstances ? shift : 0;
+    if (layout !== this.previous || this.lastShift !== cpuShift) {
       this.lots.forEach(({ base, w, h, d }, i) => {
         const o = this.helper;
-        project({ ...base, h: base.h + h / 2 }, layout, o.position);
-        o.rotation.x = (-(1 - layout) * base.s) / radius;
+        const s=wrap(base.s-cpuShift);
+        project({ ...base, s, h: base.h + h / 2 }, layout, o.position);
+        o.rotation.x = (-(1 - layout) * s) / radius;
         o.scale.set(w, h, d);
         o.updateMatrix();
         this.town.setMatrixAt(i, o.matrix);
       });
       this.town.instanceMatrix.needsUpdate = true;
       this.previous = layout;
+      this.lastShift=cpuShift;
     }
-    project(flight, flat, this.probe.position);
-    this.probe.rotation.x = (-(1 - flat) * flight.s) / radius;
+    const pinS=wrap(this.anchor.s-shift);
+    project({...flight,s:wrap(flight.s-shift)}, flat, this.probe.position);
     project(
-      { ...this.anchor, h: this.anchor.h + 225 },
+      { ...this.anchor, s:pinS, h: this.anchor.h + 225 },
       flat,
       this.pin.position,
     );
     project(
-      { ...this.anchor, h: this.anchor.h + 450 },
+      { ...this.anchor, s:pinS, h: this.anchor.h + 450 },
       flat,
       this.marker.position,
     );
     this.marker.rotation.x = this.pin.rotation.x =
-      (-(1 - flat) * this.anchor.s) / radius;
+      (-(1 - flat) * pinS) / radius;
     this.vp.multiplyMatrices(
       camera.projectionMatrix,
       camera.matrixWorldInverse,
@@ -339,26 +377,37 @@ export class Coast {
       camera.reversedDepth,
     );
     this.visible = this.fine = this.triangles = 0;
-    for (const { mesh, pivot, bound, split } of this.patches) {
-      project(pivot, flat, bound.center);
-      mesh.visible = reference || this.frustum.intersectsSphere(bound);
-      if (!mesh.visible) continue;
-      this.visible++;
-      const distance = Math.max(1, bound.distanceToPoint(camera.position));
+    for (const { mesh, other, pivot, bound, split } of this.patches) {
+      const s=pivot.s-shift, reach=cells*dz/2;
+      let distance=Infinity;
+      for(let copy=0;copy<2;copy++){
+        const part=copy ? other : mesh;
+        const mid=s+copy*2*halfWrap;
+        part.visible=false;
+        if(mid+reach<=-halfWrap+1e-8 || mid-reach>=halfWrap-1e-8) continue;
+        project({...pivot,s:mid},flat,bound.center);
+        if(!reference && !this.frustum.intersectsSphere(bound))continue;
+        part.visible=true;
+        part.material=this.surfaces[copy];
+        distance=Math.min(distance,Math.max(1,bound.distanceToPoint(camera.position)));
+      }
+      const draws=Number(mesh.visible)+Number(other.visible);
+      if(!draws) continue;
+      this.visible+=draws;
       const fine =
         !reference &&
         (dx * pixels * camera.projectionMatrix.elements[5]) / (2 * distance) >
           6;
       const count = fine ? cells * cells * 6 : split;
       mesh.geometry.setDrawRange(fine ? split : 0, count);
-      this.triangles += count / 3;
-      if (fine) this.fine++;
+      this.triangles += draws*count / 3;
+      if (fine) this.fine+=draws;
     }
   }
 
   dispose() {
     for (const { mesh } of this.patches) mesh.geometry.dispose();
-    this.surface.dispose();
+    for(const material of this.surfaces)material.dispose();
     for (const mesh of [this.town, this.probe, this.pin, this.marker]) {
       mesh.geometry.dispose();
       mesh.material.dispose();

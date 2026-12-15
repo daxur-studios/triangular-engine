@@ -80,6 +80,27 @@ The [Stop Motion UI walkthrough recipe](../../tools/scene-tests/cylinder-coast.v
 
 </details>
 
+## 2026-12-15 — Dragging across the map cut
+
+The new request adds a movable building spanning the map cut. Use **Dock** for a close view. **Overview** and **Flat map** show both selectable pieces together. The deliberately large 1,320 × 960 m hall has an orange roof that changes to turquoise on selection. **Reset dock** restores its starting address. The foundation follows the highest surrounding terrain sample with clearance for curvature. It can cross water and existing scenery, with no construction rules or overlap checks.
+
+One persistent Ribcage world holds the throw and an attached eight-node, eighteen-beam frame. The first move resolves two vessels. Subsequent fixed steps rotate the pinned frame about the cylinder axis. Edits apply one rigid move around that axis with an axial and radial shift. The throw now repositions only its own vessel on relaunch. Switching physical size deliberately recreates the world. Spin is prescribed, so these results do not establish collision response, load transfer to the wall, or deformation.
+
+Clip the hall's rectangular cross sections against the radial cut before projecting them. Both halves use the same building address. A pointer hit on either projected fragment retains its grab offset and intersects the corresponding altitude shell while dragging. Closed-wall movement wraps around the cylinder. An open view ignores the empty gap. The focused camera stays at its chosen site during a drag. Use **Dock** again to refocus. The picker tests the building triangles alone. Occlusion by other scenery and multi-building selection remain open.
+
+**Checks.** Eight headless specs passed, including cached elevations across the cut. Run `node tools/cylinder-check.cjs --dock` for real browser input followed by paired fixed-step runs. The final browser check sampled 521 animation callbacks during the live unfold and dragged the closed frame, each map half independently and the half-open frame. The same world, selection and vessel survived the unfold. At both sizes the replay matched state hashes on all 2,600 steps, including four relocations and 13 projection round trips. All eight corners stayed within 0.000001 m of an independent rigid-frame calculation. All eighteen beams stayed intact. The throw relaunched three times at 1× and once at 10×. Raw evidence under `artifacts/cylinder-coast/1797363790637`. The original coast regression in `1797363803606` found no missing sampled vertices, 0.000044 px maximum origin error and at most three changed pixels in the instance comparison.
+
+**Cost.** Use `node tools/cylinder-check.cjs --dock-cost` exclusively. The same 1920 × 1080 Chrome hardware setup uses 45 warm frames and 180 intervals per run. Compare overview folding with a separate focused closed-wall drag, injecting one move per frame after the initial grab. Input cost excludes first pick and browser event delivery. Values below are medians of three p95s in ms. The first version bent the dock on the CPU and evaluated terrain noise on each move. The second uses the terrain shader, projects a CPU copy on pick and reads existing mesh heights.
+
+| Size | CPU sweep update before → after | Drag handler before → after | Final sweep interval | Final drag interval |
+| --- | ---: | ---: | ---: | ---: |
+| 1× | 1.0 → 0.4 | 3.0 → 1.6 | 7.0 | 6.6 |
+| 10× | 1.1 → 0.3 | 2.5 → 1.3 | 7.0 | 6.4 |
+
+Raw runs in `artifacts/cylinder-coast/1797363687838` and `1797363813503`. All 24 windows were noisy. Sampled CPU load differed (68–100% and 42–73%). The longest observed intervals were 177.9 ms and 27.1 ms respectively. One final GPU timer self-test failed on a stale readback. These results cannot attribute hitches or establish a stable game frame budget. No shared editor, physics package or environment changes.
+
+The [narrated walkthrough](../../tools/scene-tests/cylinder-dock.video.mjs) produced `artifacts/videos/cylinder-dock/run-NqNOnW/demo.mp4` (25.9 s, HEVC and mono AAC). It shows dragging on the closed wall, moving from both map edges, then folding back together. Checked the contact sheet, transcript and non-silent audio levels. Human review is open.
+
 ## Scope history
 
 <!-- tri:scope-history -->
