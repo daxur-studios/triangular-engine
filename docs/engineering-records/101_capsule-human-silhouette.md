@@ -121,6 +121,38 @@ The companion test checks both boots at three pitch magnitudes on level and comp
 
 External paw poses can supply a toe angle and a support weight. The soft sock rolls over its curved contact patch while loaded. Calculate the low point from the actual pad vertices, then apply the local grade at the rotated coordinates. Blend back to the ankle as the paw rises. The original authored gaits keep their existing rotations.
 
+## 2026-12-15 — Character workshop
+
+The concept drawing and three existing image-to-3D examples suggested a smaller head and longer legs on Shaggy. In the front drawing, hair spans about 31% of the figure's height. The three examples measured 31.5–32.7%, compared with about 40% in the original study. A small offline search over 24 pairs favoured 91% head size and 66 extra leg units on each example. This was the longest leg option in that search. Front silhouette overlap rose from about 67–69% to 77–79%, while side overlap remained around 60%. Keep all three proportions selectable, including the original and a drawing-inspired 81% head with 44 extra leg units. The measurements guide silhouette choices and do not establish a preferred style.
+
+The offline workshop uses the existing CAD lofts and animated display geometry. No generated model or fitting tool is required at runtime. Scale at the collar, extend the legs above planted ankles, and turn the eyes, lashes and blink planes in a common frame. Shaggy, Windswept and Static share one lock pattern. Pigtails, Space buns and Double trouble share a scalp with adjustable ties. Keep the two original astronauts as defaults. Seed numbers regenerate initial choices. Versioned look codes restore edits as well.
+
+The first extreme pose exposed a moustache crossing the low eye. Its position now follows eye size and asymmetry with the smile. Tests cover 1,000 seed round trips, edits and reset, both slider extremes on all six starting looks, eye clearance through seven idle samples and boot placement in walking and running poses. The 28 character and companion tests and strict TypeScript passed. Physics dimensions for the new variants remain outside the study.
+
+The first browser check hit its 15-second navigation timeout. Show the actor first and generate thumbnails on successive frames with the same renderer. The rerun with a 90-second timeout passed in headless Chrome at 1280 × 820, 1024 × 720 and 390 × 844. It covered seed replay, proportion changes, reduced motion, gait selection, zoom, appearance edits, invalid codes and reloading an edited look. The phone capture showed controls through the bottom of the sticky preview, so the mobile background is now opaque.
+
+## 2026-12-15 — Three more hairstyles
+
+The workshop now has nine starting looks. Bob cut uses broad curved sections with a blunt fringe and adjustable length. Curly afro distributes 65 individually shaped rolls around the head, with a lift control. Ponytail fans seven locks from a single angled elastic in the suit accent colour. The fringe stays fixed while the ends of the bob sway. The curls follow head turns with a small delay and the ponytail swings more freely. These are procedural display meshes on the existing CAD face.
+
+The original seed range still selects from the same six looks. Shuffle uses a new seven-digit range for all nine. Try 1000103, 1000010 and 1000041 for a teal bob, orange curls and a dark ponytail. Saved C1 codes retain their field order and offsets.
+
+Eye clearance checks exposed the underlayer at the temples and one low curl with close-set eyes. Recessed the underlayer and raised the front curls. A rear view at minimum lift showed exposed scalp, so the lower end of the lift control now compresses less. The cut rises at the nape to leave more room for the pack. Inspected front, oblique, profile and rear views. All 31 character and companion tests passed, including eye clearance at both extremes for seven idle samples and one running pose. Strict TypeScript passed.
+
+The headless workshop capture passed at 1280 × 820, 1024 × 720 and 390 × 844. Checked the new controls, run poses, reset and phone gallery alongside the seed and code checks. Rebuild the offline preview and run the capture as described in the study README.
+
+## 2026-12-15 — Facial hair and accessories
+
+Fit the concept sheet accessories on the animated head. Keep the original seeds and codes usable. Use the existing hair palette for facial hair and the suit accent for equipment.
+
+The Gear tab combines four facial hair choices, three eyewear choices and a radio switch. A wider moustache sits above a lowered smile. Ten tapered locks wrap around the chin. The frames track eye spacing and tilt, with the rim radius capped by the available bridge width. Goggles rest on the fringe. A side view showed the bunches hiding the radio, so pigtails use the upper part of the tie arc while the cups are fitted. The antenna can still pass behind the hair.
+
+Keep earlier shuffles unchanged below two million. The next million includes equipment. New combinations use C2 codes, retaining the old field order with eyewear and radio appended. Original combinations still export C1. The additional parts are procedural render geometry and add no physics or CAD dependencies.
+
+Checked 1,000 seed round trips, live edits, eye clearance during idle and running, and visibility of the smile through the beard at both ends of the eye size, spacing and goofiness controls. The first pass caught the temples and ear pads touching enlarged eyes. Bowed the temples outward and moved the ear pads back. All 41 character and companion tests and strict TypeScript passed, including both the original curled moustache and a full set of gear on every cut.
+
+Headless Chrome passed at 1280 × 820, 1024 × 720 and 390 × 844. Checked the pigtail pilot (seed 2000000) on the phone layout, a running astronaut with curls and headphones on the compact layout, and an edited C2 look through reset, reload and the code dialog.
+
 ## Scope history
 
 <!-- tri:scope-history -->

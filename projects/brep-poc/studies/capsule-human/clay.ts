@@ -138,7 +138,10 @@ export function shadows(root: Group, local: { parent: Group; p: Vector4 }[]) {
     floorScale[0] = root.matrixWorld.elements[13];
     floorScale[1] = root.matrixWorld.getMaxScaleOnAxis();
     local.forEach(({ parent, p }, i) =>
-      shade[i].set(p.x, p.y, p.z, 1).applyMatrix4(parent.matrixWorld).setW(p.w * floorScale[1]),
+      shade[i]
+        .set(p.x, p.y, p.z, 1)
+        .applyMatrix4(parent.matrixWorld)
+        .setW(p.w * parent.matrixWorld.getMaxScaleOnAxis()),
     );
   };
 }

@@ -1,11 +1,5 @@
-import {
-  Mesh,
-  OrthographicCamera,
-  PlaneGeometry,
-  Scene,
-  ShaderMaterial,
-  WebGLRenderer,
-} from 'three';
+import { groundShadow } from './ground.ts';
+import { OrthographicCamera, Scene, WebGLRenderer } from 'three';
 import { human, type Data, type Style } from './human.ts';
 import { period } from './idle.ts';
 
@@ -33,28 +27,7 @@ function pair(style: Style) {
     const model = human(data, style, profile);
     const scene = new Scene();
     scene.add(model.root);
-    const shadow = new Mesh(
-      new PlaneGeometry(520, 440),
-      new ShaderMaterial({
-        transparent: true,
-        depthWrite: false,
-        vertexShader: `
-        varying vec2 xz;
-        void main(){
-          xz=position.xy;
-          gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
-        }`,
-        fragmentShader: `
-        varying vec2 xz;
-        void main(){
-          vec2 q=(xz-vec2(-18.,20.))/vec2(111.,84.);
-          vec2 f=(vec2(abs(xz.x),xz.y)-vec2(49.,-13.))/vec2(41.,53.);
-          float a=.21*exp(-dot(q,q))+.5*exp(-dot(f,f))+.28*(1.-smoothstep(.6,1.36,length(f)));
-          gl_FragColor=vec4(.18,.09,.055,a);
-        }`,
-      }),
-    );
-    shadow.rotation.x = -Math.PI / 2;
+    const shadow = groundShadow();
     model.root.add(shadow);
     return { scene, ...model };
   });

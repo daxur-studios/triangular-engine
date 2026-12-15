@@ -14,6 +14,17 @@ import {
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { clay, eyelid, shadows } from './clay.ts';
 import { hinge, idle } from './idle.ts';
+import { afro, bob } from './haircuts.ts';
+import { equipment } from './gear.ts';
+import {
+  appearance,
+  bendLock,
+  bunch,
+  original,
+  proportions,
+  type Look,
+  type Proportions,
+} from './looks.ts';
 import { bend, bootContact, motion, type Action } from './action.ts';
 import type { parts } from './parts.ts';
 
@@ -22,11 +33,9 @@ export type Style = 'shaggy' | 'pigtails';
 export type Profile = 'capsule' | 'neck';
 type P = [number, number, number];
 const pi = Math.PI;
-const skin = '#ffb889',
-  suit = '#fff2e2',
+const suit = '#fff2e2',
   trim = '#635452',
-  sole = '#86746d',
-  orange = '#fa8434';
+  sole = '#86746d';
 const vector = (p: P) => new Vector3(...p);
 
 export function solid([points, normals, index]: Data['neck']) {
@@ -143,9 +152,25 @@ function ear() {
 }
 
 export function human(data: Data, style: Style, profile: Profile) {
+  return crewMember(data, {
+    ...original(style === 'shaggy' ? 0 : 3),
+    profile: +(profile === 'neck'),
+  });
+}
+
+export function crewMember(data: Data, look: Look) {
+  const o = appearance(look);
+  const {
+    style,
+    profile,
+    skin,
+    accent,
+    palette: [hair, dark, light, copper, upper, lower],
+  } = o;
   const root = new Group();
   const chest = hinge(root, 0, 159, 0);
   const head = hinge(chest.group, 0, 292, 0);
+  let fit = proportions(look);
   type Joint = ReturnType<typeof hinge>;
   const limbs: ((
     action: ReturnType<typeof motion> | undefined,
@@ -155,6 +180,7 @@ export function human(data: Data, style: Style, profile: Profile) {
   const eyes: {
     s: number;
     lid: ReturnType<typeof eyelid>;
+    socket: Joint;
     gaze: Joint;
     lashes: Joint;
   }[] = [];
@@ -163,8 +189,6 @@ export function human(data: Data, style: Style, profile: Profile) {
   const blocks: { parent: Group; p: Vector4 }[] = [];
   const block = (p: P, r: number) =>
     blocks.push({ parent, p: new Vector4(...p, r) });
-  const hair = style === 'shaggy' ? '#473737' : '#eb762c';
-  const dark = style === 'shaggy' ? '#392d2b' : '#b94d23';
   const paints = new Map<string, ReturnType<typeof clay>>();
   type Paint = ReturnType<typeof clay>;
   function paint(g: BufferGeometry, col: string, gloss: number) {
@@ -268,10 +292,10 @@ export function human(data: Data, style: Style, profile: Profile) {
     const a = (j * 2 * pi) / 14;
     block([55 * Math.sin(a), 282, 55 * Math.cos(a)], 11);
   }
-  const badge = band(orange, [17, 239, 58], 13, 3, 2);
+  const badge = band(accent, [17, 239, 58], 13, 3, 2);
   badge.rotation.x = pi / 2;
   block([17, 239, 58], 9);
-  box('#e97b36', [0, 222, -81], 118, 137, 79, 30);
+  box(look.accent ? accent : '#e97b36', [0, 222, -81], 118, 137, 79, 30);
   box(trim, [0, 187, -81], 122, 74, 83, 30).scale.y = 0.18;
   block([0, 227, -82], 45);
   const boot = solid(data.boot);
@@ -393,8 +417,19 @@ export function human(data: Data, style: Style, profile: Profile) {
       ankle.turn(leg?.toe ?? 0, 0, 0);
       ankle.group.position.z += leg?.z ?? 0;
       ankle.group.position.y += leg?.rise ?? 0;
-      if (a?.floor) plant(ankle.group, a.floor, leg?.support === undefined ? undefined : leg);
-      step(!!a, ankle.group, leg?.knee, a ? a.bob + a.bounce : 0, leg?.flexion);
+      if (a?.floor)
+        plant(
+          ankle.group,
+          a.floor,
+          leg?.support === undefined ? undefined : leg,
+        );
+      step(
+        !!a || !!fit.legs,
+        ankle.group,
+        leg?.knee,
+        fit.legs + (a ? a.bob + a.bounce : 0),
+        leg?.flexion,
+      );
     });
   }
 
@@ -405,15 +440,19 @@ export function human(data: Data, style: Style, profile: Profile) {
   block([0, profile === 'neck' ? 343 : 334, 0], profile === 'neck' ? 49 : 56);
   for (const s of [-1, 1]) {
     const eye: P = [s * 35, 370 + s * 3.2, 51];
+    // Scale the complete eye around its own centre. Lashes, glints and the
+    // shader's blink plane stay attached as the character looks around.
+    const socket = hinge(head.group, ...eye);
+    parent = socket.group;
     const lid = eyelid(vector(eye), skin);
     const globe = oval(clay('#fff8ed', 0.047, false, lid), eye, 28.2, 28.8, 27);
     globe.name = 'eye';
-    block([s * 38, eye[1], 59], 24);
-    const gaze = hinge(head.group, ...eye);
-    const lashes = hinge(head.group, ...eye);
-    eyes.push({ s, lid, gaze, lashes });
+    block([eye[0] + s * 3, eye[1], 59], 24);
+    const gaze = hinge(parent, ...eye);
+    const lashes = hinge(parent, ...eye);
+    eyes.push({ s, lid, gaze, lashes, socket });
     parent = gaze.group;
-    const pupil: P = [s * 35 + 4.5, 371 + s * 3.2, 76.4];
+    const pupil: P = [eye[0] + 4.5, eye[1] + 1, 76.4];
     const iris = oval(
       clay('#352c2c', 0.054, false, lid, true),
       pupil,
@@ -434,25 +473,28 @@ export function human(data: Data, style: Style, profile: Profile) {
     lobe.name = 'ear';
     // Mirror the sweep so the front edge sits inside the temple on both sides.
     lobe.rotation.y = (s * Math.PI) / 4;
-    tube(dark, 2.25, [s * 21, 404, 56], [s * 32, 409, 50], [s * 43, 407, 42]);
-    if (style === 'pigtails') {
+    if (style !== 'bob')
+      tube(dark, 2.25, [s * 21, 404, 56], [s * 32, 409, 50], [s * 43, 407, 42]);
+    if (style === 'pigtails' || style === 'pony') {
       parent = lashes.group;
       for (let i = 0; i < 3; i++)
         tube(
           '#563328',
           1.55,
-          [s * (61 - i * 3), eye[1] + 8 + i * 5, 56],
-          [s * (68 - i * 3), eye[1] + 11 + i * 6, 56],
-          [s * (70 - i * 3), eye[1] + 15 + i * 6, 55],
+          [eye[0] + s * (26 - i * 3), eye[1] + 8 + i * 5, 56],
+          [eye[0] + s * (33 - i * 3), eye[1] + 11 + i * 6, 56],
+          [eye[0] + s * (35 - i * 3), eye[1] + 15 + i * 6, 55],
         );
       parent = head.group;
     }
   }
+  const expression = new Group();
+  head.group.add(expression);
   const mouth = new Group();
-  head.group.add(mouth);
+  expression.add(mouth);
   parent = mouth;
   tube(
-    style === 'shaggy' ? '#542e27' : '#9f4035',
+    style === 'pigtails' || style === 'pony' ? '#9f4035' : '#542e27',
     2.2,
     [-15, 335, 58.8],
     [-10, 331, 60.1],
@@ -460,16 +502,23 @@ export function human(data: Data, style: Style, profile: Profile) {
     [10, 331, 60.1],
     [16, 336, 58.6],
   ).name = 'smile';
-  parent = head.group;
+  parent = expression;
   const laugh = oval('#492426', [0, 330, 58.8], 14, 9, 3.9);
   const tongue = oval('#f58975', [0, 326, 61.7], 8, 3, 1.2);
+  parent = head.group;
   laugh.visible = tongue.visible = false;
 
   // Sweep each lock along its own arc, keeping a plump root and a soft point.
   function lock(col: string, r: number, ...path: P[]) {
-    sweep(col, r, path, false);
+    sweep(col, r, style === 'shaggy' ? bendLock(path, o) : path, false);
   }
-  function sweep(col: string, r: number, path: P[], curl: boolean) {
+  function sweep(
+    col: string,
+    r: number,
+    path: P[],
+    curl: boolean,
+    cast = true,
+  ) {
     const line = new CatmullRomCurve3(path.map(vector));
     const shaggy = style === 'shaggy';
     const steps = shaggy || curl ? 56 : 28;
@@ -519,11 +568,157 @@ export function human(data: Data, style: Style, profile: Profile) {
       tufts.push({ tuft, side: 0, weight: path.at(-1)![1] > 450 ? 1 : 0.36 });
     }
     add(geo, col, [0, 0, 0], shaggy || curl ? 0.044 : 0.025).name = 'lock';
-    block(line.getPointAt(0.55).toArray(), r * 0.96);
+    if (cast) block(line.getPointAt(0.55).toArray(), r * 0.96);
     if (curl) block(line.getPointAt(0.83).toArray(), r * 0.81);
     if (shaggy) parent = head.group;
   }
-  if (style === 'shaggy') {
+  // Recess the underlayer behind the eye sockets below the hairline.
+  function scalp(colour: string, p: P, x: number, y: number, z: number) {
+    const mesh = oval(colour, p, x, y, z);
+    mesh.name = 'lock';
+    const pos = mesh.geometry.getAttribute('position');
+    for (let i = 0; i < pos.count; i++) {
+      const h = p[1] + pos.getY(i) * y;
+      const limit = 13 + Math.max(0, h - 393) * 1.42;
+      pos.setZ(i, Math.min(pos.getZ(i), (limit - p[2]) / z));
+    }
+    mesh.geometry.computeVertexNormals();
+  }
+  if (style === 'bob') {
+    scalp(dark, [0, 412, -10], 69, 61, 65);
+    const hem = hinge(head.group, 0, 431, 0);
+    tufts.push({ tuft: hem, side: 0, weight: 0.25 });
+    for (const { geo, colour, shadow, fringe } of bob(o)) {
+      parent = fringe ? head.group : hem.group;
+      add(geo, colour, [0, 0, 0], 0.043).name = 'lock';
+      block(shadow, 13);
+    }
+    parent = head.group;
+  } else if (style === 'afro') {
+    const volume = 1 + (o.size - 1) * 0.4;
+    scalp(
+      copper,
+      [0, 411 + 0.14 * o.angle, -17],
+      79 * volume,
+      72 * volume,
+      76 * volume,
+    );
+    oval(dark, [0, 374, -47], 76 * volume, 65, 54 * volume).name = 'lock';
+    const curls = hinge(head.group, 0, 403, 0);
+    tufts.push({ tuft: curls, side: 0, weight: 0.4 });
+    parent = curls.group;
+    for (const { geo, colour, centre, radius, axis } of afro(o)) {
+      const roll = add(geo, colour, centre, 0.04);
+      roll.name = 'lock';
+      roll.scale.set(radius, radius * 1.02, radius * 0.95);
+      roll.quaternion.setFromUnitVectors(new Vector3(0, 1, 0), axis);
+      block(centre, radius * 0.93);
+    }
+    parent = head.group;
+  } else if (style === 'pony') {
+    scalp(copper, [0, 411, -9], 67, 59, 65);
+    oval(copper, [0, 380, -33], 62, 58, 39).name = 'lock';
+    const a = (o.angle * pi) / 180;
+    const tie: P = [-55 * Math.sin(a), 459, -55 * Math.cos(a)];
+    // Sweep the temples and nape up into a single high elastic.
+    for (const s of [-1, 1]) {
+      lock(
+        hair,
+        17,
+        [s * 22, 331, -47],
+        [s * 25, 367, -69],
+        [s * 28, 415, -69],
+        tie,
+      );
+      lock(
+        lower,
+        16,
+        [s * 47, 349, -31],
+        [s * 57, 380, -46],
+        [s * 52, 427, -45],
+        tie,
+      );
+      lock(
+        upper,
+        16,
+        [s * 63, 367, 2],
+        [s * 66, 404, -9],
+        [s * 49, 443, -20],
+        tie,
+      );
+      lock(
+        hair,
+        15,
+        [s * 64, 353, 18],
+        [s * 67, 396, 14],
+        [s * 44, 450, 17],
+        tie,
+      );
+      lock(
+        hair,
+        18,
+        [s * 56, 413, 27],
+        [s * 34, 448, 31],
+        [s * 18, 462, -3],
+        tie,
+      );
+    }
+    lock(lower, 16, [0, 337, -49], [0, 377, -71], [0, 428, -71], tie);
+    lock(hair, 20, [-31, 443, 15], [-4, 454, 43], [35, 444, 51], [66, 432, 26]);
+    lock(light, 15, [-25, 443, 39], [2, 442, 55], [32, 433, 58], [66, 424, 42]);
+    lock(
+      hair,
+      14,
+      [-29, 448, 32],
+      [-41, 437, 46],
+      [-54, 418, 41],
+      [-65, 394, 25],
+    );
+    lock(upper, 11, [-11, 445, 40], [19, 462, 36], [47, 456, 23], [62, 461, 7]);
+    const elastic = band(accent, tie, 27, 9, 5);
+    elastic.quaternion.setFromUnitVectors(
+      new Vector3(0, 1, 0),
+      new Vector3(-Math.sin(a), 0.88, -Math.cos(a)).normalize(),
+    );
+    const tuft = hinge(head.group, ...tie);
+    parent = tuft.group;
+    tufts.push({ tuft, side: 0, weight: 1.75 });
+    // Fan the locks in the plane of the tie. Keep the roots seated
+    // when the length changes and let the tips kick out independently.
+    function tail(colour: string, r: number, ...path: P[]) {
+      const points = path.map(([x, y, depth]): P => {
+        const d = depth * (0.45 + 0.55 * o.size);
+        return [
+          tie[0] + x * Math.cos(a) - d * Math.sin(a),
+          tie[1] + y * o.size,
+          tie[2] - x * Math.sin(a) - d * Math.cos(a),
+        ];
+      });
+      sweep(colour, r * Math.sqrt(o.size), [tie, ...points], false);
+    }
+    tail(lower, 24, [0, 13, 32], [0, -2, 66], [6, -61, 78], [21, -85, 115]);
+    tail(
+      hair,
+      20,
+      [-19, 22, 31],
+      [-33, 4, 64],
+      [-34, -42, 82],
+      [-47, -66, 102],
+    );
+    tail(upper, 19, [22, 19, 34], [32, 0, 64], [34, -40, 83], [51, -46, 98]);
+    tail(
+      hair,
+      18,
+      [-10, 35, 41],
+      [-14, 21, 85],
+      [-12, -19, 107],
+      [-25, -32, 130],
+    );
+    tail(light, 17, [13, 39, 34], [23, 34, 69], [19, 5, 95], [25, -15, 116]);
+    tail(upper, 15, [-3, 31, 28], [-6, 53, 49], [-8, 57, 74], [-13, 48, 93]);
+    tail(hair, 14, [-12, 24, 24], [-30, 37, 30], [-44, 33, 50], [-52, 26, 54]);
+    parent = head.group;
+  } else if (style === 'shaggy') {
     oval(dark, [0, 412, -10], 69, 61, 65);
     oval(dark, [0, 382, -32], 63, 60, 42);
     // Follow the head from the nape to the temples. Leave a notch behind
@@ -533,7 +728,7 @@ export function human(data: Data, style: Style, profile: Profile) {
       y,
       -r * Math.cos(angle) - 5,
     ];
-    const chestnut = '#4c3a37';
+    const chestnut = light;
     for (let i = -5; i <= 5; i++) {
       const a = i * 0.29;
       const side = Math.abs(i) / 5;
@@ -664,8 +859,6 @@ export function human(data: Data, style: Style, profile: Profile) {
     );
     lock(hair, 15, [12, 467, 26], [22, 460, 50], [15, 442, 68], [-2, 425, 71]);
   } else {
-    const light = '#f98432';
-    const copper = '#df6423';
     oval(copper, [0, 410, -8], 67, 58, 62);
     oval(copper, [0, 382, -32], 62, 59, 39);
     // A loose off-centre part, with one short wave falling over the brow.
@@ -689,8 +882,7 @@ export function human(data: Data, style: Style, profile: Profile) {
     lock(light, 14, [6, 455, 33], [19, 440, 55], [35, 433, 57], [49, 424, 45]);
     lock(hair, 12, [14, 455, 34], [9, 442, 55], [-3, 429, 62], [-21, 423, 60]);
     for (const s of [-1, 1]) {
-      const y = 417 + 6 * s;
-      const tie: P = [s * 80, y, -9];
+      const { tie, angle, point } = bunch(s, o);
       lock(
         hair,
         21,
@@ -709,7 +901,7 @@ export function human(data: Data, style: Style, profile: Profile) {
         tie,
       );
       lock(
-        '#f38433',
+        upper,
         18,
         [-s * 19, 455, -15],
         [s * 10, 451 + s * 3, -45],
@@ -725,7 +917,7 @@ export function human(data: Data, style: Style, profile: Profile) {
         tie,
       );
       lock(
-        '#e36a27',
+        lower,
         19,
         [-s * 18, 402, -59],
         [s * 15, 398 - s * 3, -71],
@@ -741,7 +933,7 @@ export function human(data: Data, style: Style, profile: Profile) {
         tie,
       );
       lock(
-        '#e36a27',
+        lower,
         16,
         [-s * 15, 342, -53],
         [s * 17, 347 + s * 3, -59],
@@ -756,7 +948,7 @@ export function human(data: Data, style: Style, profile: Profile) {
         [s * 41, 344, -42],
         [s * 63, 388, -16],
       );
-      band('#67747e', tie, 23, 10, 4).rotation.z = pi / 2 + s * 0.17;
+      band('#67747e', tie, 23, 10, 4).rotation.z = pi / 2 + s * (0.17 + angle);
       const tuft = hinge(head.group, ...tie);
       parent = tuft.group;
       tufts.push({ tuft, side: s, weight: 1.35 });
@@ -764,15 +956,25 @@ export function human(data: Data, style: Style, profile: Profile) {
       // Each curl leaves the tie, rolls over and tucks into the bunch.
       // Rotate the two bunches differently so the ends fall out of step.
       function curl(col: string, r: number, ...points: P[]) {
-        const a = s * 0.26;
-        const path = points.map(
-          ([x, h, z]): P => [
-            s * (x + 5),
-            y + h * Math.cos(a) - z * Math.sin(a),
-            tie[2] + h * Math.sin(a) + z * Math.cos(a),
-          ],
-        );
-        sweep(col, r, [tie, ...path], true);
+        sweep(col, r * o.size, [tie, ...points.map(point)], true);
+      }
+      if (o.bun) {
+        const r = 34 * o.size;
+        oval(copper, point([110, 0, 0]), r);
+        for (let j = 0; j < 8; j++) {
+          const arc = Array.from({ length: 7 }, (_, i) => {
+            const v = pi * (i / 6 - 0.5),
+              w = (j * pi) / 4 + i * 0.13;
+            return point([
+              110 + 40 * Math.sin(v),
+              31 * Math.cos(v) * Math.sin(w),
+              31 * Math.cos(v) * Math.cos(w),
+            ]);
+          });
+          sweep(j % 3 ? hair : light, 14 * o.size, arc, true);
+        }
+        parent = head.group;
+        continue;
       }
       curl(
         copper,
@@ -813,6 +1015,95 @@ export function human(data: Data, style: Style, profile: Profile) {
       parent = head.group;
     }
   }
+  parent = head.group;
+  const fitFrames = equipment(o, { add, oval, tube, block });
+  if (o.moustache === 3) {
+    // Sweep the beard around the chin and up into the sideburns. Leave a
+    // notch in the front for the smile, even with the lowest eye pose.
+    parent = expression;
+    oval(dark, [0, 305, 41], 48, 19, 24).name = 'lock';
+    block([0, 308, 48], 18);
+    for (const s of [-1, 1]) {
+      parent = expression;
+      oval(dark, [s * 42, 325, 24], 21, 24, 26).name = 'lock';
+      block([s * 44, 322, 27], 18);
+      for (let i = 0; i < 5; i++) {
+        const a = ((i + 0.5) * Math.PI) / 10;
+        const x = s * Math.sin(a),
+          z = Math.cos(a);
+        const top = 316 + 41 * (1 - z);
+        const bottom = 282 + 27 * (1 - z) + 2 * Math.sin(3 * i + s);
+        parent = expression;
+        sweep(
+          i % 2 ? lower : hair,
+          13,
+          [
+            [53 * x, top + 4, 52 * z + 2],
+            [60 * x, top - 10, 61 * z + 3],
+            [55 * x, bottom + 11, 59 * z + 3],
+            [48 * x, bottom, 53 * z + 6],
+          ],
+          false,
+          false,
+        );
+      }
+    }
+  }
+  if (o.moustache >= 2) {
+    mouth.position.set(0, -3, 0);
+    laugh.position.y -= 4;
+    tongue.position.y -= 4;
+    for (const s of [-1, 1]) {
+      parent = expression;
+      sweep(
+        upper,
+        8.3,
+        [
+          [-s * 2, 342, 62],
+          [s * 10, 342, 69],
+          [s * 24, 336, 67],
+          [s * 36, 335, 60],
+          [s * 45, 342, 53],
+        ],
+        false,
+      );
+    }
+  } else if (o.moustache) {
+    for (const s of [-1, 1]) {
+      parent = expression;
+      sweep(
+        hair,
+        5.8,
+        [
+          [-s, 343, 60],
+          [s * 8, 343, 65],
+          [s * 19, 338, 65],
+          [s * 27, 337, 62],
+          [s * 33, 340, 60],
+        ],
+        false,
+      );
+    }
+  }
+  // These controls move the rig directly, without rebuilding any meshes.
+  function tune(values: Proportions) {
+    fit = proportions(values);
+    fitFrames?.(fit);
+    head.group.scale.setScalar(fit.head);
+    for (const { s, socket } of eyes) {
+      socket.group.scale.setScalar(fit.eyes * (1 - s * 0.052 * fit.fun));
+      socket.turn(0, 0, 0);
+      socket.group.position.x += s * (fit.spacing - 35);
+      socket.group.position.y += s * 3 * fit.fun;
+    }
+    // Keep the handlebar below the lower eye, including its exaggerated pose.
+    if (o.moustache)
+      expression.position.y =
+        (o.moustache === 1 ? -4 : -6) -
+        3 * fit.fun -
+        Math.max(0, (fit.eyes - 1) * 29);
+  }
+  tune(look);
   const shade = shadows(root, blocks);
   function update(seconds = 0, action?: Action) {
     const pose = idle(seconds);
@@ -830,23 +1121,31 @@ export function human(data: Data, style: Style, profile: Profile) {
     laugh.visible = tongue.visible = !mouth.visible;
     chest.turn(-0.008 * pose.breath + (a?.lean ?? 0), 0, pose.sway);
     if (a) chest.group.position.y += a.bob + a.bounce;
-    chest.group.position.y += 3.2 * pose.breath;
+    chest.group.position.y += 3.2 * pose.breath + fit.legs;
     torso.scale.set(1 + 0.012 * pose.breath, 1, 1 + 0.022 * pose.breath);
     badge.position.z = 58 * torso.scale.z;
     for (const limb of limbs) limb(a, pose.breath, pose.sway);
-    head.turn(pose.pitch, pose.yaw, pose.roll);
+    head.turn(pose.pitch, pose.yaw, pose.roll + 0.09 * fit.fun);
     for (const { tuft, side, weight } of tufts) {
       const bounce = side * 0.024 * pose.breath;
-      tuft.turn(weight * pose.hairPitch, 0, weight * pose.hairRoll + bounce);
+      tuft.turn(
+        weight * pose.hairPitch,
+        0,
+        weight * pose.hairRoll + bounce + (side ? 0.13 * fit.fun : 0),
+      );
     }
     for (const { s, lid, gaze, lashes } of eyes) {
-      gaze.turn(pose.lift, pose.glance, 0);
+      gaze.turn(
+        pose.lift + s * 0.11 * fit.fun,
+        pose.glance + s * 0.36 * fit.fun,
+        0,
+      );
       lashes.turn(0, 0, -s * 0.49 * pose.blink);
       lid.blink.value = pose.blink;
     }
     shade();
-    for (const { lid } of eyes)
-      lid.toHead.value.copy(head.group.matrixWorld).invert();
+    for (const { lid, socket } of eyes)
+      lid.toHead.value.copy(socket.group.matrixWorld).invert();
   }
-  return { root, update };
+  return { root, update, tune };
 }

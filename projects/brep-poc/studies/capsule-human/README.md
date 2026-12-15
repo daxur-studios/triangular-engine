@@ -1,5 +1,22 @@
 # Capsule human silhouette study
 
+## Character workshop
+
+Open `artifacts/capsule-human/workshop.html` after running the build below. The page works offline. Pick a starting look or **Shuffle** the crew. Try seeds **15**, **17** and **32**. A seed restores the initial shuffle. **Look code** captures the exact character after further edits. Keep the code and paste it into the same dialog to load it again.
+
+**Original**, **Drawing** and **3D guide** set head size and leg length together. Switch between a capsule and short neck, tune eye size and spacing, then try **Hair & suit**. Shaggy’s locks sweep sideways. The bunches on Pigtails move around the scalp. Bob cut varies the length below a fixed fringe. Curly afro lifts the curls around the crown. Ponytail swings around one high tie that matches the suit accent. All nine looks support volume and colour changes.
+
+**Gear** mixes a curled or classic moustache or a full beard with round glasses, raised goggles and radio headphones. Facial hair shares the hair colour. The goggle rims and radio use the suit accent. The glasses follow the eyes. Turning on the radio lifts low pigtails and buns to make room for the ear cups. Turn it off to restore the original tie angle.
+
+**Goofiness** tilts the head, offsets the eyes and sends the pupils in different directions. Drag or press the arrow keys on the character to turn. Choose **Idle**, **Walk** or **Run** to inspect the rig in place. Reduced motion starts paused. Seeds 0–999999 still replay the first six looks and 1000000–1999999 replay all nine without the new gear. Shuffle draws from 2000000–2999999. Try **2000000** for a pigtail pilot and **2000031** for a radio operator with glasses. The workshop reads C1 and C2 codes and uses C2 only for looks with new gear.
+
+`crewMember(data, look)` builds the animated display model from a recipe in `looks.ts`. For example, use `generate(15)` or a validated `decode(code)` result. Call `tune(look)` to change proportions and goofiness, then `update(seconds, action)`. Hair construction, colours, gear and profile changes need a fresh model. The recipes reuse the tessellated CAD parts. They do not update CAD solids or physics colliders.
+
+```powershell
+node --test projects/brep-poc/studies/capsule-human/looks.spec.ts
+ae queue run --parallel --short --gpu --label "triangular crew workshop" '--' node projects/brep-poc/studies/capsule-human/workshop.capture.mjs
+```
+
 ## Moon buddies
 
 Open `artifacts/capsule-human/companions.html` for a self-contained 3D short. Shaggy explores with the peach kitty and Orange Pigtails with the tuxedo space cat. The short-neck astronauts lead the way. Each cat follows the same bends a few steps behind, offset towards the camera. The three scenes use a scripted path and timing.

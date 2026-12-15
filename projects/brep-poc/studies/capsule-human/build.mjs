@@ -46,16 +46,21 @@ if (!process.argv.includes('--preview-only')) {
   await writeFile(cache, JSON.stringify(solids));
 }
 if (!process.argv.includes('--parts-only')) {
+  const data = await readFile(cache, 'utf8');
+  await page('preview', 'humans', data);
+  await page('workshop', 'workshop', data);
+}
+
+async function page(source, target, data) {
   const bundle = await build({
-    entryPoints: [resolve(here, 'preview.ts')],
+    entryPoints: [resolve(here, source + '.ts')],
     bundle: true,
     write: false,
     minify: true,
   });
-  const html = await readFile(resolve(here, 'preview.html'), 'utf8');
-  const data = await readFile(cache, 'utf8');
+  const html = await readFile(resolve(here, source + '.html'), 'utf8');
   await writeFile(
-    resolve(out, 'humans.html'),
+    resolve(out, target + '.html'),
     html
       .replace('<!-- parts -->', () => data)
       .replace('<!-- bundle -->', () => bundle.outputFiles[0].text.replaceAll('</script', '<\\/script')),

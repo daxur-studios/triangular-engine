@@ -34,6 +34,12 @@ Compare the straight capsule in the second reference with a short neck inspired 
 
 - **footing** — Fit the pair to uneven ground. Acceptance: check boot and paw contact on grades in both directions, preserve swing and release to the original flat pose.
 
+- **workshop** — Explore six starting looks on the same animated astronaut. Acceptance: vary hair, face and proportions, replay seeded choices and edited looks, check the extremes and inspect the controls at desktop and phone widths. Preserve both original astronauts.
+
+- **haircuts** — Add Bob cut, Curly afro and Ponytail to the workshop. Acceptance: compare silhouettes from several angles, vary volume and a style-specific control, check motion and eye clearance, and preserve old seeds and saved codes.
+
+- **gear** — Combine facial hair, round glasses, raised goggles and radio headphones with all nine cuts. Acceptance: check moving eyes and mouth clearance, saved looks, seed compatibility and responsive controls.
+
 ## Relationships
 
 The [kitty study](/docs/plans/096_capsule-kitty.md) supplies the visual direction. The [character studio](/docs/plans/074_procedural-character-studio.md) remains unchanged.
@@ -51,11 +57,20 @@ The [kitty study](/docs/plans/096_capsule-kitty.md) supplies the visual directio
 | companions | done |
 | retarget | done |
 | footing | done |
+| workshop | done |
+| haircuts | done |
+| gear | done |
 
-<!-- tri:review version="1" scope-hash="1a0a1135ba19f889abf4534366913c11ef1f77c8b0c256154ac0ab61ae15381e" reviewed="2026-12-13" reviewer="agent" -->
+<!-- tri:review version="1" scope-hash="a2e4934477aaa662ae724040008334db82cd56e62ff287301fe1c7b190d0c058" reviewed="2026-12-15" reviewer="agent" -->
 <!-- /tri:review -->
 
 ## Delivery progress
+
+- [x] 2026-12-15 — Added facial hair, glasses, pilot goggles and radio headphones. Checked fit across all nine cuts, saved codes and the phone and desktop controls.
+
+- [x] 2026-12-15 — Added Bob cut, Curly afro and Ponytail. Checked the silhouettes, seeded variations, eye clearance, motion and responsive gallery.
+
+- [x] 2026-12-15 — Built the offline crew workshop and checked six looks, live controls, seed replay, edited codes, motion and phone layouts.
 
 - [x] 2026-12-13 — Fitted both rigs to local ground and checked compound slopes and release.
 

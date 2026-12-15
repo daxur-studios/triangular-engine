@@ -64,6 +64,7 @@ export function hinge(parent: Group, x: number, y: number, z: number) {
       group.rotation.set(pitch, yaw, roll, 'YXZ');
       group.position
         .copy(pivot)
+        .multiply(group.scale)
         .applyQuaternion(group.quaternion)
         .negate()
         .add(pivot);
