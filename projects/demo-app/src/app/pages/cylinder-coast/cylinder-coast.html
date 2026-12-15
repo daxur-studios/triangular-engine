@@ -1,0 +1,79 @@
+<scene
+  [showFps]="true"
+  (wheel)="wheel($event)"
+  (pointerdown)="down($event)"
+  (pointermove)="move($event)"
+  (pointerup)="up($event)"
+  (pointercancel)="cancel()"
+>
+  <ng-template portalTarget="overlay" lane="topStart">
+    <section class="readout">
+      <small>HABITAT &nbsp; / &nbsp; 01 &nbsp; • &nbsp; COASTLINE</small>
+      <h1>O’Neill cylinder</h1>
+      <div>
+        {{ scale()*3.2 }} km radius &nbsp; × &nbsp; {{ scale()*32 }} km long
+      </div>
+      <div class="live">{{ status() }}</div>
+      <div>{{ stats() }}</div>
+      <div class="dock" [class.active]="selected()">
+        <strong>Dock 01 · {{selected()?'Selected':'Drag to move'}}</strong>
+        <div>{{dockLabel()}}</div>
+      </div>
+      @if(error()) {
+      <div role="alert">{{error()}}</div>
+      }
+    </section>
+  </ng-template>
+  <ng-template portalTarget="overlay" lane="bottomCenter">
+    <section class="desk" [inert]="busy()">
+      <div class="line">
+        <button (click)="unfold(0)" [class.on]="flat()===0">Cylinder</button>
+        <label
+          >Unfold &nbsp; {{ (flat()*100).toFixed(0) }}%
+          <input
+            aria-label="Unfold"
+            type="range"
+            min="0"
+            max="1000"
+            [value]="flat()*1000"
+            (input)="scrub(+$any($event.target).value/1000)"
+          />
+        </label>
+        <button (click)="unfold(1)" [class.on]="flat()===1">Flat map</button>
+      </div>
+      <div class="line">
+        <button (click)="view('End')" [class.on]="mode()==='End'">
+          Overview
+        </button>
+        <button (click)="view('Bay')" [class.on]="mode()==='Bay'">Bay</button>
+        <button (click)="view('Dock')" [class.on]="mode()==='Dock'" title="Focus on Dock 01">Dock</button>
+        <button (click)="resetDock()" title="Return Dock 01 to the map cut">Reset dock</button>
+        <button (click)="view('Crossing')" [class.on]="mode()==='Crossing'">
+          Fly across
+        </button>
+        <button
+          (click)="scale.set(scale()===1?10:1);resetFlight()"
+          title="Switch size and restart the throw"
+        >
+          {{scale()}}× size
+        </button>
+        <button (click)="reference.set(!reference())">
+          {{reference()?'All coarse':'Auto LOD'}}
+        </button>
+      </div>
+      <div class="hint">
+        <b>◆ &nbsp; {{pin()}}</b> &nbsp; {{flat()===1?'Click land or water to
+        move pin':'Drag to orbit · Scroll to zoom'}} &nbsp;
+        <span>● Ribcage</span>
+      </div>
+    </section>
+  </ng-template>
+  @if (testing) {
+    <ng-template portalTarget="rightSidebar" lane="content">
+      <div style="max-height:100dvh;overflow:auto">
+        <tri-test-runner [compact]="true" [suites]="suites" [adapter]="adapter"
+          [available]="ready()" [allowAutoStart]="testing" (progressChange)="busy.set(!!$event)" />
+      </div>
+    </ng-template>
+  }
+</scene>

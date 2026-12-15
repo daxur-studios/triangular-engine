@@ -48,6 +48,8 @@ Build a fresh standalone study from the supplied cat art. Judge the continuous s
 
 - **posture** — Allow an idle cat to lift its haunches, crouch and sweep the tail. Acceptance: check planted feet, neutral recovery and both equipment states.
 
+- **stitch** — Add a little X below the tail. Acceptance: check contrast on light and dark coats and attachment as the cat walks and sits.
+
 ## Relationships
 
 - builds-on: [BRep proof of concept](/docs/plans/089_brepjs_poc.md)
@@ -72,11 +74,14 @@ Build a fresh standalone study from the supplied cat art. Judge the continuous s
 | attitude | done |
 | personality | done |
 | posture | done |
+| stitch | done |
 
-<!-- tri:review version="1" scope-hash="141f77229c1ca7a0f4a10a2a9020f42ab466d35ece30a9fd301ac939ba7be858" reviewed="2026-12-15" reviewer="agent" -->
+<!-- tri:review version="1" scope-hash="d28db573e096a2b71992d244c8260863ab01fbe402cba7eecfdb1c0d656333b2" reviewed="2026-12-15" reviewer="agent" -->
 <!-- /tri:review -->
 
 ## Delivery progress
+
+- [x] 2026-12-15 — Checked the under-tail X on walking, seated and standing cats. All 30 study tests passed.
 
 - [x] 2026-12-15 — Checked the new hip and tail weights in both bare and equipped standing poses. All 29 study tests passed.
 

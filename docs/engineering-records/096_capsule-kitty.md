@@ -193,6 +193,12 @@ Blend a signed hindquarter lift and a tail sweep into the standing frame before 
 
 Compared a bow and a squat against the same neutral reaction at rest. The initial assertion compared against an unposed frame and distinguished negative zero roll from zero. All 29 tests passed after comparing like poses. Reviewed bare and equipped renders in a consumer preview.
 
+## 2026-12-15 — Under-tail stitch
+
+Anchor two short rounded strokes to the moving rump so that the tail can swing independently. Use a lighter thread on dark fur.
+
+Checked the attachment point and surface normal through a walk and sit at 80%, 100% and 140% girth. Inspected the peach, charcoal and blue-grey portraits, including the space kit. All 30 study tests passed.
+
 ## Scope history
 
 <!-- tri:scope-history -->

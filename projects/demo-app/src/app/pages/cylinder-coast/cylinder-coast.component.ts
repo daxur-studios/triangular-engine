@@ -1,0 +1,563 @@
+import { Component, DestroyRef, inject, signal } from '@angular/core';
+import { Color, PerspectiveCamera, Raycaster, Vector2, Vector3 } from 'three';
+import { EngineModule, EngineService } from 'triangular-engine';
+import {
+  describeRendererGpu,
+  TestRunnerComponent,
+  type TestRunAdapter,
+  type TestSuite,
+} from 'triangular-engine/testing';
+import { Coast } from './coast';
+import { Flight, loadCore } from './flight';
+import { berth, onShell, wrap } from './dock';
+import { DockView } from './dock-view';
+import { dx, dz, halfLength, halfWrap, project, radius, site } from './habitat';
+
+const clamp = (v: number, min = 0, max = 1) => Math.max(min, Math.min(max, v));
+const ease = (v: number) => v * v * (3 - 2 * v);
+
+@Component({
+  selector: 'app-cylinder-coast',
+  imports: [EngineModule, TestRunnerComponent],
+  providers: [
+    EngineService.provide({
+      showFPS: true,
+      gpuTiming: true,
+      preferredRenderer: 'webgpu',
+      webGpuRendererParameters: {
+        antialias: false,
+        trackTimestamp: true,
+        reversedDepthBuffer: true,
+      },
+    }),
+  ],
+  host: { class: 'flex-page' },
+  templateUrl: './cylinder-coast.html',
+  styleUrl: './cylinder-coast.scss',
+})
+export class CylinderCoastComponent {
+  readonly engine = inject(EngineService);
+  readonly testing = new URLSearchParams(location.search).has('testSuite');
+  readonly ready = signal(false);
+  readonly busy = signal(false);
+  private readonly destroy = inject(DestroyRef);
+  readonly coast = new Coast();
+  readonly flat = signal(0);
+  readonly scale = signal(1);
+  readonly status = signal('Preparing the coast…');
+  readonly error = signal('');
+  readonly stats = signal('');
+  readonly pin = signal('');
+  readonly mode = signal<'End' | 'Bay' | 'Crossing' | 'Dock'>('End');
+  readonly dockView = new DockView();
+  readonly selected = signal(false);
+  readonly dockLabel = signal('');
+  private focus = berth();
+  private readonly caster = new Raycaster();
+  private grab?: {
+    pointer: number;
+    h: number;
+    dx: number;
+    ds: number;
+    distance: number;
+  };
+  readonly reference = signal(false);
+  private readonly core = loadCore();
+  flight?: Flight;
+  frames = 0;
+  cpu = 0;
+  private last = 0;
+  private zoom = 1;
+  private turn = 0;
+  private tilt = 0;
+  private tourStart = 0;
+  private animation?: { start: number; from: number; to: number };
+  private intervals: number[] = [];
+  private drag?: { x: number; y: number; turn: number; tilt: number };
+
+  constructor() {
+    const engine = this.engine;
+    engine.scene.background = new Color('#061326');
+    engine.scene.add(this.coast.root, this.dockView.mesh);
+    this.resetFlight();
+    this.describePin();
+    const frame = engine.beforeRender$.subscribe(() => this.frame());
+    const renders = engine.renderComplete$.subscribe(() => {
+      if (this.flight) this.frames++;
+      if (
+        this.testing &&
+        !this.ready() &&
+        this.frames > 30 &&
+        this.coast.visible &&
+        engine.renderer.domElement.isConnected &&
+        engine.renderer.domElement.clientWidth &&
+        engine.renderer.domElement.clientHeight
+      )
+        this.ready.set(true);
+    });
+    const errors = engine.error$.subscribe((e) => {
+      if (e.phase !== 'gpuTiming') this.error.set(String(e.error));
+    });
+    this.destroy.onDestroy(() => {
+      frame.unsubscribe();
+      renders.unsubscribe();
+      errors.unsubscribe();
+      this.flight?.dispose();
+      this.dockView.dispose();
+      this.coast.dispose();
+    });
+  }
+
+  async resetFlight() {
+    try {
+      const core = await this.core;
+      if (this.destroy.destroyed) return;
+      const previous = this.flight;
+      this.flight = new Flight(core, this.scale(), previous?.dock);
+      previous?.dispose();
+      this.showDock();
+      this.status.set('');
+      this.describePin();
+    } catch (e) {
+      this.status.set(String(e));
+    }
+  }
+  environment() {
+    const renderer = this.engine.renderer,
+      canvas = renderer.domElement;
+    return {
+      ...describeRendererGpu(
+        renderer as Parameters<typeof describeRendererGpu>[0],
+      ),
+      width: canvas.width,
+      height: canvas.height,
+      dpr: devicePixelRatio,
+      instances: this.coast.town.count,
+    };
+  }
+  scrub(f: number) {
+    this.animation = undefined;
+    this.flat.set(clamp(f));
+    if (this.mode() === 'Crossing') this.view('End');
+  }
+  unfold(to: number) {
+    if (this.mode() === 'Crossing') this.view('End');
+    this.animation = { start: performance.now(), from: this.flat(), to };
+  }
+  view(mode: 'End' | 'Bay' | 'Crossing' | 'Dock') {
+    this.cancel();
+    if (mode === 'Dock' && this.flight) this.focus = this.flight.dock;
+    this.mode.set(mode);
+    this.zoom = 1;
+    this.turn = this.tilt = 0;
+    if (mode === 'Crossing') {
+      this.animation = undefined;
+      this.flat.set(0);
+      this.tourStart = performance.now();
+    }
+  }
+
+  private frame() {
+    const start = performance.now(),
+      camera = this.engine.camera$.value;
+    if (!(camera instanceof PerspectiveCamera) || !this.flight) return;
+    const dt = this.last ? (start - this.last) / 1000 : 0;
+    this.last = start;
+    const address = this.flight.advance(dt);
+    const anim = this.animation;
+    if (anim) {
+      const t = clamp((start - anim.start) / 3200);
+      this.flat.set(anim.from + (anim.to - anim.from) * ease(t));
+      if (t === 1) this.animation = undefined;
+    }
+    this.pose(camera, this.flat(), start);
+    this.dockView.update(this.flight.dock, this.flat(), this.selected());
+    this.coast.update(
+      camera,
+      this.engine.renderer.domElement.height,
+      this.flat(),
+      address,
+      this.reference(),
+    );
+    this.cpu = performance.now() - start;
+    if (dt) this.intervals.push(dt * 1000);
+    if (this.intervals.length >= 30) {
+      const p95 = this.intervals.sort((a, b) => a - b)[28];
+      this.intervals = [];
+      this.stats.set(
+        p95.toFixed(1) +
+          ' ms p95  ·  ' +
+          this.coast.visible +
+          ' patches  ·  ' +
+          this.coast.fine +
+          ' fine',
+      );
+      this.status.set(
+        'Spin ' +
+          (((this.flight.spin * 180) / Math.PI) % 360).toFixed(1) +
+          '°   /   Probe ' +
+          Math.round(address.h * this.scale()) +
+          ' m',
+      );
+    }
+  }
+
+  private pose(camera: PerspectiveCamera, f: number, now: number) {
+    camera.near = 3;
+    camera.far = 160000;
+    camera.fov = 52;
+    const target = new Vector3();
+    if (this.mode() === 'Crossing') {
+      const progress = clamp((now - this.tourStart) / 16000);
+      const t = (1 - Math.cos(2 * Math.PI * progress)) / 2;
+      // Roll continuously instead of computing up from a zero radius at the axis.
+      camera.position.set(3200, 650 + (2 * radius - 1300) * t, 0);
+      target.set(0, 350 + (2 * radius - 700) * t, 0);
+      camera.up.set(0, Math.cos(Math.PI * t), Math.sin(Math.PI * t));
+      if (progress === 1) this.view('Bay');
+    } else if (this.mode() === 'Dock') {
+      // Fix the camera to the chosen site, so moving the dock doesn't chase the cursor.
+      project({ ...this.focus, h: this.focus.h + 110 }, f, target);
+      const angle = ((1 - f) * this.focus.s) / radius;
+      const pitch = clamp(1.06 + f * 0.5 + this.tilt, 0.23, Math.PI / 2);
+      const look = new Vector3(0, Math.sin(pitch), Math.cos(pitch));
+      camera.up.set(0, Math.cos(pitch), -Math.sin(pitch));
+      for (const v of [look, camera.up]) {
+        v.applyAxisAngle(new Vector3(0, 1, 0), this.turn + 0.35);
+        v.applyAxisAngle(new Vector3(1, 0, 0), -angle);
+      }
+      camera.position.copy(target).addScaledVector(look, 2900 * this.zoom);
+    } else {
+      const bay = this.mode() === 'Bay';
+      const yaw =
+        ((1 - ease(clamp((f - 0.22) / 0.78))) * Math.PI) / 2 + this.turn;
+      const pitch = clamp(
+        (bay ? 0.165 : 0) + f * (Math.PI / 2 - (bay ? 0.165 : 0)) + this.tilt,
+        -1.55,
+        Math.PI / 2,
+      );
+      if (bay) target.set(0, 180, 0);
+      else target.set(0, project({ x: 0, s: halfWrap, h: 0 }, f).y / 2, 0);
+      const sy = Math.sin(yaw),
+        cy = Math.cos(yaw),
+        sp = Math.sin(pitch),
+        cp = Math.cos(pitch);
+      camera.up.set(-sy * sp, cp, -cy * sp);
+      const eye = new Vector3(sy * cp, sp, cy * cp);
+      const right = new Vector3(cy, 0, -sy);
+      let distance = 3350 + f * 1800;
+      if (!bay) {
+        // Fit both end arcs through the whole sweep, including the near lip.
+        const p = new Vector3();
+        for (const x of [-halfLength, halfLength])
+          for (let j = -24; j <= 24; j++) {
+            project({ x, s: (halfWrap * j) / 24, h: 0 }, f, p).sub(target);
+            distance = Math.max(
+              distance,
+              p.dot(eye) +
+                2.72 *
+                  Math.max(
+                    Math.abs(p.dot(camera.up)),
+                    Math.abs(p.dot(right)) / camera.aspect,
+                  ),
+            );
+          }
+      }
+      camera.position
+        .copy(eye)
+        .multiplyScalar(distance * this.zoom)
+        .add(target);
+    }
+    camera.lookAt(target);
+    camera.setViewOffset(
+      camera.aspect,
+      1,
+      0,
+      this.mode() === 'End' ? 0.085 : this.mode() === 'Dock' ? 0.07 : 0,
+      camera.aspect,
+      1,
+    );
+    camera.updateProjectionMatrix();
+    camera.updateMatrixWorld();
+  }
+
+  wheel(event: WheelEvent) {
+    if (this.busy() || this.grab) return;
+    if (!(event.target instanceof HTMLCanvasElement)) return;
+    event.preventDefault();
+    this.zoom = clamp(this.zoom * Math.exp(event.deltaY * 0.001), 0.12, 2);
+  }
+  private aim(event: PointerEvent) {
+    const rect = this.engine.renderer.domElement.getBoundingClientRect();
+    this.caster.setFromCamera(
+      new Vector2(
+        (2 * (event.clientX - rect.left)) / rect.width - 1,
+        1 - (2 * (event.clientY - rect.top)) / rect.height,
+      ),
+      this.engine.camera,
+    );
+    return this.caster;
+  }
+  private showDock() {
+    const flight = this.flight!;
+    const { x, s } = flight.dock;
+    const vessel = flight.world.vessels().nodeVessel[1];
+    const km = (v: number) => ((v * this.scale()) / 1000).toFixed(2);
+    this.dockLabel.set(
+      'Ribcage #' + vessel + ' · ' + km(x) + ' / ' + km(s) + ' km',
+    );
+    this.dockView.update(flight.dock, this.flat(), this.selected());
+  }
+  resetDock() {
+    if (!this.flight) return;
+    this.flight.moveDock(berth());
+    this.selected.set(true);
+    this.showDock();
+    this.view('Dock');
+  }
+  down(event: PointerEvent) {
+    if (this.busy() || !this.flight || !event.isPrimary || event.button !== 0)
+      return;
+    if (!(event.target instanceof HTMLCanvasElement)) return;
+    event.target.setPointerCapture(event.pointerId);
+    const hit = this.dockView.pick(this.aim(event));
+    if (hit && this.mode() !== 'Crossing') {
+      this.animation = undefined;
+      this.selected.set(true);
+      const site = this.flight.dock;
+      this.grab = {
+        pointer: event.pointerId,
+        h: hit.h,
+        distance: hit.distance,
+        dx: site.x - hit.x,
+        ds: wrap(site.s - hit.s),
+      };
+      return;
+    }
+    this.drag = {
+      x: event.clientX,
+      y: event.clientY,
+      turn: this.turn,
+      tilt: this.tilt,
+    };
+  }
+  move(event: PointerEvent) {
+    if (!event.isPrimary) return;
+    if (this.grab && this.flight) {
+      const grab = this.grab;
+      if (event.pointerId !== grab.pointer) return;
+      const p = onShell(
+        this.aim(event).ray,
+        this.flat(),
+        grab.h,
+        grab.distance,
+      );
+      if (!p) return;
+      grab.distance = p.distance;
+      this.flight.moveDock(berth(p.x + grab.dx, p.s + grab.ds));
+      this.showDock();
+      return;
+    }
+    if (!this.drag) return;
+    this.turn = this.drag.turn - (event.clientX - this.drag.x) * 0.005;
+    this.tilt = this.drag.tilt + (event.clientY - this.drag.y) * 0.005;
+  }
+  up(event: PointerEvent) {
+    if (!event.isPrimary) return;
+    if (this.grab) {
+      this.cancel();
+      return;
+    }
+    const drag = this.drag;
+    this.drag = undefined;
+    if (drag && Math.hypot(event.clientX - drag.x, event.clientY - drag.y) <= 4)
+      this.selected.set(false);
+    if (
+      !drag ||
+      Math.hypot(event.clientX - drag.x, event.clientY - drag.y) > 4 ||
+      this.flat() !== 1
+    )
+      return;
+    const camera = this.engine.camera;
+    const rect = this.engine.renderer.domElement.getBoundingClientRect();
+    const screen = new Vector3();
+    let nearest = 36 ** 2;
+    // Snap to a retained vertex even in the coarse reference. Compare projected relief,
+    // not the intersection of the pointer with an imaginary zero-height plane.
+    for (const { mesh } of this.coast.patches) {
+      if (!mesh.visible) continue;
+      const attr = mesh.geometry.getAttribute('position');
+      for (let i = 0; i < attr.count; i += 2) {
+        if (Math.round((attr.getZ(i) + halfWrap) / dz) % 2) continue;
+        screen.fromBufferAttribute(attr, i).project(camera);
+        if (screen.z < 0 || screen.z > 1) continue;
+        const distance =
+          (((screen.x + 1) * rect.width) / 2 + rect.left - event.clientX) ** 2 +
+          (((1 - screen.y) * rect.height) / 2 + rect.top - event.clientY) ** 2;
+        if (distance >= nearest) continue;
+        nearest = distance;
+        this.coast.anchor = site(
+          Math.round((attr.getX(i) + halfLength) / dx),
+          Math.round((attr.getZ(i) + halfWrap) / dz),
+        );
+      }
+    }
+    this.describePin();
+  }
+  cancel() {
+    this.drag = undefined;
+    this.grab = undefined;
+  }
+
+  readonly suites: readonly TestSuite<{
+    flat: number;
+    sweep: boolean;
+    cpuInstances: boolean;
+  }>[] = [1, 2].map((version) => ({
+    id: 'cylinder-coast',
+    version,
+    title: 'Cylinder coast · ' + (version === 1 ? 'CPU' : 'GPU') + ' instances',
+    purpose: 'performance',
+    requiresVisualReview: true,
+    scenarios: ['Closed', 'Half open', 'Map', 'Round trip'].map((label, i) => ({
+      id: ['closed', 'half', 'map', 'sweep'][i],
+      label,
+      settings: {
+        flat: [0, 0.5, 1, 0][i],
+        sweep: i === 3,
+        cpuInstances: version === 1,
+      },
+      warmupMs: 500,
+      durationMs: i === 3 ? 5400 : 1800,
+    })),
+  }));
+  readonly adapter: TestRunAdapter<
+    { flat: number; sweep: boolean; cpuInstances: boolean },
+    {
+      mode: 'End' | 'Bay';
+      flat: number;
+      zoom: number;
+      turn: number;
+      tilt: number;
+      reference: boolean;
+      cpuInstances: boolean;
+    }
+  > = {
+    capture: () => {
+      const mode = this.mode();
+      if (
+        mode === 'Crossing' ||
+        mode === 'Dock' ||
+        this.animation ||
+        this.scale() !== 1
+      )
+        throw Error('Use the 1× fixture and finish the camera move first.');
+      return {
+        mode,
+        flat: this.flat(),
+        zoom: this.zoom,
+        turn: this.turn,
+        tilt: this.tilt,
+        reference: this.reference(),
+        cpuInstances: this.coast.cpuInstances,
+      };
+    },
+    apply: ({ settings }) => {
+      this.cancel();
+      this.coast.cpuInstances = settings.cpuInstances;
+      this.reference.set(false);
+      this.view('End');
+      this.scrub(settings.flat);
+    },
+    ready: async (context) => {
+      const start = this.frames;
+      while (this.frames < start + 3) await context.wait(16);
+    },
+    measure: async ({ settings, durationMs }, context) => {
+      const sampler = this.engine.fpsController.frameSampler;
+      if (sampler.isActive) throw Error('Frame sampler already in use');
+      const intervals: number[] = [],
+        updates: number[] = [];
+      let low = Infinity,
+        peak = 0,
+        last = 0,
+        returned = false;
+      const start = performance.now(),
+        steps = this.flight!.steps;
+      sampler.start();
+      const sub = this.engine.renderComplete$.subscribe(({ renderedAt }) => {
+        if (last) intervals.push(renderedAt - last);
+        last = renderedAt;
+        updates.push(this.cpu);
+        low = Math.min(low, this.coast.visible);
+        peak = Math.max(peak, this.flat());
+        if (peak === 1 && this.flat() === 0) returned = true;
+        if (settings.sweep) {
+          const t = clamp((performance.now() - start) / durationMs);
+          this.scrub(ease(clamp(Math.min(t, 1 - t) * 2.3 - 0.05)));
+        }
+      });
+      let summary;
+      try {
+        await context.wait(durationMs);
+      } finally {
+        sub.unsubscribe();
+        summary = sampler.stop();
+      }
+      return {
+        checks: [
+          {
+            name: 'Terrain present on every frame',
+            passed: updates.length > 2 && low > 0,
+          },
+          { name: 'Ribcage progressed', passed: this.flight!.steps > steps },
+          {
+            name: 'Requested projection rendered',
+            passed: settings.sweep ? returned : peak === settings.flat,
+          },
+        ],
+        metrics: [
+          {
+            name: 'interval',
+            unit: 'ms',
+            source: 'Time between renders',
+            samples: intervals,
+          },
+          {
+            name: 'update',
+            unit: 'ms',
+            source: 'Habitat update including projection and physics',
+            samples: updates,
+          },
+        ],
+        details: {
+          engineCpu95: summary.cpuP95Ms,
+          gpu95: summary.gpuPasses?.total.p95Ms ?? null,
+          timerPassed: summary.gpuPasses?.selfTest.passed ?? false,
+          verdict: summary.verdict,
+        },
+        validityIssues: summary.invalidReasons,
+        limitations: [
+          'Session keeps running in the rotating frame. Use the full-window replay for comparable timing.',
+        ],
+      };
+    },
+    restore: (s) => {
+      this.view(s.mode);
+      this.scrub(s.flat);
+      this.turn = s.turn;
+      this.tilt = s.tilt;
+      this.zoom = s.zoom;
+      this.reference.set(s.reference);
+      this.coast.cpuInstances = s.cpuInstances;
+    },
+    environment: () => this.environment(),
+  };
+  private describePin() {
+    const { x, s } = this.coast.anchor;
+    this.pin.set(
+      [x, s].map((v) => ((v * this.scale()) / 1000).toFixed(2)).join(' / ') +
+        ' km',
+    );
+  }
+}

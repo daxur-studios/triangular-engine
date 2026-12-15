@@ -17,6 +17,7 @@ import { findOutpost, type Outpost } from './outpost';
 import { uniform } from 'three/tsl';
 import { CloudShade } from './cloud-shade';
 import { CLOUD_HEIGHT, CloudFlight, WEATHER_SCALE, WEATHER_DRIFT } from './cloud-flight';
+import { crossingCentre, frameAtlas, wrapLongitude } from './world-atlas';
 import { CellBorders } from './borders';
 import { Component, DestroyRef, computed, inject, isDevMode, signal, viewChild } from '@angular/core';
 import { AmbientLight, DirectionalLight, PerspectiveCamera, Vector3, Vector4 } from 'three';
@@ -24,7 +25,7 @@ import { EngineModule, EngineService } from 'triangular-engine';
 import { PlanetCloudsComponent } from 'triangular-engine/cloud-volumes';
 import { PlanetAtmosphereComponent, createAtmospherePreset, prewarmAtmosphereLuts } from 'triangular-engine/atmosphere';
 import { PlanetComponent, PlanetSurfaceDetailComponent, PlanetTerrainComponent, TerrainPlanetMaterial } from 'triangular-engine/lod-surface';
-import { cellPlanetWorld, cellPlanetFor, texelPoint, type BakedHeights, type BakeClient, type LodSelector, type Vec3 } from 'triangular-engine/lod-surface/core';
+import { POLE_FAN_DEFAULT_RAYS, cellPlanetWorld, cellPlanetFor, texelPoint, type BakedHeights, type BakeClient, type LodSelector, type Vec3 } from 'triangular-engine/lod-surface/core';
 import { bakeInWorker } from '../lod-surface-lab/lod-height-bake-client';
 import { createWaterLodSpikeSphereScene } from '../../water-lod-spike/core/create-water-lod-spike-sphere-scene';
 import { waterLodSpikeSphereQuality } from '../../water-lod-spike/core/water-lod-spike-quality';
@@ -97,7 +98,7 @@ function regionTarget({ side, texels, layout }: BakedHeights, rivers: Uint8Array
   host: { class: 'flex-page' },
   template: `
     <scene [showFps]="true">
-      <planet #body [morph]="morph()" [radius]="radius" [sunDirection]="sun" [world]="world" [bake]="bake">
+      <planet #body [morph]="morph()" [projectionCentre]="centre()" [radius]="radius" [sunDirection]="sun" [world]="world" [bake]="bake">
         @if (preview() || body.heights()) {
           <planetTerrain #land [grade]="valley()?.grade ?? base()?.grade" [detailNoise]="0" />
         }
@@ -123,6 +124,13 @@ function regionTarget({ side, texels, layout }: BakedHeights, rivers: Uint8Array
                 <div>
                   <button (click)="moveSite(-1)">‹</button> Crossing {{ focus()+1 }}
                   <button (click)="moveSite(1)">›</button>
+                  @if (centre()) {
+                    <button (click)="seek(zoom())">Exit atlas</button>
+                    <button (click)="animateMap(0)" [attr.aria-pressed]="morph()===0">Sphere</button>
+                    <input type="range" aria-label="Projection" min="0" max="1" step="0.005" [value]="morph()"
+                      (input)="scrubMap(+$any($event.target).value)" />
+                    <button (click)="animateMap(1)" [attr.aria-pressed]="morph()===1">Flat map</button>
+                  } @else {
                   <button (click)="trip=undefined; tourStart = now()">Fly</button>
                   @if (worldMap.layout.roads.length) {
                     <button (click)="travel()">Follow road</button>
@@ -131,9 +139,28 @@ function regionTarget({ side, texels, layout }: BakedHeights, rivers: Uint8Array
                   <button (click)="seek(0.32)">Towns</button>
                   <button (click)="seek(0.68)">Region</button>
                   <button (click)="seek(1)">Globe</button>
+                  <button (click)="openAtlas()">Atlas</button>
+                  }
                 </div>
+                @if (centre(); as origin) {
+                  <div>
+                    <label>Longitude <input aria-label="Longitude" type="range" min="-180" max="180" step="0.1"
+                      [value]="origin.lonDeg" (input)="pan(+$any($event.target).value)" /></label>
+                    <button (click)="rotateMap(120)">East 120°</button>
+                    <button (click)="home()">Centre crossing</button>
+                  </div>
+                  <button (click)="magnification.set(magnification()===1 ? 5 : 1)">{{magnification()===1 ? 'Zoom in' : 'Fit map'}}</button>
+                  <label>Zoom <input aria-label="Atlas zoom" type="range" min="1" max="8" step="0.05"
+                    [value]="magnification()" (input)="magnification.set(+$any($event.target).value)" /></label>
+                } @else {
                 <input aria-label="Distance" type="range" min="0" max="1" step="0.001" [value]="zoom()"
                        (input)="seek(+$any($event.target).value)" />
+                }
+                <div class="tiles">Tiles
+                  @for (mode of tileModes; track mode) {
+                    <button [attr.aria-pressed]="tiles()===mode" (click)="setTiles(mode)">{{mode}}</button>
+                  }
+                </div>
               } @else { <span>No suitable crossing</span> }
             } @else { Building terrain… }
             @for (seed of seeds; track seed) {
@@ -221,6 +248,8 @@ function regionTarget({ side, texels, layout }: BakedHeights, rivers: Uint8Array
   styles: `
     aside { max-height:90vh; overflow:auto } a { color:#86e6d6 }
     section { pointer-events:auto; color:#d2e7ec; font:13px system-ui; padding:14px; background:#071820de; border-radius:14px }
+    .tiles { display:inline-block; margin:6px 12px 6px 0 }
+    input { vertical-align:middle; accent-color:#86e6d6 }
     strong { color:white; font-size:17px } div { margin-top:9px }
     button { cursor:pointer; margin-left:5px; border:0; padding:6px 9px; border-radius:7px; background:#23404d; color:white }
     button:hover, button[aria-pressed=true] { background:#86e6d6; color:#072836 }
@@ -287,7 +316,8 @@ export class PlanetShowcaseComponent {
     this.startup.atlas = performance.now();
     return atlas;
   })();
-  private readonly borders = new CellBorders(this.world, this.atlas.ids);
+  readonly populated = this.generated && new URLSearchParams(location.search).get('detail')==='world';
+  private readonly borders = new CellBorders(this.world, this.atlas.ids, this.populated);
   private readonly sky = viewChild.required(PlanetCloudsComponent);
   readonly air = viewChild(PlanetAtmosphereComponent);
   readonly shadows = signal(true);
@@ -296,7 +326,6 @@ export class PlanetShowcaseComponent {
   private readonly bay = this.generated ? undefined : { floor: new ForestFloor(), paving: new TownFloor() };
   private readonly canopyEnabled = this.bay?.floor.enabled ?? uniform(1);
   private readonly pad = uniform(new Vector4(0, 0, 0, 0));
-  readonly populated = this.generated && new URLSearchParams(location.search).get('detail')==='world';
   // A cache hit used to compile a disposable flat surface before the real one.
   // Only show that preview during a long cold bake or in the other demos.
   private readonly serial = isDevMode() && new URLSearchParams(location.search).get('startup') === 'serial';
@@ -346,6 +375,82 @@ export class PlanetShowcaseComponent {
   readonly volume = signal(true);
   private readonly band = new CloudFlight(() => this.sky().shell(), new Vector3(...this.sun));
   private readonly limb = makeLimb(new Vector3(...this.sun));
+
+  readonly tileModes = ['Off','Voronoi','Hex'] as const;
+  readonly tiles = signal<typeof this.tileModes[number]>('Off');
+  readonly centre = signal<ReturnType<typeof crossingCentre> | null>(null);
+  readonly magnification = signal(1);
+  private panUntil = 0;
+  private overviewMotion = false;
+  private animation?: { start:number; duration:number; from:number; to:number; turn:boolean };
+
+  setTiles(mode: typeof this.tileModes[number]) {
+    if ((this.tiles()==='Hex') !== (mode==='Hex')) this.borders.useGrid(mode==='Hex');
+    this.tiles.set(mode);
+    this.borders.enabled.value = Number(mode!=='Off');
+  }
+
+  openAtlas() {
+    this.trip = this.tourStart = this.animation = undefined;
+    const site = this.population()!.sites[this.focus()];
+    this.borders.marker.value.copy(site.origin).normalize();
+    this.centre.set(crossingCentre(site.origin));
+    this.magnification.set(1);
+  }
+
+  pan(lonDeg:number) {
+    this.animation = undefined;
+    this.panUntil = performance.now()+140;
+    this.centre.set({...this.centre()!,lonDeg});
+  }
+
+  home() {
+    const target = crossingCentre(this.population()!.sites[this.focus()].origin);
+    this.rotateMap(wrapLongitude(target.lonDeg-this.centre()!.lonDeg));
+  }
+
+  rotateMap(delta:number) {
+    const from = this.centre()!.lonDeg;
+    this.animation = {start:performance.now(),duration:2600,from,to:from+delta,turn:true};
+  }
+
+  scrubMap(amount:number) {
+    this.animation = undefined;
+    this.morph.set(amount);
+  }
+
+  animateMap(to:number) {
+    this.animation = {start:performance.now(),duration:3600,from:this.morph(),to,turn:false};
+  }
+
+  // A moving cut invalidates every patch's projection and both pole fans every frame.
+  // Only during wide pans, draw the whole globe's patches and a coarser fan.
+  private panQuality(moving:boolean) {
+    if (moving===this.overviewMotion) return;
+    this.overviewMotion = moving;
+    const ground = this.land()?.terrain();
+    for (const layer of [ground,this.sea()?.terrain()]) {
+      if (!layer) continue;
+      layer.setMorphMetric(!moving && !(layer===ground && this.activeRings()));
+      layer.surface.setPoleFanRays(moving ? 64 : POLE_FAN_DEFAULT_RAYS);
+    }
+  }
+
+  private drawAtlas(camera:PerspectiveCamera) {
+    const move = this.animation;
+    if (move) {
+      const t = Math.min(1,(performance.now()-move.start)/move.duration);
+      const value = move.from+(move.to-move.from)*t*t*(3-2*t);
+      if (move.turn) {
+        this.panUntil = performance.now()+140;
+        this.centre.set({...this.centre()!,lonDeg:wrapLongitude(value)});
+      }
+      else this.morph.set(t===1 ? move.to : value);
+      if (t===1) this.animation = undefined;
+    }
+    this.panQuality(this.morph()>0 && this.magnification()===1 && performance.now()<this.panUntil);
+    frameAtlas(camera,this.centre()!,this.morph(),this.magnification());
+  }
 
   readonly grid = signal(false);
   readonly morph = signal(0);
@@ -588,6 +693,13 @@ export class PlanetShowcaseComponent {
       const population = this.population();
       if (this.ready() && population && this.engine.camera instanceof PerspectiveCamera) {
         const land = this.land()?.terrain();
+        if (this.centre()) {
+          this.drawAtlas(this.engine.camera);
+          // Keep the painted roads, fields, roofs and forests on the ground through the bend.
+          population.visible = this.morph()===0 && !!land?.object.visible;
+          if (population.visible) population.update(this.engine.camera,this.engine.renderer.domElement.height);
+          return;
+        }
         population.visible = !!land?.object.visible && land.settings.heights.id === 'cell-planet';
         if (!population.visible) return;
         if (!this.valleyReady()) {
@@ -783,6 +895,7 @@ export class PlanetShowcaseComponent {
   }> = {
     capture: () => {
       const camera=this.engine.camera;
+      if (this.centre() || this.tiles()!=='Off') throw Error('Exit the atlas and switch tiles off before the flight test');
       if (!(camera instanceof PerspectiveCamera) || this.trip || this.tourStart!==undefined) throw Error('Stop the tour before testing');
       return {rings:this.rings(),focus:this.focus(),zoom:this.zoom(),camera:camera.clone()};
     },
@@ -889,7 +1002,8 @@ export class PlanetShowcaseComponent {
     if (!count) return;
     this.focus.set((this.focus()+delta+count)%count);
     this.landUse!.focus(this.population()!.sites[this.focus()],this.focus(),this.world.seed,this.sun);
-    this.seek(this.zoom());
+    if (this.centre()) this.openAtlas();
+    else this.seek(this.zoom());
   }
 
   private worldPose(t:number) {
@@ -912,6 +1026,14 @@ export class PlanetShowcaseComponent {
 
   seek(t: number): void {
     if (this.populated) {
+      if (this.centre()) {
+        this.animation = undefined;
+        this.panUntil = 0;
+        this.panQuality(false);
+        this.centre.set(null);
+        this.borders.marker.value.setScalar(0);
+        this.morph.set(0);
+      }
       this.tourStart = undefined;
       this.trip=undefined;
       this.worldPose(t);

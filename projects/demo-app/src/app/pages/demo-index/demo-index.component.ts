@@ -78,6 +78,11 @@ export const CATEGORIES: readonly DemoCategory[] = [
 
 export const DEMOS: readonly DemoItem[] = [
   {
+    id: 'cylinder-coast', number: '104', title: 'O’Neill Cylinder Coast', route: '/cylinder-coast',
+    categoryId: 'terrain', tier: 'lab', createdAt: '2026-12-15', entryPoints: ['core'], package: 'triangular-engine + ribcage',
+    description: 'Unroll a spinning habitat into a planning map. Follow a throw over the tidal channel and compare terrain detail.',
+  },
+  {
     id: 'planetary-clouds-poc', number: '095', title: 'Planetary Clouds POC', route: '/planetary-clouds-poc',
     categoryId: 'atmosphere', tier: 'lab', createdAt: '2026-12-14', entryPoints: ['core'], package: 'triangular-engine (WebGPU TSL)',
     description: 'Planetary-scale volumetric 3D Worley clouds + godrays benchmark across Small (0.01×), Medium (0.1×), and Large (1× Earth) planets from 2 m ground to orbit.',

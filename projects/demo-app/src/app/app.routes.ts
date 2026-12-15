@@ -665,6 +665,10 @@ export const routes: Routes = [
       ),
   },
   {
+    path: 'cylinder-coast',
+    loadComponent: () => import('./pages/cylinder-coast/cylinder-coast.component').then(m => m.CylinderCoastComponent),
+  },
+  {
     path: 'planet-showcase',
     loadComponent: () => import('./pages/planet-showcase/planet-showcase.component').then(m => m.PlanetShowcaseComponent),
   },

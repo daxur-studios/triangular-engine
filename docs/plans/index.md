@@ -69,5 +69,6 @@ tags: [plans, index]
 | [Capsule human silhouette study](/docs/plans/101_capsule-human-silhouette.md) | planned | [ER 101](/docs/engineering-records/101_capsule-human-silhouette.md) |
 | [Reliable agent runs and visual comparisons](/docs/plans/102_agent-test-reliability.md) | in progress | [ER 102](/docs/engineering-records/102_agent-test-reliability.md) |
 | [Centripetal Catmull-Rom splines](/docs/plans/103_catmull-rom-splines.md) | planned | [ER 103](/docs/engineering-records/103_catmull-rom-splines.md) |
+| [Cylindrical coastline and planning view](/docs/plans/104_cylinder-coast.md) | planned | [ER 104](/docs/engineering-records/104_cylinder-coast.md) |
 
 Convention: [Plans and Engineering Records](/docs/plans-and-runbooks.md).

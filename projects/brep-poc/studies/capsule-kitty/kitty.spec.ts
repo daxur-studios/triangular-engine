@@ -435,6 +435,24 @@ test('idle breath, blinks and asymmetric ear flicks loop without moving the paws
   assert.ok(expression(.484,1).ear > expression(.484,-1).ear);
 });
 
+test('the little X follows the same spot below the tail through walking and sitting', () => {
+  for (const girth of [.8, 1, 1.4]) {
+    const cat = kitty(parts, {...settings, running:false, gear:girth === 1, girth});
+    const stitch = cat.getObjectByName('Tail stitch')!;
+    const {position, normal} = (stitch.parent as Mesh).geometry.attributes;
+    assert.ok(Math.abs(stitch.position.x) < 2 && Math.abs(stitch.position.y + 21) < 3 && stitch.position.z < -180);
+    const point = new Vector3();
+    const anchor = Array.from({length:position.count}, (_,i) => i)
+      .find(i => point.fromBufferAttribute(position,i).equals(stitch.position))!;
+    for (const seat of [0, .45, 1, 0]) {
+      cat.pose(.29, 1, .75, seat ? 'idle' : 'walk', seat);
+      assert.ok(point.fromBufferAttribute(position,anchor).equals(stitch.position));
+      const outward = new Vector3(0,0,-1).applyQuaternion(stitch.quaternion);
+      assert.ok(outward.dot(point.fromBufferAttribute(normal,anchor)) > .999);
+    }
+  }
+});
+
 test('seated rump rests on the floor and the four paws stay planted while looking around', () => {
   for (const girth of [.8,1,1.4]) {
     const {middle,legs,faceOrigin} = layout(girth,false,true);

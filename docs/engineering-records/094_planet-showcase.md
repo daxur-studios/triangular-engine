@@ -559,6 +559,30 @@ node tools/planet-pacing-summary.cjs lanes1
 
 Per-window measurements and compact summaries live under `artifacts/094/pacing/<name>/`. The four local analysis checks cover callback attribution, queue delivery, GPU validity, trace alignment and error cleanup.
 
+## 2026-12-15 · Inhabited atlas and moving longitude
+
+**[action]** Open [the populated world](http://triangular-demo.localhost:4200/planet-showcase?seed=17&detail=world). Compare Off, Voronoi and Hex in Region, then Atlas → Flat map → East 120° → Centre crossing → Sphere → Exit atlas. The gold ring follows the selected crossing. A new crossing resets the centre to its own latitude and longitude. The longitude slider changes the projection cut, with the camera following its normal. Zoom in to see the terrain paint. The existing 3D instances are globe-only. During the bend the map uses the painted settlements and forests. Bridges still need dedicated map symbols, and the projection poles can show plain strips.
+
+**[decision]** Keep the geography fixed for this comparison. Voronoi uses the 1,000 existing world cells. Hex uses the spherical Voronoi dual of a frequency-ten icosahedron with 1,002 sites. The border shader reuses its two textures and changes the cell ID and neighbour tables together. Build the regular graph on first selection. The same graph interface and route finder serve both. Changing grids in this visual comparison does not convert ownership or save data.
+
+**[verification]** 23 headless atlas and valley specs passed, including 990 six-sided and 12 five-sided cells, reciprocal adjacency and a short path across ±180° on each graph. The seed 17 browser check verified land and water at 0, 0.5 and 1, the same site array, return to the initial longitude, normal detail after motion and interruption mid-turn. This does not test picking, unit costs, visibility or other seeds.
+
+**[finding]** Changing the centre invalidates the terrain patch projection and the pole meshes. For a full-width pan only, draw all sides with the simpler globe selector and 64 rays per pole fan. Restore the stretch metric and 1,024 rays 140 ms after the last centre change or immediately on exit. Keep the existing selector while zoomed in. This is a demo choice. No shared defaults changed.
+
+Headless Chrome WebGPU on NVIDIA Ampere, 1440 × 810, seed 17 with Hex, two 180-interval samples per case. Median milliseconds between engine render submissions while panning 120° east and back. The controlled runs reversed the selector order. Different ray counts ran separately. All GPU self-tests passed.
+
+| Pole rays | Stretch metric | Median ms by pass | Over 16.67 ms |
+| --- | --- | --- | --- |
+| 1,024 | on | 36.0 / 34.0 | 360/360 |
+| 1,024 | off | 42.1 / 30.4 | 360/360 |
+| 64 | on | 22.5 / 19.6 | 349/360 |
+| 64 | off | 7.1 / 6.6 | 0/360 |
+| Automatic during pan | automatic | 6.9 / 6.7 | 0/360 |
+
+**[verification]** Automatic full-width pan p95 was 8.9 / 9.8 ms. The stationary flat view had median 6.1 / 6.0 ms and two intervals over budget. Folding to the globe and back had median 6.1 / 6.1 ms and three over budget. No empty land or water selections. The pan window ends before the detail restoration. These measurements exclude first shader compilation, video recording and physical display presentation. Close pans and settling costs remain unmeasured.
+
+Reproduce with `node tools/world-atlas-check.cjs` and separate isolated `node tools/world-atlas-pacing.cjs` runs with arguments `1024`, `64` and `live`. Raw results and stills are local under `artifacts/094/atlas/`. Record with `tools/scene-tests/world-atlas.video.mjs`.
+
 <!-- tri:scope-history -->
 <!-- tri:scope-baseline state="unconfirmed" -->
 <!-- /tri:scope-baseline -->

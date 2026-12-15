@@ -21,6 +21,35 @@ export interface Options {
 }
 const vector = (p: Point) => new T.Vector3(...p);
 
+// The skin keeps its vertex order through every pose. Follow one point just
+// below the tail, including when the rump rolls under the seated cat.
+function bindStitch(surface: T.Mesh, thread: T.Material) {
+  const { position, normal } = surface.geometry.attributes;
+  const stitch = new T.Group();
+  stitch.name = 'Tail stitch';
+  surface.add(stitch);
+  const strand = new T.CapsuleGeometry(2.6, 21, 5, 12);
+  for (const side of [-1, 1]) {
+    const stroke = new T.Mesh(strand, thread);
+    stroke.rotation.z = side * Math.PI / 4;
+    stitch.add(stroke);
+  }
+  const target = new T.Vector3(0, -21, -191);
+  const point = new T.Vector3();
+  let anchor = 0, best = Infinity;
+  for (let i = 0; i < position.count; i++) {
+    const distance = point.fromBufferAttribute(position, i).distanceToSquared(target);
+    if (distance < best) { best = distance; anchor = i; }
+  }
+  const back = new T.Vector3(0, 0, -1);
+  function update() {
+    stitch.position.fromBufferAttribute(position, anchor);
+    stitch.quaternion.setFromUnitVectors(back, point.fromBufferAttribute(normal, anchor).normalize());
+  }
+  update();
+  return update;
+}
+
 export function kitty(parts: Parts, { girth, size, fur, tux, muzzle, running, gear }: Options) {
   const root = new T.Group();
   const { width, height, middle, faceOrigin, legs } = layout(girth, running);
@@ -58,6 +87,9 @@ export function kitty(parts: Parts, { girth, size, fur, tux, muzzle, running, ge
   const body = parts['body' + Math.round(10 * girth)];
   const surface = put(skin(body, girth, running, gear), paint(fur, 1, .028), [0, middle, 0]);
   const deform = bindSkin(surface.geometry, middle, gear, legs);
+  const { r, g, b } = new T.Color(fur);
+  const thread = .2126*r + .7152*g + .0722*b < .16 ? '#ffceba' : '#763f3c';
+  const stitch = bindStitch(surface, paint(thread, 0, .015));
   let loafSkin: ReturnType<typeof bindLoaf> | undefined;
   let extended: T.BufferGeometry | undefined;
   let seatSkin: ReturnType<typeof bindSeat> | undefined;
@@ -387,6 +419,7 @@ export function kitty(parts: Parts, { girth, size, fur, tux, muzzle, running, ge
       surface.geometry.setAttribute('coatPosition',surface.geometry.getAttribute('rest'));
       deform(frame, motion, gait);
     }
+    stitch();
     curlTail(fold,loaf?.fold ?? 0,sink);
     for (const { o, position, rotation: rest } of fittings) {
       o.position.copy(fit(o,position,fold,sink,stretch)).applyMatrix4(motion);
