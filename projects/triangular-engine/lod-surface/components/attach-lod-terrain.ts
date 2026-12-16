@@ -185,7 +185,18 @@ export function attachLodTerrain(engine: EngineService, destroyRef: DestroyRef, 
       if (failure) report(failure.error);
     };
     guard = setTimeout(() => finish({ error: new Error(`Pipeline compilation did not finish in ${COMPILE_GUARD_MS / 1000} s`) }), COMPILE_GUARD_MS);
-    enqueueCompile(renderer, { engine, mesh, current: () => !destroyed && warming === mesh, finish });
+    // At morph zero the pole fan is hidden and detached. Compile its pipeline
+    // in the same batch so the first bend doesn't block on a new shader.
+    const fan = body?.surface.poleFanMesh;
+    let root = mesh;
+    if (fan) {
+      const preview = fan.clone(false);
+      preview.visible = true;
+      root = new Group();
+      root.matrixWorldAutoUpdate = false;
+      root.children.push(mesh, preview);
+    }
+    enqueueCompile(renderer, { engine, mesh: root, current: () => !destroyed && warming === mesh, finish });
   };
 
   const frame = engine.beforeRender$.subscribe(() => {

@@ -68,12 +68,14 @@ The [kitty study](/docs/plans/096_capsule-kitty.md) supplies the visual directio
 | gear | done |
 | expressions | done |
 | voices | done |
-| portrait | in_progress |
+| portrait | done |
 
-<!-- tri:review version="1" scope-hash="4e5d8d1bf78718fcaec50a49dac9636dbbb48e5cba7694d4469ae708f6e05671" reviewed="2026-12-15" reviewer="agent" -->
+<!-- tri:review version="1" scope-hash="86ce94cbcd66fbe825e96a5d25b4829835e5b053caf751716b327e8a1f379451" reviewed="2026-12-16" reviewer="agent" -->
 <!-- /tri:review -->
 
 ## Delivery progress
+
+- [x] 2026-12-16 — Added Bruno and checked both looks, eye clearance, reactions, phone controls and saved recipes.
 
 - [x] 2026-12-15 — Added four more expressions and optional voices for all eight reactions. Verified sound controls, jaw movement, gear clearance and the responsive layout.
 

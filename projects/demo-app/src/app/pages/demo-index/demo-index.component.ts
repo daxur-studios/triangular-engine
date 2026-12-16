@@ -84,13 +84,13 @@ export const DEMOS: readonly DemoItem[] = [
   },
   {
     id: 'planetary-clouds-poc', number: '095', title: 'Planetary Clouds POC', route: '/planetary-clouds-poc',
-    categoryId: 'atmosphere', tier: 'lab', createdAt: '2026-12-14', entryPoints: ['core'], package: 'triangular-engine (WebGPU TSL)',
-    description: 'Planetary-scale volumetric 3D Worley clouds + godrays benchmark across Small (0.01×), Medium (0.1×), and Large (1× Earth) planets from 2 m ground to orbit.',
+    categoryId: 'atmosphere', tier: 'archived', createdAt: '2026-12-14', entryPoints: ['core'], package: 'triangular-engine (WebGPU TSL)',
+    description: 'Archived POC (retired for a fresh restart): planetary-scale volumetric 3D Worley clouds + 4×4 temporal reprojection + angular crepuscular godrays across Small (0.01×), Medium (0.1×), and Large (1× Earth) planets.',
   },
   {
     id: 'volumetric-cumulus-poc', number: '094', title: 'Volumetric Cumulus POC', route: '/volumetric-cumulus-poc',
-    categoryId: 'atmosphere', tier: 'lab', createdAt: '2026-12-14', entryPoints: ['core'], package: 'triangular-engine (WebGPU TSL)',
-    description: 'Procedural 3D Worley-eroded cumulus cloud with live multi-scattering, golden-hour atmosphere, and true 3D volumetric godrays.',
+    categoryId: 'atmosphere', tier: 'archived', createdAt: '2026-12-14', entryPoints: ['core'], package: 'triangular-engine (WebGPU TSL)',
+    description: 'Archived POC (retired for a fresh restart): procedural 3D Worley-eroded cumulus cloud with live multi-scattering, golden-hour atmosphere, and 3D volumetric godrays.',
   },
   {
     id: 'ribcage-lab', number: '093', title: 'Ribcage Lab', route: '/ribcage-lab',
@@ -398,6 +398,18 @@ export const DEMOS: readonly DemoItem[] = [
     package: 'triangular-engine/planet-material',
     description:
       'A live green-to-red slope overlay on rolling planet terrain; change the maximum grade to compare vehicle suitability without recompiling the shader.',
+  },
+  {
+    id: 'plane-atmosphere',
+    number: '02l',
+    title: 'Infinite coast atmosphere',
+    route: '/plane-atmosphere',
+    categoryId: 'atmosphere',
+    tier: 'lab',
+    createdAt: '2026-12-16',
+    entryPoints: ['atmosphere'],
+    package: 'triangular-engine/atmosphere',
+    description: 'Follow the sunrise over an infinite plane. Fly east or look down to see the moving day and night boundary.',
   },
   {
     id: 'atmosphere-lab',

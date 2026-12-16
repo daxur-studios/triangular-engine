@@ -1,12 +1,10 @@
 import {
   BackSide,
   BoxGeometry,
-  DataTexture,
   Group,
-  LinearFilter,
   Mesh,
   RenderTarget,
-  SphereGeometry,
+  AdditiveBlending,
   Vector3,
 } from 'three';
 import {
@@ -22,9 +20,11 @@ import {
   If,
   Loop,
   atan,
+  attribute,
+  varying,
+  output,
   cameraPosition,
   ceil,
-  color,
   dot,
   float,
   length,
@@ -43,10 +43,8 @@ import {
   vec4,
 } from 'three/tsl';
 import {
-  earthAtmosphereProfile,
-  integrateRadiance,
-  normalizeVec3,
-  sampleMedium,
+  HabitatAirVolume,
+  WorldAtmosphere,
 } from 'triangular-engine/atmosphere';
 import { CloudVolume } from 'triangular-engine/cloud-volumes';
 import { halfLength, halfWrap, project, radius } from './habitat';
@@ -105,46 +103,6 @@ export function cloudBounds(size: Vector3, k: number, out = new Vector3()) {
   );
 }
 const slope = -0.46;
-const medium = sampleMedium(earthAtmosphereProfile(), 700);
-const extinction = vec3(...medium.extinction)
-  .mul(1.85)
-  .add(0.000013);
-
-/** Use the planet's reference daylight as an angular boundary condition at
- * open ends. Never intersect a globe to decide what is visible inside. */
-function daylight() {
-  const earth = earthAtmosphereProfile(),
-    n = 32;
-  const bytes = new Uint8Array(4 * n * n);
-  const sun = normalizeVec3([slope, 1, 0]);
-  for (let j = 0; j < n; j++)
-    for (let i = 0; i < n; i++) {
-      const y = j / (n - 1),
-        horizontal = Math.sqrt(1 - y * y),
-        cos = (2 * i) / (n - 1) - 1;
-      const view = normalizeVec3([
-        horizontal * cos,
-        y,
-        horizontal * Math.sqrt(1 - cos * cos),
-      ]);
-      const { radiance } = integrateRadiance(
-        earth,
-        [0, earth.planetRadiusM + 100, 0],
-        view,
-        sun,
-        { steps: 16, sunSteps: 8 },
-      );
-      const k = 4 * (j * n + i);
-      for (let c = 0; c < 3; c++)
-        bytes[k + c] = 255 * (1 - Math.exp(-radiance[c] * 17));
-      bytes[k + 3] = 255;
-    }
-  const map = new DataTexture(bytes, n, n);
-  map.magFilter = map.minFilter = LinearFilter;
-  map.needsUpdate = true;
-  return map;
-}
-
 /** Stagger the rows around the cylinder. Keep enough room inside each
  * weather cell for a single lookup to find the bank shading the ground. */
 export function weatherCell(i: number, j: number) {
@@ -161,20 +119,16 @@ export function weatherCell(i: number, j: number) {
   };
 }
 
-export function airWeight(camera: Vector3, flat: number) {
-  const k = (1 - flat) / radius;
-  // Signed distance from the bent sea surface, stable at the plane endpoint.
-  const { x, y, z } = camera;
-  const h = (2 * y - k * (y * y + z * z)) / (1 + Math.hypot(1 - k * y, k * z));
-  const outside = Math.max(0, Math.abs(x) - halfLength, h - radius, -h);
-  return Math.max(0, 1 - outside / 4200);
-}
-
-/** One steady local light towards the axis, angled along the habitat. Density and
- * light are baked in wall coordinates, so opening the map never queues a bake. */
+/** The solar clock colours the sky, ground and clouds. Internal cloud shading
+ * and shadow footprints stay baked in wall coordinates through the fold. */
 export class Weather {
   readonly root = new Group();
-  readonly air = uniform(1);
+  readonly atmosphere = new WorldAtmosphere({
+    kind: 'cylinder',
+    radiusM: radius,
+  });
+  readonly air = this.atmosphere.air;
+  readonly volumeAir = new HabitatAirVolume(radius, halfLength);
   readonly clouds = uniform(1);
   readonly volumes = profiles.map(({ size, frequency, threshold, seed }) => {
     const v = new CloudVolume({
@@ -198,8 +152,13 @@ export class Weather {
   private readonly shadowPass = new QuadMesh(new NodeMaterial());
   private baked = false;
   private readonly sky = new Mesh(
-    new SphereGeometry(85000, 24, 16),
-    new MeshBasicNodeMaterial({ side: BackSide, depthWrite: false }),
+    new BoxGeometry(),
+    new MeshBasicNodeMaterial({
+      side: BackSide,
+      depthWrite: false,
+      transparent: true,
+      blending: AdditiveBlending,
+    }),
   );
   private readonly geometry = new BoxGeometry();
   private readonly materials: NodeMaterial[] = [];
@@ -210,6 +169,7 @@ export class Weather {
     copy: number;
     kind: number;
   }[] = [];
+  private readonly cut = uniform(0);
   private readonly curvature = uniform(1 / radius);
   private readonly origin = uniform(new Vector3()).onObjectUpdate(
     ({ object, camera }) =>
@@ -228,9 +188,6 @@ export class Weather {
   private readonly strength = uniform(1).onObjectUpdate(
     ({ object }) => object!.userData['strength'],
   );
-  private readonly skyColour = color('#a6d4f6');
-  private readonly skyLut = daylight();
-  private readonly up = uniform(new Vector3(0, 1, 0));
 
   constructor() {
     // Cache the underside once. All receiving surfaces need only a single
@@ -252,17 +209,38 @@ export class Weather {
       shadow[2],
       shadow[3],
     );
-    const dir = normalize(positionWorld.sub(cameraPosition));
-    const elevation = dot(this.up, dir).clamp();
-    const azimuth = dir.x.div(
-      float(1).sub(elevation.mul(elevation)).max(1e-6).sqrt(),
+    // Back faces bound the cost to the habitat's screen footprint. Empty
+    // rays contribute exactly zero over space, even just outside the lip.
+    const delta = positionWorld.sub(cameraPosition);
+    const dir = normalize(delta);
+    const { path, midpoint } = this.volumeAir.segment(
+      cameraPosition,
+      dir,
+      length(delta),
     );
-    const through = texture(
-      this.skyLut,
-      vec2(azimuth.mul(0.5).add(0.5), elevation),
-    ).rgb;
-    this.sky.material.colorNode = mix(color('#061326'), through, this.air);
-    this.sky.renderOrder = 10;
+    const sample = cameraPosition.add(dir.mul(midpoint));
+    const k = this.curvature;
+    const y = float(1).sub(k.mul(sample.y));
+    const z = k.mul(sample.z);
+    const radial = length(vec2(y, z));
+    const angle = atan(z, y.add(1e-8));
+    const station = k.lessThan(1e-8).select(sample.z, angle.div(k.max(1e-8)));
+    const address = vec3(sample.x, 0, station.add(this.cut));
+    // There is no preferred wall directly on the central axis.
+    const wall = smoothstep(0.16, 0.81, radial);
+    const elevation = this.atmosphere.elevation(address);
+    const phase = dot(dir, this.atmosphere.wallSun(address, angle)).mul(wall);
+    const depth = path.mul(2.35);
+    // Near the axis, average the light of the opposing walls. The
+    // exposed ceiling thins as the gameplay view becomes a planning map.
+    const scattered = this.atmosphere.scatter(vec3(0), elevation, depth, phase);
+    const axisLight = vec3(0.16, 0.33, 0.61).mul(
+      float(1).sub(depth.mul(-0.000016).mul(this.atmosphere.density).exp()),
+    );
+    this.sky.material.colorNode = mix(axisLight, scattered, wall).mul(
+      k.mul(radius).mul(0.92).add(0.08),
+    );
+    this.sky.renderOrder = -10;
     this.root.add(this.sky);
     for (const reference of [false, true])
       for (const v of this.volumes) {
@@ -287,9 +265,47 @@ export class Weather {
         }
       }
   }
-  haze(rgb: Node<'vec3'>, distance: Node<'float'>) {
-    const transmission = extinction.mul(distance.min(13000)).negate().exp();
-    return mix(rgb, mix(this.skyColour, rgb, transmission), this.air);
+  /** The dock and vehicles use station offsets relative to the moving
+   * seam. Undo both transforms for the same clock as the ground. */
+  objectLight(offset: Node<'float'>) {
+    const local = varying(attribute('position', 'vec3'));
+    const address = vec3(local.x, local.y, local.z.add(offset).add(this.cut));
+    const lit = this.haze(
+      output.rgb,
+      length(positionWorld.sub(cameraPosition)),
+      address,
+    );
+    return vec4(
+      mix(output.rgb, lit, max(this.air, this.atmosphere.cycle)),
+      output.a,
+    );
+  }
+
+  /** Keep trees and houses on the visible side of their supporting wall.
+   * Evaluate at the base station, so a building disappears as one piece.
+   * Half angles keep the signed distance finite at the plane endpoint. */
+  facesCamera(station: Node<'float'>, k: Node<'float'> = this.curvature) {
+    const a = station.mul(k);
+    const sine = a.mul(0.5).sin();
+    const rise = sine.mul(sine).mul(2).div(k.max(1e-12));
+    return cameraPosition.y
+      .mul(a.cos())
+      .sub(cameraPosition.z.mul(a.sin()))
+      .add(rise)
+      .greaterThanEqual(0);
+  }
+
+  haze(rgb: Node<'vec3'>, distance: Node<'float'>, point: Node<'vec3'>) {
+    const elevation = this.atmosphere.elevation(point);
+    const lit = this.atmosphere.illuminate(rgb, elevation);
+    const ray = normalize(positionWorld.sub(cameraPosition));
+    const rotation = atan(
+      positionWorld.z.mul(this.curvature),
+      float(1).sub(positionWorld.y.mul(this.curvature)),
+    );
+    const phase = dot(ray, this.atmosphere.wallSun(point, rotation));
+    const { path } = this.volumeAir.segment(cameraPosition, ray, distance);
+    return this.atmosphere.scatter(lit, elevation, path.mul(2.35), phase);
   }
   /** Sample optical depth at the underside of the very same volume. */
   light(p: Node<'vec3'>) {
@@ -416,26 +432,41 @@ export class Weather {
       });
       const alpha = float(1).sub(remain);
       return vec4(
-        this.haze(rgb.div(alpha.max(0.001)), lo.add(hi).mul(0.5)).mul(alpha),
+        this.haze(
+          rgb.div(alpha.max(0.001)),
+          lo.add(hi).mul(0.5),
+          vec3(positionWorld.x, 0, this.centre.add(this.cut)),
+        ).mul(alpha),
         alpha,
       );
     })();
   }
   update(
     renderer: WebGPURenderer,
-    camera: Vector3,
     flat: number,
     shift: number,
     air: boolean,
     clouds: boolean,
   ) {
-    this.air.value = air ? airWeight(camera, flat) : 0;
-    this.sky.position.copy(camera);
-    this.sky.visible = this.air.value > 0;
+    this.air.value = +air;
+    this.volumeAir.setUnroll(flat);
+    this.sky.visible = air && this.atmosphere.density.value > 0;
+    const arc = Math.PI * (1 - flat);
+    const reach =
+      arc === 0
+        ? halfWrap
+        : (halfWrap * Math.sin(Math.min(arc, Math.PI / 2))) / arc;
+    const top = project(
+      { x: 0, s: halfWrap, h: arc > Math.PI / 2 ? 0 : radius },
+      flat,
+      this.eye,
+    ).y;
+    this.sky.position.y = top / 2;
+    this.sky.scale.set(2 * halfLength + 2, top + 2, 2 * reach + 2);
+    this.cut.value = shift;
     this.clouds.value = +clouds;
     this.curvature.value = (1 - flat) / radius;
     const k = this.curvature.value;
-    this.up.value.set(0, 1 - camera.y * k, -camera.z * k).normalize();
     if (!this.baked) {
       for (const volume of this.volumes) volume.update(renderer);
       const previous = renderer.getRenderTarget();
@@ -467,7 +498,6 @@ export class Weather {
     for (const v of this.volumes) v.dispose();
     this.shadows.dispose();
     (this.shadowPass.material as NodeMaterial).dispose();
-    this.skyLut.dispose();
     this.sky.geometry.dispose();
     this.sky.material.dispose();
     this.geometry.dispose();

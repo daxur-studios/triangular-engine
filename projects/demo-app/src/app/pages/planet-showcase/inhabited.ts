@@ -1,9 +1,9 @@
 import {
   BoxGeometry, CanvasTexture, Color, ConeGeometry, Group, IcosahedronGeometry, InstancedMesh,
-  Matrix4, MeshStandardMaterial, SRGBColorSpace, Vector3, type PerspectiveCamera,
+  Matrix4, SRGBColorSpace, Vector3, type PerspectiveCamera,
 } from 'three';
 import { MeshStandardNodeMaterial } from 'three/webgpu';
-import { cameraPosition, dot, length, positionWorld, screenCoordinate, smoothstep, uniform, vec2 } from 'three/tsl';
+import { cameraPosition, dot, length, normalize, output, vec4, positionWorld, screenCoordinate, smoothstep, uniform, vec2 } from 'three/tsl';
 import type { BakedHeights, Vec3 } from 'triangular-engine/lod-surface/core';
 import { partsOf, pitchedRoof, type Part, type Shape } from './valley';
 import { miniatureScale as unit, type Feature } from './valley-layout';
@@ -11,6 +11,7 @@ import { paintPlot, pigment, tile } from './valley-floor';
 import { approaches, type Highway } from './highways';
 import { develop, networkStats, type SettlementMap, type Tree } from './settled-world';
 import { position, type Region } from './settlements';
+import type { WorldSun } from './world-sun';
 import { RADIUS } from './inlet';
 
 const size = 1536;
@@ -184,14 +185,19 @@ export class Inhabited extends Group {
   readonly batches:InstancedMesh[] = [];
   readonly forest:InstancedMesh[] = [];
   private readonly geometry = shapes();
-  private readonly walls = new MeshStandardMaterial();
+  private readonly walls = new MeshStandardNodeMaterial();
   private readonly leaves = new MeshStandardNodeMaterial();
   private readonly reach = uniform(1);
   instances = 0;
 
   constructor(baked:BakedHeights,rivers:Uint8Array,seed:number,light:Vec3,landUse:LandUse,
-    count:number,density:number,restored?:SettlementMap) {
+    count:number,density:number,restored?:SettlementMap,air?:WorldSun) {
     super();
+    if (air) {
+      for (const material of [this.walls,this.leaves]) {
+        material.outputNode=vec4(air.aerial(output.rgb,normalize(positionWorld),positionWorld.sub(cameraPosition)),output.a);
+      }
+    }
     const start = performance.now(), sun = new Vector3(...light).normalize();
     const plan = restored ? {...restored,searchMs:0,forestMs:0,routeMs:0}
       : develop(baked,rivers,seed,sun,count,density);

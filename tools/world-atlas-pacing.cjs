@@ -23,8 +23,6 @@ const fs = require('node:fs');
     console.log(info);
     const live=process.argv[2]==='live';
     const rays=live ? 'live' : Number(process.argv[2] || 1024);
-    // For the controlled comparison keep the two settings independent of the demo's automatic choice.
-    if(!live) await page.evaluate(()=>{ c.panQuality=()=>{}; });
     const samples=[];
     for (const metric of live ? [null,null] : [true,false,false,true]) {
       for (const motion of ['still','pan','bend']) {

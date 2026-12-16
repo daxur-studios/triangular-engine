@@ -213,7 +213,15 @@ describe('PlanetTerrainComponent', () => {
       beforeRender$.next();
       await flush();
       expect(compileAsync).toHaveBeenCalledTimes(1);
-      expect(compileAsync.calls.mostRecent().args).toEqual([terrain.surface.mesh, camera, scene]);
+      const [batch, view, target] = compileAsync.calls.mostRecent().args;
+      expect(view).toBe(camera);
+      expect(target).toBe(scene);
+      const [ground, fan] = batch.children;
+      expect(ground).toBe(terrain.surface.mesh);
+      expect(fan.material).toBe(terrain.surface.poleFanMesh!.material);
+      expect(fan.visible).toBeTrue();
+      expect(terrain.surface.poleFanMesh!.visible).toBeFalse();
+      expect(terrain.object.children).toEqual([terrain.surface.mesh]);
       // The mesh is compiled, not its group: the group is hidden, which compileAsync would skip.
       expect(pending[0].meshVisible).toBeTrue();
       expect(terrain.object.visible).toBeFalse();
@@ -254,7 +262,7 @@ describe('PlanetTerrainComponent', () => {
       expect(terrain.object.visible).toBeFalse();
       await flush();
       expect(compileAsync).toHaveBeenCalledTimes(2);
-      expect(compileAsync.calls.mostRecent().args[0]).toBe(terrain.surface.mesh);
+      expect(compileAsync.calls.mostRecent().args[0].children[0]).toBe(terrain.surface.mesh);
 
       pending[1].resolve();
       await flush();
@@ -331,7 +339,8 @@ describe('PlanetTerrainComponent', () => {
       expect(compileAsync).toHaveBeenCalledTimes(1);
       const [root, view, target] = compileAsync.calls.first().args;
       expect(root.visible).toBeTrue();
-      expect(root.children).toEqual(meshes);
+      expect(root.children.length).toBe(meshes.length);
+      meshes.forEach((mesh,i) => expect(root.children[i].children[0]).toBe(mesh));
       expect(view).toBe(camera);
       expect(target).toBe(scene);
       meshes.forEach((mesh, i) => expect(mesh.parent).toBe(parents[i]));
@@ -349,7 +358,12 @@ describe('PlanetTerrainComponent', () => {
       beforeRender$.next();
       sea.destroy();
       await flush();
-      expect(compileAsync).toHaveBeenCalledOnceWith(land.componentInstance.terrain()!.surface.mesh, camera, scene);
+      expect(compileAsync).toHaveBeenCalledTimes(1);
+      const [batch, view, target] = compileAsync.calls.first().args;
+      expect(batch.children[0]).toBe(land.componentInstance.terrain()!.surface.mesh);
+      expect(batch.children.length).toBe(2);
+      expect(view).toBe(camera);
+      expect(target).toBe(scene);
       pending[0].resolve();
       await flush();
       land.destroy();

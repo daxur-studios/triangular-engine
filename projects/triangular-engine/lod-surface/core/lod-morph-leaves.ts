@@ -72,21 +72,32 @@ export function poleVertexLongitude(basis: MorphBasis, unitCentre: Vec3, sigma: 
  * its longitudes run through everything and no window holds it.
  */
 export function analyseLeaf(basis: MorphBasis, domain: LodDomain, steps: number, face: number, u0: number, v0: number, span: number): LeafAnalysis {
+  return analyseSamples(basis, sampleLeaf(domain, steps, face, u0, v0, span));
+}
+
+// These directions and the enclosing cap are properties of the cube cell.
+// Rotating the projection changes their longitudes only.
+function sampleLeaf(domain: LodDomain, steps: number, face: number, u0: number, v0: number, span: number) {
   const samples: Vec3[] = [];
   for (let j = 0; j <= 2; j++) {
     for (let i = 0; i <= 2; i++) samples.push(latticeDirection(face, u0 + (span * i) / 2, v0 + (span * j) / 2, steps, domain));
   }
   const centre = samples[4];
+  let cap = 0;
+  for (const p of samples) cap = Math.max(cap, Math.hypot(p[0]-centre[0], p[1]-centre[1], p[2]-centre[2]));
+  return { samples, cap };
+}
+
+function analyseSamples(basis: MorphBasis, { samples, cap }: ReturnType<typeof sampleLeaf>): LeafAnalysis {
+  const centre = samples[4];
   const centreLon = longitudeOf(basis, centre);
   let lo = 0;
   let hi = 0;
-  let cap = 0;
   for (let k = 0; k < samples.length; k++) {
     if (k === 4) continue;
     const delta = wrapPi(longitudeOf(basis, samples[k]) - centreLon);
     lo = Math.min(lo, delta);
     hi = Math.max(hi, delta);
-    cap = Math.max(cap, Math.hypot(samples[k][0] - centre[0], samples[k][1] - centre[1], samples[k][2] - centre[2]));
   }
   let containsPole = false;
   for (const sign of [1, -1]) {
@@ -118,8 +129,12 @@ export interface PoleCorner {
 
 /** The corner of the leaf at which a pole of the basis sits (within {@link TORN_EDGE_REL} of the span), if any. */
 export function leafPoleCorner(basis: MorphBasis, steps: number, face: number, u0: number, v0: number, span: number, warp: LodDomain['warp'] = 'equal-angle'): PoleCorner | undefined {
+  return cornerOf(poleLattices(basis, steps, face, warp), u0, v0, span);
+}
+
+function cornerOf(poles: ReturnType<typeof poleLattices>, u0: number, v0: number, span: number): PoleCorner | undefined {
   const eps = TORN_EDGE_REL * span;
-  for (const { u, v } of poleLattices(basis, steps, face, warp)) {
+  for (const { u, v } of poles) {
     const cx = Math.abs(u - u0) <= eps ? 0 : Math.abs(u - (u0 + span)) <= eps ? 1 : -1;
     const cy = Math.abs(v - v0) <= eps ? 0 : Math.abs(v - (v0 + span)) <= eps ? 1 : -1;
     if (cx >= 0 && cy >= 0) return { cx: cx as 0 | 1, cy: cy as 0 | 1 };
@@ -134,8 +149,12 @@ export function leafPoleCorner(basis: MorphBasis, steps: number, face: number, u
  * the leaf a quarter or a half of the map wide and is not torn.
  */
 export function leafTorn(basis: MorphBasis, steps: number, face: number, u0: number, v0: number, span: number, warp: LodDomain['warp'] = 'equal-angle'): boolean {
+  return containsInteriorPole(poleLattices(basis, steps, face, warp), u0, v0, span);
+}
+
+function containsInteriorPole(poles: ReturnType<typeof poleLattices>, u0: number, v0: number, span: number): boolean {
   const eps = TORN_EDGE_REL * span;
-  for (const { u, v } of poleLattices(basis, steps, face, warp)) {
+  for (const { u, v } of poles) {
     if (u > u0 + eps && u < u0 + span - eps && v > v0 + eps && v < v0 + span - eps) return true;
   }
   return false;
@@ -279,6 +298,7 @@ interface LeafFacts {
 
 /** One node's memo: the cell it was made for (root, level, cell i, cell j) and the generation of the basis it was made under. */
 interface MemoSlot {
+  geometry: ReturnType<typeof sampleLeaf>;
   generation: number;
   root: number;
   level: number;
@@ -287,11 +307,9 @@ interface MemoSlot {
   facts: LeafFacts | undefined;
 }
 
-/** The facts of a leaf, computed from scratch (what {@link packMorphLeaves} computes per leaf). */
-function leafFactsOf(basis: MorphBasis, domain: LodDomain, steps: number, face: number, u0: number, v0: number, span: number): LeafFacts {
-  const a = analyseLeaf(basis, domain, steps, face, u0, v0, span);
-  const torn = leafTorn(basis, steps, face, u0, v0, span, domain.warp);
-  const poleFan = leafPoleCorner(basis, steps, face, u0, v0, span, domain.warp) !== undefined || torn;
+function leafFactsOf(basis: MorphBasis, geometry: MemoSlot['geometry'], poles: ReturnType<typeof poleLattices>, u0: number, v0: number, span: number): LeafFacts {
+  const a = analyseSamples(basis, geometry);
+  const torn = containsInteriorPole(poles, u0, v0, span);
   return {
     containsPole: a.containsPole,
     reachesCut: a.reachesCut,
@@ -299,9 +317,9 @@ function leafFactsOf(basis: MorphBasis, domain: LodDomain, steps: number, face: 
     side: a.side,
     centre: a.centre,
     torn,
-    poleFan,
-    poleLonPos: poleVertexLongitude(basis, a.centre, 1),
-    poleLonNeg: poleVertexLongitude(basis, a.centre, -1),
+    poleFan: torn || cornerOf(poles, u0, v0, span) !== undefined,
+    poleLonPos: unwrapToSide(a.centreLon, 1).lon,
+    poleLonNeg: unwrapToSide(a.centreLon, -1).lon,
   };
 }
 
@@ -316,6 +334,7 @@ export class MorphLeafMemo {
   private patchKey = -1;
   private generation = 0;
   private readonly slots: MemoSlot[] = [];
+  private readonly poles: ReturnType<typeof poleLattices>[] = [];
 
   /** Makes the memo valid for `basis`, `domain` and `patchCells`; a change of any of them starts a new generation. */
   prepare(basis: MorphBasis, domain: LodDomain, patchCells: number): void {
@@ -325,6 +344,8 @@ export class MorphLeafMemo {
       if (key[c] !== basis.forward[c] || key[3 + c] !== basis.up[c] || key[6 + c] !== basis.right[c]) same = false;
     }
     if (same) return;
+    if (this.domainKey !== domain || this.patchKey !== patchCells) this.slots.length = 0;
+    this.poles.length = 0;
     for (let c = 0; c < 3; c++) {
       key[c] = basis.forward[c];
       key[3 + c] = basis.up[c];
@@ -338,19 +359,15 @@ export class MorphLeafMemo {
   /** The facts of `node`'s leaf: from its slot when the slot holds this cell under the current generation, else computed and stored. */
   factsOf(basis: MorphBasis, domain: LodDomain, steps: number, node: number, face: number, level: number, cellI: number, cellJ: number, u0: number, v0: number, span: number): LeafFacts {
     let slot = this.slots[node];
-    if (!slot) {
-      slot = { generation: -1, root: -1, level: -1, i: -1, j: -1, facts: undefined };
+    if (!slot || slot.root !== face || slot.level !== level || slot.i !== cellI || slot.j !== cellJ) {
+      const geometry = sampleLeaf(domain, steps, face, u0, v0, span);
+      slot = { generation: -1, root: face, level, i: cellI, j: cellJ, facts: undefined, geometry };
       this.slots[node] = slot;
     }
-    if (slot.facts && slot.generation === this.generation && slot.root === face && slot.level === level && slot.i === cellI && slot.j === cellJ) {
-      return slot.facts;
-    }
-    const facts = leafFactsOf(basis, domain, steps, face, u0, v0, span);
+    if (slot.facts && slot.generation === this.generation) return slot.facts;
+    const poles = this.poles[face] ??= poleLattices(basis, steps, face, domain.warp);
+    const facts = leafFactsOf(basis, slot.geometry, poles, u0, v0, span);
     slot.generation = this.generation;
-    slot.root = face;
-    slot.level = level;
-    slot.i = cellI;
-    slot.j = cellJ;
     slot.facts = facts;
     return facts;
   }

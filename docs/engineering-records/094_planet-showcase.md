@@ -583,6 +583,67 @@ Headless Chrome WebGPU on NVIDIA Ampere, 1440 × 810, seed 17 with Hex, two 180-
 
 Reproduce with `node tools/world-atlas-check.cjs` and separate isolated `node tools/world-atlas-pacing.cjs` runs with arguments `1024`, `64` and `live`. Raw results and stills are local under `artifacts/094/atlas/`. Record with `tools/scene-tests/world-atlas.video.mjs`.
 
+## 2026-12-16 · Inhabited Atlas motion
+
+**[finding]** In [seed 17](http://triangular-demo.localhost:4200/planet-showcase?seed=17&detail=world), Atlas advanced the camera in `beforeRender` after Angular had supplied the planet inputs. Land and sea agreed with each other but lagged the animation on all 2,036 moving samples. A 669 ms gap left camera and ground 0.137 apart on the 0–1 scale. During a 5× turn the projection normal trailed the camera axis by up to 0.87°. The painted borders and gold ring use the terrain's geographic direction. No independent border drift was apparent. The original 30 fps film also had a 570 ms source gap and only 25–26 source frames per second during the following bend.
+
+**[action]** Advance motion before per-frame Angular sync, then aim the camera in late update. Limit advance to 1/30 s per frame after stalls. Preserve Equal Earth, controls and site identity. Turning the sheet away from the sun blacked out the land near 180° and exposed a bright sky edge. Carry the crossing's light with the map, including atmospheric surface lighting and sea reflections. Blend back to world lighting on the sphere. Hide the sky backdrop inside Atlas.
+
+Keep the unbent selector and 64-ray pole fans throughout Atlas instead of restoring 1,024 rays and stretched bounds on a timer. Restore the usual policy on exit. Target 4 px geometry cells, 6 px from 4× zoom and 8 px from 7×. This trades close mesh resolution for pacing. Road paint, cell lines and the crossing still shade per pixel. Plain pole caps, globe-only 3D props and possible changes of tessellation at zoom thresholds remain limitations.
+
+Shared terrain now uses the live morph for culling, including the first frame across zero. Compile the hidden pole fan with the ground. Reuse each unchanged cube cell's nine sample directions and bounding cap when the projection turns. Compute pole coordinates once per face per pass. This adds retained geometry and upfront shader work. Startup and memory deltas were not measured. The memo and full pack matched bit for bit in sweep, seam and warp checks.
+
+**[verification]** Headless Chrome WebGPU, NVIDIA Ampere, 1440 × 810, Hex. Separate exclusive runs without recording. Each cell gives median / p95 / worst ms between engine render submissions. The repeat used a fresh page. Allow 650 ms for settling. These times do not measure physical display presentation.
+
+| Motion | Before | After | Repeat |
+| --- | --- | --- | --- |
+| First unfold | 6.2 / 9.4 / 669.3 | 6.1 / 7.0 / 28.9 | 6.1 / 6.9 / 26.0 |
+| Fold back | 6.1 / 7.9 / 12.0 | 6.1 / 6.7 / 11.9 | 6.1 / 6.6 / 169.7 |
+| 5× unfold to 58% | 10.2 / 13.0 / 40.4 | 6.1 / 7.5 / 93.8 | 6.1 / 7.5 / 82.1 |
+| 5× reversed leg | 9.2 / 11.2 / 16.2 | 6.1 / 7.0 / 7.6 | 6.1 / 6.8 / 8.1 |
+| 1× east 120° from 165° | 8.7 / 11.9 / 13.5 | 5.8 / 9.0 / 13.4 | 6.0 / 7.9 / 11.6 |
+| 5× east 30° from 165° | 43.7 / 50.6 / 55.4 | 6.7 / 9.9 / 12.2 | 6.2 / 9.1 / 10.5 |
+| 8× same turn | 32.5 / 43.4 / 49.8 | 7.3 / 11.4 / 15.0 | 6.3 / 9.0 / 14.3 |
+
+Zero projection mismatches, empty selections or marker direction changes across 3,749 + 4,879 samples, including an extra reversal. Settling went from four gaps above 16.67 ms in 524 intervals to zero in 1,193. No late pan repacks on the repeat. In separate JPEG captures, compare the last frames by 2.68 and 3.10 seconds after pan start. Pixels changing by more than 16 in any RGB channel fell from 11,957 (wide) and 28,951 (5×) to zero at both scales. Inspected the coast, crossing, grids, poles, seam and populated detail. Sampled evidence for one seed.
+
+**[limit]** Isolated hitches remain. A separate Chrome trace aligned a 91.2 ms close-bend interval with an 89.2 ms Dawn worker task, with 0.7 ms in terrain selection and no repack. The second close unfold in the repeat peaked at 13.6 ms. The reason for the GPU worker delay and the isolated 169.7 ms return gap remains uncertain. The older fixed-frame `live` comparison gave bend p95 7.0 / 6.8 ms, no over-budget bend intervals and one over-budget interval per wide pan. All six GPU self-tests passed.
+
+**Reproduction.** Run `node tools/world-atlas-motion.cjs current`, then `node tools/world-atlas-motion.cjs repeat repeat` for an extra reversal. Run `node tools/world-atlas-pacing.cjs live` separately. The browser check `node tools/world-atlas-check.cjs` exercises the controls, including half-bent seam crossings at 1×, 2×, 5× and 8× and exit during a turn. It passed along with 114 focused engine specs, 24 demo specs and the library build.
+
+**Film.** Capture separately with `node tools/world-atlas-motion.cjs before film` on the original app and `node tools/world-atlas-motion.cjs after film` on the revision. The original fails the alignment assertion after saving evidence. The [Stop Motion UI recipe](../../tools/scene-tests/world-atlas-motion.video.mjs) replays actual browser frames at matched elapsed times, 1× and ¼×, with local narration. Capture and replay can repeat or omit frames. Local traces and frames under `artifacts/094/atlas/`, comparison at `artifacts/videos/world-atlas-motion/run-K2WHGK/demo.mp4`.
+
+### Shared atmosphere and moving daylight, 16 December 2026
+
+The inhabited world now uses [WorldAtmosphere](../../projects/triangular-engine/atmosphere/README.md) from [ER 049](049_morphing_planet_atmosphere.md). This supersedes the rotating display sun and hidden Atlas sky above. Generation, settlement placement and cache keys still use the original fixed light. The new clock changes rendering only. Day / night starts a 60-second day with an 18-degree solar latitude. Pause or drag the UTC slider to hold an instant. Turning it off restores local daylight at every longitude. Atmosphere separately controls the haze and rim.
+
+The geographic unit direction supplies solar elevation to both land and sea. A second, bent normal supplies the effective air column. The Atlas camera looks straight down the map normal, so a depth-tested ribbon can trace the closer of the tangent and the projected cut at each latitude, with separate polar spans. The terrain and water closure triangles use the solar angle at their pole. They remain a simplified water colour. The orbit and street cameras use the sphere shell. The inhabited route no longer prewarms a physical sky table. Other planet showcase modes retain the existing physical atmosphere. Fine shadows painted into the settlement texture are static.
+
+Headless Chrome WebGPU on NVIDIA Ampere, seed 17, Hex, 1440 x 810. Isolated runs, 70 warmup frames and 240 intervals per pose. The baseline has no Atlas sky. Times below are median GPU / p95 frame interval in ms, in run order.
+
+| View | Prior | Fixed daylight | Moving daylight |
+| --- | --- | --- | --- |
+| Globe outside Atlas | 1.42 / 6.4, 1.30 / 6.3 | 1.51 / 6.4, 1.32 / 6.5 | 1.34 / 6.4, 1.24 / 6.6 |
+| Atlas sphere | 1.46 / 6.4, 1.13 / 6.4 | 1.32 / 6.4, 1.12 / 6.4 | 1.51 / 6.4, 1.04 / 6.4 |
+| Unfold and refold | 1.48 / 6.8, 1.47 / 6.8 | 1.42 / 6.8, 1.46 / 6.7 | 1.38 / 7.0, 1.35 / 6.8 |
+| Map | 1.47 / 6.6 | 1.54 / 6.5 | 1.35 / 6.5 |
+
+All 21 GPU self-tests passed. No interval exceeded 16.67 ms with prior or fixed light. With the clock moving, two sphere intervals and one flat interval exceeded it, out of 1,680 intervals total. The fold GPU medians improved slightly, with no consistent improvement across every view. No isolated cost for the atmosphere alone or physical display measurement.
+
+Reproduce with `node tools/world-atlas-sun.cjs check` for controls and images and the arguments `fixed` and `cycle` for separate timing runs. The `before` trace used the prior code. With longitude zero the central 70 px square had mean RGB bytes of 114 / 15, 108 / 13 and 104 / 12 for noon / midnight on the sphere, halfway and flat. Inspected both poles, the seam, reversal, the bridge and the returned globe. Local evidence under `artifacts/094/sun/`.
+
+The isolated live check `node tools/world-atlas-motion.cjs solar sun` kept the moving clock, projection, land, sea and camera aligned in all 3,737 samples. Five intervals exceeded 16.67 ms. First unfold peaked at 26.7 ms and the first 5x partial unfold before reversal at 85 ms. The 1x, 5x and 8x pan p95 intervals were 8.1, 8.6 and 12.0 ms. No over-budget settling interval or late pan repack. The cold close hitch reported above remains. Local trace in `artifacts/094/atlas/solar/trace.json`.
+
+### Twilight at the limb and over the town, 16 December 2026
+
+The inhabited demo now uses the compact [solar transmission table](049_morphing_planet_atmosphere.md) in the sky, terrain, water and settlement air path. The normal globe samples a tangent height along the viewing ray. The Atlas camera keeps the same silhouette ribbon through the projection and estimates height from its outer edge. These are approximations. The shape-specific physical lab is still the reference for scattering and arbitrary view angles. The map keeps a thinner rim and the original geographic sun. The night side retains ambient light. Generation-time shadows painted into the settlements remain static.
+
+Use **Dusk** in the inhabited view to aim west above the current crossing and pause the clock close to sunset. The preset accounts for viewing altitude and clamps to a daily extreme where sunset is unavailable. Moving the clock then moves the shadow with the camera fixed. **Scatter** sets air strength between 0 and 3× without rebuilding a material. The halo's opacity follows the optical column so the zero setting no longer leaves a black ring on the transparent scene. The 3D walls and trees apply the terrain's aerial perspective after surface lighting. The existing baked representations still carry the settlements during the fold.
+
+`node tools/world-atlas-sun.cjs check` checked zero and dense air, daylight and night, both longitude endpoints, reversal, return to the settlement and a fixed-camera shadow sweep. At seed 17 the centre crop at Dusk averaged 66.0 RGB byte levels and fell to 16.1 after 0.32 hours. Reviewed the resulting renders. Local images in `artifacts/094/sun/check/`, with a comparison across the three world shapes in `artifacts/094/sun/habitat.jpg`.
+
+Isolated `node tools/world-atlas-sun.cjs cycle`, 1440 × 810 headless Chrome WebGPU, moving clock. Two 240-frame fold windows measured 1.43 and 1.39 ms median whole-scene GPU time, up slightly from 1.38 and 1.35 ms before the table. Frame interval p95 was 6.8 and 6.9 ms versus 7.0 and 6.8 ms before. All seven timestamp self-tests passed and no interval exceeded 16.67 ms across 1,680 intervals. The earlier close-zoom cold hitch is not covered by this warm comparison.
+
 <!-- tri:scope-history -->
 <!-- tri:scope-baseline state="unconfirmed" -->
 <!-- /tri:scope-baseline -->

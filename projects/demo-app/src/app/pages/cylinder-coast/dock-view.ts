@@ -220,7 +220,8 @@ export class DockView {
   private cutStation = NaN;
   private sections?: Section[];
 
-  constructor(bend: Coast['bend']) {
+  constructor(bend: Coast['bend'], weather: Coast['weather']) {
+    this.mesh.material.outputNode = weather.objectLight(this.offset);
     this.mesh.material.positionNode = projectedPosition(
       bend,
       false,

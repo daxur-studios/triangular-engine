@@ -173,6 +173,10 @@ All 44 character and companion tests and strict TypeScript passed. Checked facia
 
 The portrait uses the existing workshop rig. Keep the cap and glasses independent and preserve earlier crew recipes. No photographs ship in the study.
 
+2026-12-16 — Bruno starts in a six-panel black cap with a swept, highlighted crop underneath. The wire frames track the eye spacing. The cap and pilot goggles occupy the same space, so choosing one removes the other. Trim combines a swept moustache with pigment on the moving face for the jaw and lip patch. The new seed range starts at 3000000. The workshop uses C3 for the new features and retains C1 and C2 for older looks.
+
+All 27 workshop tests and strict TypeScript passed. Checked front, side and oblique renders, full-body framing and a phone-width run with the mischievous expression. The first pass let an outer lock touch an enlarged eye and generated conflicting headwear. Raised the outer locks and made the headwear choice exclusive in the generator and controls.
+
 ## Scope history
 
 <!-- tri:scope-history -->

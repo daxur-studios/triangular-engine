@@ -8,7 +8,7 @@ import { createGroundSample, groundAt, type GroundSample } from './lod-ground-qu
 import { DEFAULT_BAKE_K } from './lod-height-bake';
 import type { HeightSource } from './lod-height';
 import type { TextureHeightSource } from './lod-height-texture';
-import { MorphMapResolver, projectionBasis, type LodMorphSettings, type MorphUniformsLike } from './lod-morph-frame';
+import { MorphMapResolver, projectionBasis, type LodMorphSettings, type MorphMap, type MorphUniformsLike } from './lod-morph-frame';
 import { StretchMetric, type StretchBasis, type StretchProjection, type StretchState } from './lod-morph-metric';
 import { CAP_SLACK, LodSelector, PIXEL_FLOOR, type NodeCoverHook, type NodeGeometryHook, type PatchCells, type SelectorStats, type SelectorView } from './lod-selector';
 import { createLodSurfaceMesh, type LodSurfaceMesh, type LodView } from './lod-surface-mesh';
@@ -383,10 +383,14 @@ export class LodTerrainBody {
     frustumNormals(AXES as CameraAxes, 2 * Math.atan(tanHalf), camera.aspect, this.frustum);
     // Above morph 0 the surface is bent while the selector's bounds describe the globe: by default nothing is culled (a zero frustum
     // never rejects a node) and the selector sees the camera over the unbent globe. With bent bounds it sees the bent camera.
-    const morphing = this.settings.morph === true && this.surface.morphState.morph > 0;
+    // The surface still describes the previous upload here. Read the live source before
+    // choosing culling and camera space, including the first frame across morph zero.
+    const map = this.morphSource && this.settings.morph && this.settings.domain.kind === 'sphere'
+      ? this.morphResolver.resolve(this.morphSource, this.settings.domain.sizeM) : undefined;
+    const morphing = (map?.morph ?? 0) > 0;
     // The horizon is the globe's: above morph 0 the surface is bent, so the cull waits.
     this.selector.setHorizonSuppressed(morphing);
-    if (this.stretch) this.placeStretchCamera(position, view);
+    if (this.stretch) this.placeStretchCamera(position, view, map);
     else if (morphing && this.morphCulling === 'off') {
       this.frustum.fill(0);
       this.surface.unbend(position, this.unbent);
@@ -440,11 +444,9 @@ export class LodTerrainBody {
    * selector's view then changes only when the camera moves or the geometry is refreshed, so a morph animation between refreshes
    * reuses the tree, while the mesh still draws with the live morph. At morph 0 the camera is left as it is.
    */
-  private placeStretchCamera(position: Vec3, view: { camera: Vec3 }): void {
+  private placeStretchCamera(position: Vec3, view: { camera: Vec3 }, map: MorphMap | undefined): void {
     const stretch = this.stretch;
     if (!stretch) return;
-    const source = this.morphSource;
-    const map = source && this.settings.morph === true ? this.morphResolver.resolve(source, this.settings.domain.sizeM) : undefined;
     if (!map) {
       stretch.update(this.globeState);
       return;

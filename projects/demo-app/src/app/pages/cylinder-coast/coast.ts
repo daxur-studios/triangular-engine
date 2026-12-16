@@ -404,7 +404,7 @@ export class Coast {
     });
     material.setAtmosphereStage({
       id: 'interior',
-      stage: (_, rgb) => this.weather.haze(rgb, range),
+      stage: (_, rgb) => this.weather.haze(rgb, range, p),
     });
     return material;
   });
@@ -432,7 +432,7 @@ export class Coast {
     this.water.value = +water;
     this.woods.models.value = +models;
     this.woods.dock.value.set(dock.x, dock.s, 0);
-    this.weather.update(renderer, camera.position, flat, shift, air, clouds);
+    this.weather.update(renderer, flat, shift, air, clouds);
     this.woods.update(camera.position, flat);
   }
   private readonly surfaces = this.shifts.map((shift) => {
@@ -559,6 +559,7 @@ export class Coast {
         this.weather.haze(
           output.rgb,
           length(cameraPosition.sub(positionWorld)),
+          vec3(positionWorld.x, 0, varying(attribute('station', 'float'))),
         ),
         output.a,
       );
@@ -570,10 +571,16 @@ export class Coast {
       const address = attribute('position', 'vec3')
         .z.mul(attribute('extentZ', 'float'))
         .add(attribute('station', 'float'));
+      // Rim alignment bands remain visible from space. Cull the underside
+      // of settlements along with the single-sided wall supporting them.
+      const front = this.weather.facesCamera(attribute('station','float').add(this.shifts[i]), this.bend.div(radius));
+      const rim = attribute('extentZ','float').greaterThan(4*dz);
+      const supported = varying(front.or(rim).select(float(1),float(0)));
       mesh.material.maskNode = varying(address)
         .add(shift)
         .abs()
-        .lessThanEqual(halfWrap);
+        .lessThanEqual(halfWrap)
+        .and(supported.greaterThan(0.5));
     });
     for (let j = 0; j < nz; j += cells)
       for (let i = 0; i < nx; i += cells) {

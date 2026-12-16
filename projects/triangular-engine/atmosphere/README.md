@@ -2,7 +2,63 @@
 
 A physically based, lookup-table-driven planet atmosphere: sky colour, sunsets, aerial perspective, sun disc and limb glow, for planets from about 60 km to Earth-sized. It runs on `WebGPURenderer` (WebGPU, or its WebGL2 fallback) as TSL.
 
-Status: **preview.** The atmosphere is drawn on a plain sphere (`AtmosphereBackdrop`). It is not yet part of the cell-planet material, and it is not yet cached per frame (see Cost). Design and phases: Plan 049. Try it at `/atmosphere-lab` in the demo app.
+Status: **preview.** Try the lookup-table model at `/atmosphere-lab`. Plan 049 also covers the lightweight world lighting below.
+
+## Moving daylight and scattering on three world shapes
+
+`WorldAtmosphere` builds TSL expressions for a surface or sky in linear RGB. It uses Earth-like extinction, Rayleigh and forward Mie phase functions, and two representative scattering heights. A shared 128 × 32 RGBA8 table (16 KiB) stores the reference integrator's direct solar transmission and planetary shadow by local elevation and altitude. It builds once on first shader construction. Changing time, view, projection, density or unroll needs no rebake, ray march or extra render target. The application supplies geometry and the distance through air. For altitude-dependent physical profiles and multiple scattering use the lookup-table model described below.
+
+| Shape | Geographic input to `elevation` | Example in the demo app |
+| --- | --- | --- |
+| `{ kind: 'sphere', declinationDeg: 18 }` | Original unit direction. At noon the sun is over longitude zero, toward +Z. Tilt it north with positive declination. | `/planet-showcase?seed=17&detail=world` → Atlas |
+| `{ kind: 'cylinder', radiusM: 3200, bow: 0.55 }` | X along the axis, Z the original arc distance around the inner wall, in metres. One day wraps exactly once. | `/cylinder-coast` |
+| `{ kind: 'plane', periodM: 120000, bow: 0.55 }` | X east, Z across the track, in metres. The pattern repeats every `periodM`. | `/plane-atmosphere` |
+
+The cylinder and plane use a travelling wave with sinusoidal phase displacement across the track. `bow` is its amplitude in radians. Set it to zero for straight lines. This is a configurable game lighting model. It makes no assumptions about lamps or habitat windows. Use the original address even at full flattening. Moving the display cut changes the geometry only.
+
+```ts
+import { WorldAtmosphere } from 'triangular-engine/atmosphere';
+import { cameraPosition, dot, length, normalize, positionWorld, uniform } from 'three/tsl';
+import { Vector3 } from 'three';
+
+const air = new WorldAtmosphere({ kind: 'plane', periodM: 120000 });
+const localSun = uniform(new Vector3());
+const ray = positionWorld.sub(cameraPosition);
+const cosine = dot(normalize(ray), localSun);
+const elevation = air.elevation(positionWorld);
+// Build once with your own material, linear albedo node and sky material.
+material.colorNode = air.scatter(air.illuminate(albedo, elevation), elevation, length(ray), cosine);
+skyMaterial.colorNode = air.sky(localSun.y, normalize(ray).y, cosine);
+
+// Before each render, supply your clock and absolute observer address.
+air.setTime(hour, cycleEnabled);
+air.sunAt(observer, localSun.value);
+```
+
+The initial mode is constant daylight. `setTime(hour, true)` uses a 24-hour day. Keep the hour unchanged to pause. `air.air.value = 0` removes surface scattering while keeping daylight. Hide the sky mesh separately. `density.value` scales the air column. For floating origins call `setOrigin(x,z)` with the absolute address of local zero and pass local positions to `elevation`. CPU calls `elevationAt` and `sunAt` take absolute coordinates. On the inside wall rotate the local sky vector into the displayed tangent frame.
+
+For a bent globe use `spherePath(displayNormal, cameraToSurfaceM)`. For the sky, the optional final `scatter` argument takes an equivalent Earth altitude. Use `referenceHeight(altitudeM, radiusM)` to preserve the angular shadow of a miniature world. Density controls view extinction and the ground tint. It does not change the cached Earth reference or the sun's direction. Zero removes haze and tint. The solar clock still affects illumination.
+
+For a finite habitat, clip each sightline in the displayed frame. This works from inside or outside either end, and through both lips of the unfolding wall.
+
+```ts
+import { HabitatAirVolume, WorldAtmosphere } from 'triangular-engine/atmosphere';
+import { cameraPosition, dot, length, normalize, positionWorld } from 'three/tsl';
+
+const air = new WorldAtmosphere({ kind: 'cylinder', radiusM: 3200 });
+const volume = new HabitatAirVolume(3200, 16000); // radius, half length, optional air height
+const delta = positionWorld.sub(cameraPosition);
+const ray = normalize(delta);
+const { path } = volume.segment(cameraPosition, ray, length(delta));
+const sun = air.elevation(address); // original (x, height, station) in metres
+const phase = dot(ray, air.wallSun(address, rotation)); // displayed station times curvature
+material.colorNode = air.scatter(air.illuminate(albedo, sun), sun, path, phase);
+// Once per frame, 0 for closed and 1 for flat.
+volume.setUnroll(flat);
+air.density.value = 1.5;
+```
+
+Use the same segment with a distant proxy for open sky, adding scattered light over space. The returned midpoint is the length-weighted mean distance for an approximate light sample. A ray can traverse two pieces of air, so this mean may lie between them. The cylinder and plane use the same Earth colour reference for artistic lighting. Only the sphere has a physical planetary shadow. Cloud interiors, cast shadows and terrain occlusion remain application responsibilities.
 
 ## Pieces
 

@@ -1,4 +1,5 @@
 import type { CloudShade } from './cloud-shade';
+import type { WorldSun } from './world-sun';
 import type { CellBorders } from './borders';
 import { DataTexture, LinearFilter, RGFormat, Vector3 } from 'three';
 import { select, vec2, atan, mx_noise_float, color, dot, float, length, max, mix, normalize, pow, smoothstep, texture, uniform, time, vec3 } from 'three/tsl';
@@ -11,8 +12,12 @@ export class ShelfWater extends MeshBasicNodeMaterial {
 
   private readonly scale = uniform(1);
 
-  constructor(private readonly sun: Vec3, readonly borders: CellBorders, readonly shade: CloudShade, private readonly includeBay: boolean) {
+  readonly lightDirection = uniform(new Vector3());
+
+  constructor(sun: Vec3, readonly borders: CellBorders, readonly shade: CloudShade, private readonly includeBay: boolean,
+    private readonly worldSun?: WorldSun) {
     super();
+    this.lightDirection.value.set(...sun);
     this.shelf.minFilter = this.shelf.magFilter = LinearFilter;
     this.shelf.needsUpdate = true;
   }
@@ -60,15 +65,16 @@ export class ShelfWater extends MeshBasicNodeMaterial {
   bindLodSurfaceNodes(nodes: LodSurfaceNodes): void {
     const up = normalize(vec3(nodes.up));
     const view = normalize(vec3(nodes.position).negate());
-    const sun = vec3(new Vector3(...this.sun));
     const floor = this.sample(up);
     const shelf = floor.r.mul(7).min(1);
     const depth = this.includeBay ? mix(shelf, floor.r, smoothstep(0.92, 0.975, up.z)) : shelf;
     const river = floor.g;
     const fade = float(1).sub(smoothstep(12000, 145000, length(nodes.position)));
     const facing = normalize(vec3(nodes.bentUp ?? nodes.up));
-    const water = shelfColour(depth, river, up.mul(5200), fade, facing, view, sun);
-    this.colorNode = this.borders.paint(up, water.mul(this.shade.at(up)));
+    const sun=this.worldSun;
+    const water = shelfColour(depth, river, up.mul(5200), fade, facing, view, sun?.direction ?? this.lightDirection, sun?.bend);
+    const painted = this.borders.paint(up, water.mul(this.shade.at(up)));
+    this.colorNode = sun ? sun.surface(painted,up,vec3(nodes.position)) : painted;
   }
 
   override dispose(): void {
@@ -79,7 +85,7 @@ export class ShelfWater extends MeshBasicNodeMaterial {
 
 /** Geography supplies depth and wave coordinates. Reflections use the displayed tangent frame. */
 export function shelfColour(depth: Node<'float'>, river: Node<'float'>, wavePosition: Node<'vec3'>,
-  fade: Node<'float'>, facing: Node<'vec3'>, view: Node<'vec3'>, sun: Node<'vec3'>) {
+  fade: Node<'float'>, facing: Node<'vec3'>, view: Node<'vec3'>, sun: Node<'vec3'>, bend?:Node<'float'>) {
     const sea = mix(color('#40ccbd'), color('#007ea9'), smoothstep(0, 0.34, depth));
     const ocean = mix(sea, color('#073564'), smoothstep(0.34, 1, depth));
     const channel = mix(color('#468876'), color('#084451'), smoothstep(0, 0.2, depth));
@@ -90,6 +96,13 @@ export function shelfColour(depth: Node<'float'>, river: Node<'float'>, wavePosi
     const normal = normalize(facing.add(waves.mul(fade).mul(0.064)));
     const fresnel = pow(float(1).sub(dot(normal, view).clamp(0, 1)), 4);
     const glint = pow(max(dot(normal, normalize(view.add(sun))), 0), 180);
+    if (bend) {
+      // Avoid a moving reflection across the flat sheet. The shared sun
+      // lights the sea and its painted grid in the same order as land.
+      const strength=float(1).sub(bend);
+      return mix(base,color('#b6deef'),fresnel.mul(strength).mul(0.32))
+        .add(glint.mul(0.48).mul(strength).mul(strength));
+    }
     const light = smoothstep(-0.1, 0.65, dot(facing, sun)).mul(0.96).add(0.04);
     return mix(base, color('#b6deef'), fresnel.mul(0.52)).add(glint.mul(0.65)).mul(light);
 }

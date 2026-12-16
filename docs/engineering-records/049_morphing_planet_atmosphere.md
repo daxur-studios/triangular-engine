@@ -1218,3 +1218,38 @@ Built on the planet atmosphere (`AtmosphereBackdrop`, `PlanetAtmosphere`); the b
   full moon among the stars; twilight with stars fading toward the red glow; noon with a pale half-lit moon and no stars (the
   first fade, 0.02 to 0.3, left stars in the darker blue of the day sky, so it was lowered).
 - **Not done:** GPU timing (the stars add a few integer hashes per sky pixel only when on), an RTX look, a browser test suite.
+
+## 2026-12-16 | Analytic scattering for three world shapes
+
+[WorldAtmosphere](../../projects/triangular-engine/atmosphere/README.md) is an additional TSL option for an application that already draws the ground. The reference integrator, physical profile and bent lab are unchanged. The model estimates the air column using the displayed surface or a local sky ray. It uses RGB extinction sampled at 700 m, a Rayleigh phase function, a limited forward Mie lobe and a warm twilight contribution. It does not integrate changing density, multiple scattering or occlusion along the ray. No per-frame atmosphere bake, additional render target or per-pixel march.
+
+The input that places daylight is always geographic. For the sphere a tilted sun crosses the original unit directions. For an inside wall a periodic wave follows the unwrapped circumference, independently of the cut. For a plane the wave repeats along X with a configurable period. The last two let the application set phase displacement across the track. A value of zero produces straight lines. The demos use 0.55 radians. These are design choices for the preview. They can be changed without altering the map projection. The CPU and GPU agree on the convention that local noon at the reference origin occurs at 12 hours. The plane can reduce an absolute origin to a bounded phase on the CPU before sending local addresses to the shader.
+
+- [Inhabited sphere and Equal Earth map](094_planet-showcase.md) use the original terrain directions, with a separate limb strip in the Atlas camera.
+- [Inside cylinder and opened map](104_cylinder-coast.md) use the same material functions for the coast, cloud tint, trees and town.
+- [Infinite coast](../../projects/demo-app/src/app/pages/atmosphere-lab/plane-atmosphere.component.ts) demonstrates the open sky and a procedural plane defined by ray intersection, without mesh edges. This is a lighting example. It has no streamed terrain or collision geometry. Its lighting phase supports rebasing. The procedural texture still uses float coordinates and can lose detail after long travel.
+
+Three engine and 50 demo specs passed in headless Chrome, plus the library build. Check the real controls and screenshots with `node tools/world-atlas-sun.cjs check` and `node tools/world-air-check.cjs`. The latter also checks the demo index link. The central plane crop averaged 128 RGB bytes at noon and 23 at midnight. An early image showed distant daylight as a bright stripe on the night horizon. The near-horizon view now fades into the local sky before that strip. Local evidence under `artifacts/094/sun/`, including `worlds.jpg` and `check/sunset.jpg`. The views need owner review.
+
+### Plane timing evidence
+
+Run `node tools/world-air-check.cjs time` in isolation. The first plane window failed its GPU timer self-test. The cause was not recorded. Repeated the complete fixed, moving, moving, fixed sequence with `node tools/world-air-check.cjs time plane` after adding a two-second initial warmup and retaining diagnostic issues. The repeat is in `artifacts/094/sun/worlds/plane.json`. All eight GPU checks passed on the repeat. Each window warms for 80 frames and measures 240 intervals, flying east in both views.
+
+| View | Fixed median GPU ms | Moving median GPU ms | Moving p95 frame ms |
+| --- | --- | --- | --- |
+| Horizon | 0.428, 0.414 | 0.427, 0.434 | 6.3, 6.2 |
+| Overhead | 0.393, 0.399 | 0.433, 0.439 | 6.3, 6.3 |
+
+No interval above 16.67 ms among 1,920. Headless Chrome, WebGPU, 1440 by 810, same machine as the [habitat comparison](104_cylinder-coast.md). The page did not return the adapter name for the plane. These are complete demo costs with the scattering graph enabled in both modes. They exclude startup, display cadence and recording. No phone, integrated GPU or WebGL2 fallback measurements.
+
+### Shared solar transmission and adjustable scattering, 16 December 2026
+
+The inhabited globe, cylindrical coast and infinite plane now use a small part of the physical lab model. The lab and its full reference renderer remain available. The demo paths no longer approximate sunset from a single colour ramp.
+
+* `world-sun-table.ts` evaluates `sunTransmittance` at 128 local elevations and 32 altitudes with 20 integration steps. One shared 16 KiB RGBA8 texture stores direct RGB and an estimate of the sunlit column above the planetary shadow. The last channel integrates exponential density above the local tangent. Two binary shadow samples initially produced two hard stripes at dusk.
+* The view path samples two representative heights, with Rayleigh and capped forward Mie phase, extinction, blue ambient fill and a warm twilight term. The Earth table is invariant under camera motion, projection, unroll and clock changes. No per-view sky bake, screen-space march or additional atmosphere render target. Density 0–3× changes haze and tint live. Zero leaves direct lighting and the clock active. Changing density does not rebuild the solar table.
+* The inhabited sphere uses a radius-scaled tangent height and an approximate slant column. The other shapes use their own geographic clock and the same colour reference. This is an artistic approximation to a travelling light source in the habitat and over the plane. It does not model a physical lighting installation, terrain self-shadowing or the full lab's multiple scattering. See [the inhabited globe](094_planet-showcase.md) and [finite habitat](104_cylinder-coast.md).
+
+Headless Chrome WebGPU at 1440 × 810, same 80-frame warmup and 240 measured intervals per window as above. Local timing data under `artifacts/094/sun/`. Runs of `node tools/world-air-check.cjs time` are isolated, with two fixed and two moving-clock windows per pose. All timestamp self-tests passed. On the plane, 3 of 1,920 frames exceeded 16.67 ms in the original run (`original/timing.json`), 119 in the first implementation (`first-pass.json`, p95 15.9–20.3 ms), and 3 on repeat after smoothing the solar table (`second-pass.json`). The first run's slowdown remains unexplained. Moving-clock plane medians on repeat were 0.74–0.86 ms GPU at the horizon and 0.88–0.99 ms overhead, p95 intervals 6.3–6.4 ms. The plane did not expose an adapter name. This variation prevents a claim of guaranteed pacing or a speedup.
+
+The final run (`worlds/timing.json`) had zero intervals over 16.67 ms in 1,920 plane samples. Moving daylight median GPU time was 0.74–0.87 ms at the horizon and 0.87–0.99 ms overhead. P95 intervals ranged from 6.2 to 6.5 ms. The [cylinder](104_cylinder-coast.md) and [globe](094_planet-showcase.md) records include their own final timings. Five focused engine specs and 51 demo specs passed in headless Chrome. The library and managed demo built successfully.

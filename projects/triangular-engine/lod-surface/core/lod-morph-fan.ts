@@ -162,8 +162,12 @@ export function ringFractions(patchCells: number, colatMax: number, radiusM: num
 export function poleFanLeafPole(
   basis: MorphBasis, steps: number, face: number, u0: number, v0: number, span: number, warp: LodDomain['warp'] = 'equal-angle',
 ): PoleFanPole | undefined {
+  return findPole(poleLattices(basis, steps, face, warp), u0, v0, span);
+}
+
+function findPole(poles: ReturnType<typeof poleLattices>, u0: number, v0: number, span: number): PoleFanPole | undefined {
   const eps = TORN_EDGE_REL * span;
-  for (const { u, v, sign } of poleLattices(basis, steps, face, warp)) {
+  for (const { u, v, sign } of poles) {
     const cx = Math.abs(u - u0) <= eps ? 0 : Math.abs(u - (u0 + span)) <= eps ? 1 : -1;
     const cy = Math.abs(v - v0) <= eps ? 0 : Math.abs(v - (v0 + span)) <= eps ? 1 : -1;
     if (cx >= 0 && cy >= 0) return { kind: 'corner', sign, cx: cx as 0 | 1, cy: cy as 0 | 1 };
@@ -195,6 +199,7 @@ export function poleFanLeavesOf(selector: LodSelector, domain: LodDomain, patchC
   const { leaves, masks, level, i, j, root } = selector;
   const count = Math.min(selector.stats.drawn, leafBound);
   const out: PoleFanLeaf[] = [];
+  const byFace: ReturnType<typeof poleLattices>[] = [];
   for (let k = 0; k < count; k++) {
     const node = leaves[k];
     const step = 1 << (maxLevel - level[node]);
@@ -202,7 +207,8 @@ export function poleFanLeavesOf(selector: LodSelector, domain: LodDomain, patchC
     const u0 = i[node] * span;
     const v0 = j[node] * span;
     const face = root[node];
-    const pole = poleFanLeafPole(basis, steps, face, u0, v0, span, domain.warp);
+    const poles = byFace[face] ??= poleLattices(basis, steps, face, domain.warp);
+    const pole = findPole(poles, u0, v0, span);
     if (!pole) continue;
     const a = analyseLeaf(basis, domain, steps, face, u0, v0, span);
     const leafLon = poleVertexLongitude(basis, a.centre, a.side);

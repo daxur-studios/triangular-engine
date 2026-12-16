@@ -1,5 +1,7 @@
 # Changelog
 
+- `triangular-engine/atmosphere` adds `WorldAtmosphere` and `HabitatAirVolume` for clipped cylindrical air, cached solar transmission, adjustable scattering, local skies and optional moving daylight on a sphere, the inside of a cylinder or a plane. Original geographic addresses keep dawn and dusk aligned while an application unfolds the mesh.
+
 - `triangular-engine/lod-surface` now warms same-frame terrain meshes together. Land and water can compile in parallel within one renderer call and appear together.
 
 - `triangular-engine/testing` adds an opt-in compact `tri-test-runner` with a pinned `defaultTest`, passive selection links, live progress, cancellation, replay and an opted-in development catalog. Launch URL builders accept optional autostart and recording choices. The expanded layout stays the default.

@@ -173,8 +173,8 @@ export function createPoleFanStage(domain: LodDomain, patchCells: PatchCells, mo
   const placeholder = (): BufferGeometry => {
     const g = new BufferGeometry();
     g.setAttribute('position', new BufferAttribute(new Float32Array(3), 3));
-    const zero = new BufferAttribute(new Float32Array(4), 4);
-    for (const name of FAN_ATTRIBUTES) g.setAttribute(name, zero);
+    // Match the real fan's distinct vertex buffers when compiling at morph zero.
+    for (const name of FAN_ATTRIBUTES) g.setAttribute(name, new BufferAttribute(new Float32Array(4), 4));
     g.setIndex(new BufferAttribute(new Uint32Array(3), 1));
     g.setDrawRange(0, 0);
     return g;

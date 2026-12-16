@@ -14,7 +14,9 @@ import {
   site,
 } from './habitat';
 import { Coast, indices } from './coast';
-import { airWeight, weatherCell, cloudBounds, profiles } from './weather';
+import { HabitatAirVolume } from 'triangular-engine/atmosphere';
+import { halfLength as extent } from './habitat';
+import { weatherCell, cloudBounds, profiles } from './weather';
 import { soil } from './woodland';
 import { GroundWindow, Route, ring } from './route';
 import type { CommandBatch } from '@daxur-studios/ribcage';
@@ -64,15 +66,15 @@ describe('cylindrical coast', () => {
   });
 
   it('keeps interior air and shadow addresses through every bend and both map lips', () => {
+    const air = new HabitatAirVolume(radius,extent);
     for (let i = 0; i < 8; i++)
       for (let j = 0; j < 6; j++) {
         const { x, s } = weatherCell(i, j);
         for (const flat of [0, 0.33, 0.999999, 1])
           for (const shift of [0, halfWrap, halfWrap * 1.9]) {
             const station = wrap(s - shift);
-            expect(
-              airWeight(project({ x, s: station, h: 1250 }, flat), flat),
-            ).toBe(1);
+            air.setUnroll(flat);
+            expect(air.contains(project({ x,s:station,h:1250 },flat))).toBeTrue();
             const row =
               (wrap(station + shift) + halfWrap - 1580 * Math.sin(i * 13 + 1)) /
               ((2 * halfWrap) / 6);
@@ -80,7 +82,7 @@ describe('cylindrical coast', () => {
             expect(Math.floor((x + 16000) / 4000)).toBe(i);
           }
       }
-    expect(airWeight(new Vector3(25000, 0, 0), 0)).toBe(0);
+    expect(air.contains(new Vector3(25000, 0, 0))).toBeFalse();
   });
   it('resumes the contact window without a second frame move or early terrain edit', () => {
     const route = new Route(berth());

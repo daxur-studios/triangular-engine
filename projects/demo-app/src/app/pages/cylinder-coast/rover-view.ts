@@ -26,7 +26,7 @@ export class RoverView {
   private readonly parts: number[] = [];
   private readonly position: Float32BufferAttribute;
 
-  constructor(bend: Coast['bend']) {
+  constructor(bend: Coast['bend'], weather: Coast['weather']) {
     const colors: number[] = [],
       indices: number[] = [];
     const color = new Color();
@@ -101,6 +101,7 @@ export class RoverView {
     this.geometry.setIndex(indices);
     this.meshes = this.offsets.map((offset) => {
       const material = new MeshBasicNodeMaterial({ vertexColors: true });
+      material.outputNode = weather.objectLight(offset);
       material.positionNode = projectedPosition(bend, false, offset);
       material.maskNode = varying(attribute('position', 'vec3').z)
         .add(offset)

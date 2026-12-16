@@ -637,6 +637,13 @@ export const routes: Routes = [
       ),
   },
   {
+    path: 'plane-atmosphere',
+    loadComponent: () =>
+      import('./pages/atmosphere-lab/plane-atmosphere.component').then(
+        ({ PlaneAtmosphereComponent }) => PlaneAtmosphereComponent,
+      ),
+  },
+  {
     path: 'atmosphere-lab',
     loadComponent: () =>
       import('./pages/atmosphere-lab/atmosphere-lab-page.component').then(

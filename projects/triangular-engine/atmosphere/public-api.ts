@@ -4,6 +4,8 @@
  * counterpart (`AtmosphereGpuModel`, `AtmosphereBackdrop`). The CPU files are pure TypeScript; the TSL files import three.
  */
 export * from './atmosphere-profile';
+export * from './world-atmosphere';
+export * from './habitat-air-volume';
 export * from './atmosphere-medium';
 export * from './atmosphere-reference-integrator';
 export * from './atmosphere-scaling';

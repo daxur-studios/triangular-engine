@@ -1,7 +1,8 @@
 import {
   BufferAttribute,
   BufferGeometry,
-  CatmullRomCurve3, Color,
+  CatmullRomCurve3,
+  Color,
   Group,
   LatheGeometry,
   Mesh,
@@ -1071,8 +1072,22 @@ export function crewMember(data: Data, look: Look) {
   }
   if (o.moustache === 4) {
     parent = expression;
+    mouth.position.y = -2.5;
+    laugh.position.y -= 3;
+    tongue.position.y -= 3;
     for (const s of [-1, 1])
-      sweep(dark, 2.85, [[0,343,61],[s*6,343,62.2],[s*14,341,60.8],[s*23,336,57]], false, false);
+      sweep(
+        dark,
+        2.5,
+        [
+          [0, 343, 61],
+          [s * 6, 343, 62.2],
+          [s * 14, 342, 60.8],
+          [s * 22, 338, 57.5],
+        ],
+        false,
+        false,
+      );
   } else if (o.moustache >= 2) {
     mouth.position.set(0, -3, 0);
     laugh.position.y -= 4;
@@ -1123,7 +1138,7 @@ export function crewMember(data: Data, look: Look) {
     // Keep the handlebar below the lower eye, including its exaggerated pose.
     if (o.moustache)
       expression.position.y =
-        (o.moustache === 4 ? 0 : o.moustache === 1 ? -4 : -6) -
+        (o.moustache === 4 ? -1.5 : o.moustache === 1 ? -4 : -6) -
         3 * fit.fun -
         Math.max(0, (fit.eyes - 1) * 29);
   }

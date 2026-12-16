@@ -1,5 +1,8 @@
 import {
-  BufferGeometry, CatmullRomCurve3, TubeGeometry, Vector3,
+  BufferGeometry,
+  CatmullRomCurve3,
+  TubeGeometry,
+  Vector3,
   Group,
   LatheGeometry,
   Mesh,
@@ -160,12 +163,18 @@ export function equipment(o: Appearance, { add, oval, tube, block }: Tools) {
   // Round the corners and bend the wire back to meet the hinges.
   function rectangle() {
     const points = Array.from({ length: 64 }, (_, i) => {
-      const a = i * Math.PI / 32;
+      const a = (i * Math.PI) / 32;
       const corner = (v: number) => Math.sign(v) * Math.sqrt(Math.abs(v));
       const x = corner(Math.cos(a));
-      return new Vector3(x, .83 * corner(Math.sin(a)), .18 * (1 - x*x));
+      return new Vector3(x, 0.92 * corner(Math.sin(a)), 0.18 * (1 - x * x));
     });
-    return new TubeGeometry(new CatmullRomCurve3(points, true), 96, .046, 10, true);
+    return new TubeGeometry(
+      new CatmullRomCurve3(points, true),
+      96,
+      0.046,
+      10,
+      true,
+    );
   }
 
   const frames = sides.map((s) => {
@@ -199,14 +208,14 @@ export function equipment(o: Appearance, { add, oval, tube, block }: Tools) {
   }
   return (fit: ReturnType<typeof proportions>) => {
     const rise = 3.2 + 3 * fit.fun;
-    const radius = Math.min(31.5 * fit.eyes, fit.spacing - 3);
+    const radius = Math.min((wire ? 35 : 31.5) * fit.eyes, fit.spacing - 3);
     const gap = fit.spacing - radius;
     const depth = (wire ? 77 : 72) + 5 * (fit.eyes - 1);
     bridge.position.z = depth;
     bridge.scale.x = Math.hypot(gap, rise) + 2;
     bridge.rotation.z = Math.atan2(rise, gap);
     for (const { s, rim, arm } of frames) {
-      const y = 370 + s * rise;
+      const y = (wire ? 372 : 370) + s * rise;
       rim.scale.setScalar(radius);
       rim.position.set(s * fit.spacing, y, depth);
       arm.position.set(s * (fit.spacing + radius), y, depth);

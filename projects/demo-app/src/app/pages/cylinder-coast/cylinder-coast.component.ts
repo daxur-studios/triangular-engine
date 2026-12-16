@@ -55,6 +55,20 @@ export class CylinderCoastComponent {
     !this.testing && !new URLSearchParams(location.search).has('bare'),
   );
   readonly air = signal(true);
+  readonly strength = signal(1);
+  readonly cycle = signal(false);
+  readonly playing = signal(false);
+  readonly hour = signal(16);
+
+  toggleCycle() {
+    this.cycle.update(active=>!active);
+    this.playing.set(this.cycle());
+  }
+
+  setHour(t:number) {
+    this.playing.set(false);
+    this.hour.set(t);
+  }
   readonly clouds = signal(true);
   readonly water = signal(true);
   readonly models = signal(true);
@@ -75,16 +89,16 @@ export class CylinderCoastComponent {
   readonly steering = signal(0);
   readonly assisted = signal(false);
   readonly fast = signal(false);
-  readonly roverView = new RoverView(this.coast.bend);
+  readonly roverView = new RoverView(this.coast.bend, this.coast.weather);
   private readonly keys = new Set<string>();
-  readonly carView = new DockView(this.coast.bend);
+  readonly carView = new DockView(this.coast.bend, this.coast.weather);
   get shift() {
     return (this.seam() * halfWrap) / 180;
   }
   private lastStep = -1;
   private lastSite?: ReturnType<typeof berth>;
   private lastShift = -1;
-  readonly dockView = new DockView(this.coast.bend);
+  readonly dockView = new DockView(this.coast.bend, this.coast.weather);
   readonly selected = signal(false);
   readonly dockLabel = signal('');
   private focus = berth();
@@ -346,6 +360,9 @@ export class CylinderCoastComponent {
         );
       }
     }
+    if(this.playing()) this.hour.set((this.hour()+dt*0.4)%24);
+    this.coast.weather.atmosphere.density.value = this.strength();
+    this.coast.weather.atmosphere.setTime(this.hour(), this.details() && this.cycle());
     this.coast.environment(
       this.engine.renderer as WebGPURenderer,
       camera,

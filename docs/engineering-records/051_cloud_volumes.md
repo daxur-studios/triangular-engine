@@ -816,3 +816,7 @@ Benchmarked external WebGL 2 reference (`cloud-lab`, no open-source license, sin
 - `npm run test:triangular-engine:cloud-volumes`: 44/44 passed (including new spec for default-off and enabled update).
 - `npm run build:triangular-engine`: passed.
 - Live WebGPU browser check on `http://triangular-demo.localhost:4200/cloud-volumes-lab`: zero console/shader errors; initial full-res 16-tap pass was vertically inverted and added +4.8 ms, fixed by flipping `uy` and moving godrays to half-res 12-tap `rtt`. Re-verified on `backlit sunset` (`outside`): `1.56 ms` (1 vol, enhanced off) vs `2.56 ms` (1 vol, enhanced on, **+1.00 ms**), `3.47 ms` (12 vols, enhanced on, 165 FPS), sun-aligned godrays, and smooth `inside` fly-through breakup.
+
+## 2026-12-16: Standalone cloud-lab POCs archived
+
+- Both standalone demo POCs inspired by the `cloud-lab` evaluation — `/volumetric-cumulus-poc` (`094`) and `/planetary-clouds-poc` (`095`) — have been marked `tier: 'archived'` in the demo hub (`demo-index.component.ts`) and retired in favour of starting fresh.

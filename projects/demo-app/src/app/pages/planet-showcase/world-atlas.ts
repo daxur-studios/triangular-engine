@@ -51,4 +51,5 @@ export function frameAtlas(camera: PerspectiveCamera, projectionCentre: ReturnTy
   camera.near = range*0.01;
   camera.far = range + 6*RADIUS;
   camera.updateProjectionMatrix();
+  return map;
 }

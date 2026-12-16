@@ -25,6 +25,20 @@ function skyCamera(position: readonly number[]): PerspectiveCamera {
 }
 
 describe('LodTerrainBody morph preview', () => {
+  it('switches the frustum on the very frame a live source leaves or reaches zero', () => {
+    const body = new LodTerrainBody(settings({ morph: true, horizonCull: true }));
+    const source = { ...morphSettings, morph: 0 };
+    const camera = skyCamera([0, 0, 10_020]);
+    body.setMorph(source);
+    for (const amount of [0, 0.1, 0, 0.5, 0]) {
+      source.morph = amount;
+      body.update(camera, 1000);
+      expect(body.surface.morphState.morph).toBe(amount);
+      expect(body.stats.drawn === body.stats.leaves).toBe(amount > 0);
+    }
+    body.dispose();
+  });
+
   it('without the morph setting nothing changes: the frustum culls, the morph state is 0', () => {
     const body = new LodTerrainBody(settings());
     body.update(skyCamera([0, 0, 10_020]), 1000);

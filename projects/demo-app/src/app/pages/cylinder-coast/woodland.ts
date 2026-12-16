@@ -19,6 +19,7 @@ import { MeshBasicNodeMaterial, type Node } from 'three/webgpu';
 import {
   attribute,
   cameraPosition,
+  positionWorld,
   float,
   length,
   mix,
@@ -289,10 +290,12 @@ export class Woodland {
     const wall = pivot.add(raw.mul(size.mul(scale)));
     material.positionNode = projectNode(wall, shift);
     const p = varying(wall);
+    const front = weather.facesCamera(pivot.z.add(shift));
     material.maskNode = p.z
       .add(shift)
       .abs()
       .lessThanEqual(halfWrap)
+      .and(varying(front.select(float(1),float(0))).greaterThan(0.5))
       .and(this.cleared(varying(pivot), road, this.dock).not());
     const c = attribute('tone', 'vec3');
     const albedo = varying(
@@ -300,7 +303,8 @@ export class Woodland {
     );
     material.colorNode = weather.haze(
       albedo.mul(weather.light(p)),
-      varying(range),
+      length(cameraPosition.sub(positionWorld)),
+      p,
     );
     const mesh = new Mesh(geo, material);
     mesh.frustumCulled = false;

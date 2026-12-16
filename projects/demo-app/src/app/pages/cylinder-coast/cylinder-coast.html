@@ -70,6 +70,24 @@
           {{models()?'Trees · Auto LOD':'Trees · Paint only'}}
         </button>
       </div>
+      <div class="line">
+        <button (click)="toggleCycle()" [class.on]="cycle()" [attr.aria-pressed]="cycle()">Day / night</button>
+        @if(cycle()){
+          <button (click)="playing.set(!playing())">{{playing()?'Pause':'Play'}}</button>
+        }
+      </div>
+      @if(cycle()){
+        <label>Time {{hour().toFixed(1)}} h
+          <input type="range" aria-label="Solar time" min="0" max="23.99" step="0.01"
+            [value]="hour()" (input)="setHour(+$any($event.target).value)" />
+        </label>
+      }
+      @if (air()) {
+        <label>Scatter {{ strength().toFixed(1) }}×
+          <input type="range" aria-label="Scattering strength" min="0" max="3" step="0.1"
+            [value]="strength()" (input)="strength.set(+$any($event.target).value)" />
+        </label>
+      }
       <div class="live">{{forestStats()}}</div>
       }
     </section>

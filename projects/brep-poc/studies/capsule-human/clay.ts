@@ -96,10 +96,10 @@ export function clay(
           float height=facePoint.y-chin;
           float jaw=15.+.004*side*side+19.*smoothstep(43.,62.,side);
           float trim=(1.-smoothstep(jaw-5.,jaw+1.,height))*smoothstep(-4.,4.,height);
-          trim*=smoothstep(-9.,13.,facePoint.z)*(1.-.55*smoothstep(25.,61.,side));
+          trim*=smoothstep(-6.,12.,facePoint.z)*(1.-.26*smoothstep(30.,61.,side));
           float soul=length((facePoint.xy-vec2(0.,318.))/vec2(6.,3.4));
           trim=max(trim, (1.-smoothstep(.48,1.15,soul))*step(45.,facePoint.z)*.94);
-          pigment=mix(pigment,stubble,trim);
+          pigment=mix(pigment,stubble,1.-pow(1.-trim,1.5));
         #endif
         #ifdef CHEEK_MARKS
           float spot=min(distance(facePoint.xy,vec2(-34.,332.)),distance(facePoint.xy,vec2(43.,342.)));

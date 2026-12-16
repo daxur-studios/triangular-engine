@@ -111,5 +111,19 @@ describe('lod-morph-leaves: memoised pack (G6i)', () => {
     expect(firstBitDifference(b[0]!, a[0]!)).toBe(-1);
     expect(firstBitDifference(b[1]!, a[1]!)).toBe(-1);
     expect(first.leaves).toBeGreaterThan(0);
+
+    // Keep exactly the same node ids and reuse the memo through the cut,
+    // including a change of lattice warp and a return to the first domain.
+    for (const warp of ['equal-angle', 'none', 'equal-angle'] as const) {
+      for (const lonDeg of [179.9, 180, -179.9, 0]) {
+        const projectionCentre = { lonDeg, latDeg: 0 };
+        const { basis } = createMorphMap({ morph: 1, projection: 'equal-earth', projectionCentre }, radiusM);
+        const moving = { ...options, domain: warp === 'none' ? { ...domain, warp } : domain, basis, skipPoleLeaves: true };
+        const full = packMorphLeaves(selector, moving, a[0]!, a[1]!);
+        expect(packMorphLeavesMemo(memo, selector, moving, b[0]!, b[1]!)).toEqual(full);
+        expect(firstBitDifference(b[0]!, a[0]!)).toBe(-1);
+        expect(firstBitDifference(b[1]!, a[1]!)).toBe(-1);
+      }
+    }
   });
 });

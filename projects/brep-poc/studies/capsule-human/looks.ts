@@ -42,7 +42,7 @@ export const presets = [
   { name: 'Ponytail', style: 'pony', volume: 100, angle: 32, dye: 1 },
   { name: 'Bruno', style: 'crop', volume: 100, angle: 22, dye: 7 },
 ] as const;
-export const bruno = presets.findIndex(p => p.name === 'Bruno');
+export const bruno = presets.findIndex((p) => p.name === 'Bruno');
 
 // Whole numbers are also the slider units and the portable recipe format.
 export const limits = {
@@ -87,7 +87,14 @@ export function original(preset = 0): Look {
     eyewear: 0,
     radio: 0,
     cap: 0,
-    ...(preset === bruno && { head: 96, legs: 28, eyes: 93, skin: 2, moustache: 4, cap: 1 }),
+    ...(preset === bruno && {
+      head: 96,
+      legs: 28,
+      eyes: 93,
+      skin: 2,
+      moustache: 4,
+      cap: 1,
+    }),
   };
 }
 
@@ -107,7 +114,9 @@ export function generate(seed: number): Look {
     );
   };
   const portrait = seed >= portraitSeeds;
-  const look = original(pick(0, seed < expandedSeeds ? 5 : portrait ? limits.preset[1] : 8));
+  const look = original(
+    pick(0, seed < expandedSeeds ? 5 : portrait ? limits.preset[1] : 8),
+  );
   const vary = (key: 'volume' | 'angle', spread: number) => {
     const [lo, hi] = limits[key];
     return pick(
@@ -134,13 +143,16 @@ export function generate(seed: number): Look {
     recipe.moustache = Math.max(0, pick(-4, portrait ? 4 : 3));
     recipe.eyewear = Math.max(0, pick(-2, portrait ? 3 : 2));
     recipe.radio = +(pick(0, 3) === 0);
-    if (look.preset === bruno) recipe.cap = recipe.eyewear === 2 ? 0 : pick(0, 1);
+    if (look.preset === bruno)
+      recipe.cap = recipe.eyewear === 2 ? 0 : pick(0, 1);
   }
   return recipe;
 }
 
 function needsPortraitCode(look: Look) {
-  return look.preset > 8 || look.dye > 6 || look.moustache > 3 || look.eyewear > 2;
+  return (
+    look.preset > 8 || look.dye > 6 || look.moustache > 3 || look.eyewear > 2
+  );
 }
 
 // A seed replays the shuffle. The full code also preserves every subsequent edit.

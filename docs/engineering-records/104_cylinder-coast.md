@@ -277,6 +277,15 @@ The first 1× run matched both physics hashes through step 23,705. The two Ribca
 
 The functional GPU check `node tools/cylinder-check.cjs --lap` saves at the first tick crossing 180° of travel. Node restores from JSON. Chrome independently produces a checkpoint for exact comparison and loads the Node JSON. Each resumed simulation runs beside its uninterrupted reference through braking. The check compares both world hashes at load and every remaining tick, then compares the complete final saves within each runtime.
 
+Both scales passed with the original dock and local Ribcage 0.20.0. The halfway JSON matched byte for byte. All 98,851 post-load ticks matched in each runtime. Both rovers docked with four wheel contacts, zero losses and the same final hashes as the uninterrupted runs on 15 December.
+
+| Scale | Saved step | JSON bytes | Resumed steps | Halfway dock / rover hash | Final dock / rover hash |
+| --- | ---: | ---: | ---: | --- | --- |
+| 1× | 23,705 | 153,959 | 23,768 | `c5bc571f84c15edd/e7b039a8893ac1c` | `8b8f56bedf8794b4/2e6518425197ee68` |
+| 10× | 74,969 | 153,258 | 75,083 | `e180ecd4bfda9aa5/daf54412038e0706` | `96d0e6535d214205/1a96eecd5469f91` |
+
+Local evidence in `artifacts/cylinder-coast/shared-frame/restore-lap.log`. A separate Node check at both scales matched 2,000 variable-duration updates after loading with a fractional step pending. These are same-build, moving-rover checkpoints. The rail shuttle, sleeping islands, display controls and storage across releases are outside this check.
+
 ## 2026-12-16 — Cloud cost and complete rendered laps
 
 The [inside view](http://triangular-demo.localhost:4200/cylinder-coast?grove) now mixes cumulus, tall columns, streaks and broken banks. Use **Look up**, **Flat map**, **Overview**, then sweep the cut. Each profile has an independent density seed, frequency, extent and base threshold. Mirroring in the circumferential direction preserves the light direction. The four GPU bakes run once per scene. A single 128² RGBA texture caches the light depth at their common lower plane. The surface shader chooses one channel per cell. This trades startup work and memory for cheaper shadow sampling. Clouds remain static under a steady local light.
@@ -301,14 +310,55 @@ Both runs changed local frame 46 times and braked at 361.68° with one rover ves
 
 Raw traces under `artifacts/cylinder-coast/` are `1797380655673/lap.json` and `1797380799644/lap.json`. Read `columns` for row names. The split flag counts frames needing the second rover mesh, including those with the rover entirely on that side. It does not count separate crossing events. The 51.1 and 151.5 second runs include normal-speed braking, UI updates and fixed-step catch-up. These are headless render intervals on the same adapter as the cloud comparison. They exclude cold startup and do not measure physical display cadence. A separate recording uses manual camera and slider changes.
 
-Both scales passed with the original dock and local Ribcage 0.20.0. The halfway JSON matched byte for byte. All 98,851 post-load ticks matched in each runtime. Both rovers docked with four wheel contacts, zero losses and the same final hashes as the uninterrupted runs on 15 December.
+Watch the [67-second drive](../../artifacts/videos/cylinder-weather/run-QcZEGK/walkthrough.mp4) for the cloud views, descent, moving seam and return. The Stop Motion UI recipe is `tools/scene-tests/cylinder-weather.video.mjs`. The playback copy uses H.264 and AAC. The status of the recording is separate from performance measurements.
 
-| Scale | Saved step | JSON bytes | Resumed steps | Halfway dock / rover hash | Final dock / rover hash |
-| --- | ---: | ---: | ---: | --- | --- |
-| 1× | 23,705 | 153,959 | 23,768 | `c5bc571f84c15edd/e7b039a8893ac1c` | `8b8f56bedf8794b4/2e6518425197ee68` |
-| 10× | 74,969 | 153,258 | 75,083 | `e180ecd4bfda9aa5/daf54412038e0706` | `96d0e6535d214205/1a96eecd5469f91` |
+The separate `--rover` manual driving check passed at both scales and all 19 habitat specs passed. Karma warned that headless Chrome was slow to shut down after reporting success. See `restore-rover.log` and `restore-spec.log` alongside the lap log.
 
-Local evidence in `artifacts/cylinder-coast/shared-frame/restore-lap.log`. A separate Node check at both scales matched 2,000 variable-duration updates after loading with a fractional step pending. These are same-build, moving-rover checkpoints. The rail shuttle, sleeping islands, display controls and storage across releases are outside this check.
+**[debrief]** Cloud cost and completed laps at both sizes. [Listen (0:57)](file:///D:/code/triangular-workspace/artifacts/speech/er-104-clouds-2026-12-16.m4a) · [WAV](file:///D:/code/triangular-workspace/artifacts/speech/er-104-clouds-2026-12-16.wav)
+
+<details><summary>Script</summary>
+
+> As of December sixteenth, twenty twenty six, this experiment checks whether the spinning habitat can open into a map without interrupting a drive around the wall. We added four different cloud shapes and tightened the region the renderer has to search. Looking up through the same weather took about twenty seven percent less graphics processor time. The rover returned to the dock on both sizes of cylinder. Every wheel stayed within its contact tolerance after landing. The remaining visual question is whether the tall clouds and broken patches look varied enough from inside the habitat. Next, investigate the occasional long frames on the larger cylinder. The worst took seventy three milliseconds during braking. One detail is easy to miss. Most of each trip ran with accelerated physics. We also measured three normal speed stretches while moving the seam and opening and closing the map. The simulation still used sixty fixed steps per simulated second throughout.
+
+</details>
+
+### Optional daylight through the unroll, 16 December 2026
+
+[WorldAtmosphere](../../projects/triangular-engine/atmosphere/README.md) supplies moving solar elevation in wall coordinates and a shared analytic scattering model. One cycle takes 60 seconds. The axial displacement of the dawn and dusk boundary is sinusoidal with amplitude 0.55 radians of solar phase. One circuit around the cylinder is exactly one period. Changing the cut and opening into the flat map both preserve addresses. The sky reads the local sun rotated into the bent frame. Terrain, water, trees, town and cloud colour use geographic time. The density, internal shading and projected shadows of the cloud volumes stay baked in the original light direction. Vehicle and dock debug colours are separate. No changes to flight or contact simulation.
+
+The [browser check](../../tools/world-air-check.cjs) covers the Grove, moving the cut, intermediate bends and reversing while time advances. At 12, 18 and 0 hours the central 440 by 240 crop at the Grove averaged 126, 45 and 19 RGB bytes respectively. Reviewed the cylinder, three intermediate poses and the open map. The bright road and cloud bands on the overhead map remain visible.
+
+Separate isolated headless Chrome WebGPU comparison on NVIDIA Ampere at 1440 by 810, 3.2 km radius, clouds and trees on. Fixed, cycling, cycling, fixed. Each pose had 80 warmup frames and 240 measured intervals. All 12 GPU self-tests passed and none of 2,880 intervals exceeded 16.67 ms. This is scene cost, including rendering and simulation. The first fixed Grove GPU median is unusually low. The test now allows another two seconds at page startup.
+
+| View | Fixed median GPU ms | Moving median GPU ms | Moving p95 frame ms |
+| --- | --- | --- | --- |
+| Grove | 0.39, 0.67 | 0.69, 0.71 | 6.8, 6.9 |
+| Unroll and return | 0.62, 0.69 | 0.71, 0.66 | 7.4, 6.7 |
+| Open | 0.97, 0.99 | 0.99, 0.89 | 6.6, 6.6 |
+
+Run `node tools/world-air-check.cjs time` through the machine's test queue. Local data in `artifacts/094/sun/worlds/timing.json`. The initial plane sample failed a timing self-test. See [ER 049](049_morphing_planet_atmosphere.md) for that separate result. The larger cylinder, actual display cadence and cold compilation cost were outside this check.
+
+### Keeping air inside the unrolling habitat, 16 December 2026
+
+Reproduced a blue backdrop with the camera at approximately (16650, 3200, −4608) m. The previous method faded the entire sky with distance from the camera to the wall and added haze over the vacuum leg of long rays. [HabitatAirVolume](../../projects/triangular-engine/atmosphere/habitat-air-volume.ts) now clips each ray against both axial ends, the outer disk, the ceiling and the two unroll lips. Wide arcs use the union of the lip half-spaces. The flat limit uses linear slab intersections. The background draws on the back faces of a box fitted to the changing bounds. The analytic volume determines coverage inside the box. No per-pixel volume march was added for air.
+
+The original wall address drives the solar clock. Wall, water, houses, trees, clouds, dock, shuttle and rover use the clipped air distance with the same strength setting. Roofs and trees on the underside of a cut-away wall follow the supporting wall's visibility. The survey rim remains visible. The habitat still has an open cutaway, with no opaque outer hull. A mean-distance sky sample approximates the light through both pieces of a split ray. The axis has a diffuse fill and open-map sky fades to preserve the planning view. Cloud interiors and ground shadow footprints keep the existing directional bake.
+
+`node tools/world-air-check.cjs` checks near and far exterior views against zero scattering at fixed time. In the same 110 × 100 px empty-space crop the mean absolute RGB change was exactly 0 in both. A 195 × 85 px interior crop changed by 26.55 and 12.94 byte levels. Inspected the end, grove, dock, rover, both map lips, changed seam and intermediate bends. [ER 049](049_morphing_planet_atmosphere.md) describes the shared table, plane outlier and test protocol.
+
+Isolated moving-clock comparison, median whole-scene GPU ms and p95 frame intervals in ms. Two 240-interval windows per row per version, 3.2 km radius, trees and clouds on, WebGPU on NVIDIA Ampere, 1440 × 810. Original and second-pass data under `artifacts/094/sun/`. This second pass precedes applying the object material to the dock and vehicles.
+
+| View | Original GPU | Clipped GPU | Clipped p95 |
+| --- | --- | --- | --- |
+| Grove | 0.61–0.68 | 0.66–0.71 | 6.9–7.1 |
+| Outside rim | 0.94–0.97 | 1.00 | 7.7–8.0 |
+| Far | 0.39–0.43 | 0.44–0.47 | 7.5–7.9 |
+| Unroll and return | 0.62–0.69 | 0.62–0.67 | 6.9–7.9 |
+| Flat | 0.92–0.95 | 0.94–0.98 | 6.7–6.9 |
+
+No cylinder interval exceeded 16.67 ms in 4,800 intervals per run including fixed light. The new view costs a little more GPU time near the rim. No claim for larger habitats, cold shader compilation, mobile devices or physical display cadence.
+
+The final isolated run includes the dock and vehicle materials. All GPU checks passed, with zero intervals over 16.67 ms among 4,800. Moving-clock median GPU / p95 interval in ms was 0.68–0.73 / 6.9–7.1 in the grove, 0.95–1.05 / 6.8–7.4 just outside, 0.42–0.45 / 6.8–7.1 far away, 0.62–0.68 / 6.8 while unrolling and 0.99–1.01 / 6.7–6.9 flat. These are whole-scene measurements from `artifacts/094/sun/worlds/timing.json`. The vehicle close-up was a separate visual check.
 
 ## Scope history
 

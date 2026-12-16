@@ -18,12 +18,15 @@ import { uniform } from 'three/tsl';
 import { CloudShade } from './cloud-shade';
 import { CLOUD_HEIGHT, CloudFlight, WEATHER_SCALE, WEATHER_DRIFT } from './cloud-flight';
 import { crossingCentre, frameAtlas, wrapLongitude } from './world-atlas';
+import { AtlasAir } from './atlas-air';
+import { advanceHour, eveningHour, WorldSun } from './world-sun';
 import { CellBorders } from './borders';
-import { Component, DestroyRef, computed, inject, isDevMode, signal, viewChild } from '@angular/core';
+import { Component, DestroyRef, computed, effect, inject, isDevMode, signal, viewChild } from '@angular/core';
 import { AmbientLight, DirectionalLight, PerspectiveCamera, Vector3, Vector4 } from 'three';
+import { MeshBasicNodeMaterial } from 'three/webgpu';
 import { EngineModule, EngineService } from 'triangular-engine';
 import { PlanetCloudsComponent } from 'triangular-engine/cloud-volumes';
-import { PlanetAtmosphereComponent, createAtmospherePreset, prewarmAtmosphereLuts } from 'triangular-engine/atmosphere';
+import { PlanetAtmosphereComponent } from 'triangular-engine/atmosphere';
 import { PlanetComponent, PlanetSurfaceDetailComponent, PlanetTerrainComponent, TerrainPlanetMaterial } from 'triangular-engine/lod-surface';
 import { POLE_FAN_DEFAULT_RAYS, cellPlanetWorld, cellPlanetFor, texelPoint, type BakedHeights, type BakeClient, type LodSelector, type Vec3 } from 'triangular-engine/lod-surface/core';
 import { bakeInWorker } from '../lod-surface-lab/lod-height-bake-client';
@@ -94,23 +97,25 @@ function regionTarget({ side, texels, layout }: BakedHeights, rivers: Uint8Array
   selector: 'app-planet-showcase',
   imports: [TestRunnerComponent, EngineModule, PlanetComponent, PlanetSurfaceDetailComponent, PlanetTerrainComponent, PlanetAtmosphereComponent, PlanetCloudsComponent],
   providers: [EngineService.provide({ showFPS: true, gpuTiming: true, preferredRenderer: 'webgpu',
+    syncChangeDetection: 'perFrame',
     webGpuRendererParameters: { antialias: false, trackTimestamp: true, reversedDepthBuffer: true } })],
   host: { class: 'flex-page' },
   template: `
     <scene [showFps]="true">
       <planet #body [morph]="morph()" [projectionCentre]="centre()" [radius]="radius" [sunDirection]="sun" [world]="world" [bake]="bake">
         @if (preview() || body.heights()) {
-          <planetTerrain #land [grade]="valley()?.grade ?? base()?.grade" [detailNoise]="0" />
+          <planetTerrain #land [grade]="valley()?.grade ?? base()?.grade" [detailNoise]="0" [cellPixels]="atlasPixels()" />
         }
         <planetSurfaceDetail [surface]="surfaces()[0]" [layers]="layers" />
-        @if (airReady()) {
-          <planetAtmosphere [haze]="false" preset="earth" [surfaces]="surfaces()" />
+        @if (!populated) {
+          <planetAtmosphere [haze]="false" preset="earth" [surfaces]="surfaces()"
+            [sunDirection]="fresh.lightDirection.value" />
         }
         <planetClouds [layered]="layered()" [enabled]="clouds() && morph() < 1" [altitude]="cloudHeight" [scale]="weatherScale" [coverage]="0.395 * (1 - morph())" [softness]="0.21" [drift]="weatherDrift" />
       </planet>
       @if (mode() !== 'Off' && ready()) {
         <planetTerrain #sea [radius]="radius" [planetMorph]="body.morphUniforms" [detailNoise]="0"
-          [sunDirection]="sun" [cellPixels]="tier.cellPixels" [leafCap]="tier.leafCap" [horizonCull]="true"
+          [sunDirection]="sun" [cellPixels]="atlasPixels()" [leafCap]="tier.leafCap" [horizonCull]="true"
           [heights]="rig()?.heights" [material]="rig()?.material ?? fresh" />
       }
       <ng-template portalTarget="overlay" lane="bottomStart">
@@ -138,6 +143,7 @@ function regionTarget({ side, texels, layout }: BakedHeights, rivers: Uint8Array
                   <button (click)="seek(0)">Bridge</button>
                   <button (click)="seek(0.32)">Towns</button>
                   <button (click)="seek(0.68)">Region</button>
+                  <button (click)="dusk()">Dusk</button>
                   <button (click)="seek(1)">Globe</button>
                   <button (click)="openAtlas()">Atlas</button>
                   }
@@ -156,6 +162,22 @@ function regionTarget({ side, texels, layout }: BakedHeights, rivers: Uint8Array
                 <input aria-label="Distance" type="range" min="0" max="1" step="0.001" [value]="zoom()"
                        (input)="seek(+$any($event.target).value)" />
                 }
+                <div class="sun">
+                  <button [attr.aria-pressed]="atmosphere()" (click)="toggleAir()">Atmosphere</button>
+                  @if (atmosphere()) {
+                    <label>Scatter {{ strength().toFixed(1) }}×
+                      <input type="range" aria-label="Scattering strength" min="0" max="3" step="0.1"
+                        [value]="strength()" (input)="strength.set(+$any($event.target).value)" />
+                    </label>
+                  }
+                  <button [attr.aria-pressed]="cycle()" (click)="toggleCycle()">Day / night</button>
+                  @if (cycle()) {
+                    <button (click)="toggleClock()">{{running() ? 'Pause' : 'Play'}}</button>
+                    <label><input aria-label="Solar time" type="range" min="0" max="23.99" step="0.01"
+                      [value]="hour()" (input)="setHour(+$any($event.target).value)" />
+                      {{clock()}} UTC</label>
+                  }
+                </div>
                 <div class="tiles">Tiles
                   @for (mode of tileModes; track mode) {
                     <button [attr.aria-pressed]="tiles()===mode" (click)="setTiles(mode)">{{mode}}</button>
@@ -249,6 +271,7 @@ function regionTarget({ side, texels, layout }: BakedHeights, rivers: Uint8Array
     aside { max-height:90vh; overflow:auto } a { color:#86e6d6 }
     section { pointer-events:auto; color:#d2e7ec; font:13px system-ui; padding:14px; background:#071820de; border-radius:14px }
     .tiles { display:inline-block; margin:6px 12px 6px 0 }
+    .sun { display:flex; flex-wrap:wrap; align-items:center; gap:4px; font-variant-numeric:tabular-nums }
     input { vertical-align:middle; accent-color:#86e6d6 }
     strong { color:white; font-size:17px } div { margin-top:9px }
     button { cursor:pointer; margin-left:5px; border:0; padding:6px 9px; border-radius:7px; background:#23404d; color:white }
@@ -322,7 +345,37 @@ export class PlanetShowcaseComponent {
   readonly air = viewChild(PlanetAtmosphereComponent);
   readonly shadows = signal(true);
   private readonly shade = new CloudShade(() => this.sky().shell());
-  readonly fresh = new ShelfWater(this.sun, this.borders, this.shade, !this.generated);
+  readonly sunlight = this.populated ? new WorldSun() : undefined;
+  private readonly halo = this.sunlight && new AtlasAir(this.sunlight);
+  readonly fresh = new ShelfWater(this.sun, this.borders, this.shade, !this.generated, this.sunlight);
+  readonly atmosphere = signal(true);
+  readonly strength = signal(1);
+  readonly cycle = signal(false);
+  readonly running = signal(false);
+  readonly hour = signal(15);
+  readonly clock = computed(() => {
+    const minutes=Math.floor(this.hour()*60);
+    return String(Math.floor(minutes/60)).padStart(2,'0') + ':' + String(minutes%60).padStart(2,'0');
+  });
+  private lastSunTick=0;
+
+  toggleAir() { this.atmosphere.update(value=>!value); }
+
+  toggleCycle() {
+    this.cycle.update(value=>!value);
+    this.running.set(this.cycle());
+    this.lastSunTick=performance.now();
+  }
+
+  toggleClock() {
+    this.running.update(value=>!value);
+    this.lastSunTick=performance.now();
+  }
+
+  setHour(value:number) {
+    this.running.set(false);
+    this.hour.set(value);
+  }
   private readonly bay = this.generated ? undefined : { floor: new ForestFloor(), paving: new TownFloor() };
   private readonly canopyEnabled = this.bay?.floor.enabled ?? uniform(1);
   private readonly pad = uniform(new Vector4(0, 0, 0, 0));
@@ -330,16 +383,6 @@ export class PlanetShowcaseComponent {
   // Only show that preview during a long cold bake or in the other demos.
   private readonly serial = isDevMode() && new URLSearchParams(location.search).get('startup') === 'serial';
   readonly preview = signal(!this.populated || this.serial);
-  readonly airReady = signal(!this.populated || this.serial);
-  // Load the exact recipe used by <planetAtmosphere> while reading the saved world.
-  // Keep the sky and its lighting stages in place before warming any terrain shader.
-  private async prepareAir(): Promise<void> {
-    if (this.airReady()) return;
-    const profile = createAtmospherePreset('earth', { radiusM: this.radius });
-    if (profile.kind === 'physical') await prewarmAtmosphereLuts([{ profile }]);
-    this.generation.signal.throwIfAborted();
-    this.airReady.set(true);
-  }
   private readonly generation = new AbortController();
   readonly population = signal<Inhabited|undefined>(undefined);
   readonly focus = signal(0);
@@ -374,15 +417,19 @@ export class PlanetShowcaseComponent {
   readonly weatherDrift = WEATHER_DRIFT;
   readonly volume = signal(true);
   private readonly band = new CloudFlight(() => this.sky().shell(), new Vector3(...this.sun));
-  private readonly limb = makeLimb(new Vector3(...this.sun));
+  private readonly limb = makeLimb(new Vector3(...this.sun),this.sunlight);
 
   readonly tileModes = ['Off','Voronoi','Hex'] as const;
   readonly tiles = signal<typeof this.tileModes[number]>('Off');
   readonly centre = signal<ReturnType<typeof crossingCentre> | null>(null);
   readonly magnification = signal(1);
-  private panUntil = 0;
-  private overviewMotion = false;
-  private animation?: { start:number; duration:number; from:number; to:number; turn:boolean };
+  // The atlas paint and borders are per fragment. Limit the geometry work at
+  // close zoom without swapping density when a pan or a fold starts or ends.
+  readonly atlasPixels = computed(() => {
+    const zoom = this.centre() ? this.magnification() : 1;
+    return zoom >= 7 ? 8 : zoom >= 4 ? 6 : this.tier.cellPixels;
+  });
+  private animation?: { last:number; elapsed:number; duration:number; from:number; to:number; turn:boolean };
 
   setTiles(mode: typeof this.tileModes[number]) {
     if ((this.tiles()==='Hex') !== (mode==='Hex')) this.borders.useGrid(mode==='Hex');
@@ -400,7 +447,6 @@ export class PlanetShowcaseComponent {
 
   pan(lonDeg:number) {
     this.animation = undefined;
-    this.panUntil = performance.now()+140;
     this.centre.set({...this.centre()!,lonDeg});
   }
 
@@ -411,7 +457,7 @@ export class PlanetShowcaseComponent {
 
   rotateMap(delta:number) {
     const from = this.centre()!.lonDeg;
-    this.animation = {start:performance.now(),duration:2600,from,to:from+delta,turn:true};
+    this.animation = {last:performance.now(),elapsed:0,duration:2600,from,to:from+delta,turn:true};
   }
 
   scrubMap(amount:number) {
@@ -420,36 +466,35 @@ export class PlanetShowcaseComponent {
   }
 
   animateMap(to:number) {
-    this.animation = {start:performance.now(),duration:3600,from:this.morph(),to,turn:false};
+    this.animation = {last:performance.now(),elapsed:0,duration:3600,from:this.morph(),to,turn:false};
   }
 
-  // A moving cut invalidates every patch's projection and both pole fans every frame.
-  // Only during wide pans, draw the whole globe's patches and a coarser fan.
-  private panQuality(moving:boolean) {
-    if (moving===this.overviewMotion) return;
-    this.overviewMotion = moving;
+  // The camera always faces the projection centre. Select around its unbent
+  // position at every zoom. Keep the same patches and fan policy through a stop.
+  private atlasQuality(active:boolean) {
     const ground = this.land()?.terrain();
     for (const layer of [ground,this.sea()?.terrain()]) {
       if (!layer) continue;
-      layer.setMorphMetric(!moving && !(layer===ground && this.activeRings()));
-      layer.surface.setPoleFanRays(moving ? 64 : POLE_FAN_DEFAULT_RAYS);
+      layer.setMorphMetric(!active && !(layer===ground && this.activeRings()));
+      layer.surface.setPoleFanRays(active ? 64 : POLE_FAN_DEFAULT_RAYS);
     }
   }
 
-  private drawAtlas(camera:PerspectiveCamera) {
+  private advanceAtlas() {
     const move = this.animation;
     if (move) {
-      const t = Math.min(1,(performance.now()-move.start)/move.duration);
+      const now = performance.now();
+      // A cold pipeline or suspended tab must not skip a section of the bend.
+      move.elapsed += Math.min(now - move.last, 1000/30);
+      move.last = now;
+      const t = Math.min(1,move.elapsed/move.duration);
       const value = move.from+(move.to-move.from)*t*t*(3-2*t);
       if (move.turn) {
-        this.panUntil = performance.now()+140;
         this.centre.set({...this.centre()!,lonDeg:wrapLongitude(value)});
       }
       else this.morph.set(t===1 ? move.to : value);
       if (t===1) this.animation = undefined;
     }
-    this.panQuality(this.morph()>0 && this.magnification()===1 && performance.now()<this.panUntil);
-    frameAtlas(camera,this.centre()!,this.morph(),this.magnification());
   }
 
   readonly grid = signal(false);
@@ -560,7 +605,7 @@ export class PlanetShowcaseComponent {
     trace.bake = started;
     const count=48, density=1;
     const key=this.populated ? worldKey(args,this.world.seed,this.sun,count,density) : undefined;
-    const cached = key ? (await Promise.all([readPlanet(key), this.prepareAir()]))[0] : undefined;
+    const cached = key ? await readPlanet(key) : undefined;
     const read = performance.now();
     trace.readMs = read-started;
     this.generation.signal.throwIfAborted();
@@ -648,6 +693,19 @@ export class PlanetShowcaseComponent {
   constructor() {
     this.destroyRef.onDestroy(() => this.generation.abort());
     if (this.populated) {
+      const sunlight=this.sunlight!;
+      effect(() => {
+        this.surfaces()[0]?.setLightingStage({id:'inhabitedSun',stage:sunlight.land});
+      });
+      effect(() => {
+        for (const terrain of [this.land()?.terrain(),this.sea()?.terrain()]) {
+          const cap = terrain?.surface.poleFanMesh?.material;
+          if (cap instanceof MeshBasicNodeMaterial) {
+            cap.colorNode = sunlight.polarWater();
+            cap.needsUpdate = true;
+          }
+        }
+      });
       const first = this.engine.renderComplete$.subscribe(() => {
         const land = this.land()?.terrain();
         if (!this.valleyReady() || !this.population()?.visible || !land?.object.visible ||
@@ -684,17 +742,55 @@ export class PlanetShowcaseComponent {
     }
     const light = new DirectionalLight(0xfff3df, 3);
     light.position.set(...this.sun);
-    this.engine.scene.add(this.limb, light, light.target, new AmbientLight(0xbad6ff, 0.68));
+    const worldSun = light.position.clone();
+    const ambient = new AmbientLight(0xbad6ff, 0.68);
+    this.engine.scene.add(this.limb, light, light.target, ambient);
+    if (this.halo) this.engine.scene.add(this.halo.mesh);
     if (this.trial || this.populated) this.syncShade();
     this.go(this.generated ? 'Globe' : 'Bay');
     this.engine.scene.add(this.band.mesh);
+    // Commit the planet inputs (shared by land and sea) before positioning
+    // the camera. The terrain selectors consume that camera in beforeRender.
+    const advance = this.engine.postTick$.subscribe(() => {
+      this.advanceAtlas();
+      if(this.running()) {
+        const now=performance.now();
+        this.hour.set(advanceHour(this.hour(),now-this.lastSunTick));
+        this.lastSunTick=now;
+      }
+    });
+    const aim = this.engine.lateUpdate$.subscribe(() => {
+      const sun=this.sunlight;
+      if (!sun || !this.halo) return;
+      sun.setTime(this.hour(),this.cycle());
+      if (!this.cycle()) sun.direction.value.copy(worldSun).normalize();
+      light.position.copy(sun.direction.value);
+      sun.density.value=this.strength();
+      sun.air.value=Number(this.atmosphere());
+      sun.bend.value=this.morph();
+      const site=this.population()?.sites[this.focus()];
+      const elevation=site ? sun.elevationAt(site.origin) : 1;
+      const daylight=Math.max(0,Math.min(1,(elevation+0.12)*4));
+      ambient.intensity=0.15+0.53*daylight;
+      light.intensity=3*daylight;
+      const centre = this.centre();
+      this.limb.visible=!centre && this.atmosphere();
+      this.halo.mesh.visible=false;
+      if (centre && this.engine.camera instanceof PerspectiveCamera) {
+        // Input changes can reconfigure a terrain and reinstall its metric.
+        this.atlasQuality(true);
+        const map=frameAtlas(this.engine.camera, centre, this.morph(), this.magnification());
+        sun.forward.value.fromArray(map.basis.forward);
+        sun.north.value.fromArray(map.basis.up);
+        if (this.atmosphere()) this.halo.update(this.engine.camera,map);
+      }
+    });
     const frame = this.engine.beforeRender$.subscribe(() => {
       this.chooseTerrain();
       const population = this.population();
       if (this.ready() && population && this.engine.camera instanceof PerspectiveCamera) {
         const land = this.land()?.terrain();
         if (this.centre()) {
-          this.drawAtlas(this.engine.camera);
           // Keep the painted roads, fields, roofs and forests on the ground through the bend.
           population.visible = this.morph()===0 && !!land?.object.visible;
           if (population.visible) population.update(this.engine.camera,this.engine.renderer.domElement.height);
@@ -747,6 +843,8 @@ export class PlanetShowcaseComponent {
       this.band.update(this.engine.camera.position, this.clouds() && this.volume() && !this.morph());
     });
     this.destroyRef.onDestroy(() => {
+      advance.unsubscribe();
+      aim.unsubscribe();
       frame.unsubscribe();
       this.base()?.release();
       this.valley()?.release();
@@ -760,6 +858,7 @@ export class PlanetShowcaseComponent {
       this.forest?.release();
       this.harbour?.release();
       this.limb.removeFromParent();
+      this.halo?.dispose();
       this.limb.geometry.dispose();
       this.limb.material.dispose();
       this.atlas.map.dispose();
@@ -896,6 +995,7 @@ export class PlanetShowcaseComponent {
     capture: () => {
       const camera=this.engine.camera;
       if (this.centre() || this.tiles()!=='Off') throw Error('Exit the atlas and switch tiles off before the flight test');
+      if (this.cycle() || !this.atmosphere()) throw Error('Use fixed lighting and enable atmosphere for the flight test');
       if (!(camera instanceof PerspectiveCamera) || this.trip || this.tourStart!==undefined) throw Error('Stop the tour before testing');
       return {rings:this.rings(),focus:this.focus(),zoom:this.zoom(),camera:camera.clone()};
     },
@@ -958,7 +1058,7 @@ export class PlanetShowcaseComponent {
     this.population()?.release();
     this.trip=undefined;
     this.routeIndex=0;
-    const map = new Inhabited(baked,rivers,this.world.seed,this.sun,this.landUse,pairs,density,restored);
+    const map = new Inhabited(baked,rivers,this.world.seed,this.sun,this.landUse,pairs,density,restored,this.sunlight);
     map.costs['cached']=Number(!!restored);
     this.focus.set(0);
     this.population.set(map);
@@ -1006,6 +1106,26 @@ export class PlanetShowcaseComponent {
     else this.seek(this.zoom());
   }
 
+  /** A grazing view across the curved shadow. Scrub the clock to move
+   * the sunset without moving the camera or the selected crossing. */
+  dusk() {
+    const camera = this.engine.camera, site = this.population()?.sites[this.focus()];
+    if (!site || !(camera instanceof PerspectiveCamera) || !this.sunlight) return;
+    this.seek(0.32);
+    const up = site.origin.clone().normalize(), altitude = 12500;
+    this.cycle.set(true);
+    this.setHour(eveningHour(up, altitude));
+    this.sunlight.setTime(this.hour());
+    const west = this.sunlight.direction.value.clone().projectOnPlane(up).normalize();
+    camera.position.copy(up).multiplyScalar(RADIUS + altitude);
+    camera.up.copy(up);
+    camera.lookAt(camera.position.clone().add(west).addScaledVector(up, -0.24));
+    camera.near = 50;
+    camera.fov = 47;
+    camera.updateProjectionMatrix();
+    camera.updateMatrixWorld();
+  }
+
   private worldPose(t:number) {
     const site = this.population()?.sites[this.focus()], camera = this.engine.camera;
     if (!site || !(camera instanceof PerspectiveCamera)) return;
@@ -1028,8 +1148,7 @@ export class PlanetShowcaseComponent {
     if (this.populated) {
       if (this.centre()) {
         this.animation = undefined;
-        this.panUntil = 0;
-        this.panQuality(false);
+        this.atlasQuality(false);
         this.centre.set(null);
         this.borders.marker.value.setScalar(0);
         this.morph.set(0);
