@@ -12,9 +12,9 @@ section {
   font-variant-numeric: tabular-nums;
 }
 .climate {
-  pointer-events:auto;
-  padding:12px;
-  margin-top:4px;
+  pointer-events: auto;
+  padding: 12px;
+  margin-top: 4px;
 }
 .readout {
   pointer-events: none;
@@ -54,7 +54,7 @@ h1 {
 .dock.live {
   color: #9fe5ff;
 }
-[role="alert"] {
+[role='alert'] {
   color: #ff849a;
 }
 .line,

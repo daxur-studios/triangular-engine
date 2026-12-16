@@ -96,8 +96,10 @@ export class Flight {
     const r = radius * this.scale,
       v = r * this.omega,
       up = 66 * Math.sqrt(this.scale);
-    const c = Math.cos(this.spin),
-      s = Math.sin(this.spin);
+    // Relaunch from a common direction grid. Platform sin/cos can differ
+    // by one bit, which otherwise changes the inertial world's state hash.
+    const c = Math.round(Math.cos(this.spin) * 1e12) / 1e12,
+      s = Math.round(Math.sin(this.spin) * 1e12) / 1e12;
     const [x, y, z] = this.world.positions();
     this.batch.sendMove(
       [-x, -r * c - y, r * s - z],

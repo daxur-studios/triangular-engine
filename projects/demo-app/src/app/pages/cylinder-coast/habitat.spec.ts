@@ -14,10 +14,37 @@ import {
   site,
 } from './habitat';
 import { Coast, indices } from './coast';
+import { airWeight, weatherCell } from './weather';
+import { soil } from './woodland';
 import { GroundWindow, Route, ring } from './route';
 import type { CommandBatch } from '@daxur-studios/ribcage';
 
 describe('cylindrical coast', () => {
+  it('roots the forest in the two rendered triangles, including their shared diagonal', () => {
+    expect(soil(1, 5, 9, 17, 0.25, 0.25)).toBe(4);
+    expect(soil(1, 5, 9, 17, 0.75, 0.75)).toBe(12);
+    expect(soil(1, 5, 9, 17, 0.5, 0.5)).toBe(7);
+  });
+
+  it('keeps interior air and shadow addresses through every bend and both map lips', () => {
+    for (let i = 0; i < 8; i++)
+      for (let j = 0; j < 6; j++) {
+        const { x, s } = weatherCell(i, j);
+        for (const flat of [0, 0.33, 0.999999, 1])
+          for (const shift of [0, halfWrap, halfWrap * 1.9]) {
+            const station = wrap(s - shift);
+            expect(
+              airWeight(project({ x, s: station, h: 1250 }, flat), flat),
+            ).toBe(1);
+            const row =
+              (wrap(station + shift) + halfWrap - 1580 * Math.sin(i * 13 + 1)) /
+              ((2 * halfWrap) / 6);
+            expect((Math.floor(row) + 6) % 6).toBe(j);
+            expect(Math.floor((x + 16000) / 4000)).toBe(i);
+          }
+      }
+    expect(airWeight(new Vector3(25000, 0, 0), 0)).toBe(0);
+  });
   it('samples the ungraded hills beyond the shoulders in either travel direction', () => {
     const dock = berth(),
       route = new Route(dock);

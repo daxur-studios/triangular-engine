@@ -1,6 +1,6 @@
 import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { Color, PerspectiveCamera, Raycaster, Vector2, Vector3 } from 'three';
-import type {WebGPURenderer} from 'three/webgpu';
+import type { WebGPURenderer } from 'three/webgpu';
 import { EngineModule, EngineService } from 'triangular-engine';
 import {
   describeRendererGpu,
@@ -18,7 +18,7 @@ import { dx, dz, halfLength, halfWrap, project, radius, site } from './habitat';
 
 const clamp = (v: number, min = 0, max = 1) => Math.max(min, Math.min(max, v));
 const ease = (v: number) => v * v * (3 - 2 * v);
-type View = 'End' | 'Bay' | 'Crossing' | 'Dock' | 'Ride' | 'Grove';
+type View = 'End' | 'Bay' | 'Crossing' | 'Dock' | 'Ride' | 'Grove' | 'Sky';
 
 @Component({
   selector: 'app-cylinder-coast',
@@ -51,19 +51,23 @@ export class CylinderCoastComponent {
   readonly busy = signal(false);
   private readonly destroy = inject(DestroyRef);
   readonly coast = new Coast();
-  readonly details=signal(!this.testing && !new URLSearchParams(location.search).has('bare'));
-  readonly air=signal(true);
-  readonly clouds=signal(true);
-  readonly water=signal(true);
-  readonly models=signal(true);
-  readonly forestStats=signal('');
+  readonly details = signal(
+    !this.testing && !new URLSearchParams(location.search).has('bare'),
+  );
+  readonly air = signal(true);
+  readonly clouds = signal(true);
+  readonly water = signal(true);
+  readonly models = signal(true);
+  readonly forestStats = signal('');
   readonly flat = signal(0);
   readonly scale = signal(1);
   readonly status = signal('Preparing the coast…');
   readonly error = signal('');
   readonly stats = signal('');
   readonly pin = signal('');
-  readonly mode = signal<View>('End');
+  readonly mode = signal<View>(
+    new URLSearchParams(location.search).has('grove') ? 'Grove' : 'End',
+  );
   readonly seam = signal(0);
   readonly telemetry = signal('');
   readonly direction = signal<-1 | 0 | 1>(0);
@@ -342,7 +346,18 @@ export class CylinderCoastComponent {
         );
       }
     }
-    this.coast.environment(this.engine.renderer as WebGPURenderer,camera,this.flat(),this.shift,dock,this.details(),this.air(),this.clouds(),this.water(),this.models());
+    this.coast.environment(
+      this.engine.renderer as WebGPURenderer,
+      camera,
+      this.flat(),
+      this.shift,
+      dock,
+      this.details(),
+      this.air(),
+      this.clouds(),
+      this.water(),
+      this.models(),
+    );
     this.coast.update(
       camera,
       this.engine.renderer.domElement.height,
@@ -356,8 +371,13 @@ export class CylinderCoastComponent {
     if (this.intervals.length >= 30) {
       const p95 = this.intervals.sort((a, b) => a - b)[28];
       this.intervals = [];
-      const woods=this.coast.woods;
-      this.forestStats.set(woods.submitted.toLocaleString()+' near · '+woods.count.toLocaleString()+' on map');
+      const woods = this.coast.woods;
+      this.forestStats.set(
+        woods.submitted.toLocaleString() +
+          ' near · ' +
+          woods.count.toLocaleString() +
+          ' on map',
+      );
       this.stats.set(
         p95.toFixed(1) +
           ' ms p95  ·  ' +
@@ -394,17 +414,31 @@ export class CylinderCoastComponent {
       target.set(0, 350 + (2 * radius - 700) * t, 0);
       camera.up.set(0, Math.cos(Math.PI * t), Math.sin(Math.PI * t));
       if (progress === 1) this.view('Bay');
-    } else if (this.mode()==='Grove') {
-      const s=wrap(-600-this.shift), angle=(1-f)*s/radius;
-      const pitch=clamp(0.19+f*1.14+this.tilt,-0.5,Math.PI/2);
-      const look=new Vector3(0,Math.sin(pitch),Math.cos(pitch));
-      camera.up.set(0,Math.cos(pitch),-Math.sin(pitch));
-      for(const v of [look,camera.up]){
-        v.applyAxisAngle(new Vector3(0,1,0),this.turn+0.32);
-        v.applyAxisAngle(new Vector3(1,0,0),-angle);
+    } else if (this.mode() === 'Sky') {
+      const s = wrap(-600 - this.shift),
+        angle = ((1 - f) * s) / radius;
+      const pitch = clamp(0.86 + this.tilt, -0.4, Math.PI / 2);
+      const look = new Vector3(0, Math.sin(pitch), Math.cos(pitch));
+      camera.up.set(0, Math.cos(pitch), -Math.sin(pitch));
+      for (const v of [look, camera.up]) {
+        v.applyAxisAngle(new Vector3(0, 1, 0), this.turn - 0.6);
+        v.applyAxisAngle(new Vector3(1, 0, 0), -angle);
       }
-      project({x:2200,s,h:55},f,target);
-      camera.position.copy(target).addScaledVector(look,610*this.zoom);
+      project({ x: 2200, s, h: 110 }, f, camera.position);
+      target.copy(camera.position).add(look);
+      camera.fov = 75;
+    } else if (this.mode() === 'Grove') {
+      const s = wrap(-600 - this.shift),
+        angle = ((1 - f) * s) / radius;
+      const pitch = clamp(0.19 + f * 1.14 + this.tilt, -0.5, Math.PI / 2);
+      const look = new Vector3(0, Math.sin(pitch), Math.cos(pitch));
+      camera.up.set(0, Math.cos(pitch), -Math.sin(pitch));
+      for (const v of [look, camera.up]) {
+        v.applyAxisAngle(new Vector3(0, 1, 0), this.turn + 0.32);
+        v.applyAxisAngle(new Vector3(1, 0, 0), -angle);
+      }
+      project({ x: 2200, s, h: 55 }, f, target);
+      camera.position.copy(target).addScaledVector(look, 610 * this.zoom);
     } else if (this.mode() === 'Dock' || this.mode() === 'Ride') {
       // Fix the camera to the chosen site, so moving the dock doesn't chase the cursor.
       const ride = this.mode() === 'Ride';
@@ -675,6 +709,7 @@ export class CylinderCoastComponent {
       if (
         mode === 'Crossing' ||
         mode === 'Grove' ||
+        mode === 'Sky' ||
         mode === 'Dock' ||
         mode === 'Ride' ||
         this.shift !== 0 ||

@@ -151,7 +151,9 @@ export class GroundWindow {
             Math.abs(wrap(next)) < 0.01
           )
             h = 0;
-          this.samples[index * side + col] = h * scale;
+          // Keep the last bits of platform trig out of terrain contacts.
+          // Snap once in reference metres, before scaling either fixture.
+          this.samples[index * side + col] = (Math.round(h * 1e6) / 1e6) * scale;
           index++;
         }
         lastZ = endZ;

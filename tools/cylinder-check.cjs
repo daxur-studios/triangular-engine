@@ -4,9 +4,11 @@ const assert = require("node:assert/strict");
 const dockCost = process.argv.includes("--dock-cost");
 const railCost = process.argv.includes("--rail-cost");
 const lapCost = process.argv.includes("--lap-cost");
+const skyCost = process.argv.includes("--sky-cost");
+const compareLayers = skyCost || process.argv.includes("--compare-layers");
 const roverCost = process.argv.includes("--rover-cost") || lapCost;
 const timing =
-  process.argv.includes("--timing") || dockCost || railCost || roverCost;
+  process.argv.includes("--timing") || dockCost || railCost || roverCost || compareLayers;
 const suite = process.argv.includes("--suite");
 const os = require("node:os");
 function loadSnapshot() {
@@ -38,6 +40,10 @@ console.log(dir);
       viewport: { width: 1920, height: 1080 },
       deviceScaleFactor: 1,
     });
+    // Hold the loaded demo build for the whole Node/Chrome comparison.
+    // A live reload between scales would discard the test's browser worlds.
+    if (process.argv.includes("--lap") || process.argv.includes("--rover"))
+      await page.routeWebSocket(/.*/, () => {});
     const errors = [];
     const layers = process.argv.includes("--layers");
     page.on("pageerror", (e) => {
@@ -45,8 +51,13 @@ console.log(dir);
       errors.push(e.message);
     });
     page.on("console", (m) => {
-      if(layers && m.type()==="warning" && /shader|invalid|WGSL|TSL|error/i.test(m.text()) && errors.length<6) {
-        console.log(m.text().slice(0,1200));
+      if (
+        layers &&
+        m.type() === "warning" &&
+        /shader|invalid|WGSL|TSL|error/i.test(m.text()) &&
+        errors.length < 6
+      ) {
+        console.log(m.text().slice(0, 1200));
         errors.push(m.text());
       }
       if (m.type() === "error" && errors.length < 5) {
@@ -91,7 +102,9 @@ console.log(dir);
         .first()
         .waitFor({ timeout: 10000 });
     }
-    await page.goto("/cylinder-coast");
+    await page.goto(
+      layers || compareLayers ? "/cylinder-coast" : "/cylinder-coast?bare",
+    );
     await page
       .waitForFunction(
         () => {
@@ -138,9 +151,9 @@ console.log(dir);
       await page.getByRole("button", { name: "Use rails" }).click();
       await page.waitForFunction(() => lab.rails() && lab.flight.vehicle.feet);
     }
-    if(layers){
-      await require("./cylinder-layers-check.cjs")(page,frame);
-      assert.equal(errors.length,0);
+    if (layers) {
+      await require("./cylinder-layers-check.cjs")(page, frame, dir);
+      assert.equal(errors.length, 0);
       return;
     }
     if (process.argv.includes("--lap") || process.argv.includes("--lap-live")) {
@@ -359,7 +372,7 @@ console.log(dir);
     assert.deepEqual([info.width, info.height, info.dpr], [1920, 1080, 1]);
     const runs = [];
     await page.evaluate((enabled) => (lab.lapCost = enabled), lapCost);
-    for (const scale of [1, 10]) {
+    for (const scale of skyCost ? [1] : [1, 10]) {
       await page.evaluate(async (scale) => {
         lab.scale.set(scale);
         await lab.resetFlight();
@@ -370,17 +383,31 @@ console.log(dir);
         }
       }, scale);
       for (let repeat = 0; repeat < 3; repeat++)
-        for (const mode of railCost || roverCost
-          ? ["ride", "cut"]
-          : dockCost
-            ? ["sweep", "edit"]
-            : ["closed", "half", "flat", "control", "sweep", "flight"]) {
+        for (const variant of skyCost
+          ? ["Grove","Sky","SkyClear"]
+          : compareLayers
+          ? repeat === 1
+            ? ["ride", "bare-ride", "cut", "bare-cut"]
+            : ["bare-ride", "ride", "bare-cut", "cut"]
+          : railCost || roverCost
+            ? ["ride", "cut"]
+            : dockCost
+              ? ["sweep", "edit"]
+              : ["closed", "half", "flat", "control", "sweep", "flight"]) {
+          const mode = variant.replace("bare-", "");
+          if (compareLayers)
+            await page.evaluate(
+              (detail) => lab.details.set(detail),
+              variant === mode,
+            );
           const before = loadSnapshot();
           const run = await page.evaluate(async (mode) => {
             const c = lab,
               sampler = c.engine.fpsController.frameSampler;
             const rows = [];
             const editing = mode === "edit";
+            const inspecting = ["Grove","Sky","SkyClear"].includes(mode);
+            if(inspecting) c.clouds.set(mode !== "SkyClear");
             const riding = mode === "ride" || mode === "cut";
             c.seam.set(0);
             if (riding) {
@@ -399,7 +426,7 @@ console.log(dir);
             if (editing) c.resetDock();
             c.coast.cpuInstances = mode === "control";
             c.view(
-              mode === "ride"
+              inspecting ? (mode === "Grove" ? "Grove" : "Sky") : mode === "ride"
                 ? "Ride"
                 : editing
                   ? "Dock"
@@ -464,7 +491,7 @@ console.log(dir);
                   if (mode === "cut") c.seam.set(((i + 181) % 180) * 2);
                   if (
                     i >= 0 &&
-                    (mode === "sweep" || mode === "control" || riding)
+                    (mode === "sweep" || mode === "control" || riding || inspecting)
                   )
                     c.scrub((1 - Math.cos((2 * Math.PI * (i + 1)) / 180)) / 2);
                   if (i >= 0 && mode === "flight") {
@@ -509,8 +536,8 @@ console.log(dir);
               (1 - (after.idle - before.idle) / (after.total - before.total)),
           );
           const { rows, ...summary } = run;
-          console.log(scale, repeat, mode, JSON.stringify(summary));
-          runs.push({ scale, repeat, mode, ...run });
+          console.log(scale, repeat, variant, JSON.stringify(summary));
+          runs.push({ scale, repeat, mode: variant, ...run });
           fs.writeFileSync(
             dir + "/runs.json",
             JSON.stringify({ info, runs, errors }),

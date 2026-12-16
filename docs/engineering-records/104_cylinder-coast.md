@@ -222,6 +222,36 @@ All 12 GPU timer checks passed. The sampler marked all windows noisy. Machine CP
 
 The 54.4 second [narrated full turn](../../artifacts/videos/cylinder-lap/run-jfG0vK/demo.mp4) uses `tools/scene-tests/cylinder-lap.video.mjs` with local Kokoro speech. Recording is continuous. It runs the small fixture in real time on the dock and uses the demo's 20× simulation control for the circuit. The final check required a full turn, the original deck, four wheels within tolerance, zero missed contact steps after landing and speed below 0.15 m/s.
 
+## 2026-12-15 — Replaying a full turn in Node and Chrome
+
+The first assisted steering commands diverged on step 51 at 1× and step 162 at 10×. Both runtimes had identical physics going into those steps. Converting the forward vector and the target to angles gave slightly different servo targets. Pure pursuit now uses the cross product in the local tangent plane. The camera still gets a heading angle.
+
+Two other sources were independent of steering. A sweep of the circuit found different height bits in five of 608 contact windows at each scale. Relaunches of the inertial probe could also differ by a bit in the direction vector. Snap terrain to a millionth of a reference metre before scaling and round the launch direction components to twelve decimal places. The same sweep then matched across all windows and 71 sampled launches at each size. No rounding is applied to the resulting state hashes.
+
+Run `node tools/cylinder-check.cjs --lap` in the functional GPU queue. Node and two Chrome simulations each enable assist once and independently calculate every input through braking. Compare both Ribcage world hashes at every fixed step, including steps where a Chrome simulation updates the map and moves the cut. The shorter `--lap-live` option checks manual takeover only.
+
+## 2026-12-15 — Planet layers on the inside wall
+
+Open the [grove](http://triangular-demo.localhost:4200/cylinder-coast?grove) and compare with the [bare fixture](http://triangular-demo.localhost:4200/cylinder-coast?bare). These are display changes. The rendered terrain and the vehicle still read the same graded grid.
+
+- Terrain uses `PlanetSurfaceMaterial.setStageOverride`, the existing wall bend and fragment cut, the stock macro variation layer in physical coordinates and the original height palette. The original material stays available for comparison. The planet showcase and this fixture now call one [shelf colour function](../../projects/demo-app/src/app/pages/planet-showcase/shelf-water.ts). The cylinder supplies signed bed elevation, periodic wave coordinates and the inward local light. Waves change shading only. The water toggle returns to the original painted sea. No wave displacement, shoreline simulation or buoyancy.
+- [Woodland](../../projects/demo-app/src/app/pages/cylinder-coast/woodland.ts) uses the showcase's tree parts and pigments. Seed 913 gives 55,144 candidate trees before clearances. The same positions feed a premultiplied, mipmapped 4096 × 2560 RGBA map (40 MiB base, about 53 MiB with mips) and groups of instanced trunks and crowns. Fine triangle interpolation places the roots. Nearby footprints serve as contact shade. From 900 to 1550 reference metres, crowns shrink into the painted canopy. The CPU submits conservative neighbouring groups, so the counter includes masked or offscreen trees. The map and meshes both clear the dock and earthworks. The trees are visual only.
+- [Weather](../../projects/demo-app/src/app/pages/cylinder-coast/weather.ts) uses the engine Earth profile and reference integrator to cache a 32 × 32 angular daylight table. Interior haze uses sampled RGB extinction with a constant density approximation. The open ends show daylight when viewed from inside. This does not model a sealed end cap or multiple scattering between the walls. A local light towards the axis is fixed in the habitat frame.
+- One engine `CloudVolume` bakes 80³ density and 40³ optical depth. Staggered banks reuse that shape at differing optical strengths. The ray marcher inverts the displayed bend inside each box and clips samples against the moving cut. Optical depth at the underside shades terrain, water and trees. This deliberately avoids rebuilding sphere-shaped froxels while editing. Static weather, repeated shapes and the depth test on the back of the proxy box are limitations. No moving sun, individual building shadows or cloud evolution. Both sizes still use reference metres for rendering.
+
+### Combined frame cost
+
+Run `node tools/cylinder-check.cjs --lap-cost --compare-layers` in the exclusive queue. Development host in headless Chrome, WebGPU on RTX 3080 Laptop, 1920 × 1080, DPR 1. On each descent compare the full stack to the original painted fixture with the same rover and route. Start measuring after 45 warm frames. Repeat each 180-frame round trip three times, reversing the order for the middle repetition. The rover continues moving between windows. The follow view changes projection while the overview also sweeps the cut. Times below are medians of three p95 values in milliseconds.
+
+| Size | View | Bare interval | Layers interval | Bare GPU | Layers GPU |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 1× | Follow | 7.0 | 7.1 | 0.15 | 0.67 |
+| 1× | Overview and seam | 7.7 | 9.9 | 0.34 | 1.06 |
+| 10× | Follow | 7.5 | 7.2 | 0.16 | 0.81 |
+| 10× | Overview and seam | 8.6 | 10.2 | 0.32 | 1.13 |
+
+All 24 checks of the GPU timers passed. All 24 windows were noisy, with system CPU between 23% and 100%. The worst interval with layers was 20.6 ms. The small reversal on the larger rover is within run variability. These are provisional render intervals and GPU pass costs. They do not establish displayed frame rate, startup cost, worst-case cloud fill or room for a full game. Raw samples in `artifacts/cylinder-coast/1797378491279/runs.json`.
+
 ## Scope history
 
 <!-- tri:scope-history -->

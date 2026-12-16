@@ -1,4 +1,24 @@
 const assert = require("node:assert/strict");
+const loadFlight = require("./cylinder-node-flight.cjs");
+
+// Only the initial assist switch is shared. Each runtime must derive its own
+// steering, contact patches, frame changes, probe launches and stopping step.
+function nodeLap({ core, Flight }, scale) {
+  const flight = new Flight(core, scale);
+  const hashes = [];
+  try {
+    flight.vehicle.assist = true;
+    while (flight.steps < Math.ceil(55000 * Math.sqrt(scale))) {
+      flight.advance(1 / 60);
+      hashes.push(flight.hash);
+      if (!flight.vehicle.assist && Math.abs(flight.vehicle.speed) < 0.1)
+        return hashes;
+    }
+    throw Error(`Node ${scale}x did not finish the lap`);
+  } finally {
+    flight.dispose();
+  }
+}
 
 module.exports = async function checkLap(page, frame) {
   const click = (name) =>
@@ -52,8 +72,17 @@ module.exports = async function checkLap(page, frame) {
     losses: 0,
   });
   if (process.argv.includes("--lap-live")) return;
+  const node = await loadFlight();
+  page.on("console", (message) => {
+    if (message.text().startsWith("Lap replay ")) console.log(message.text());
+  });
   for (const scale of [1, 10]) {
-    const row = await page.evaluate(async (scale) => {
+    console.log(`Lap replay ${scale}x in Node`);
+    const hashes = nodeLap(node, scale);
+    console.log(`Lap replay ${scale}x in Chrome, ${hashes.length} steps`);
+    // One string avoids a Playwright protocol object for every step.
+    const row = await page.evaluate(async ({ scale, trace }) => {
+      const expected = trace.split("\n");
       const core = await lab.core;
       const Flight = lab.flight.constructor;
       const a = new Flight(core, scale),
@@ -74,7 +103,7 @@ module.exports = async function checkLap(page, frame) {
       const radius = 3200,
         ring = 2 * Math.PI * radius;
       try {
-        for (; step < Math.ceil(55000 * Math.sqrt(scale)); step++) {
+        for (; step < expected.length; step++) {
           a.advance(1 / 60);
           b.advance(1 / 60);
           const moved = last !== v.ground.station;
@@ -115,15 +144,27 @@ module.exports = async function checkLap(page, frame) {
             );
             cuts++;
             if (
-              a.hash !== b.hash ||
               a.deck !== world ||
               world.vessels().ids !== 1 ||
               a.world.vessels().ids !== 2
             )
-              throw Error("State or vessel changed at " + step);
+              throw Error("Vessel changed at " + step);
           }
+          const fixed = b.hash;
+          if (fixed !== expected[step])
+            throw Error(
+              `Lap ${scale}x step ${a.steps}, sector change ${changes}: Node ${expected[step]}, Chrome ${fixed}`,
+            );
+          if (a.hash !== fixed)
+            throw Error(`Projection changed ${scale}x physics at step ${a.steps}`);
+          if (moved && changes % 10 === 0)
+            console.log(
+              `Lap replay ${scale}x matched through change ${changes} at step ${a.steps}`,
+            );
           if (!v.assist && Math.abs(v.speed) < 0.1) break;
         }
+        if (v.assist || b.vehicle.assist)
+          throw Error(`Chrome ${scale}x did not finish the lap`);
         return {
           scale,
           steps: a.steps,
@@ -146,8 +187,9 @@ module.exports = async function checkLap(page, frame) {
         a.dispose();
         b.dispose();
       }
-    }, scale);
+    }, { scale, trace: hashes.join("\n") });
     console.log("Lap", row);
+    assert.equal(row.steps, hashes.length, "Stopping steps differ");
     assert.ok(
       row.angle >= 360 &&
         row.angle < 362 &&

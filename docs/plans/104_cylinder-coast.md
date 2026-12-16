@@ -27,6 +27,8 @@ Choose **Drive lap** to drop onto the apron, line up with the centre stripe and 
 
 Steer with **A/D** or the steering slider to take over at normal speed. **W/S** drive while held. The forward and reverse buttons stay on until you brake or change direction. **Land again** resets to a manual drop facing diagonally across the deck. Aim for the centre stripe at either end to use the ramps. Other edges are drops. Drag to orbit the vehicle. **Use rails** returns to the guided shuttle experiment.
 
+Open the [grove](http://triangular-demo.localhost:4200/cylinder-coast?grove). Toggle **Trees · Auto LOD** for a close look at the paint used across the habitat. Choose **Look up**, then **Flat map** to see the opposite coast turn away. **Grove** returns to the same beach in the current projection. In **Overview**, slide the seam through a cloud and switch off **Clouds** to see the ground underneath. **Planet layers** returns to the original surface for comparison.
+
 <!-- tri:scope -->
 
 ## Intended outcome
@@ -42,7 +44,6 @@ Keep the physical habitat rotating while its interior opens to a rectangle. A pl
 - **rail** — Land a driven Ribcage shuttle on two rail beams attached to the dock and move the map cut. Acceptance: Observe four solver pairs after touchdown through a crossing in each direction, an unfold and a return. Preserve the vehicle and building identities, compare state hashes with an unchanged view at both sizes, check a drag with an offset cut, and measure driving and seam motion separately.
 - **rover** — Drive a sprung, steerable Ribcage rover freely across the dock. Acceptance: Check the full roof and its edges, drive across the moving cut at oblique angles during projection changes, measure all four tyre clearances, compare both world hashes with a fixed view at both sizes and record driving and moving-cut frame costs.
 - **lap** — Leave the roof and drive around the curved terrain in the shared moving frame. Acceptance: Return to the same dock with one live vehicle after a full turn at both scales. Compare the moving view against a fixed replay, check tyre clearance and continuity across changes of basis, take over manually, and measure driving during morph and seam changes.
-
 - **environment** — Use the cell-planet materials inside the wall. Acceptance: Inspect the same shoreline, lit cloud volumes and trees through the bend and moving cut. Near models must give way to surface paint from the same placements on the opposite wall. Compare frame cost with the bare coast while the rover runs.
 
 ## Relationships
@@ -63,7 +64,7 @@ Keep the physical habitat rotating while its interior opens to a rectangle. A pl
 | lap | done |
 | environment | in_progress |
 
-<!-- tri:review version="1" scope-hash="c4db46bddbea79ac943bfde80db06a5a5fd9ec4ea8aa11ce575753dd0875142b" reviewed="2026-12-15" reviewer="agent" -->
+<!-- tri:review version="1" scope-hash="978792bfb9f229d31c68956e5724fe23bd5708dbb5974a5251e0f0987bb7f8d1" reviewed="2026-12-15" reviewer="agent" -->
 <!-- /tri:review -->
 
 ## Delivery progress
