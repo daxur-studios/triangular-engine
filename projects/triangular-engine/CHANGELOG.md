@@ -1,5 +1,7 @@
 # Changelog
 
+- `triangular-engine/lod-surface/core` exposes `LodSurfaceMesh.poleFanDirection` so custom pole colours can follow geography through globe-to-map projection changes.
+
 - `triangular-engine/atmosphere` adds `WorldAtmosphere` and `HabitatAirVolume` for clipped cylindrical air, cached solar transmission, adjustable scattering, local skies and optional moving daylight on a sphere, the inside of a cylinder or a plane. Original geographic addresses keep dawn and dusk aligned while an application unfolds the mesh.
 
 - `triangular-engine/lod-surface` now warms same-frame terrain meshes together. Land and water can compile in parallel within one renderer call and appear together.

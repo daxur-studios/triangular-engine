@@ -1,4 +1,4 @@
-import { DataTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping } from 'three';
+import { DataTexture, LinearFilter, LinearMipmapLinearFilter, RGFormat, RepeatWrapping } from 'three';
 import { buildCellPlanetLookup, resolveCellPlanetWorld, type CellPlanetSource } from 'triangular-engine/lod-surface/core';
 
 // Linear RGB and potential canopy coverage, filtered together across cell edges.
@@ -19,10 +19,14 @@ const palette: Record<string, readonly number[]> = {
 export function biomeMap(source: CellPlanetSource) {
   const world = resolveCellPlanetWorld(source);
   const { cellIdWidth, cellIdHeight, cellIdData, cellData } = buildCellPlanetLookup(world, { atlasWidth: 1024 });
+  // Keep frozen water separate from canopy and from the switchable tile overlay.
+  const cover = new Uint8Array(cellIdWidth * cellIdHeight * 2);
   const ids = new DataTexture(cellIdData.slice(), cellIdWidth, cellIdHeight);
   for (let i = 0; i < cellIdData.length; i += 4) {
     const id = cellIdData[i] + 256 * cellIdData[i + 1];
     const biome = world.ecology.biome[id];
+    if (world.tectonics.isLand[id]) cover[(i >> 1) + 1] = 255;
+    else if (biome === 'ice_cap') cover[i >> 1] = 255;
     // Interpolated shores can expose a little of the ocean cell above sea level.
     const water = biome === 'ocean' || biome === 'lake';
     const style = palette[biome];
@@ -39,5 +43,11 @@ export function biomeMap(source: CellPlanetSource) {
   map.minFilter = LinearMipmapLinearFilter;
   map.magFilter = LinearFilter;
   map.needsUpdate = true;
-  return { map, ids };
+  const ice = new DataTexture(cover, cellIdWidth, cellIdHeight, RGFormat);
+  ice.wrapS = RepeatWrapping;
+  ice.generateMipmaps = true;
+  ice.minFilter = LinearMipmapLinearFilter;
+  ice.magFilter = LinearFilter;
+  ice.needsUpdate = true;
+  return { map, ids, ice };
 }

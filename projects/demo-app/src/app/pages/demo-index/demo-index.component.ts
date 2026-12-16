@@ -82,16 +82,7 @@ export const DEMOS: readonly DemoItem[] = [
     categoryId: 'terrain', tier: 'lab', createdAt: '2026-12-15', entryPoints: ['core'], package: 'triangular-engine + ribcage',
     description: 'Unroll a spinning habitat into a planning map. Follow a throw over the tidal channel and compare terrain detail.',
   },
-  {
-    id: 'planetary-clouds-poc', number: '095', title: 'Planetary Clouds POC', route: '/planetary-clouds-poc',
-    categoryId: 'atmosphere', tier: 'archived', createdAt: '2026-12-14', entryPoints: ['core'], package: 'triangular-engine (WebGPU TSL)',
-    description: 'Archived POC (retired for a fresh restart): planetary-scale volumetric 3D Worley clouds + 4×4 temporal reprojection + angular crepuscular godrays across Small (0.01×), Medium (0.1×), and Large (1× Earth) planets.',
-  },
-  {
-    id: 'volumetric-cumulus-poc', number: '094', title: 'Volumetric Cumulus POC', route: '/volumetric-cumulus-poc',
-    categoryId: 'atmosphere', tier: 'archived', createdAt: '2026-12-14', entryPoints: ['core'], package: 'triangular-engine (WebGPU TSL)',
-    description: 'Archived POC (retired for a fresh restart): procedural 3D Worley-eroded cumulus cloud with live multi-scattering, golden-hour atmosphere, and 3D volumetric godrays.',
-  },
+
   {
     id: 'ribcage-lab', number: '093', title: 'Ribcage Lab', route: '/ribcage-lab',
     categoryId: 'physics', tier: 'lab', createdAt: '2026-12-10', entryPoints: ['demo-kit'], package: 'triangular-engine/demo-kit + ribcage',

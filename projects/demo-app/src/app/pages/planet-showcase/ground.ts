@@ -6,6 +6,14 @@ import { RADIUS } from './inlet';
 import { miniatureScale } from './valley-layout';
 
 import type { ShelfWater } from './shelf-water';
+import type { Node } from 'three/webgpu';
+
+/** Drifts stay fixed to the geographic sphere even as the display bends. */
+export function iceColour(up: Node<'vec3'>, broad: Node<'float'>, patch: Node<'float'>, grain: Node<'float'>) {
+  const drift = mx_noise_float(up.mul(81).add(broad.mul(0.4)));
+  const snowCover = smoothstep(-0.58, 0.35, drift.mul(0.66).add(broad).add(patch.mul(0.24)));
+  return mix(color('#87bfd7'), color('#f5fafb'), snowCover).mul(grain.mul(0.04).add(1));
+}
 
 /** Blend the authored bay into the generated biomes using the same rock and grain at both scales. */
 export const inletLayers = (water: ShelfWater, canopyEnabled: ForestFloor["enabled"], bay: { floor: ForestFloor, paving: TownFloor } | undefined, biomes: import('three').DataTexture, pad?: ReturnType<typeof uniform<'vec4'>>, valley?: import('./valley-floor').ValleyFloor, settlement?: import('./inhabited').LandUse): PlanetSurfaceDetailLayer[] => [{
@@ -119,7 +127,11 @@ export const inletLayers = (water: ShelfWater, canopyEnabled: ForestFloor["enabl
       const cover = float(1).sub(smoothstep(pad.w.sub(6), pad.w.add(12), distance.add(edgeNoise)));
       stream = mix(stream, dirt, cover);
     }
-    return { ...below, albedo: water.borders.paint(up, (bay ? mix(stream, streets(), mask) : stream).mul(grain.mul(0.23).add(1)).mul(water.shade.at(up))),
+    const soilColour = (bay ? mix(stream, streets(), mask) : stream).mul(grain.mul(0.23).add(1));
+    const ice = iceColour(up, broad, patch, grain);
+    const frozen = water.iceCover(up);
+    const surface = mix(soilColour, ice, smoothstep(0, 0.5, frozen));
+    return { ...below, albedo: water.borders.paint(up, surface.mul(water.shade.at(up))),
       roughness: mix(float(0.93), float(0.36), channel.mul(float(1).sub(mask))) };
   },
 }];

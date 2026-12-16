@@ -17,7 +17,7 @@ import { findOutpost, type Outpost } from './outpost';
 import { uniform } from 'three/tsl';
 import { CloudShade } from './cloud-shade';
 import { CLOUD_HEIGHT, CloudFlight, WEATHER_SCALE, WEATHER_DRIFT } from './cloud-flight';
-import { crossingCentre, frameAtlas, wrapLongitude } from './world-atlas';
+import { crossingCentre, frameAtlas, shareShoreline, wrapLongitude } from './world-atlas';
 import { AtlasAir } from './atlas-air';
 import { advanceHour, eveningHour, WorldSun } from './world-sun';
 import { CellBorders } from './borders';
@@ -28,7 +28,7 @@ import { EngineModule, EngineService } from 'triangular-engine';
 import { PlanetCloudsComponent } from 'triangular-engine/cloud-volumes';
 import { PlanetAtmosphereComponent } from 'triangular-engine/atmosphere';
 import { PlanetComponent, PlanetSurfaceDetailComponent, PlanetTerrainComponent, TerrainPlanetMaterial } from 'triangular-engine/lod-surface';
-import { POLE_FAN_DEFAULT_RAYS, cellPlanetWorld, cellPlanetFor, texelPoint, type BakedHeights, type BakeClient, type LodSelector, type Vec3 } from 'triangular-engine/lod-surface/core';
+import { POLE_FAN_DEFAULT_RAYS, TERRAIN_DEFAULTS, cellPlanetWorld, cellPlanetFor, texelPoint, type BakedHeights, type BakeClient, type LodSelector, type Vec3 } from 'triangular-engine/lod-surface/core';
 import { bakeInWorker } from '../lod-surface-lab/lod-height-bake-client';
 import { createWaterLodSpikeSphereScene } from '../../water-lod-spike/core/create-water-lod-spike-sphere-scene';
 import { waterLodSpikeSphereQuality } from '../../water-lod-spike/core/water-lod-spike-quality';
@@ -115,7 +115,7 @@ function regionTarget({ side, texels, layout }: BakedHeights, rivers: Uint8Array
       </planet>
       @if (mode() !== 'Off' && ready()) {
         <planetTerrain #sea [radius]="radius" [planetMorph]="body.morphUniforms" [detailNoise]="0"
-          [sunDirection]="sun" [cellPixels]="atlasPixels()" [leafCap]="tier.leafCap" [horizonCull]="true"
+          [sunDirection]="sun" [cellPixels]="atlasPixels()" [leafCap]="waterLeafCap" [horizonCull]="true"
           [heights]="rig()?.heights" [material]="rig()?.material ?? fresh" />
       }
       <ng-template portalTarget="overlay" lane="bottomStart">
@@ -282,6 +282,7 @@ export class PlanetShowcaseComponent {
   private readonly engine = inject(EngineService);
   readonly rings = signal(new URLSearchParams(location.search).get('terrain') === 'clipmap');
   readonly activeRings = signal(false);
+  private releaseShoreline?: () => void;
   private normal?: LodSelector;
   private clip?: BayClipmap;
 
@@ -340,6 +341,7 @@ export class PlanetShowcaseComponent {
     return atlas;
   })();
   readonly populated = this.generated && new URLSearchParams(location.search).get('detail')==='world';
+  readonly waterLeafCap = this.populated ? TERRAIN_DEFAULTS.leafCap : this.tier.leafCap;
   private readonly borders = new CellBorders(this.world, this.atlas.ids, this.populated);
   private readonly sky = viewChild.required(PlanetCloudsComponent);
   readonly air = viewChild(PlanetAtmosphereComponent);
@@ -347,7 +349,7 @@ export class PlanetShowcaseComponent {
   private readonly shade = new CloudShade(() => this.sky().shell());
   readonly sunlight = this.populated ? new WorldSun() : undefined;
   private readonly halo = this.sunlight && new AtlasAir(this.sunlight);
-  readonly fresh = new ShelfWater(this.sun, this.borders, this.shade, !this.generated, this.sunlight);
+  readonly fresh = new ShelfWater(this.sun, this.borders, this.shade, !this.generated, this.atlas.ice, this.sunlight);
   readonly atmosphere = signal(true);
   readonly strength = signal(1);
   readonly cycle = signal(false);
@@ -473,9 +475,15 @@ export class PlanetShowcaseComponent {
   // position at every zoom. Keep the same patches and fan policy through a stop.
   private atlasQuality(active:boolean) {
     const ground = this.land()?.terrain();
-    for (const layer of [ground,this.sea()?.terrain()]) {
+    const water = this.sea()?.terrain();
+    const shared = ground && water && !this.rings() && !this.activeRings();
+    if (!shared || ground.selector !== water.selector) {
+      this.releaseShoreline?.();
+      this.releaseShoreline = shared ? shareShoreline(ground,water) : undefined;
+    }
+    for (const layer of [ground,water]) {
       if (!layer) continue;
-      layer.setMorphMetric(!active && !(layer===ground && this.activeRings()));
+      layer.setMorphMetric(!shared && !active && !(layer===ground && this.activeRings()));
       layer.surface.setPoleFanRays(active ? 64 : POLE_FAN_DEFAULT_RAYS);
     }
   }
@@ -700,8 +708,9 @@ export class PlanetShowcaseComponent {
       effect(() => {
         for (const terrain of [this.land()?.terrain(),this.sea()?.terrain()]) {
           const cap = terrain?.surface.poleFanMesh?.material;
-          if (cap instanceof MeshBasicNodeMaterial) {
-            cap.colorNode = sunlight.polarWater();
+          const up = terrain?.surface.poleFanDirection;
+          if (up && cap instanceof MeshBasicNodeMaterial) {
+            cap.colorNode = sunlight.polarSurface(up, this.fresh, this.atlas.map);
             cap.needsUpdate = true;
           }
         }
@@ -776,12 +785,11 @@ export class PlanetShowcaseComponent {
       const centre = this.centre();
       this.limb.visible=!centre && this.atmosphere();
       this.halo.mesh.visible=false;
+      // Rejoin after either terrain reconfigures, including zoom thresholds.
+      this.atlasQuality(!!centre);
       if (centre && this.engine.camera instanceof PerspectiveCamera) {
-        // Input changes can reconfigure a terrain and reinstall its metric.
-        this.atlasQuality(true);
         const map=frameAtlas(this.engine.camera, centre, this.morph(), this.magnification());
         sun.forward.value.fromArray(map.basis.forward);
-        sun.north.value.fromArray(map.basis.up);
         if (this.atmosphere()) this.halo.update(this.engine.camera,map);
       }
     });
@@ -862,6 +870,7 @@ export class PlanetShowcaseComponent {
       this.limb.geometry.dispose();
       this.limb.material.dispose();
       this.atlas.map.dispose();
+      this.atlas.ice.dispose();
       this.borders.dispose();
       this.bay?.floor.map.dispose();
       this.bay?.paving.map.dispose();
@@ -1148,7 +1157,6 @@ export class PlanetShowcaseComponent {
     if (this.populated) {
       if (this.centre()) {
         this.animation = undefined;
-        this.atlasQuality(false);
         this.centre.set(null);
         this.borders.marker.value.setScalar(0);
         this.morph.set(0);

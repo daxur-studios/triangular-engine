@@ -1,20 +1,7 @@
 import { Routes } from '@angular/router';
 
 export const routes: Routes = [
-  {
-    path: 'planetary-clouds-poc',
-    loadComponent: () =>
-      import('./pages/planetary-clouds-poc/planetary-clouds-poc-page.component').then(
-        (m) => m.PlanetaryCloudsPocPageComponent,
-      ),
-  },
-  {
-    path: 'volumetric-cumulus-poc',
-    loadComponent: () =>
-      import('./pages/volumetric-cumulus-poc/volumetric-cumulus-poc-page.component').then(
-        (m) => m.VolumetricCumulusPocPageComponent,
-      ),
-  },
+
   {
     path: 'capsule-crowd',
     loadComponent: () => import('./pages/capsule-crowd/capsule-crowd-page.component').then(m => m.CapsuleCrowdPageComponent),

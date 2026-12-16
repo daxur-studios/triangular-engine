@@ -1,6 +1,8 @@
 import { PerspectiveCamera, Vector3 } from 'three';
 import { buildPlanetGraphCore, findCellAt, findCellPath } from 'triangular-engine/worldgen';
-import { crossingCentre, frameAtlas, regularGrid, wrapLongitude } from './world-atlas';
+import { createHeightSource, LodTerrainBody, TERRAIN_DEFAULTS, cellPlanetFor, resolveCellPlanetWorld } from 'triangular-engine/lod-surface/core';
+import { biomeMap } from './biomes';
+import { crossingCentre, frameAtlas, regularGrid, shareShoreline, wrapLongitude } from './world-atlas';
 
 describe('Inhabited atlas', () => {
   const regular = regularGrid(17);
@@ -24,6 +26,70 @@ describe('Inhabited atlas', () => {
       expect(route.every((id,i)=>!i || graph.cells[id].neighbors.includes(route[i-1]))).toBeTrue();
     });
   }
+
+  it('keeps the ice mask tied to natural water cells when tile IDs change', () => {
+    const world = resolveCellPlanetWorld({ ...cellPlanetFor(600000), seed: 42 });
+    const { map, ids, ice } = biomeMap(world);
+    const data = ice.image.data as Uint8Array;
+    const indices = ids.image.data as Uint8Array;
+    let count = 0;
+    for (let i = 0; i < data.length / 2; i++) {
+      const id = indices[i * 4] + 256 * indices[i * 4 + 1];
+      const frozen = !world.tectonics.isLand[id] && world.ecology.biome[id] === 'ice_cap';
+      if (data[2 * i + 1] !== (world.tectonics.isLand[id] ? 255 : 0)) throw new Error('Land mismatch at texel ' + i);
+      if (data[2 * i] !== (frozen ? 255 : 0)) throw new Error('Ice mismatch at texel ' + i);
+      if (frozen) count++;
+    }
+    expect(count).toBeGreaterThan(0);
+    expect(count).toBeLessThan(data.length / 2);
+    indices.fill(0);
+    expect(data.filter((x, i) => i % 2 === 0 && x === 255).length).toBe(count);
+    map.dispose();
+    ids.dispose();
+    ice.dispose();
+  });
+
+  it('shares one hysteresis history, including the sea in bounds, and releases it on reconfiguration', () => {
+    const settings = {
+      ...TERRAIN_DEFAULTS, detailNoise: 0, leafCap: 128, cull: true, morph: true,
+      domain: { kind: 'sphere', sizeM: 600000, warp: 'equal-angle' } as const,
+      heights: createHeightSource('flat', 'sphere'),
+    };
+    const sea = new LodTerrainBody(settings);
+    const ground = new LodTerrainBody({ ...settings, heights: { ...settings.heights,
+      nodeRange(face, level, i, j, out) {
+        out[0] = face ? -700 : 22;
+        out[1] = face ? -500 : 86;
+      },
+    } });
+    const original = sea.selector.settings;
+    const order = sea.surface.mesh.renderOrder;
+    const release = shareShoreline(ground, sea);
+    const range: [number, number] = [0, 0];
+    const bounds = sea.selector.settings.heightRanges!;
+    bounds.nodeRange(0, 0, 0, 0, range);
+    expect(range).toEqual([0, 86]);
+    bounds.nodeRange(1, 0, 0, 0, range);
+    expect(range).toEqual([-700, 0]);
+    const camera = new PerspectiveCamera(44, 2550 / 1302);
+    for (const lonDeg of [-157, -124, -87, -124]) {
+      frameAtlas(camera, { lonDeg, latDeg: 30.77 }, 0, 1);
+      ground.update(camera, 1302);
+      const version = ground.selector.version;
+      sea.update(camera, 1302);
+      expect(sea.selector).toBe(ground.selector);
+      expect(sea.selector.version).toBe(version);
+      expect(sea.surface.mesh.renderOrder).toBeGreaterThan(ground.surface.mesh.renderOrder);
+    }
+    ground.configure({ ...settings, cellPixels: 8 });
+    const replacement = ground.selector;
+    release();
+    expect(ground.selector).toBe(replacement);
+    expect(sea.selector.settings).toBe(original);
+    expect(sea.surface.mesh.renderOrder).toBe(order);
+    ground.dispose();
+    sea.dispose();
+  });
 
   it('keeps the crossing direction centred through the bend and wraps longitude', () => {
     const camera = new PerspectiveCamera(44,16/9);

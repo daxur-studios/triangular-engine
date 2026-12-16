@@ -52,6 +52,7 @@ describe('LodTerrainBody morph preview', () => {
     body.setMorph({ ...morphSettings, morph: 0 });
     body.update(skyCamera([0, 0, 10_020]), 1000);
     expect(body.surface.morphFrame).toBeUndefined();
+    expect(body.surface.poleFanDirection).toBeUndefined();
     expect(body.stats.drawn).toBeLessThan(body.stats.leaves);
     body.dispose();
   });
@@ -150,11 +151,14 @@ describe('LodTerrainBody morph preview', () => {
     body.update(camera, 1000);
     const fan = body.surface.poleFanMesh!;
     expect(fan).toBeDefined();
+    const direction = body.surface.poleFanDirection;
+    expect(direction).toBeDefined();
     expect(body.object.children).not.toContain(fan);
 
     body.setMorph(morphSettings);
     body.update(camera, 1000);
     expect(body.object.children).toContain(fan);
+    expect(body.surface.poleFanDirection).toBe(direction);
 
     body.setMorph({ ...morphSettings, morph: 0 });
     body.update(camera, 1000);

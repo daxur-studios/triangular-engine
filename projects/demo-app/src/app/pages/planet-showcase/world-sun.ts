@@ -1,5 +1,9 @@
+import { cellAtlasUv } from 'triangular-engine/planet-material';
+import { iceColour } from './ground';
+import { shelfColour, type ShelfWater } from './shelf-water';
+import type { DataTexture } from 'three';
 import { Vector3 } from 'three';
-import { cameraPosition, dot, float, normalize, positionWorld, uniform, vec3 } from 'three/tsl';
+import { cameraPosition, color, dot, float, mix, mx_noise_float, normalize, positionWorld, smoothstep, texture, uniform, vec3 } from 'three/tsl';
 import type { Node } from 'three/webgpu';
 import type { LightingStage } from 'triangular-engine/planet-material';
 import { RADIUS } from './inlet';
@@ -31,13 +35,26 @@ export class WorldSun extends WorldAtmosphere {
   }
   readonly bend = uniform(0);
   readonly forward = uniform(new Vector3(0, 0, 1));
-  readonly north = uniform(new Vector3(0, 1, 0));
 
-  // The tiny triangles closing each pole have no terrain sample. Use the
-  // projection pole's solar elevation in place of the default cyan cap.
-  polarWater() {
-    const up = this.north.mul(dot(positionWorld, this.north).sign());
-    return this.surface(vec3(0.035, 0.38, 0.45), up, positionWorld.sub(cameraPosition));
+  // The projection pole can be over land, ice or sea. Shade each fragment
+  // in the original frame instead of painting an entire leaf one colour.
+  polarSurface(up: Node<'vec3'>, water: ShelfWater, biomes: DataTexture) {
+    const p = up.mul(RADIUS);
+    const broad = mx_noise_float(p.mul(0.000054));
+    const patch = mx_noise_float(p.mul(0.00032));
+    const grain = mx_noise_float(p.mul(0.0014));
+    const ice = iceColour(up, broad, patch, grain);
+    const position = positionWorld.sub(cameraPosition);
+    const facing = normalize(mix(up, this.forward, this.bend));
+    const floor = water.sample(up);
+    const ocean = shelfColour(floor.r.mul(7).min(1), floor.g, p, float(0), facing,
+      normalize(position.negate()), this.direction, this.bend);
+    const biome = texture(biomes, cellAtlasUv(up)).level(float(1.6)).rgb;
+    const snow = smoothstep(0.88, 0.98, up.y.abs().add(grain.mul(0.09)));
+    const land = mix(biome, color('#e5e9e6'), snow).mul(broad.mul(0.35).add(0.9));
+    const base = mix(ocean, land, smoothstep(0.3, 0.7, water.landCover(up)));
+    const frozen = mix(base, ice, smoothstep(0, 0.5, water.iceCover(up)));
+    return this.surface(water.borders.paint(up, frozen), up, position);
   }
 
   readonly land: LightingStage = (ctx, input) => {

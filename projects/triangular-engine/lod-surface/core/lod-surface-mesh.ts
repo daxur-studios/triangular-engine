@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { BufferAttribute, FrontSide, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, Vector3 } from 'three';
-import { MeshBasicNodeMaterial, type NodeMaterial } from 'three/webgpu';
+import { MeshBasicNodeMaterial, type Node, type NodeMaterial } from 'three/webgpu';
 import {
   attribute, cos, dot, float, floor, fract, fwidth, length, max, min, mix, mod, normalize, positionGeometry,
   select, smoothstep, step, uniform, uniformArray, varying, vec2, vec3, vec4,
@@ -214,6 +214,8 @@ export interface LodSurfaceMesh {
   setPoleFanRays(rays: number): void;
   /** Preview (needs ` poleFan `): the pole fan's mesh, to add to the scene beside {@link mesh}; ` undefined ` without the option. */
   readonly poleFanMesh: Mesh | undefined;
+  /** Body-fixed unit direction at each pole fan fragment. Use in the fan's colour node to sample the same geography as the terrain. */
+  readonly poleFanDirection?: Node<'vec3'>;
   /** Preview (needs ` poleFan `): the fan's counts and build time at its last build; ` undefined ` before one (there is none at morph 0). */
   readonly poleFanStats: PoleFanStats | undefined;
   /** Preview: the last frame's anchor values and outline (doubles), or `undefined` at morph 0; what G6d/G6e build on. */
@@ -629,6 +631,7 @@ export function createLodSurfaceMesh(options: LodSurfaceMeshOptions): LodSurface
     get packCount() {
       return packs;
     },
+    poleFanDirection: poleFanStage?.direction,
     get poleFanMesh() {
       return poleFanStage?.mesh;
     },

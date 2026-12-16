@@ -72,3 +72,4 @@ Records `001`–`042` keep their historical formats; new work uses reciprocal pl
 | [Reliable agent runs and visual comparisons](/docs/engineering-records/102_agent-test-reliability.md) | [PLAN-102](/docs/plans/102_agent-test-reliability.md) |
 | [Centripetal Catmull-Rom splines](/docs/engineering-records/103_catmull-rom-splines.md) | [PLAN-103](/docs/plans/103_catmull-rom-splines.md) |
 | [Cylindrical coastline and planning view](/docs/engineering-records/104_cylinder-coast.md) | [PLAN-104](/docs/plans/104_cylinder-coast.md) |
+| [Engine code reduction](/docs/engineering-records/105_engine-code-reduction.md) | [PLAN-105](/docs/plans/105_engine-code-reduction.md) |

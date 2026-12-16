@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { BufferAttribute, BufferGeometry, DoubleSide, Mesh, Vector2, Vector3, Vector4 } from 'three';
-import { MeshBasicNodeMaterial } from 'three/webgpu';
-import { abs, attribute, cross, dFdx, dFdy, dot, float, floor, min, mod, normalize, positionView, select, step, uniform, varying, vec3, vec4 } from 'three/tsl';
+import { MeshBasicNodeMaterial, type Node } from 'three/webgpu';
+import { abs, attribute, cos, sin, cross, dFdx, dFdy, dot, float, floor, min, mod, normalize, positionView, select, step, uniform, varying, vec3, vec4 } from 'three/tsl';
 import type { LodDomain } from './lod-domain';
 import { latticeSteps } from './lod-lattice';
 import type { MorphFrame } from './lod-morph-frame';
@@ -48,6 +48,8 @@ export interface PoleFanStage {
   readonly mesh: Mesh;
   /** The fan's material (a flat colour, the clip of the outline). */
   readonly material: MeshBasicNodeMaterial;
+  /** Body-fixed unit direction for a custom fragment colour on the closure. */
+  readonly direction: Node<'vec3'>;
   /** Writes the frame's uniforms: the polar path's anchor values, the poles and the outline. Allocates nothing of its own. */
   setFrame(frame: MorphFrame): void;
   /** Replaces the fan's vertices and triangles from the topology's descriptions (`undefined` empties it). */
@@ -126,7 +128,7 @@ export function createPoleFanStage(domain: LodDomain, patchCells: PatchCells, mo
     const is = onPole(tv, uPoleUp).or(onPole(tv, uPoleDown));
     const p2 = p2Position(L, anchor, fromAnchor.du, fromPole.du, float(1), float(0), { is, lon: poleLon }, ref);
     const d = outlineDistances(L, anchor, outline, p2);
-    return { rel: vec3Of(p2.rel), edges: vec4(d[0], d[1], d[2], d[3]), dlam: p2.dlam, du: vec3Of(fromAnchor.du) };
+    return { rel: vec3Of(p2.rel), edges: vec4(d[0], d[1], d[2], d[3]), dlam: p2.dlam, du: vec3Of(fromAnchor.du), direction: vec3Of(fromAnchor.direction) };
   };
 
   /** A fan vertex: a chord point between its two ends, or a polar point; the camera-relative position and the clip's inputs. */
@@ -147,7 +149,12 @@ export function createPoleFanStage(domain: LodDomain, patchCells: PatchCells, mo
     const p = fanPolarPosition(L, anchor, F, params, float(0));
     const pe = outlineDistances(L, anchor, outline, p);
     const isPolar = polar2.w.greaterThan(0.5);
+    // At a pole all longitudes converge. Interpolate Cartesian directions
+    // across the fan so the longitude cut never runs through the texture.
+    const meridian = vec3Of(anchor.bForward).mul(cos(polar1.x)).add(vec3Of(anchor.bRight).mul(sin(polar1.x)));
+    const radial = meridian.mul(sin(polar1.z)).add(vec3Of(anchor.bUp).mul(cos(polar1.z).mul(polar2.z)));
     return {
+      direction: select(isPolar, vec3(radial), vec3(a.direction.add(b.direction.sub(a.direction).mul(w)))),
       rel: select(isPolar, vec3Of(p.rel), chordRel),
       edges: select(isPolar, vec4(pe[0], pe[1], pe[2], pe[3]), chordEdges),
       dlam: select(isPolar, p.dlam, chordDlam),
@@ -188,6 +195,7 @@ export function createPoleFanStage(domain: LodDomain, patchCells: PatchCells, mo
   return {
     mesh,
     material,
+    direction: normalize(varying(out.direction, 'vFanDirection')),
     setFrame(frame) {
       fanFrameWords(frame.values, scratch);
       (uPs.value as Vector4).set(scratch[0], scratch[1], scratch[2], scratch[3]);

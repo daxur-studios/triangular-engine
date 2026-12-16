@@ -1,6 +1,6 @@
 import { IcosahedronGeometry, PerspectiveCamera, Vector3 } from 'three';
 import { buildDualCells, computeConvexHull3, type IPlanetGraphCore } from 'triangular-engine/worldgen';
-import { createMorphMap, morphExtents } from 'triangular-engine/lod-surface/core';
+import { createMorphMap, morphExtents, LodSelector, type LodTerrainBody } from 'triangular-engine/lod-surface/core';
 import { RADIUS } from './inlet';
 
 export const regularCount = 1002;
@@ -33,6 +33,47 @@ export function crossingCentre(p: Vector3) {
 
 export function wrapLongitude(deg: number) {
   return deg - 360 * Math.floor((deg + 180) / 360);
+}
+
+/** Draw the sea on the very same triangles as the ground. Even a perfectly
+ * flat sea bed can poke through coarser water chords. Matching the pixel
+ * target alone leaves two independent hysteresis histories.
+ *
+ * Both bodies select from the same camera with stretch disabled. The second
+ * select reuses the first view. Include zero in the bounds or the seabed
+ * could leave the frustum before the water above it. */
+export function shareShoreline(land: LodTerrainBody, sea: LodTerrainBody) {
+  land.setMorphMetric(false);
+  sea.setMorphMetric(false);
+  // Save only the settings for the optional clipmap experiment. Keeping
+  // both inactive node pools alive here would roughly triple selector memory.
+  const settings = land.selector.settings;
+  const seaSettings = sea.selector.settings;
+  if (seaSettings.leafCap < settings.leafCap || seaSettings.patchCells !== settings.patchCells) {
+    throw new Error('The sea mesh must fit the terrain patches');
+  }
+  const ranges = settings.heightRanges;
+  const shared = new LodSelector({
+    ...settings,
+    heightRanges: ranges && {
+      nodeRange(root, level, i, j, out) {
+        ranges.nodeRange(root, level, i, j, out);
+        out[0] = Math.min(0, out[0]);
+        out[1] = Math.max(0, out[1]);
+      },
+    },
+  });
+  land.selector = sea.selector = shared;
+  // At exact equality the ocean owns the pixel unless the ice mask discards it.
+  const seaMesh = sea.surface.mesh;
+  const order = seaMesh.renderOrder;
+  seaMesh.renderOrder = land.surface.mesh.renderOrder + 1;
+  return () => {
+    // A quality change can already have installed a new selector on either body.
+    if (land.selector === shared) land.selector = new LodSelector(settings);
+    if (sea.selector === shared) sea.selector = new LodSelector(seaSettings);
+    seaMesh.renderOrder = order;
+  };
 }
 
 /** Aim down the common centre normal of the globe, bent surface and flat map. */
