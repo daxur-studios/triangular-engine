@@ -449,6 +449,35 @@ test('coat variations repeat, and all the white hairs fit the lower back', () =>
   }
 });
 
+test('Salem tracks each pupil with a hazel iris and tucks his chest ruff above the floor', () => {
+  const cat = kitty(parts,{...settings,tux:false,gear:false,girth:.8,running:false,
+    fur:coats.salem.fur,coat:{...coats.salem,mane:1}});
+  const mane = cat.getObjectByName('Mane') as Mesh;
+  const pos = mane.geometry.attributes.position;
+  const rest = pos.array.slice();
+  const eyes: Mesh[] = [];
+  cat.traverse(o => {
+    if (o instanceof Mesh && o.material.uniforms.gaze) eyes.push(o);
+  });
+  assert.equal(eyes.length,2);
+  for (const seat of [-1,-.4,0,1]) {
+    cat.pose(.25,1,.75,'idle',seat,seat<0,{emotion:'mischievous',seconds:1.2});
+    cat.updateMatrixWorld();
+    const p = new Vector3();
+    for (let i=0;i<pos.count;i++) assert.ok(p.fromBufferAttribute(pos,i).applyMatrix4(mane.matrixWorld).y>=0);
+    if (seat>=0) assert.deepEqual(pos.array,rest);
+    for (const eye of eyes) {
+      const direction = (eye.material as ShaderMaterial).uniforms.gaze.value;
+      const pivot = eye.parent!.children.find(o => o!==eye)!;
+      assert.ok(p.set(0,0,1).applyQuaternion(pivot.quaternion).distanceTo(direction)<1e-6);
+    }
+  }
+  const body = cat.children.find(c => c instanceof Mesh && c.geometry.hasAttribute('limb')) as Mesh;
+  cat.adjustCoat({seed:42});
+  assert.deepEqual((body.material as ShaderMaterial).uniforms.hairs.value,backHairs(42,true));
+  for (const h of backHairs(42,true)) assert.ok(h.z>22 && h.y-h.z>-168);
+});
+
 test('the little lion has its own coat and a mane that stays under the visor', () => {
   const point = new Vector3();
   for (const girth of [.8,1,1.4]) {

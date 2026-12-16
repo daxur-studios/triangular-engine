@@ -55,4 +55,4 @@ const script = bundle.outputFiles[0].text.replaceAll('</script', '<\\/script');
 const data = await readFile(dataPath, 'utf8');
 const viewer = html.replace('<!-- parts -->', () => data).replace('<!-- bundle -->', () => script);
 await writeFile(resolve(out, 'kitty.html'), viewer);
-await writeFile(resolve(out, 'coats.html'), viewer.replace('<html lang="en">', '<html lang="en" data-coat="longhair">'));
+await writeFile(resolve(out, 'coats.html'), viewer.replace('<html lang="en">', '<html lang="en" data-coat="salem">'));

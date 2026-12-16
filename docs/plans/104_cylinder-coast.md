@@ -62,12 +62,16 @@ Keep the physical habitat rotating while its interior opens to a rectangle. A pl
 | rail | done |
 | rover | done |
 | lap | done |
-| environment | in_progress |
+| environment | done |
 
 <!-- tri:review version="1" scope-hash="978792bfb9f229d31c68956e5724fe23bd5708dbb5974a5251e0f0987bb7f8d1" reviewed="2026-12-15" reviewer="agent" -->
 <!-- /tri:review -->
 
 ## Delivery progress
+
+2026-12-15 — Node and Chrome matched both physics world hashes on every step of the assisted circuit at 1× and 10×. [ER 104](../engineering-records/104_cylinder-coast.md) records the steering and contact changes, 197,525 matched steps and replay limits.
+
+2026-12-15 — The inside wall shares the planet material, water shading, daylight model, cloud volume bake and tree shapes. [ER 104](../engineering-records/104_cylinder-coast.md) records the controls, visual checks and noisy paired frame costs. The habitat uses static cloud banks and a steady internal light.
 
 2026-12-15 — The rover drove from Dock 01 around the graded coast and braked back on the apron at both sizes. [ER 104](../engineering-records/104_cylinder-coast.md) records the live control check, projection comparisons, provisional timing and terrain limits.
 

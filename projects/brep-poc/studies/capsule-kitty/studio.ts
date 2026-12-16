@@ -1,4 +1,4 @@
-import { Color, Matrix4, ShaderMaterial, Vector4 } from 'three';
+import { Color, Matrix4, ShaderMaterial, Vector3, Vector4 } from 'three';
 import { backHairs, type Coat } from './coat.ts';
 
 // A few spheres approximate the volumes that block the broad studio lights.
@@ -9,12 +9,13 @@ export function studio(scale: number, tux: boolean, girth: number, coat: Coat = 
   const blockers = Array.from({ length: 36 }, () => new Vector4(0, 0, 0, 0));
   const seed = { value: coat.seed ?? 1 };
   const spacing = { value: Math.max(.5, coat.scale ?? 1) };
-  const hairs = { value: backHairs(seed.value) };
+  const salem = coat.features === 'salem';
+  const hairs = { value: backHairs(seed.value,salem) };
   const hairCount = { value: Math.min(16, coat.hairs ?? 0) };
   function vary(next: Pick<Coat,'seed'|'scale'|'hairs'>) {
     if (next.seed !== undefined && next.seed !== seed.value) {
       seed.value = next.seed;
-      hairs.value = backHairs(seed.value);
+      hairs.value = backHairs(seed.value,salem);
     }
     if (next.scale !== undefined) spacing.value = Math.max(.5, next.scale);
     if (next.hairs !== undefined) hairCount.value = Math.min(16, next.hairs);
@@ -29,9 +30,13 @@ export function studio(scale: number, tux: boolean, girth: number, coat: Coat = 
       defines: {
         ...(pattern === 1 && { WALK_SKIN: 1 }),
         ...(pattern === 6 && { TAIL: 1 }),
+        ...(salem && pattern === 1 && { SILVER: 1 }),
+        ...(salem && pattern === 3 && { ROSE_EAR: 1 }),
+        ...(salem && pattern === 4 && { HAZEL: 1 }),
       },
       uniforms: {
         base: { value: base }, bib: { value: new Color('#fff4e5') },
+        ...(salem && pattern === 4 && { gaze: { value: new Vector3(0,0,1) } }),
         gloss: { value: gloss }, blockers: { value: blockers }, toCat: { value: toCat },
         pattern: { value: pattern !== 6 && (tux || pattern >= 3) ? pattern : 0 }, girth: { value: girth },
         ...((pattern === 1 || pattern === 6) && {
@@ -97,6 +102,9 @@ const clay = /* glsl */ `
   uniform mat4 toCat;
   uniform float gloss, girth;
   uniform int pattern;
+  #ifdef HAZEL
+    uniform vec3 gaze;
+  #endif
   #if defined(WALK_SKIN) || defined(TAIL)
     uniform int markings;
     uniform float spacing, seed;
@@ -152,7 +160,7 @@ const clay = /* glsl */ `
     // Take derivatives outside the bounds test so neighbouring fragments
     // agree on the edge width even along the boundary of the patch.
     float feather = clamp(.45*length(fwidth(local.xz)),.22,2.5);
-    if (hairCount > 0 && y > 25. && z < -64. && z > -168. && x < 66.) {
+    if (hairCount > 0 && y > 25. && z < -42. && z > -168. && x < 66.) {
       float white = 0.;
       for (int i=0; i<16; ++i) {
         if (i>=hairCount) break;
@@ -160,7 +168,12 @@ const clay = /* glsl */ `
         float t = clamp((hair.y-z)/hair.z,0.,1.);
         float curve = hair.w*t + 1.3*sin(3.14159*t);
         float dist = length(local.xz - hair.xy - vec2(curve,-t*hair.z));
-        white = max(white,smoothstep(-feather,feather,1.13-.8*t-dist));
+        #ifdef SILVER
+          float width = .56*sin(3.14159*t);
+          white = max(white, smoothstep(-feather,feather,width-dist)*width*.47);
+        #else
+          white = max(white,smoothstep(-feather,feather,1.13-.8*t-dist));
+        #endif
       }
       colour = mix(colour,bib,white*.74);
     }
@@ -182,9 +195,24 @@ const clay = /* glsl */ `
       return mix(colour, bib, edge(max(bibMask, (leg-1.5)*20.)));
     }
     if (pattern == 3) {
+      #ifdef ROSE_EAR
+        float cup = smoothstep(1.,4.,z)*(1.-smoothstep(7.,14.,z))*smoothstep(22.,51.,y)*(1.-smoothstep(70.,88.,y));
+        float across = local.x - .34*(y-45.);
+        cup *= 1.-smoothstep(10.,16.,abs(across)+.26*(y-48.));
+        float wisp = y + .2*across - .016*across*across;
+        float tips = max(edge(1.1-abs(wisp-48.)),edge(.85-abs(wisp-56.)));
+        cup *= 1.-.65*tips*smoothstep(-5.,16.,across);
+        return mix(base, vec3(.27,.124,.106), cup);
+      #endif
       float inner = smoothstep(2.,5.,z)*(1.-smoothstep(7.,13.,z))*smoothstep(24.,50.,y);
       return mix(base, base*vec3(.7,.37,.38), .86*inner);
     }
+    #ifdef HAZEL
+      // The eye is a unit sphere. Centre the gold halo on the moving pupil.
+      float facing = dot(normalize(local),gaze);
+      vec3 iris = mix(base,vec3(.74,.52,.22),smoothstep(.6,.98,facing));
+      return mix(vec3(.04,.031,.027),iris,smoothstep(.24,.53,facing));
+    #endif
     return colour;
   }
 

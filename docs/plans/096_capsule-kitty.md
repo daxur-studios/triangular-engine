@@ -54,6 +54,8 @@ Build a fresh standalone study from the supplied cat art. Judge the continuous s
 
 - **longhair** — Add a long-haired black kitten with independently adjustable ear tufts, body fur and plumed tail. Acceptance: inspect the silhouette in motion, the wrapped tail, the visor and the original short coat.
 
+- **salem** — Add a warm black kitten preset from a portrait, with gold-green eyes, tall ears, a swept chest ruff and fine silver back hairs. Acceptance: compare with Longhair and check the gaze, expressions, back view and space kit.
+
 ## Relationships
 
 - builds-on: [BRep proof of concept](/docs/plans/089_brepjs_poc.md)
@@ -81,6 +83,7 @@ Build a fresh standalone study from the supplied cat art. Judge the continuous s
 | stitch | done |
 | coats | done |
 | longhair | done |
+| salem | in_progress |
 
 <!-- tri:review version="1" scope-hash="c4f2847adf3724af98ec3415b9cab242cf0f058918b04aadec365d917aff891d" reviewed="2026-12-15" reviewer="agent" -->
 <!-- /tri:review -->

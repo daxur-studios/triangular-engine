@@ -9,7 +9,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { layout, seatedPoint, seatAngle, type Point } from './layout.ts';
 import { studio } from './studio.ts';
 import { ruff, type Coat } from './coat.ts';
-import { bodyFur, earTufts, tailPlume } from './fluff.ts';
+import { bodyFur, earTufts, furContact, tailPlume } from './fluff.ts';
 
 export type Parts = Record<string, T.BufferGeometry>;
 export interface Options {
@@ -29,11 +29,12 @@ export function kitty(parts: Parts, { girth, size, fur, tux, muzzle, running, ge
   const { width, height, middle, faceOrigin, legs } = layout(girth, running);
   const { paint, block, glass, blockers, toCat, vary } = studio(size, tux, girth, style);
   const coat = paint(fur, 6, .028);
+  const salem = style.features === 'salem';
   const darkFace = new T.Color(fur).getHSL({h:0,s:0,l:0}).l < .08 && !tux;
   const ivory = paint('#fff5e6');
   const ink = paint('#181519', 0, .035);
-  const wire = paint(tux || darkFace ? '#eee2ce' : '#62483d');
-  const mouthInk = darkFace ? paint('#b79086') : ink;
+  const wire = paint(salem ? '#73605c' : tux || darkFace ? '#eee2ce' : '#62483d');
+  const mouthInk = darkFace ? paint(salem ? '#977770' : '#b79086') : ink;
   const orange = paint('#f68635', 0, .08);
   const metal = paint('#92877e', 0, .11);
   const dark = paint('#615852');
@@ -163,13 +164,15 @@ export function kitty(parts: Parts, { girth, size, fur, tux, muzzle, running, ge
   face.position.set(...faceOrigin);
   face.rotation.set(-.15, .19, 0, 'YXZ');
   let mane: T.Mesh | undefined;
+  let chest: ReturnType<typeof furContact> | undefined;
+  let chinLow = false;
   let fullness = 0;
   let tuftSize = 0, length = 0;
   let tuftPaint: T.Material | undefined;
   let fluff: ReturnType<typeof bodyFur> | undefined;
   let furMesh: T.Mesh | undefined;
   const clamp = (n: number) => T.MathUtils.clamp(n,0,1);
-  function adjustCoat(next: Omit<Coat,'pattern'>) {
+  function adjustCoat(next: Omit<Coat,'pattern'|'features'>) {
     vary(next);
     if (next.tufts !== undefined && next.tufts !== tuftSize) {
       tuftSize = clamp(next.tufts);
@@ -214,16 +217,20 @@ export function kitty(parts: Parts, { girth, size, fur, tux, muzzle, running, ge
       }
     }
     if (next.mane === undefined || next.mane === fullness) return;
-    fullness = next.mane;
+    fullness = clamp(next.mane);
     if (!mane) {
-      mane = put(ruff(fullness, gear), paint(fur, 0, .054), [0,0,0], face);
+      mane = put(ruff(fullness, gear, salem), paint(fur, 0, salem ? .026 : .054), [0,0,0], face);
       mane.name = 'Mane';
     } else {
       mane.visible = fullness > 0;
       if (mane.visible) {
         mane.geometry.dispose();
-        mane.geometry = ruff(fullness, gear);
+        mane.geometry = ruff(fullness, gear, salem);
       }
+    }
+    if (salem && !gear && fullness) {
+      chest = furContact(mane.geometry);
+      chest.settle(face,chinLow);
     }
   }
   const smile = new T.Group();
@@ -255,14 +262,14 @@ export function kitty(parts: Parts, { girth, size, fur, tux, muzzle, running, ge
   for (const s of [-1, 1]) {
     const ear = put(parts.ear, paint(fur, 3, .023), [57*s, 56, 10], face);
     // Leave room inside the glass as the sleepy ears turn outward.
-    ear.scale.set(s * .84, gear ? .76 : .85, .81);
+    ear.scale.set(s * (salem && !gear ? 1 : .84), gear ? .76 : salem ? 1.13 : .85, .81);
     ear.rotation.y = s * .13;
     faceBlock([59*s, 89, 1], 25);
     const eye: Point = [56*s, 13, 90];
     const globe = new T.Group();
     globe.position.set(...eye);
     face.add(globe);
-    const lids = [paint('#fffaf1',4,.12),paint('#181519',5,.035),paint('#fffaf1',5,.12)];
+    const lids = [paint(salem ? '#bbbd75' : '#fffaf1',4,.12),paint('#181519',5,.035),paint('#fffaf1',5,.12)];
     lids[0].uniforms.fur.value.set(fur);
     oval(lids[0], [0,0,0], [33, 34, 33], globe);
     faceBlock(eye, 33);
@@ -283,7 +290,11 @@ export function kitty(parts: Parts, { girth, size, fur, tux, muzzle, running, ge
       curve(mouthInk, 2.1, [[0, -18, 105], [0, -27, 103], [9*s, -33, 100], [17*s, -30, 100]], smile);
     }
     for (const j of [0, 1]) {
-      curve(wire, muzzle ? 1.55 : 2.35, [[36*s, -25-8*j, 85], [54*s, -25-13*j, 100], [84*s, -27-22*j, 109]], face);
+      if (salem) {
+        curve(wire,1.25,[[31*s,-26-7*j,86],[60*s,-26-10*j,107],[(gear ? 90 : 108)*s,-31-22*j,101]],face);
+      } else {
+        curve(wire, muzzle ? 1.55 : 2.35, [[36*s, -25-8*j, 85], [54*s, -25-13*j, 100], [84*s, -27-22*j, 109]], face);
+      }
       if (muzzle) curve(wire, 1.25, [[(29+j*10)*s, 56, 90-6*j], [(40+15*j)*s, 80-12*j, 100], [(60+15*j)*s, 97-19*j, 98]], face);
     }
   }
@@ -294,7 +305,7 @@ export function kitty(parts: Parts, { girth, size, fur, tux, muzzle, running, ge
   nose.bezierCurveTo(12, 1, 4, -8, 0, -8);
   nose.bezierCurveTo(-4, -8, -12, 1, -12, 4);
   const snout = put(new T.ExtrudeGeometry(nose, { depth: 3, bevelSegments: 6, bevelThickness: 4, bevelSize: 1 }),
-    muzzle || darkFace ? paint('#ed91a1') : ink, [0, -15, muzzle ? 109 : 103], face);
+    salem ? paint('#36282a',0,.17) : muzzle || darkFace ? paint('#ed91a1') : ink, [0, -15, muzzle ? 109 : 103], face);
   snout.scale.setScalar(.9);
   faceBlock([0, -15, 105], 10);
 
@@ -484,6 +495,8 @@ export function kitty(parts: Parts, { girth, size, fur, tux, muzzle, running, ge
       tailPivot.rotateX(frame.tailPitch);
     }
     if (plumeSize) plume!.settle(tailPivot,lastCurl!==0);
+    chinLow = !!loaf;
+    if (fullness) chest?.settle(face,chinLow);
     expressionPose(loaf?.yawn ?? 0,loaf?.tongue ?? 0,expressionAt(reaction,1));
     for (const { pivot, side, ear, eye, iris, glint, fleck, lids } of pupils) {
       const mood = expressionAt(reaction,side);
@@ -510,14 +523,24 @@ export function kitty(parts: Parts, { girth, size, fur, tux, muzzle, running, ge
         const jitter = reaction.emotion === 'excited' ? .45 : .08;
         direction.set(mood.x+jitter*(direction.x-.52*side),mood.y+jitter*(direction.y-.08),.85).normalize();
       }
+      if (salem) {
+        // Bring the resting gaze forward while preserving deliberate looks.
+        if (!active) direction.setX(direction.x-.36*side).normalize();
+        lids[0].uniforms.gaze.value.copy(direction);
+      }
       pivot.quaternion.setFromUnitVectors(forward,direction);
       // Sink the larger pupil into the globe, keeping both catchlights on its cap.
       const r = mood.pupil, shine = mood.sparkle;
       const depth = Math.max(1.9,4.3+7*(r-1));
       iris.scale.set(10.2*r*(1-.45*mood.scowl),10.4*r,depth);
+      if (salem) {
+        iris.scale.x *= .95+.05*T.MathUtils.smoothstep(r,1,1.7);
+        iris.scale.y = Math.min(26,15.8*r);
+      }
       iris.position.z = 36.3-depth;
       glint.position.set(-4*r*shine,3*r-5*mood.scowl-.14*mood.upper,35.7-.14*depth*shine);
       glint.scale.setScalar(1.25+4*shine);
+      if (salem) glint.scale.setScalar(2.45+3*shine);
       fleck.visible = shine > 0;
       fleck.position.set(4*r,-3*r,36-.13*depth);
       fleck.scale.setScalar(2.5*shine);

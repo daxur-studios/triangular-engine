@@ -230,6 +230,15 @@ Two other sources were independent of steering. A sweep of the circuit found dif
 
 Run `node tools/cylinder-check.cjs --lap` in the functional GPU queue. Node and two Chrome simulations each enable assist once and independently calculate every input through braking. Compare both Ribcage world hashes at every fixed step, including steps where a Chrome simulation updates the map and moves the cut. The shorter `--lap-live` option checks manual takeover only.
 
+Local Ribcage 0.20.0, Node 22.23.2 and headless Chrome 158, original dock, 60 Hz. The first attempt lost the tab during a live rebuild. The replay checks now isolate their tabs from the live reload socket. The repeat passed with zero differing steps, including the return to the apron, and zero missed wheel contacts after landing.
+
+| Size | Matching steps | Frame changes | Split views | Final speed (m/s) | Final dock / rover hash |
+| --- | ---: | ---: | ---: | ---: | --- |
+| 1× | 47,473 | 46 | 311 | 0.0685 | `8b8f56bedf8794b4/2e6518425197ee68` |
+| 10× | 150,052 | 46 | 969 | 0.0905 | `96d0e6535d214205/1a96eecd5469f91` |
+
+Both reached 361.68° including braking. The separate `--rover` deck replay passed 9,366 steps. Its vehicle hashes were unchanged while probe rounding updated the inertial hashes. Logs are in `artifacts/cylinder-coast/shared-frame/{lap-determinism,rover-regression}.log`. These checks cover the two world hashes. They do not serialize controller state, test mid-lap restores or guarantee other inputs and runtimes.
+
 ## 2026-12-15 — Planet layers on the inside wall
 
 Open the [grove](http://triangular-demo.localhost:4200/cylinder-coast?grove) and compare with the [bare fixture](http://triangular-demo.localhost:4200/cylinder-coast?bare). These are display changes. The rendered terrain and the vehicle still read the same graded grid.
@@ -238,6 +247,10 @@ Open the [grove](http://triangular-demo.localhost:4200/cylinder-coast?grove) and
 - [Woodland](../../projects/demo-app/src/app/pages/cylinder-coast/woodland.ts) uses the showcase's tree parts and pigments. Seed 913 gives 55,144 candidate trees before clearances. The same positions feed a premultiplied, mipmapped 4096 × 2560 RGBA map (40 MiB base, about 53 MiB with mips) and groups of instanced trunks and crowns. Fine triangle interpolation places the roots. Nearby footprints serve as contact shade. From 900 to 1550 reference metres, crowns shrink into the painted canopy. The CPU submits conservative neighbouring groups, so the counter includes masked or offscreen trees. The map and meshes both clear the dock and earthworks. The trees are visual only.
 - [Weather](../../projects/demo-app/src/app/pages/cylinder-coast/weather.ts) uses the engine Earth profile and reference integrator to cache a 32 × 32 angular daylight table. Interior haze uses sampled RGB extinction with a constant density approximation. The open ends show daylight when viewed from inside. This does not model a sealed end cap or multiple scattering between the walls. A local light towards the axis is fixed in the habitat frame.
 - One engine `CloudVolume` bakes 80³ density and 40³ optical depth. Staggered banks reuse that shape at differing optical strengths. The ray marcher inverts the displayed bend inside each box and clips samples against the moving cut. Optical depth at the underside shades terrain, water and trees. This deliberately avoids rebuilding sphere-shaped froxels while editing. Static weather, repeated shapes and the depth test on the back of the proxy box are limitations. No moving sun, individual building shadows or cloud evolution. Both sizes still use reference metres for rendering.
+
+### Visual and functional checks
+
+All 16 headless cylinder specs passed. Run `node tools/cylinder-check.cjs --layers --lap-live --showcase` through the functional GPU queue. The WebGPU run at `artifacts/cylinder-coast/1797378538244` captured the shore, opposite wall, daylight, moving cut through the trees, planning view, rover and the populated planet after the shared water change. The grove submitted 2,126 candidate instances, the overview zero. The painted and modelled grove differed at 79,016 pixels in the central crop. Toggling the clouds on the map changed 27,420. These are smoke checks for visible differences, not visual approval or correspondence to the metre. The cloud density and lighting each baked once through the view changes. Manual takeover on the coast retained the same world with four tyre contacts and zero recorded losses. This run covers a partial lap with graphics. The earlier full-turn tests cover physics separately.
 
 ### Combined frame cost
 
@@ -251,6 +264,10 @@ Run `node tools/cylinder-check.cjs --lap-cost --compare-layers` in the exclusive
 | 10× | Overview and seam | 8.6 | 10.2 | 0.32 | 1.13 |
 
 All 24 checks of the GPU timers passed. All 24 windows were noisy, with system CPU between 23% and 100%. The worst interval with layers was 20.6 ms. The small reversal on the larger rover is within run variability. These are provisional render intervals and GPU pass costs. They do not establish displayed frame rate, startup cost, worst-case cloud fill or room for a full game. Raw samples in `artifacts/cylinder-coast/1797378491279/runs.json`.
+
+The extra `node tools/cylinder-check.cjs --sky-cost` run used the same fixture and sampling schedule at 1×, with a stationary rover and three unfolding views. Median p95 GPU time was 1.82 ms at Grove, 3.30 ms at Look up and 0.63 ms at Look up with clouds and their shadows disabled. Corresponding frame intervals were 9.3, 11.7 and 12.2 ms. All nine timer checks passed but all nine windows were noisy, including a 24.8 ms hitch while looking up. The GPU measurements indicate a reason to optimise cloud rendering before increasing coverage. Raw samples in `artifacts/cylinder-coast/1797379056985/runs.json`.
+
+The [46-second walkthrough](../../artifacts/videos/cylinder-layers/run-srZpmM/walkthrough.mp4) compares paint and models, looks across the habitat, unfolds to the daylight sky, compares the two shores and moves the seam. Capture with `tools/scene-tests/cylinder-layers.video.mjs` using local Kokoro. The playback copy is H.264 with AAC audio.
 
 ## Scope history
 

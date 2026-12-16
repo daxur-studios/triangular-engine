@@ -217,6 +217,18 @@ The first regular rows looked like scales. Concentrated the locks on the shoulde
 
 The full study passed 34 tests before the silhouette refinements. Rechecked the four focused coat tests after tuning, including independent controls, recovery from a curled tail and visor clearance. Type-checked the preview and specs.
 
+## 2026-12-15 — Salem
+
+Keep the portrait as a selectable preset alongside Longhair. Preserve the capsule silhouette and reuse the existing face rig for the kitten's gaze, ear turns and expressions. Keep reference photos out of the viewer and repository.
+
+2026-12-16 — The coat studio opens on Salem. Features can be mixed with other coat patterns. The hazel iris follows the pupil direction and the chest locks share the tail's floor contact calculation after a low stretch exposed clipping. Inspected the seated portrait, goofy and mischievous expressions, back, loaf, space kit and preset switching. Type checking and six focused study tests passed.
+
+## 2026-12-16 — Felix and Mezi
+
+Use the existing coat coordinates for two short-haired tuxedos. Keep the chin and moustache flush with the moving face. Match Mezi's eyes to the portrait as viewed head-on, amber on the viewer's left and ice blue on the right. Keep the photos out of the study.
+
+The presets share the moving iris shader with Salem. Each eye has its own tint and halo. The white markings toggle controls the bib, face and socks together. A seated preview exposed a line on Felix's folded back foot, so the front and rear sock heights now blend across the leg coordinates. Verified the preset switches, motion poses, reactions and visor portraits in the offline viewer. Type checking and seven focused tests passed.
+
 ## Scope history
 
 <!-- tri:scope-history -->

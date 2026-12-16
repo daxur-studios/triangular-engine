@@ -77,8 +77,7 @@ export function earTufts(amount: number, helmet: boolean) {
 export function tailPlume() {
   const batch = locks(21,.41);
   const radial = new Vector3(), along = new Vector3(), cross = new Vector3();
-  const {position} = batch.geometry.attributes;
-  const free = position.clone(), up = new Vector3();
+  const contact = furContact(batch.geometry,batch.finish);
   function fit(tube: TubeGeometry, amount: number) {
     const { tangents, normals, binormals, parameters: {path,tubularSegments} } = tube;
     const roll = Math.atan2(binormals[0].x,normals[0].x);
@@ -105,11 +104,21 @@ export function tailPlume() {
         return u;
       });
     }
-    free.copyArray(position.array);
+    contact.save();
     batch.finish();
   }
-  // Press the underside flat after the tail flick and breathing rotations.
-  // Always start from the uncompressed plume so a lifted tip springs back.
+  return {geometry:batch.geometry, fit, settle:contact.settle};
+}
+
+// Press only the tips that approach the floor. Always start from the
+// uncompressed locks so lifting the chin or tail restores the silhouette.
+export function furContact(geometry: BufferGeometry, finish = () => {
+  geometry.attributes.position.needsUpdate = true;
+  geometry.computeVertexNormals();
+  geometry.computeBoundingSphere();
+}) {
+  const {position} = geometry.attributes;
+  const free = position.clone(), up = new Vector3(), radial = new Vector3();
   let pressed = false;
   function settle(pivot: Object3D, low: boolean) {
     if (!pressed && !low) return;
@@ -124,9 +133,9 @@ export function tailPlume() {
       radial.addScaledVector(up,18*Math.exp((h-18)/18)-h);
       position.setXYZ(i,radial.x,radial.y,radial.z);
     }
-    batch.finish();
+    finish();
   }
-  return {geometry:batch.geometry, fit, settle};
+  return {save: () => free.copyArray(position.array), settle};
 }
 
 // Follow the same skin samples through every pose. Two points along

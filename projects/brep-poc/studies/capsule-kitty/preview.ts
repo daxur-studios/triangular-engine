@@ -8,7 +8,7 @@ import { stretchPoint, wakePose } from './stretch.ts';
 import { seatFold } from './sit.ts';
 import { cadence } from './walk.ts';
 import { layout } from './layout.ts';
-import { coats, type Pattern } from './coat.ts';
+import { coats, type Coat, type Pattern } from './coat.ts';
 
 const input = (id: string) => document.getElementById(id) as HTMLInputElement;
 const query = new URLSearchParams(location.search);
@@ -17,6 +17,7 @@ let seed = 1;
 const studio = document.querySelector<HTMLDetailsElement>('#coats')!;
 function chooseCoat(key: keyof typeof coats) {
   const look = coats[key];
+  input('features').value = look.features;
   input('fur').value = look.fur;
   input('pattern').value = look.pattern;
   input('size').valueAsNumber = look.size;
@@ -81,7 +82,9 @@ function faceTarget() {
 }
 function focusHeight() {
   if (faceView) return faceTarget().y;
-  return 177 + 31 * fold() + 32*stretch() - sink()*.72 + jumpRoom() + Math.max(0, input('size').valueAsNumber-100)*2.15;
+  const size = input('size').valueAsNumber;
+  const centre = 177 + 31 * fold() + 32*stretch() - sink()*.72;
+  return centre*(preset ? Math.min(size/100,1) : 1) + jumpRoom() + Math.max(0,size-100)*2.15;
 }
 function focusDepth() {
   if (faceView) return faceTarget().z;
@@ -90,9 +93,9 @@ function focusDepth() {
 }
 function reset() {
   faceView = false;
-  const az = Number(query.get('angle') ?? (preset ? 44 : 48)) * Math.PI/180;
+  const az = Number(query.get('angle') ?? (preset === 'salem' ? 31 : preset ? 44 : 48)) * Math.PI/180;
   controls.target.set(0, focusHeight(), focusDepth());
-  const distance = preset ? 18.5*input('size').valueAsNumber : 2000;
+  const distance = preset ? (preset === 'salem' ? 20 : 18.5)*input('size').valueAsNumber : 2000;
   camera.position.set(Math.sin(az), Number(query.get("elevation") ?? (preset ? .15 : .114)), Math.cos(az)).normalize().multiplyScalar(distance).add(controls.target);
   controls.update();
 }
@@ -293,6 +296,7 @@ function follow() {
   frameCamera(camera.aspect);
 }
 function readCoat() {
+  const features = input('features').value as Coat['features'];
   const fur = input('fur').value;
   const pattern = input('pattern').value as Pattern;
   const mane = input('mane').valueAsNumber/100, hairs = input('hairs').valueAsNumber;
@@ -310,11 +314,11 @@ function readCoat() {
   input('coatName').textContent = 'Custom';
   for (const [key, look] of Object.entries(coats)) {
     const active = look.fur === fur && pattern === look.pattern && mane === look.mane && hairs === look.hairs
-      && tufts === look.tufts && length === look.length && plume === look.plume;
+      && tufts === look.tufts && length === look.length && plume === look.plume && features === look.features;
     input(key).setAttribute('aria-pressed', String(active));
     if (active) input('coatName').textContent = look.label;
   }
-  return {pattern, seed, scale, mane, hairs, tufts, length, plume};
+  return {features, pattern, seed, scale, mane, hairs, tufts, length, plume};
 }
 let adjustCoat: () => void;
 function update() {
@@ -418,7 +422,7 @@ function motionLabels() {
 motionLabels();
 document.querySelector('aside')!.addEventListener('input', event => {
   const target = event.target as HTMLElement;
-  if (studio.contains(target) && target.id !== 'pattern') return adjustCoat();
+  if (studio.contains(target) && target.id !== 'pattern' && target.id !== 'features') return adjustCoat();
   if (!input('walkControls').contains(target)) return update();
   if (target.id === 'phase' || target.id === 'seat') {
     stopVoice();

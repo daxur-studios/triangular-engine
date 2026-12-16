@@ -8,7 +8,11 @@ const skyCost = process.argv.includes("--sky-cost");
 const compareLayers = skyCost || process.argv.includes("--compare-layers");
 const roverCost = process.argv.includes("--rover-cost") || lapCost;
 const timing =
-  process.argv.includes("--timing") || dockCost || railCost || roverCost || compareLayers;
+  process.argv.includes("--timing") ||
+  dockCost ||
+  railCost ||
+  roverCost ||
+  compareLayers;
 const suite = process.argv.includes("--suite");
 const os = require("node:os");
 function loadSnapshot() {
@@ -384,16 +388,16 @@ console.log(dir);
       }, scale);
       for (let repeat = 0; repeat < 3; repeat++)
         for (const variant of skyCost
-          ? ["Grove","Sky","SkyClear"]
+          ? ["Grove", "Sky", "SkyClear"]
           : compareLayers
-          ? repeat === 1
-            ? ["ride", "bare-ride", "cut", "bare-cut"]
-            : ["bare-ride", "ride", "bare-cut", "cut"]
-          : railCost || roverCost
-            ? ["ride", "cut"]
-            : dockCost
-              ? ["sweep", "edit"]
-              : ["closed", "half", "flat", "control", "sweep", "flight"]) {
+            ? repeat === 1
+              ? ["ride", "bare-ride", "cut", "bare-cut"]
+              : ["bare-ride", "ride", "bare-cut", "cut"]
+            : railCost || roverCost
+              ? ["ride", "cut"]
+              : dockCost
+                ? ["sweep", "edit"]
+                : ["closed", "half", "flat", "control", "sweep", "flight"]) {
           const mode = variant.replace("bare-", "");
           if (compareLayers)
             await page.evaluate(
@@ -406,8 +410,8 @@ console.log(dir);
               sampler = c.engine.fpsController.frameSampler;
             const rows = [];
             const editing = mode === "edit";
-            const inspecting = ["Grove","Sky","SkyClear"].includes(mode);
-            if(inspecting) c.clouds.set(mode !== "SkyClear");
+            const inspecting = ["Grove", "Sky", "SkyClear"].includes(mode);
+            if (inspecting) c.clouds.set(mode !== "SkyClear");
             const riding = mode === "ride" || mode === "cut";
             c.seam.set(0);
             if (riding) {
@@ -426,13 +430,17 @@ console.log(dir);
             if (editing) c.resetDock();
             c.coast.cpuInstances = mode === "control";
             c.view(
-              inspecting ? (mode === "Grove" ? "Grove" : "Sky") : mode === "ride"
-                ? "Ride"
-                : editing
-                  ? "Dock"
-                  : mode === "flight"
-                    ? "Bay"
-                    : "End",
+              inspecting
+                ? mode === "Grove"
+                  ? "Grove"
+                  : "Sky"
+                : mode === "ride"
+                  ? "Ride"
+                  : editing
+                    ? "Dock"
+                    : mode === "flight"
+                      ? "Bay"
+                      : "End",
             );
             c.scrub({ closed: 0, half: 0.5, flat: 1 }[mode] ?? 0);
             let i = -45,
@@ -491,7 +499,10 @@ console.log(dir);
                   if (mode === "cut") c.seam.set(((i + 181) % 180) * 2);
                   if (
                     i >= 0 &&
-                    (mode === "sweep" || mode === "control" || riding || inspecting)
+                    (mode === "sweep" ||
+                      mode === "control" ||
+                      riding ||
+                      inspecting)
                   )
                     c.scrub((1 - Math.cos((2 * Math.PI * (i + 1)) / 180)) / 2);
                   if (i >= 0 && mode === "flight") {

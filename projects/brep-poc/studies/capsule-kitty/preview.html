@@ -41,7 +41,7 @@ button:hover{background:#f1e8d6}
 #coats summary{cursor:pointer;font-weight:700}
 #coats summary span{float:right;color:#966143;font-weight:500;font-size:13px}
 #presets{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-block:12px}
-#presets #longhair{grid-column:1/-1}
+#presets #salem::before{background:radial-gradient(ellipse 16% 38%,#171418 80%,transparent),radial-gradient(#ead08a,#a5ae74 50%,#21191c 55%)}
 #presets button{display:flex;align-items:center;gap:8px;padding:8px;font-size:13px;white-space:nowrap}
 #presets button[aria-pressed=true]{border-color:#b95425;background:#fff0dd}
 #presets button::before{content:"";width:20px;height:20px;border-radius:50%;background:var(--swatch);box-shadow:inset 0 0 0 1px #392e2b22}
@@ -72,6 +72,7 @@ body.still{display:block}
   <details id="coats">
     <summary>Coat studio <span id="coatName"></span></summary>
     <div id="presets" role="group" aria-label="Coat presets"></div>
+    <label>Features <select id="features"><option value="classic">Classic</option><option value="salem">Salem</option></select></label>
     <label>Pattern <select id="pattern"><option value="plain">Solid</option><option value="tabby">Tabby</option><option value="calico">Calico</option></select></label>
     <label id="spacingLabel">Pattern size <output id="spacingValue"></output><input type="range" id="spacing" min="65" max="155" step="5" value="100"></label>
     <label>Mane <output id="maneValue"></output><input type="range" id="mane" min="0" max="100" step="5" value="0"></label>
