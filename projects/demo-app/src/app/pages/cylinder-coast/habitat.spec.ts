@@ -14,12 +14,49 @@ import {
   site,
 } from './habitat';
 import { Coast, indices } from './coast';
-import { airWeight, weatherCell } from './weather';
+import { airWeight, weatherCell, cloudBounds, profiles } from './weather';
 import { soil } from './woodland';
 import { GroundWindow, Route, ring } from './route';
 import type { CommandBatch } from '@daxur-studios/ribcage';
 
 describe('cylindrical coast', () => {
+  it('keeps the full cloud ellipsoid inside the tighter proxy while bending', () => {
+    let largest = 0;
+    for (const { size } of profiles)
+      for (const f of [0, 0.1, 0.4, 0.75, 0.99, 1]) {
+        const bounds = cloudBounds(size, (1 - f) / radius);
+        const centre = 650 + size.y / 2;
+        for (let i = 0; i <= 30; i++)
+          for (let j = 0; j < 60; j++) {
+            const a = (Math.PI * i) / 30,
+              b = (Math.PI * j) / 30;
+            const p = project(
+              {
+                x: (Math.cos(b) * Math.sin(a) * size.x) / 2,
+                h: centre + (Math.cos(a) * size.y) / 3,
+                s: (Math.sin(b) * Math.sin(a) * size.z) / 2,
+              },
+              f,
+            );
+            largest = Math.max(
+              largest,
+              (2 * Math.abs(p.x)) / bounds.x,
+              (2 * Math.abs(p.y - centre)) / bounds.y,
+              (2 * Math.abs(p.z)) / bounds.z,
+            );
+          }
+      }
+    expect(largest).toBeLessThan(1);
+  });
+  it('mixes mirrored banks and four baked profiles around the habitat', () => {
+    const kinds = new Set<string>();
+    for (let i = 0; i < 8; i++)
+      for (let j = 0; j < 6; j++) {
+        const { kind, mirror, strength } = weatherCell(i, j);
+        if (strength > 0) kinds.add(kind + '/' + mirror);
+      }
+    expect(kinds.size).toBe(8);
+  });
   it('roots the forest in the two rendered triangles, including their shared diagonal', () => {
     expect(soil(1, 5, 9, 17, 0.25, 0.25)).toBe(4);
     expect(soil(1, 5, 9, 17, 0.75, 0.75)).toBe(12);
@@ -45,6 +82,30 @@ describe('cylindrical coast', () => {
       }
     expect(airWeight(new Vector3(25000, 0, 0), 0)).toBe(0);
   });
+  it('resumes the contact window without a second frame move or early terrain edit', () => {
+    const route = new Route(berth());
+    const patch = new GroundWindow();
+    const restored = new GroundWindow();
+    const cmd = {
+      sendMove: jasmine.createSpy('move'),
+      setTerrain: jasmine.createSpy('terrain'),
+      allTerrainHeights: jasmine.createSpy('heights'),
+    };
+    const prepare = (window: GroundWindow, x: number, z: number) =>
+      window.prepare(cmd as unknown as CommandBatch, route, 1, x, 0, z);
+    restored.restore(JSON.parse(JSON.stringify(patch.save())));
+    prepare(restored, 0, 0);
+    expect(cmd.setTerrain).not.toHaveBeenCalled();
+    prepare(patch, 0, route.axis * Math.tan((2 * Math.PI) / 48 * 2));
+    restored.restore(JSON.parse(JSON.stringify(patch.save())));
+    expect(restored.station).toBeCloseTo(ring / 24, 8);
+    prepare(restored, 23, 0);
+    expect(cmd.sendMove).toHaveBeenCalledTimes(1);
+    expect(cmd.setTerrain).toHaveBeenCalledTimes(1);
+    prepare(restored, 24, 0);
+    expect(cmd.setTerrain).toHaveBeenCalledTimes(2);
+  });
+
   it('samples the ungraded hills beyond the shoulders in either travel direction', () => {
     const dock = berth(),
       route = new Route(dock);

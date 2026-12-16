@@ -48,7 +48,7 @@ try {
   console.log('Opened workshop');
   assert.deepEqual(errors, []);
   await page.waitForSelector('#gallery button:last-child[data-ready]');
-  assert.equal(await page.locator('#gallery canvas').count(), 9);
+  assert.equal(await page.locator('#gallery canvas').count(), 10);
   assert.equal(await page.textContent('#play span'), 'Play');
   await save('desktop');
   const express = async (name) => {
@@ -117,6 +117,22 @@ try {
   await page.click('#roll');
   assert.equal(await hash(), shuffled);
   const select = (i) => page.locator('#gallery button').nth(i).click();
+  await select(9);
+  assert.equal(await page.textContent('#name'), 'Bruno');
+  await page.click('#gear');
+  await page.click('#zoom');
+  await save('bruno');
+  await page.click('[aria-label="Bare"]');
+  await page.click('[aria-label="Wire"]');
+  const wire = await hash();
+  assert.match(wire, /^#C3-/);
+  await save('bruno-wire');
+  await page.click('[aria-label="Black cap"]');
+  await page.click('[aria-label="Goggles"]');
+  assert.equal(await page.getAttribute('[aria-label="Bare"]', 'aria-pressed'), 'true');
+  await page.click('[aria-label="Wire"]');
+  assert.equal(await hash(), wire);
+  await page.click('#zoom');
   await select(4);
   await page.click('#hair');
   await page.click('[aria-label="Sea"]');

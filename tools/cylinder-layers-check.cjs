@@ -29,8 +29,10 @@ module.exports = async function checkLayers(page, frame, dir) {
     page.evaluate(() => ({
       trees: lab.coast.woods.count,
       submitted: lab.coast.woods.submitted,
-      density: lab.coast.weather.volume.densityBakes,
-      light: lab.coast.weather.volume.lightBakes,
+      bakes: lab.coast.weather.volumes.map((v) => [
+        v.densityBakes,
+        v.lightBakes,
+      ]),
       error: lab.error(),
     }));
   await frame("end");
@@ -39,6 +41,45 @@ module.exports = async function checkLayers(page, frame, dir) {
   await frame("bay");
   await click("Look up");
   await frame("sky");
+  if (process.argv.includes("--clouds")) {
+    for (const bend of [0, 0.5, 1]) {
+      await set("Unfold", bend * 1000);
+      await page.evaluate(() => {
+        lab.coast.probe.visible = false;
+        lab.water.set(false);
+      });
+      const capture = async (reference) => {
+        await page.evaluate(
+          (ref) => (lab.coast.weather.reference = ref),
+          reference,
+        );
+        await frame("cloud-" + bend + "-" + (reference ? "control" : "fast"));
+        return sharp(
+          await page.screenshot({
+            clip: { x: 370, y: 85, width: 1140, height: 615 },
+          }),
+        )
+          .removeAlpha()
+          .raw()
+          .toBuffer();
+      };
+      const a = await capture(true),
+        b = await capture(false);
+      let total = 0,
+        large = 0;
+      for (let i = 0; i < a.length; i++) {
+        const diff = Math.abs(a[i] - b[i]);
+        total += diff;
+        if (diff > 20) large++;
+      }
+      console.log("Cloud error", bend, total / a.length, large / a.length);
+      assert.ok(total / a.length < 3 && large / a.length < 0.025);
+    }
+    await page.evaluate(() => {
+      lab.coast.probe.visible = true;
+      lab.water.set(true);
+    });
+  }
   await set("Unfold", 500);
   await frame("skyhalf");
   await set("Unfold", 1000);
@@ -77,8 +118,10 @@ module.exports = async function checkLayers(page, frame, dir) {
   assert.equal(end.error, "");
   assert.equal(end.submitted, 0);
   assert.ok(start.trees > start.submitted && start.submitted > 0);
-  assert.equal(end.density, 1);
-  assert.equal(end.light, 1);
+  assert.deepEqual(
+    end.bakes,
+    Array.from({ length: 4 }, () => [1, 1]),
+  );
   await click("Clouds");
   await frame("clear");
   await changed("flat", "clear");

@@ -9,6 +9,7 @@ export const dyes = [
   ['#c67d80', '#8e5057', '#d99394', '#ad6267', '#be7473', '#ba7271'],
   ['#513643', '#30202a', '#644353', '#422b38', '#604051', '#543447'],
   ['#e8b574', '#a76a38', '#fac98c', '#cd955b', '#efbc7d', '#dda669'],
+  ['#422e29', '#291f20', '#dba365', '#322423', '#b37848', '#835035'],
 ] as const;
 export const skins = [
   '#ffe0bc',
@@ -39,7 +40,9 @@ export const presets = [
   { name: 'Bob cut', style: 'bob', volume: 100, angle: 0, dye: 0 },
   { name: 'Curly afro', style: 'afro', volume: 100, angle: 0, dye: 0 },
   { name: 'Ponytail', style: 'pony', volume: 100, angle: 32, dye: 1 },
+  { name: 'Bruno', style: 'crop', volume: 100, angle: 22, dye: 7 },
 ] as const;
+export const bruno = presets.findIndex(p => p.name === 'Bruno');
 
 // Whole numbers are also the slider units and the portable recipe format.
 export const limits = {
@@ -55,13 +58,15 @@ export const limits = {
   dye: [0, dyes.length - 1],
   skin: [0, skins.length - 1],
   accent: [0, accents.length - 1],
-  moustache: [0, 3],
-  eyewear: [0, 2],
+  moustache: [0, 4],
+  eyewear: [0, 3],
   radio: [0, 1],
+  cap: [0, 1],
 } as const;
 export type Look = { -readonly [K in keyof typeof limits]: number };
 const fields = Object.keys(limits) as (keyof Look)[];
 const legacy = fields.slice(0, fields.indexOf('eyewear'));
+const equipped = fields.slice(0, fields.indexOf('cap'));
 
 export function original(preset = 0): Look {
   const { volume, angle, dye } = presets[preset];
@@ -81,12 +86,15 @@ export function original(preset = 0): Look {
     moustache: 0,
     eyewear: 0,
     radio: 0,
+    cap: 0,
+    ...(preset === bruno && { head: 96, legs: 28, eyes: 93, skin: 2, moustache: 4, cap: 1 }),
   };
 }
 
 // The first workshop accepted six-digit seeds. Keep its entire range stable.
 export const expandedSeeds = 1_000_000;
 export const gearSeeds = 2_000_000;
+export const portraitSeeds = 3_000_000;
 export function generate(seed: number): Look {
   let state = seed >>> 0;
   const pick = (min: number, max: number) => {
@@ -98,7 +106,8 @@ export function generate(seed: number): Look {
       min + Math.floor((((n ^ (n >>> 14)) >>> 0) / 2 ** 32) * (max - min + 1))
     );
   };
-  const look = original(pick(0, seed < expandedSeeds ? 5 : limits.preset[1]));
+  const portrait = seed >= portraitSeeds;
+  const look = original(pick(0, seed < expandedSeeds ? 5 : portrait ? limits.preset[1] : 8));
   const vary = (key: 'volume' | 'angle', spread: number) => {
     const [lo, hi] = limits[key];
     return pick(
@@ -116,32 +125,38 @@ export function generate(seed: number): Look {
     goofy: pick(0, 85),
     volume: vary('volume', 13),
     angle: vary('angle', 18),
-    dye: pick(...limits.dye),
+    dye: pick(0, portrait ? limits.dye[1] : 6),
     skin: pick(...limits.skin),
     accent: pick(...limits.accent),
     moustache: +(pick(0, 4) === 0),
   };
   if (seed >= gearSeeds) {
-    recipe.moustache = Math.max(0, pick(-4, 3));
-    recipe.eyewear = Math.max(0, pick(-2, 2));
+    recipe.moustache = Math.max(0, pick(-4, portrait ? 4 : 3));
+    recipe.eyewear = Math.max(0, pick(-2, portrait ? 3 : 2));
     recipe.radio = +(pick(0, 3) === 0);
+    if (look.preset === bruno) recipe.cap = recipe.eyewear === 2 ? 0 : pick(0, 1);
   }
   return recipe;
+}
+
+function needsPortraitCode(look: Look) {
+  return look.preset > 8 || look.dye > 6 || look.moustache > 3 || look.eyewear > 2;
 }
 
 // A seed replays the shuffle. The full code also preserves every subsequent edit.
 export function encode(look: Look) {
   const classic = look.moustache <= 1 && !look.eyewear && !look.radio;
+  const portrait = needsPortraitCode(look);
   return (
-    (classic ? 'C1-' : 'C2-') +
-    (classic ? legacy : fields)
+    (portrait ? 'C3-' : classic ? 'C1-' : 'C2-') +
+    (portrait ? fields : classic ? legacy : equipped)
       .map((key) => (look[key] - limits[key][0]).toString(36).padStart(2, '0'))
       .join('')
   );
 }
 export function decode(code: string): Look | undefined {
-  if (!/^C[12]-[0-9a-z]+$/i.test(code)) return;
-  const keys = code[1] === '1' ? legacy : fields;
+  if (!/^C[123]-[0-9a-z]+$/i.test(code)) return;
+  const keys = code[1] === '1' ? legacy : code[1] === '2' ? equipped : fields;
   if (code.length !== 3 + keys.length * 2) return;
   const look = original();
   for (const [i, key] of keys.entries()) {
@@ -150,6 +165,8 @@ export function decode(code: string): Look | undefined {
     if (look[key] > max) return;
   }
   if (keys === legacy && look.moustache > 1) return;
+  if (keys !== fields && needsPortraitCode(look)) return;
+  if (look.cap && (look.preset !== bruno || look.eyewear === 2)) return;
   return look;
 }
 
@@ -180,6 +197,7 @@ export function appearance(look: Look) {
     moustache,
     eyewear: look.eyewear,
     radio: look.radio,
+    cap: !!look.cap && look.eyewear !== 2,
     bun: preset === 4,
     size: volume / 100,
     flare: (volume - 100) * (volume < 100 ? 0.015 : 0.0115),

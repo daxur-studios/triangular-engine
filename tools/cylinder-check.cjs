@@ -5,9 +5,13 @@ const dockCost = process.argv.includes("--dock-cost");
 const railCost = process.argv.includes("--rail-cost");
 const lapCost = process.argv.includes("--lap-cost");
 const skyCost = process.argv.includes("--sky-cost");
+const fullLap = process.argv.includes("--full-lap");
+const cloudCost = process.argv.includes("--cloud-cost");
 const compareLayers = skyCost || process.argv.includes("--compare-layers");
 const roverCost = process.argv.includes("--rover-cost") || lapCost;
 const timing =
+  fullLap ||
+  cloudCost ||
   process.argv.includes("--timing") ||
   dockCost ||
   railCost ||
@@ -46,7 +50,11 @@ console.log(dir);
     });
     // Hold the loaded demo build for the whole Node/Chrome comparison.
     // A live reload between scales would discard the test's browser worlds.
-    if (process.argv.includes("--lap") || process.argv.includes("--rover"))
+    if (
+      timing ||
+      process.argv.includes("--lap") ||
+      process.argv.includes("--rover")
+    )
       await page.routeWebSocket(/.*/, () => {});
     const errors = [];
     const layers = process.argv.includes("--layers");
@@ -56,7 +64,7 @@ console.log(dir);
     });
     page.on("console", (m) => {
       if (
-        layers &&
+        (layers || cloudCost || fullLap) &&
         m.type() === "warning" &&
         /shader|invalid|WGSL|TSL|error/i.test(m.text()) &&
         errors.length < 6
@@ -107,7 +115,9 @@ console.log(dir);
         .waitFor({ timeout: 10000 });
     }
     await page.goto(
-      layers || compareLayers ? "/cylinder-coast" : "/cylinder-coast?bare",
+      layers || compareLayers || fullLap || cloudCost
+        ? "/cylinder-coast"
+        : "/cylinder-coast?bare",
     );
     await page
       .waitForFunction(
@@ -374,9 +384,14 @@ console.log(dir);
         !/swiftshader|software/i.test(info["gpu.description"]),
     );
     assert.deepEqual([info.width, info.height, info.dpr], [1920, 1080, 1]);
+    if (fullLap) {
+      await require("./cylinder-full-lap.cjs")(page, dir, info);
+      assert.equal(errors.length, 0);
+      return;
+    }
     const runs = [];
     await page.evaluate((enabled) => (lab.lapCost = enabled), lapCost);
-    for (const scale of skyCost ? [1] : [1, 10]) {
+    for (const scale of skyCost || cloudCost ? [1] : [1, 10]) {
       await page.evaluate(async (scale) => {
         lab.scale.set(scale);
         await lab.resetFlight();
@@ -387,17 +402,21 @@ console.log(dir);
         }
       }, scale);
       for (let repeat = 0; repeat < 3; repeat++)
-        for (const variant of skyCost
-          ? ["Grove", "Sky", "SkyClear"]
-          : compareLayers
-            ? repeat === 1
-              ? ["ride", "bare-ride", "cut", "bare-cut"]
-              : ["bare-ride", "ride", "bare-cut", "cut"]
-            : railCost || roverCost
-              ? ["ride", "cut"]
-              : dockCost
-                ? ["sweep", "edit"]
-                : ["closed", "half", "flat", "control", "sweep", "flight"]) {
+        for (const variant of cloudCost
+          ? repeat === 1
+            ? ["Sky", "SkyBox", "SkyClear"]
+            : ["SkyBox", "Sky", "SkyClear"]
+          : skyCost
+            ? ["Grove", "Sky", "SkyClear"]
+            : compareLayers
+              ? repeat === 1
+                ? ["ride", "bare-ride", "cut", "bare-cut"]
+                : ["bare-ride", "ride", "bare-cut", "cut"]
+              : railCost || roverCost
+                ? ["ride", "cut"]
+                : dockCost
+                  ? ["sweep", "edit"]
+                  : ["closed", "half", "flat", "control", "sweep", "flight"]) {
           const mode = variant.replace("bare-", "");
           if (compareLayers)
             await page.evaluate(
@@ -410,7 +429,10 @@ console.log(dir);
               sampler = c.engine.fpsController.frameSampler;
             const rows = [];
             const editing = mode === "edit";
-            const inspecting = ["Grove", "Sky", "SkyClear"].includes(mode);
+            const inspecting = ["Grove", "Sky", "SkyClear", "SkyBox"].includes(
+              mode,
+            );
+            c.coast.weather.reference = mode === "SkyBox";
             if (inspecting) c.clouds.set(mode !== "SkyClear");
             const riding = mode === "ride" || mode === "cut";
             c.seam.set(0);

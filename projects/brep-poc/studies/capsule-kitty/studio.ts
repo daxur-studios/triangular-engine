@@ -10,6 +10,7 @@ export function studio(scale: number, tux: boolean, girth: number, coat: Coat = 
   const seed = { value: coat.seed ?? 1 };
   const spacing = { value: Math.max(.5, coat.scale ?? 1) };
   const salem = coat.features === 'salem';
+  const portrait = coat.features && coat.features !== 'classic';
   const hairs = { value: backHairs(seed.value,salem) };
   const hairCount = { value: Math.min(16, coat.hairs ?? 0) };
   function vary(next: Pick<Coat,'seed'|'scale'|'hairs'>) {
@@ -31,12 +32,17 @@ export function studio(scale: number, tux: boolean, girth: number, coat: Coat = 
         ...(pattern === 1 && { WALK_SKIN: 1 }),
         ...(pattern === 6 && { TAIL: 1 }),
         ...(salem && pattern === 1 && { SILVER: 1 }),
+        ...(coat.features === 'felix' && pattern === 1 && { FELIX: 1 }),
+        ...(coat.features === 'mezi' && pattern === 1 && { MEZI: 1 }),
         ...(salem && pattern === 3 && { ROSE_EAR: 1 }),
-        ...(salem && pattern === 4 && { HAZEL: 1 }),
+        ...(portrait && pattern === 4 && { IRIS: 1 }),
       },
       uniforms: {
         base: { value: base }, bib: { value: new Color('#fff4e5') },
-        ...(salem && pattern === 4 && { gaze: { value: new Vector3(0,0,1) } }),
+        ...(portrait && pattern === 4 && {
+          gaze: { value: new Vector3(0,0,1) },
+          halo: { value: salem ? new Color(.74,.52,.22) : base.clone().lerp(new Color('#fff2d9'),.25) },
+        }),
         gloss: { value: gloss }, blockers: { value: blockers }, toCat: { value: toCat },
         pattern: { value: pattern !== 6 && (tux || pattern >= 3) ? pattern : 0 }, girth: { value: girth },
         ...((pattern === 1 || pattern === 6) && {
@@ -102,8 +108,8 @@ const clay = /* glsl */ `
   uniform mat4 toCat;
   uniform float gloss, girth;
   uniform int pattern;
-  #ifdef HAZEL
-    uniform vec3 gaze;
+  #ifdef IRIS
+    uniform vec3 gaze, halo;
   #endif
   #if defined(WALK_SKIN) || defined(TAIL)
     uniform int markings;
@@ -182,17 +188,41 @@ const clay = /* glsl */ `
       // Map the blaze into the tilted face frame, then flow into the bib.
       float h = 102. + (girth-1.)*80.;
       vec3 d = local - vec3(0.,48.,147.);
-      float u = abs(.982*d.x - .189*d.z);
+      float across = .982*d.x - .189*d.z;
+      float u = abs(across);
       float f = .189*d.x + .982*d.z;
       float up = .989*d.y - .149*f;
       float width = 13. + 28.*smoothstep(-8., 48., -up);
       float blaze = min(width-length(vec2(u,.56*max(0.,up-26.))), f-66.);
       float chin = -up - 33. - 23.*smoothstep(15., 87., u);
       float belly = -y - h*(.51+.08*cos(z*.033)) - .007*pow(max(0., -z-12.),2.);
+      float sock = (leg-1.5)*20.;
+      #ifdef FELIX
+        // Two small white lobes, with a dark chin scooped out of the bib.
+        blaze = min(7.-length(vec2(u-6.8,up+25.+.18*u)),f-80.);
+        float crescent = length(vec2(across+2.,(up+36.)*1.34))-21.;
+        chin = min(crescent, -up - 39. - 19.*smoothstep(20.,82.,u)
+                 + 3.*smoothstep(0.,24.,across));
+        belly -= 32.;
+        sock = (leg-mix(.91,1.36,smoothstep(8.,38.,z)))*20.;
+      #endif
+      #ifdef MEZI
+        width = 18. + 36.*smoothstep(-5.,36.,-up) - 13.*smoothstep(5.,56.,up);
+        float bridge = abs(across+2.5*sin(.064*up));
+        blaze = min(width-length(vec2(bridge,.65*max(0.,up-48.))),f-60.);
+        chin = -up - 24. - 18.*smoothstep(24.,90.,u);
+        belly += 9.;
+        sock = (leg-.78)*20.;
+      #endif
       float bibEdge = mix(belly, chin, smoothstep(42., 208., z));
       float join = max(0., 14. - abs(blaze-bibEdge));
-      float bibMask = max(blaze, bibEdge)+join*join/56. - 200.*leg;
-      return mix(colour, bib, edge(max(bibMask, (leg-1.5)*20.)));
+      float bibMask = max(blaze, bibEdge)+join*join/56.;
+      #if defined(FELIX) || defined(MEZI)
+        bibMask -= 230.*leg + .004*x*x*(1.-smoothstep(80.,175.,z));
+      #else
+        bibMask -= 200.*leg;
+      #endif
+      return mix(colour, bib, edge(max(bibMask, sock)));
     }
     if (pattern == 3) {
       #ifdef ROSE_EAR
@@ -207,10 +237,10 @@ const clay = /* glsl */ `
       float inner = smoothstep(2.,5.,z)*(1.-smoothstep(7.,13.,z))*smoothstep(24.,50.,y);
       return mix(base, base*vec3(.7,.37,.38), .86*inner);
     }
-    #ifdef HAZEL
-      // The eye is a unit sphere. Centre the gold halo on the moving pupil.
+    #ifdef IRIS
+      // The eye is a unit sphere. Centre the halo on the moving pupil.
       float facing = dot(normalize(local),gaze);
-      vec3 iris = mix(base,vec3(.74,.52,.22),smoothstep(.6,.98,facing));
+      vec3 iris = mix(base,halo,smoothstep(.6,.98,facing));
       return mix(vec3(.04,.031,.027),iris,smoothstep(.24,.53,facing));
     #endif
     return colour;
@@ -300,11 +330,11 @@ const clay = /* glsl */ `
           float u = (x-3.)/26.;
           float curl = y+9.-corners.y*(9.*u+10.*u*u);
           mask = 3.-length(vec2(max(0.,abs(x-3.)-26.),curl));
-          if (mouth.w < .5 && length(base) < .13) lip = vec3(.54,.38,.33);
+          if (mouth.w < .5 && length(pigment) < .13) lip = vec3(.54,.38,.33);
         } else if (corners.z > 0.) {
           float pout = y+9.+.024*x*x+6.*(.84-corners.z);
           mask = 3.-length(vec2(max(0.,abs(x)-18.),pout));
-          if (mouth.w < .5 && length(base) < .13) lip = vec3(.54,.38,.33);
+          if (mouth.w < .5 && length(pigment) < .13) lip = vec3(.54,.38,.33);
         } else if (corners.w > 0.) {
           // One canine on the high side of a broad, lopsided grin.
           float u = x/32.;
@@ -326,7 +356,7 @@ const clay = /* glsl */ `
           mask = radius-length(vec2(x,(y+radius+5.)*.82));
         } else {
           float arch = y + .023*x*x;
-          if (mouth.w < .5 && length(base) < .13) lip = vec3(.54,.38,.33);
+          if (mouth.w < .5 && length(pigment) < .13) lip = vec3(.54,.38,.33);
           mask = 2.6-length(vec2(max(0.,abs(x)-19.),arch));
         }
         c = mix(c,lip,edge(mask)*step(45.,f.z)*smoothstep(0.,.38,strength));

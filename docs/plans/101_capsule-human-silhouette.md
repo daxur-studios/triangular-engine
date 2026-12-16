@@ -44,6 +44,8 @@ Compare the straight capsule in the second reference with a short neck inspired 
 
 - **voices** — Add angry, suspicious, sad and mischievous expressions and optional cartoon voices. Acceptance: check the four faces with accessories, keep the workshop silent by default and verify replay, interruption and mute for the eight reactions.
 
+- **portrait** — Add Bruno to the workshop with a highlighted crop, optional cap, rectangular frames and trimmed facial hair. Acceptance: inspect both reference looks at multiple angles, check motion, expressions and code replay, and preserve previous seeds.
+
 ## Relationships
 
 The [kitty study](/docs/plans/096_capsule-kitty.md) supplies the visual direction. The [character studio](/docs/plans/074_procedural-character-studio.md) remains unchanged.
@@ -66,6 +68,7 @@ The [kitty study](/docs/plans/096_capsule-kitty.md) supplies the visual directio
 | gear | done |
 | expressions | done |
 | voices | done |
+| portrait | in_progress |
 
 <!-- tri:review version="1" scope-hash="4e5d8d1bf78718fcaec50a49dac9636dbbb48e5cba7694d4469ae708f6e05671" reviewed="2026-12-15" reviewer="agent" -->
 <!-- /tri:review -->

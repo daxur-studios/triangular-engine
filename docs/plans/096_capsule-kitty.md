@@ -56,6 +56,8 @@ Build a fresh standalone study from the supplied cat art. Judge the continuous s
 
 - **salem** — Add a warm black kitten preset from a portrait, with gold-green eyes, tall ears, a swept chest ruff and fine silver back hairs. Acceptance: compare with Longhair and check the gaze, expressions, back view and space kit.
 
+- **tuxedos** — Give Felix and Mezi separate coat presets. Acceptance: distinguish Felix's tiny moustache and crescent chin from Mezi's blaze and amber and blue eyes. Check the markings and gaze in motion and under glass.
+
 ## Relationships
 
 - builds-on: [BRep proof of concept](/docs/plans/089_brepjs_poc.md)
@@ -83,12 +85,17 @@ Build a fresh standalone study from the supplied cat art. Judge the continuous s
 | stitch | done |
 | coats | done |
 | longhair | done |
-| salem | in_progress |
+| salem | done |
+| tuxedos | done |
 
-<!-- tri:review version="1" scope-hash="c4f2847adf3724af98ec3415b9cab242cf0f058918b04aadec365d917aff891d" reviewed="2026-12-15" reviewer="agent" -->
+<!-- tri:review version="1" scope-hash="69bbda9231917efedbe7eaa02d74360669283ed0286b4bd2e4acfbf277fe5da7" reviewed="2026-12-16" reviewer="agent" -->
 <!-- /tri:review -->
 
 ## Delivery progress
+
+- [x] 2026-12-16 — Checked Felix and Mezi from the front and side, in motion poses, sitting and wearing helmets. Verified the preset buttons, eye colours and whisker clearance.
+
+- [x] 2026-12-16 — Checked Salem beside Longhair in the coat studio, including his seated expressions, silver hairs, folded ruff and space kit.
 
 - [x] 2026-12-15 — Added Longhair to the coat studio. Checked the ear tufts, shoulder and hip fur, tail plume, seated and curled poses, a striped coat and space kit fit.
 

@@ -116,6 +116,39 @@ export class Flight {
     this.launched = this.steps;
   }
 
+  /** JSON-safe checkpoint for the rover demo, between fixed steps. */
+  saveRover() {
+    if (!(this.vehicle instanceof Rover)) throw Error('Expected a rover');
+    return {
+      scale: this.scale,
+      site: { ...this.site },
+      steps: this.steps,
+      remaining: this.remaining,
+      launched: this.launched,
+      world: Array.from(this.world.save()),
+      deck: Array.from(this.deck.save()),
+      rover: this.vehicle.save(),
+    };
+  }
+
+  /** Load both worlds into a fresh flight, including the driver's state. */
+  static restoreRover(core: Core, saved: ReturnType<Flight['saveRover']>) {
+    const flight = new Flight(core, saved.scale, { ...saved.site });
+    try {
+      flight.world.load(Uint8Array.from(saved.world));
+      flight.deck.load(Uint8Array.from(saved.deck));
+      flight.steps = saved.steps;
+      flight.remaining = saved.remaining;
+      flight.launched = saved.launched;
+      if (!(flight.vehicle instanceof Rover)) throw Error('Expected a rover');
+      flight.vehicle.restore(saved.rover, flight.deck);
+      return flight;
+    } catch (error) {
+      flight.dispose();
+      throw error;
+    }
+  }
+
   drop() {
     this.deck.load(this.initial);
     this.vehicle.reset();

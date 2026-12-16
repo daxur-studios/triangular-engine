@@ -87,6 +87,22 @@ export class GroundWindow {
     this.z = NaN;
   }
 
+  // The world save already contains the terrain heights. Preserve the window
+  // centre so the next patch is requested on the same tick after loading.
+  save() {
+    return {
+      station: this.station,
+      x: Number.isNaN(this.x) ? null : this.x,
+      z: Number.isNaN(this.z) ? null : this.z,
+    };
+  }
+
+  restore(state: ReturnType<GroundWindow['save']>) {
+    this.station = state.station;
+    this.x = state.x ?? NaN;
+    this.z = state.z ?? NaN;
+  }
+
   prepare(
     cmd: CommandBatch,
     route: Route,

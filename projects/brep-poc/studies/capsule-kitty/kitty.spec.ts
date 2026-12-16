@@ -449,6 +449,45 @@ test('coat variations repeat, and all the white hairs fit the lower back', () =>
   }
 });
 
+test('Felix and Mezi keep their markings, eye order and whiskers when posing under glass', () => {
+  for (const look of [coats.felix,coats.mezi]) {
+    const cat = kitty(parts,{...settings,running:false,coat:look,fur:look.fur,tux:undefined});
+    const skin = cat.children.find(o => o instanceof Mesh && o.geometry.hasAttribute('limb')) as Mesh;
+    const material = skin.material as ShaderMaterial;
+    assert.equal(material.uniforms.pattern.value,1);
+    assert.equal(material.defines[look.label.toUpperCase()],1);
+    const eyes: Mesh[] = [];
+    cat.traverse(o => {
+      if (o instanceof Mesh && o.material.uniforms.gaze) eyes.push(o);
+    });
+    eyes.sort((a,b) => a.parent!.position.x-b.parent!.position.x);
+    const visor = cat.children.find(c => c.children.some(o => o instanceof Mesh && o.geometry===parts.visor))!;
+    const whiskers = cat.getObjectByName('tongue')!.parent!.children.filter(
+      (o): o is Mesh => o instanceof Mesh && o.geometry.type==='TubeGeometry');
+    assert.equal(whiskers.length,10);
+    const p = new Vector3();
+    for (const seat of [0,.5,1]) {
+      cat.pose(.2,1,.75,'idle',seat,false,{emotion:'curious',seconds:.8});
+      cat.updateMatrixWorld();
+      assert.deepEqual(eyes.map(e => (e.material as ShaderMaterial).uniforms.base.value.getHexString()),
+        look === coats.felix ? ['eaba4d','eaba4d'] : ['bc804c','97d6f5']);
+      for (const eye of eyes) {
+        const pivot = eye.parent!.children.find(o => o!==eye)!;
+        const gaze = (eye.material as ShaderMaterial).uniforms.gaze.value;
+        assert.ok(p.set(0,0,1).applyQuaternion(pivot.quaternion).distanceTo(gaze)<1e-6);
+      }
+      for (const wire of whiskers) {
+        const toVisor = visor.matrixWorld.clone().invert().multiply(wire.matrixWorld);
+        const pos = wire.geometry.attributes.position;
+        for (let i=0;i<pos.count;i++) {
+          p.fromBufferAttribute(pos,i).applyMatrix4(toVisor);
+          assert.ok(p.length()<166,look.label+' whisker at '+p.length()+' for seat '+seat);
+        }
+      }
+    }
+  }
+});
+
 test('Salem tracks each pupil with a hazel iris and tucks his chest ruff above the floor', () => {
   const cat = kitty(parts,{...settings,tux:false,gear:false,girth:.8,running:false,
     fur:coats.salem.fur,coat:{...coats.salem,mane:1}});

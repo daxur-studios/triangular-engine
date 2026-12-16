@@ -269,6 +269,47 @@ The extra `node tools/cylinder-check.cjs --sky-cost` run used the same fixture a
 
 The [46-second walkthrough](../../artifacts/videos/cylinder-layers/run-srZpmM/walkthrough.mp4) compares paint and models, looks across the habitat, unfolds to the daylight sky, compares the two shores and moves the seam. Capture with `tools/scene-tests/cylinder-layers.video.mjs` using local Kokoro. The playback copy is H.264 with AAC audio.
 
+## 2026-12-16 — Resuming the rover across runtimes
+
+The first 1× run matched both physics hashes through step 23,705. The two Ribcage save buffers also matched byte for byte. Comparing the complete JSON checkpoints exposed a one-bit difference in the driver's lap origin from `Math.atan2` at landing. Both scales showed this difference. The odometer now uses a nanometre grid in reference metres for the origin and finish decision. Body positions, velocities and hashes retain full precision.
+
+`Flight.saveRover()` captures the inertial and deck worlds, dock site, scale, clock remainder, probe launch tick, driver inputs, steering filter, contact history, lap origin and current terrain window. `Flight.restoreRover(core, saved)` builds a new rover flight and reads the pose without advancing or counting another contact step. The terrain heights come from the deck save. The window centre determines when the next edit is due.
+
+The functional GPU check `node tools/cylinder-check.cjs --lap` saves at the first tick crossing 180° of travel. Node restores from JSON. Chrome independently produces a checkpoint for exact comparison and loads the Node JSON. Each resumed simulation runs beside its uninterrupted reference through braking. The check compares both world hashes at load and every remaining tick, then compares the complete final saves within each runtime.
+
+## 2026-12-16 — Cloud cost and complete rendered laps
+
+The [inside view](http://triangular-demo.localhost:4200/cylinder-coast?grove) now mixes cumulus, tall columns, streaks and broken banks. Use **Look up**, **Flat map**, **Overview**, then sweep the cut. Each profile has an independent density seed, frequency, extent and base threshold. Mirroring in the circumferential direction preserves the light direction. The four GPU bakes run once per scene. A single 128² RGBA texture caches the light depth at their common lower plane. The surface shader chooses one channel per cell. This trades startup work and memory for cheaper shadow sampling. Clouds remain static under a steady local light.
+
+The ray marcher now bounds the region containing density instead of sampling the full rectangular volume. The vertical reach accounts for curvature and trilinear filtering. Short chords through the corners take fewer steps and distant banks use a smaller sample budget. The control uses the same four profiles with the old wide boxes and 26 or 12 samples. Both paths invert the bend and clip against the same map cut.
+
+### Cloud checks
+
+- `node tools/cylinder-check.cjs --layers --lap-live --quick --clouds` in the headless hardware lane. Control and optimised views matched within mean absolute channel differences of 0.264, 0.142 and 0.030 on a 0–255 scale, at 0%, 50% and 100% unfolded. Under 0.04% of channels differed by more than 20 in any view. The 1140 × 615 crop excludes controls. Wave animation and the moving probe were hidden for the comparisons. This tests visible changes at those poses, not temporal flicker. All four density and light counters stayed at one. Captures in `artifacts/cylinder-coast/1797380543585`. All 19 headless specs passed, including cloud containment through six bends.
+- `node tools/cylinder-check.cjs --cloud-cost` in the exclusive queue. Headless WebGPU, RTX 3080 Laptop, 1920 × 1080 DPR 1, stationary rover, camera looking up through a round trip. Three windows per variant, 45 warm and 180 measured frames apiece, reversing control and optimised order in the second repetition. Median p95 GPU pass times were 2.48 ms control, 1.82 ms optimised (26.5% lower) and 1.21 ms clouds off. The corresponding median p95 render intervals were 18.0, 16.1 and 17.9 ms. The isolated original single-shape run recorded 3.10 ms GPU. Use the paired four-shape comparison for the optimisation claim. All timer checks passed. All intervals were noisy. Raw results in `artifacts/cylinder-coast/1797380572312/runs.json` and original `1797380359482/runs.json`.
+
+### Complete turns
+
+Run `node tools/cylinder-check.cjs --full-lap` and then add `--large` for the larger habitat. Each is an independent exclusive run, no capture. The rover camera stays attached. Air, water, trees in automatic detail, terrain, shadows and clouds stay enabled. Their visible coverage changes with the camera. Every rendered frame advances the projection along a 300-frame round trip and moves the cut in the opposite direction to travel, once per 247 frames. The engine samples frame intervals from the drop until braking below 0.1 m/s. Three 300-frame windows at 15°, 120° and 245° use normal speed. Travel between them uses up to 20× acceleration with unchanged fixed steps, and braking returns to normal speed. The 15 mm tyre clearance criterion scales with the fixture. It measures geometry at every simulation step after touchdown, not contact impulses.
+
+| Radius | Physics steps | Frames | Round trips | Seam sweeps | Median interval | p95 interval | Normal coast p95 | GPU p95 | Worst |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 3.2 km | 47,473 | 8,044 | 26 | 32 | 6.2 ms | 8.3 ms | 7.5 ms | 0.73 ms | 21.2 ms |
+| 32 km | 150,052 | 18,243 | 60 | 73 | 7.8 ms | 12.8 ms | 11.6 ms | 0.83 ms | 73.0 ms |
+
+Both runs changed local frame 46 times and braked at 361.68° with one rover vessel, four tyres within tolerance and zero lost steps since landing. Peak gaps were 11.42 and 123.45 mm against limits of 15 and 150 mm respectively. No cloud rebakes. Both timer checks passed, both runs marked noisy. The 900 normal-speed coast frames per run included zero and three intervals over 16.67 ms. Across the entire runs, including acceleration and braking, three and 226 intervals exceeded that threshold. The larger run's 73 ms peak was on the dock during braking at 360.72°, with no secondary rover draw. The longest interval over terrain was 63.4 ms at 177.33°. The logs do not isolate the cause of those stalls.
+
+Raw traces under `artifacts/cylinder-coast/` are `1797380655673/lap.json` and `1797380799644/lap.json`. Read `columns` for row names. The split flag counts frames needing the second rover mesh, including those with the rover entirely on that side. It does not count separate crossing events. The 51.1 and 151.5 second runs include normal-speed braking, UI updates and fixed-step catch-up. These are headless render intervals on the same adapter as the cloud comparison. They exclude cold startup and do not measure physical display cadence. A separate recording uses manual camera and slider changes.
+
+Both scales passed with the original dock and local Ribcage 0.20.0. The halfway JSON matched byte for byte. All 98,851 post-load ticks matched in each runtime. Both rovers docked with four wheel contacts, zero losses and the same final hashes as the uninterrupted runs on 15 December.
+
+| Scale | Saved step | JSON bytes | Resumed steps | Halfway dock / rover hash | Final dock / rover hash |
+| --- | ---: | ---: | ---: | --- | --- |
+| 1× | 23,705 | 153,959 | 23,768 | `c5bc571f84c15edd/e7b039a8893ac1c` | `8b8f56bedf8794b4/2e6518425197ee68` |
+| 10× | 74,969 | 153,258 | 75,083 | `e180ecd4bfda9aa5/daf54412038e0706` | `96d0e6535d214205/1a96eecd5469f91` |
+
+Local evidence in `artifacts/cylinder-coast/shared-frame/restore-lap.log`. A separate Node check at both scales matched 2,000 variable-duration updates after loading with a fractional step pending. These are same-build, moving-rover checkpoints. The rail shuttle, sleeping islands, display controls and storage across releases are outside this check.
+
 ## Scope history
 
 <!-- tri:scope-history -->

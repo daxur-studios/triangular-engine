@@ -45,6 +45,7 @@ Keep the physical habitat rotating while its interior opens to a rectangle. A pl
 - **rover** — Drive a sprung, steerable Ribcage rover freely across the dock. Acceptance: Check the full roof and its edges, drive across the moving cut at oblique angles during projection changes, measure all four tyre clearances, compare both world hashes with a fixed view at both sizes and record driving and moving-cut frame costs.
 - **lap** — Leave the roof and drive around the curved terrain in the shared moving frame. Acceptance: Return to the same dock with one live vehicle after a full turn at both scales. Compare the moving view against a fixed replay, check tyre clearance and continuity across changes of basis, take over manually, and measure driving during morph and seam changes.
 - **environment** — Use the cell-planet materials inside the wall. Acceptance: Inspect the same shoreline, lit cloud volumes and trees through the bend and moving cut. Near models must give way to surface paint from the same placements on the opposite wall. Compare frame cost with the bare coast while the rover runs.
+- **clouds** — Vary the cloud banks and reduce work in empty space. Acceptance: Compare identical weather and camera paths with the original box march. Record a complete assisted lap with all layers active while continually changing projection and seam. Track tyre clearance and separate normal and accelerated rates.
 
 ## Relationships
 
@@ -63,11 +64,16 @@ Keep the physical habitat rotating while its interior opens to a rectangle. A pl
 | rover | done |
 | lap | done |
 | environment | done |
+| clouds | done |
 
-<!-- tri:review version="1" scope-hash="978792bfb9f229d31c68956e5724fe23bd5708dbb5974a5251e0f0987bb7f8d1" reviewed="2026-12-15" reviewer="agent" -->
+<!-- tri:review version="1" scope-hash="849153c58ac74d3ea0cee246553dd2c78edfab870d724f469e526841279be491" reviewed="2026-12-16" reviewer="agent" -->
 <!-- /tri:review -->
 
 ## Delivery progress
+
+2026-12-16 — Rover checkpoints at 180° matched byte for byte in Node and Chrome at 1× and 10×. Both runtimes restored the Node save and matched every remaining physics step through docking. [ER 104](../engineering-records/104_cylinder-coast.md) records the checkpoint data, hashes and scope.
+
+2026-12-16 — Four cloud shapes share one shadow lookup. Both assisted laps returned to the dock with all layers enabled through repeated projection and seam sweeps. See [ER 104](../engineering-records/104_cylinder-coast.md) for the control, timing variability and the 73 ms hitch during braking.
 
 2026-12-15 — Node and Chrome matched both physics world hashes on every step of the assisted circuit at 1× and 10×. [ER 104](../engineering-records/104_cylinder-coast.md) records the steering and contact changes, 197,525 matched steps and replay limits.
 

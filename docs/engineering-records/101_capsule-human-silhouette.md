@@ -169,6 +169,10 @@ The eight reactions have short wordless voices. Each syllable uses a pitch curve
 
 All 44 character and companion tests and strict TypeScript passed. Checked facial hair visibility at both ends of the jaw movement and listened to the synthesized calls. Headless Chrome exercised the eight calls, repeat, interruption, mute and silent reload. Reviewed phone and desktop views of the workshop with gear.
 
+## Portrait preset
+
+The portrait uses the existing workshop rig. Keep the cap and glasses independent and preserve earlier crew recipes. No photographs ship in the study.
+
 ## Scope history
 
 <!-- tri:scope-history -->

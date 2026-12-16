@@ -1,7 +1,7 @@
 import {
   BufferAttribute,
   BufferGeometry,
-  CatmullRomCurve3,
+  CatmullRomCurve3, Color,
   Group,
   LatheGeometry,
   Mesh,
@@ -16,6 +16,7 @@ import { clay, eyelid, shadows } from './clay.ts';
 import { hinge, idle } from './idle.ts';
 import { eyePose, mouths, reaction, type Mood } from './expressions.ts';
 import { afro, bob } from './haircuts.ts';
+import { crop } from './crop.ts';
 import { equipment } from './gear.ts';
 import {
   appearance,
@@ -437,7 +438,14 @@ export function crewMember(data: Data, look: Look) {
   }
 
   parent = head.group;
-  add(face(data[profile]), skin, [0, 0, 0], 0.014).name = 'head';
+  const complexion = clay(skin, 0.014, true);
+  if (style === 'crop') complexion.defines['CHEEK_MARKS'] = 1;
+  if (o.moustache === 4) {
+    complexion.defines['TRIM'] = 1;
+    complexion.uniforms['stubble'] = { value: new Color(dark) };
+    complexion.uniforms['chin'] = { value: profile === 'neck' ? 295 : 288 };
+  }
+  add(face(data[profile]), complexion).name = 'head';
   const pinna = ear();
   block([0, 380, 0], 60);
   block([0, profile === 'neck' ? 343 : 334, 0], profile === 'neck' ? 49 : 56);
@@ -592,7 +600,9 @@ export function crewMember(data: Data, look: Look) {
     }
     mesh.geometry.computeVertexNormals();
   }
-  if (style === 'bob') {
+  if (style === 'crop') {
+    crop(o, { add, oval, tube, lock, scalp, block });
+  } else if (style === 'bob') {
     scalp(dark, [0, 412, -10], 69, 61, 65);
     const hem = hinge(head.group, 0, 431, 0);
     tufts.push({ tuft: hem, side: 0, weight: 0.25 });
@@ -1059,7 +1069,11 @@ export function crewMember(data: Data, look: Look) {
       }
     }
   }
-  if (o.moustache >= 2) {
+  if (o.moustache === 4) {
+    parent = expression;
+    for (const s of [-1, 1])
+      sweep(dark, 2.85, [[0,343,61],[s*6,343,62.2],[s*14,341,60.8],[s*23,336,57]], false, false);
+  } else if (o.moustache >= 2) {
     mouth.position.set(0, -3, 0);
     laugh.position.y -= 4;
     tongue.position.y -= 4;
@@ -1109,7 +1123,7 @@ export function crewMember(data: Data, look: Look) {
     // Keep the handlebar below the lower eye, including its exaggerated pose.
     if (o.moustache)
       expression.position.y =
-        (o.moustache === 1 ? -4 : -6) -
+        (o.moustache === 4 ? 0 : o.moustache === 1 ? -4 : -6) -
         3 * fit.fun -
         Math.max(0, (fit.eyes - 1) * 29);
   }

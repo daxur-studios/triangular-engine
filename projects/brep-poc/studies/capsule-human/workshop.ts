@@ -16,7 +16,8 @@ import {
   dyes,
   encode,
   expandedSeeds,
-  gearSeeds,
+  portraitSeeds,
+  bruno,
   generate,
   limits,
   original,
@@ -38,7 +39,7 @@ shadow.rotation.order = 'YXZ';
 let gait: 'idle' | 'walk' | 'run' = 'idle';
 let mood: Mood = 'Natural';
 const camera = new OrthographicCamera(-1, 1, 1, -1, 1, 2500);
-let look = decode(location.hash.slice(1)) ?? original();
+let look = decode(location.hash.slice(1)) ?? original(document.documentElement.dataset['crew'] === 'bruno' ? bruno : 0);
 let model = crewMember(data, look);
 let boots = model.root.getObjectsByProperty('name', 'sole');
 scene.add(model.root, shadow);
@@ -78,6 +79,7 @@ function render(
     bob: [192, 242],
     afro: [232 + extra + Math.max(0, recipe.angle) * 0.58, 277],
     pony: [234 + extra * 0.6, 300 + extra * 2],
+    crop: [208 + extra, 268],
   }[style];
   const top = 292 + recipe.legs + crown * size;
   const centre =
@@ -259,6 +261,12 @@ function choice(
   values.forEach((value, i) => {
     const b = button(colours ? '' : value, () => {
       look[key] = i;
+      // The pilot goggles park on the fringe, in the same space as the brim.
+      if ((key === 'cap' && i && look.eyewear === 2) || (key === 'eyewear' && i === 2 && look.cap)) {
+        if (key === 'cap') look.eyewear = 0;
+        else look.cap = 0;
+        controls();
+      }
       for (const item of row.children) press(item as HTMLElement, item === b);
       change();
     });
@@ -278,7 +286,7 @@ function controls() {
   id('options').classList.toggle('gear', tab === 'gear');
   const preset = presets[look.preset];
   id('name').textContent = preset.name;
-  id('number').textContent = 'Crew  /  0' + (look.preset + 1);
+  id('number').textContent = 'Crew  /  ' + String(look.preset + 1).padStart(2, '0');
   Array.from(id('gallery').children).forEach((b, i) =>
     press(b as HTMLElement, i === look.preset),
   );
@@ -286,7 +294,7 @@ function controls() {
     choice(
       'Hair colour',
       'dye',
-      ['Espresso', 'Auburn', 'Teal', 'Tangerine', 'Rose', 'Plum', 'Honey'],
+      ['Espresso', 'Auburn', 'Teal', 'Tangerine', 'Rose', 'Plum', 'Honey', 'Caramel tips'],
       dyes.map((d) => d[0]),
     );
     field('Volume', 'volume', '%');
@@ -296,6 +304,7 @@ function controls() {
       pony: 'Tie angle',
       bob: 'Length',
       afro: 'Lift',
+      crop: 'Sweep',
     }[preset.style];
     field(
       control,
@@ -303,8 +312,9 @@ function controls() {
       preset.style === 'bob' || preset.style === 'afro' ? '' : '°',
     );
   } else if (tab === 'gear') {
-    choice('Facial hair', 'moustache', ['None', 'Curled', 'Classic', 'Beard']);
-    choice('Eyewear', 'eyewear', ['None', 'Glasses', 'Goggles']);
+    if (preset.style === 'crop') choice('Headwear', 'cap', ['Bare', 'Black cap']);
+    choice('Facial hair', 'moustache', ['None', 'Curled', 'Classic', 'Beard', 'Trim']);
+    choice('Eyewear', 'eyewear', ['None', 'Glasses', 'Goggles', 'Wire']);
     choice('Headphones', 'radio', ['Off', 'Radio']);
   }
   if (tab !== 'shape') {
@@ -415,7 +425,7 @@ for (const name of tabs)
     controls();
   };
 id('shuffle').onclick = () => {
-  const seed = gearSeeds + Math.floor(Math.random() * expandedSeeds);
+  const seed = portraitSeeds + Math.floor(Math.random() * expandedSeeds);
   choose(generate(seed), String(seed));
 };
 document.querySelector('form')!.onsubmit = (e) => {

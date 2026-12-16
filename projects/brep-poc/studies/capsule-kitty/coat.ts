@@ -2,7 +2,7 @@ import { BufferGeometry, Float32BufferAttribute, MathUtils, Vector4 } from 'thre
 
 export type Pattern = 'plain' | 'tabby' | 'calico';
 export interface Coat {
-  features?: 'classic' | 'salem';
+  features?: 'classic' | 'salem' | 'felix' | 'mezi';
   pattern?: Pattern;
   seed?: number;
   scale?: number;
@@ -13,9 +13,19 @@ export interface Coat {
   length?: number;
 }
 
+// Ordered by local X, from left to right as seen facing the cat.
+export const irises = {
+  salem: ['#bbbd75','#bbbd75'],
+  felix: ['#eaba4d','#eaba4d'],
+  mezi: ['#bc804c','#97d6f5'],
+} as const;
+
+export const hasBib = (features: Coat['features']) => features === 'felix' || features === 'mezi';
 const short = { plume: 0, tufts: 0, length: 0, features: 'classic' } as const;
 export const coats = {
   salem: { label: 'Salem', features: 'salem', fur: '#1e1719', pattern: 'plain', mane: .95, hairs: 12, size: 80, plume: .7, tufts: .55, length: .55 },
+  felix: { ...short, label: 'Felix', features: 'felix', fur: '#211e22', pattern: 'plain', mane: 0, hairs: 0, size: 100 },
+  mezi: { ...short, label: 'Mezi', features: 'mezi', fur: '#22202a', pattern: 'plain', mane: 0, hairs: 0, size: 95 },
   longhair: { label: 'Longhair', features: 'classic', fur: '#24232b', pattern: 'plain', mane: .85, hairs: 6, size: 80, plume: .95, tufts: .85, length: .8 },
   lion: { ...short, label: 'Little lion', fur: '#24232b', pattern: 'plain', mane: .9, hairs: 6, size: 80 },
   tabby: { ...short, label: 'Tabby', fur: '#f4ab65', pattern: 'tabby', mane: 0, hairs: 0, size: 100 },

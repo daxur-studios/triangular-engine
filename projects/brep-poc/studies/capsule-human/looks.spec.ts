@@ -14,6 +14,8 @@ import {
   limits,
   original,
   presets,
+  portraitSeeds,
+  bruno,
 } from './looks.ts';
 
 const data: Data = JSON.parse(
@@ -25,7 +27,7 @@ test('seeds reproduce, edited codes round trip, corrupt codes fail closed', () =
   assert.equal(encode(generate(1000103)), 'C1-06000a1k02032a0c0v02000300');
   const seen = new Set();
   for (let i = 0; i < 1000; i++) {
-    const seed = [0, expandedSeeds, gearSeeds][i % 3] + i;
+    const seed = [0, expandedSeeds, gearSeeds, portraitSeeds][i % 4] + i;
     const look = generate(seed);
     if (seed < expandedSeeds) assert.ok(look.preset < 6);
     seen.add(look.preset);
@@ -46,6 +48,32 @@ test('seeds reproduce, edited codes round trip, corrupt codes fail closed', () =
     valid.replace('C1', 'C2') + '0002',
   ])
     assert.equal(decode(code), undefined);
+});
+
+test('Bruno can swap his cap for wire frames and keep his trim in saved looks', () => {
+  const start = original(bruno);
+  assert.equal(start.moustache,4);
+  assert.equal(start.cap,1);
+  assert.equal(decode(encode({...start, eyewear:2})),undefined);
+  for(const cap of [0,1]) for(const eyewear of [0,3]){
+    const look = {...start,cap,eyewear};
+    assert.deepEqual(decode(encode(look)),look);
+    const model = crewMember(data, look);
+    const named = (name:string)=>model.root.getObjectsByProperty('name',name) as Mesh[];
+    assert.equal(named('brim').length,cap);
+    assert.equal(named('glasses').length,eyewear?3:0);
+    for(const end of [0,1] as const) {
+      model.tune({...look,spacing:limits.spacing[end],eyes:limits.eyes[end],goofy:limits.goofy[end]});
+      model.update(.8,{gait:'run',phase:.3,look:.4,wave:0,hop:0},'Mischievous');
+      for(const eye of named('eye')) for(const part of [...named('brim'), ...named('glasses'), ...named('arm-frame')]){
+        const transform=eye.matrixWorld.clone().invert().multiply(part.matrixWorld);
+        const pos=part.geometry.getAttribute('position');
+        const point=new Vector3();
+        for(let i=0;i<pos.count;i++)
+          assert.ok(point.fromBufferAttribute(pos,i).applyMatrix4(transform).lengthSq()>1,part.name);
+      }
+    }
+  }
 });
 
 test('live edits match a rebuilt look at the same time and reset without drift', () => {
@@ -139,7 +167,7 @@ test('moods leave the gait alone and release to the automatic wave and blink', (
 });
 
 test('each expression stays visible through the facial hair at both extremes', () => {
-  for (const moustache of [0, 1, 2, 3]) {
+  for (const moustache of [0, 1, 2, 3, 4]) {
     const model = crewMember(data, { ...original(), moustache, eyewear: 1 });
     const surfaces: Mesh[] = [];
     const centre = new Vector3();

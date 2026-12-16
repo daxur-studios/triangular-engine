@@ -391,6 +391,7 @@
         border-color: var(--ink);
       }
       .gear .choice {
+        flex-wrap: wrap;
         margin-top: 8px;
       }
       .gear .choice button {
@@ -651,7 +652,7 @@
       <aside id="library" class="paper">
         <div class="row">
           <h2>Starting looks</h2>
-          <span class="kicker">01 – 09</span>
+          <span class="kicker">01 – 10</span>
         </div>
         <div id="gallery"></div>
         <form class="bottom">
@@ -660,9 +661,9 @@
             id="seed"
             type="number"
             min="0"
-            max="2999999"
+            max="3999999"
             required
-            placeholder="0–2999999"
+            placeholder="0–3999999"
           /><button class="primary" id="roll">Generate</button>
         </form>
       </aside>

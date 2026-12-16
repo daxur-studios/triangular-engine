@@ -44,12 +44,18 @@ export function clay(
       #include <common>
       #include <logdepthbuf_pars_vertex>
       varying vec3 n, v, p;
+      #if defined(TRIM) || defined(CHEEK_MARKS)
+        varying vec3 facePoint;
+      #endif
       #ifdef SMOOTH_SHADOW
         attribute vec3 shadowNormal;
         varying vec3 broadNormal;
       #endif
       void main() {
         p = (modelMatrix * vec4(position,1.)).xyz;
+        #if defined(TRIM) || defined(CHEEK_MARKS)
+          facePoint = position;
+        #endif
         v = cameraPosition - p;
         n = (vec4(normalMatrix * normal,0.) * viewMatrix).xyz;
         #ifdef SMOOTH_SHADOW
@@ -62,6 +68,13 @@ export function clay(
       #include <logdepthbuf_pars_fragment>
       uniform vec2 floorScale;
       uniform vec3 base;
+      #if defined(TRIM) || defined(CHEEK_MARKS)
+        varying vec3 facePoint;
+      #endif
+      #ifdef TRIM
+        uniform vec3 stubble;
+        uniform float chin;
+      #endif
       uniform float gloss;
       uniform vec4 shade[112];
       #ifdef EYE
@@ -77,6 +90,21 @@ export function clay(
       void main(){
         #include <logdepthbuf_fragment>
         vec3 pigment=base;
+        #ifdef TRIM
+          // Follow the loft around the jaw, fading towards the temples.
+          float side=abs(facePoint.x);
+          float height=facePoint.y-chin;
+          float jaw=15.+.004*side*side+19.*smoothstep(43.,62.,side);
+          float trim=(1.-smoothstep(jaw-5.,jaw+1.,height))*smoothstep(-4.,4.,height);
+          trim*=smoothstep(-9.,13.,facePoint.z)*(1.-.55*smoothstep(25.,61.,side));
+          float soul=length((facePoint.xy-vec2(0.,318.))/vec2(6.,3.4));
+          trim=max(trim, (1.-smoothstep(.48,1.15,soul))*step(45.,facePoint.z)*.94);
+          pigment=mix(pigment,stubble,trim);
+        #endif
+        #ifdef CHEEK_MARKS
+          float spot=min(distance(facePoint.xy,vec2(-34.,332.)),distance(facePoint.xy,vec2(43.,342.)));
+          pigment*=1.-.73*step(20.,facePoint.z)*(1.-smoothstep(.85,1.7,spot));
+        #endif
         float sheen=gloss;
         #ifdef EYE
           // One curved opening cuts the pupil and highlight together, even

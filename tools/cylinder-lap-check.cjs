@@ -1,21 +1,39 @@
 const assert = require("node:assert/strict");
 const loadFlight = require("./cylinder-node-flight.cjs");
 
-// Only the initial assist switch is shared. Each runtime must derive its own
-// steering, contact patches, frame changes, probe launches and stopping step.
-function nodeLap({ core, Flight }, scale) {
+// Keep the uninterrupted reference alive alongside a fresh flight loaded
+// from the first tick at or beyond 180 degrees of travel.
+function nodeLap({ core, Flight, ring }, scale) {
   const flight = new Flight(core, scale);
   const hashes = [];
+  let checkpoint, resumed;
   try {
     flight.vehicle.assist = true;
     while (flight.steps < Math.ceil(55000 * Math.sqrt(scale))) {
       flight.advance(1 / 60);
       hashes.push(flight.hash);
-      if (!flight.vehicle.assist && Math.abs(flight.vehicle.speed) < 0.1)
-        return hashes;
+      if (resumed) {
+        resumed.advance(1 / 60);
+      } else if (flight.vehicle.distance >= ring / 2) {
+        assert.ok(flight.vehicle.assist && flight.vehicle.offDeck);
+        checkpoint = JSON.stringify(flight.saveRover());
+        resumed = Flight.restoreRover(core, JSON.parse(checkpoint));
+        console.log(`Lap replay ${scale}x saved at step ${flight.steps}, ${checkpoint.length} bytes, ${flight.hash}`);
+      }
+      if (resumed) {
+        assert.equal(resumed.steps, flight.steps);
+        assert.equal(resumed.hash, hashes.at(-1), `Node ${scale}x restore at step ${flight.steps}`);
+        assert.equal(resumed.vehicle.assist, flight.vehicle.assist);
+      }
+      if (!flight.vehicle.assist && Math.abs(flight.vehicle.speed) < 0.1) {
+        assert.ok(resumed, "Missed halfway checkpoint");
+        assert.deepEqual(resumed.saveRover(), flight.saveRover());
+        return { hashes, checkpoint };
+      }
     }
     throw Error(`Node ${scale}x did not finish the lap`);
   } finally {
+    resumed?.dispose();
     flight.dispose();
   }
 }
@@ -78,11 +96,13 @@ module.exports = async function checkLap(page, frame) {
   });
   for (const scale of [1, 10]) {
     console.log(`Lap replay ${scale}x in Node`);
-    const hashes = nodeLap(node, scale);
+    const { hashes, checkpoint } = nodeLap(node, scale);
     console.log(`Lap replay ${scale}x in Chrome, ${hashes.length} steps`);
     // One string avoids a Playwright protocol object for every step.
-    const row = await page.evaluate(async ({ scale, trace }) => {
+    const row = await page.evaluate(async ({ scale, trace, checkpoint }) => {
       const expected = trace.split("\n");
+      const saved = JSON.parse(checkpoint);
+      let resumed;
       const core = await lab.core;
       const Flight = lab.flight.constructor;
       const a = new Flight(core, scale),
@@ -157,6 +177,23 @@ module.exports = async function checkLap(page, frame) {
             );
           if (a.hash !== fixed)
             throw Error(`Projection changed ${scale}x physics at step ${a.steps}`);
+          if (resumed) {
+            resumed.advance(1 / 60);
+          } else if (a.steps === saved.steps) {
+            if (prev < ring / 2 || prev > ring / 2 + 0.6)
+              throw Error("Checkpoint outside the halfway crossing");
+            if (JSON.stringify(b.saveRover()) !== checkpoint)
+              throw Error(`Node and Chrome ${scale}x halfway saves differ`);
+            resumed = Flight.restoreRover(core, saved);
+          }
+          if (resumed && (
+            resumed.steps !== a.steps ||
+            resumed.hash !== fixed ||
+            resumed.vehicle.assist !== v.assist ||
+            resumed.vehicle.contacts !== v.contacts ||
+            resumed.vehicle.losses !== v.losses
+          ))
+            throw Error(`Chrome ${scale}x restore at step ${a.steps}: expected ${fixed}, got ${resumed.hash}`);
           if (moved && changes % 10 === 0)
             console.log(
               `Lap replay ${scale}x matched through change ${changes} at step ${a.steps}`,
@@ -165,9 +202,13 @@ module.exports = async function checkLap(page, frame) {
         }
         if (v.assist || b.vehicle.assist)
           throw Error(`Chrome ${scale}x did not finish the lap`);
+        if (!resumed || JSON.stringify(resumed.saveRover()) !== JSON.stringify(b.saveRover()))
+          throw Error(`Chrome ${scale}x final saves differ after restore`);
         return {
           scale,
           steps: a.steps,
+          savedAt: saved.steps,
+          resumedSteps: a.steps - saved.steps,
           changes,
           off,
           peak,
@@ -184,10 +225,11 @@ module.exports = async function checkLap(page, frame) {
           hash: a.hash,
         };
       } finally {
+        resumed?.dispose();
         a.dispose();
         b.dispose();
       }
-    }, { scale, trace: hashes.join("\n") });
+    }, { scale, trace: hashes.join("\n"), checkpoint });
     console.log("Lap", row);
     assert.equal(row.steps, hashes.length, "Stopping steps differ");
     assert.ok(

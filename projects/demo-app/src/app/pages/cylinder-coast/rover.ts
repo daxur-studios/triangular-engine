@@ -167,6 +167,33 @@ export class Rover {
     this.offDeck = this.landed = false;
   }
 
+  save() {
+    return {
+      ground: this.ground.save(),
+      drive: this.drive,
+      steer: this.steer,
+      steering: this.steering,
+      assist: this.assist,
+      start: this.start,
+      landed: this.landed,
+      losses: this.losses,
+      maxGap: this.maxGap,
+    };
+  }
+
+  restore(state: ReturnType<Rover['save']>, world: World) {
+    this.ground.restore(state.ground);
+    this.drive = state.drive;
+    this.steer = state.steer;
+    this.steering = state.steering;
+    this.assist = state.assist;
+    this.start = state.start;
+    this.landed = state.landed;
+    this.losses = state.losses;
+    this.maxGap = state.maxGap;
+    this.readPose(world);
+  }
+
   controls(cmd: CommandBatch) {
     const { scale } = this;
     const { x, y, z } = this.centre;
@@ -216,6 +243,21 @@ export class Rover {
   }
 
   read(world: World) {
+    const gap = this.readPose(world);
+    if (this.assist && this.distance >= ring) {
+      this.assist = false;
+      this.drive = this.steer = 0;
+    }
+    if (this.contacts === 4) this.landed = true;
+    if (this.landed) {
+      if (this.contacts !== 4) this.losses++;
+      this.maxGap = Math.max(gap, this.maxGap);
+    }
+  }
+
+  // Refresh the display and controller inputs without counting a second tick
+  // when reading the same pose back from a checkpoint.
+  private readPose(world: World) {
     const { centre, scale } = this;
     const state = world.bodies();
     const positions = world.positions();
@@ -229,16 +271,15 @@ export class Rover {
     });
     this.forward.set(1, 0, 0).applyQuaternion(this.bodies[0].rotation);
     this.speed = this.delta.fromArray(state.vel).dot(this.forward);
-    if (!this.landed) this.start = this.station;
-    this.distance = this.station - this.start;
+    // atan2 can differ by one bit across runtimes. Use a common nanometre
+    // grid for the lap origin and finish decision, leaving the pose untouched.
+    const station = Math.round(this.station * 1e9) / 1e9;
+    if (!this.landed) this.start = station;
+    this.distance = station - this.start;
     this.offDeck =
       Math.abs(wrap(this.ground.station)) > 0.01 ||
       Math.abs(centre.x) > width / 2 ||
       Math.abs(centre.z) > depth / 2;
-    if (this.assist && this.distance >= ring) {
-      this.assist = false;
-      this.drive = this.steer = 0;
-    }
     // The public API exposes no wheel impulses. Measure actual hub-to-plane
     // clearance using the rolling circle projected onto the contact normal.
     this.contacts = 0;
@@ -267,10 +308,6 @@ export class Rover {
       if (distance < 0.015 * scale) this.contacts++;
       gap = Math.max(gap, distance);
     });
-    if (this.contacts === 4) this.landed = true;
-    if (this.landed) {
-      if (this.contacts !== 4) this.losses++;
-      this.maxGap = Math.max(gap, this.maxGap);
-    }
+    return gap;
   }
 }

@@ -1,5 +1,5 @@
 import {
-  BufferGeometry,
+  BufferGeometry, CatmullRomCurve3, TubeGeometry, Vector3,
   Group,
   LatheGeometry,
   Mesh,
@@ -155,11 +155,22 @@ export function equipment(o: Appearance, { add, oval, tube, block }: Tools) {
       block([x, y, depth - 2], 20);
     }
   }
-  if (o.eyewear !== 1) return;
+  const wire = o.eyewear === 3;
+  if (!wire && o.eyewear !== 1) return;
+  // Round the corners and bend the wire back to meet the hinges.
+  function rectangle() {
+    const points = Array.from({ length: 64 }, (_, i) => {
+      const a = i * Math.PI / 32;
+      const corner = (v: number) => Math.sign(v) * Math.sqrt(Math.abs(v));
+      const x = corner(Math.cos(a));
+      return new Vector3(x, .83 * corner(Math.sin(a)), .18 * (1 - x*x));
+    });
+    return new TubeGeometry(new CatmullRomCurve3(points, true), 96, .046, 10, true);
+  }
 
   const frames = sides.map((s) => {
     const rim = add(
-      new TorusGeometry(1, 0.094, 16, 64),
+      wire ? rectangle() : new TorusGeometry(1, 0.094, 16, 64),
       rubber,
       [0, 0, 0],
       0.055,
@@ -167,7 +178,7 @@ export function equipment(o: Appearance, { add, oval, tube, block }: Tools) {
     rim.name = 'glasses';
     const stem = tube(
       rubber,
-      2.6,
+      wire ? 1.45 : 2.6,
       [0, 0, 0],
       [s * 7, 0, -12],
       [s * 7, -2, -40],
@@ -182,11 +193,15 @@ export function equipment(o: Appearance, { add, oval, tube, block }: Tools) {
   });
   const bridge = oval(rubber, [0, 370, 74], 1, 2.6, 2.6);
   bridge.name = 'glasses';
+  if (wire) {
+    bridge.scale.y = bridge.scale.z = 1.5;
+    bridge.position.y = 375;
+  }
   return (fit: ReturnType<typeof proportions>) => {
     const rise = 3.2 + 3 * fit.fun;
     const radius = Math.min(31.5 * fit.eyes, fit.spacing - 3);
     const gap = fit.spacing - radius;
-    const depth = 72 + 5 * (fit.eyes - 1);
+    const depth = (wire ? 77 : 72) + 5 * (fit.eyes - 1);
     bridge.position.z = depth;
     bridge.scale.x = Math.hypot(gap, rise) + 2;
     bridge.rotation.z = Math.atan2(rise, gap);

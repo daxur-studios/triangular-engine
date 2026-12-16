@@ -59,10 +59,10 @@ async function page(source, target, data) {
     minify: true,
   });
   const html = await readFile(resolve(here, source + '.html'), 'utf8');
-  await writeFile(
-    resolve(out, target + '.html'),
-    html
+  const page = html
       .replace('<!-- parts -->', () => data)
-      .replace('<!-- bundle -->', () => bundle.outputFiles[0].text.replaceAll('</script', '<\\/script')),
-  );
+      .replace('<!-- bundle -->', () => bundle.outputFiles[0].text.replaceAll('</script', '<\\/script'));
+  await writeFile(resolve(out, target + '.html'), page);
+  if (source === 'workshop')
+    await writeFile(resolve(out, 'bruno.html'), page.replace('<html ', '<html data-crew="bruno" '));
 }

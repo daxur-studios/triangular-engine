@@ -7,6 +7,7 @@ module.exports = async function loadFlight() {
   const { outputFiles } = await build({
     stdin: {
       contents: `export { Flight } from "./flight";
+                 export { ring } from "./route";
                  export { Core } from "@daxur-studios/ribcage";`,
       resolveDir: path.resolve(__dirname, "../projects/demo-app/src/app/pages/cylinder-coast"),
     },
@@ -16,9 +17,9 @@ module.exports = async function loadFlight() {
     write: false,
   });
   const url = Buffer.from(outputFiles[0].contents).toString("base64");
-  const { Core, Flight } = await import("data:text/javascript;base64," + url);
+  const { Core, Flight, ring } = await import("data:text/javascript;base64," + url);
   const core = await Core.load(
     readFileSync(require.resolve("@daxur-studios/ribcage/beam_core.wasm")),
   );
-  return { core, Flight };
+  return { core, Flight, ring };
 };

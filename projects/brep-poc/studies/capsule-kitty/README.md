@@ -2,6 +2,8 @@
 
 Open `artifacts/capsule-kitty/coats.html` for **Salem**, a warm black kitten with tall ears, gold-green eyes and a swept chest ruff. Choose **Back view** to see the fine silver hairs and **Reset view** to turn around. The **Features** selector lets you use his face, ruff shape and silver hairs with other colours and patterns.
 
+Choose **Felix** (`?coat=felix`) for golden eyes, a white moustache, crescent chin and short front socks. **Mezi** (`?coat=mezi`) has a pink nose, tapered blaze, higher socks and two iris colours. Facing the cat, amber is on the left and ice blue on the right. Try **Face view** to compare them. Both feature sets enable **White markings** by default. In code, omitting `tux` uses this default and `tux: false` hides the white coat markings while keeping the eyes, nose and ears.
+
 Choose **Longhair** for the original black kitten with round pupils, a full mane and six white hairs above the tail. Try **Loaf** to wrap the tail around the kitten. The space kit covers the body fur and folds the tufts inside the helmet. Take the kit off to see the full coat again.
 
 Compare **Little lion** for the same kitten with just the mane. The other presets are **Tabby**, **Calico** and the original **Peach**. A preset sets size, base colour, fur, markings and muzzle. Change **Pattern** separately to keep your other settings. **−** and **+** select one of 99 repeatable arrangements. On a solid coat these controls appear when at least one white hair is visible.

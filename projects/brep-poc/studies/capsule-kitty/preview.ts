@@ -8,7 +8,7 @@ import { stretchPoint, wakePose } from './stretch.ts';
 import { seatFold } from './sit.ts';
 import { cadence } from './walk.ts';
 import { layout } from './layout.ts';
-import { coats, type Coat, type Pattern } from './coat.ts';
+import { coats, hasBib, type Coat, type Pattern } from './coat.ts';
 
 const input = (id: string) => document.getElementById(id) as HTMLInputElement;
 const query = new URLSearchParams(location.search);
@@ -24,7 +24,8 @@ function chooseCoat(key: keyof typeof coats) {
   for (const key of ['mane','tufts','length','plume'] as const) input(key).valueAsNumber = look[key]*100;
   input('hairs').valueAsNumber = look.hairs;
   input('spacing').valueAsNumber = 100;
-  input('tux').checked = input('muzzle').checked = false;
+  input('tux').checked = hasBib(look.features);
+  input('muzzle').checked = false;
   seed = 1;
 }
 if (preset && Object.hasOwn(coats,preset)) {
@@ -314,7 +315,8 @@ function readCoat() {
   input('coatName').textContent = 'Custom';
   for (const [key, look] of Object.entries(coats)) {
     const active = look.fur === fur && pattern === look.pattern && mane === look.mane && hairs === look.hairs
-      && tufts === look.tufts && length === look.length && plume === look.plume && features === look.features;
+      && tufts === look.tufts && length === look.length && plume === look.plume && features === look.features
+      && input('tux').checked === hasBib(features) && !input('muzzle').checked;
     input(key).setAttribute('aria-pressed', String(active));
     if (active) input('coatName').textContent = look.label;
   }
@@ -422,6 +424,7 @@ function motionLabels() {
 motionLabels();
 document.querySelector('aside')!.addEventListener('input', event => {
   const target = event.target as HTMLElement;
+  if (target.id === 'features') input('tux').checked = hasBib(input('features').value as Coat['features']);
   if (studio.contains(target) && target.id !== 'pattern' && target.id !== 'features') return adjustCoat();
   if (!input('walkControls').contains(target)) return update();
   if (target.id === 'phase' || target.id === 'seat') {
