@@ -80,7 +80,6 @@
     "@angular/compiler-cli": "^20.3.23",
     "@daxur-studios/ribcage": "file:ignore/packages/daxur-studios-ribcage-0.29.0-b5a312bb.tgz",
     "@daxur-studios/stop-motion-ui": "link:../stop-motion-ui",
-    "@dimforge/rapier3d-compat": "^0.18.0",
     "@playwright/test": "^1.55.0",
     "@pmndrs/vanilla": "^1.24.1",
     "@types/jasmine": "~5.1.0",

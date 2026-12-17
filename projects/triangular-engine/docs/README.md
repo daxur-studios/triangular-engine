@@ -22,7 +22,7 @@ These guides ship in the npm package at `node_modules/triangular-engine/docs/`. 
 
 Each secondary entry point has its guide in `<entry>/README.md`, next to its code. Entries with a guide of their own include:
 
-- [Rapier physics](../rapier/README.md) and [Jolt physics](../jolt/README.md)
+- [Jolt physics](../jolt/README.md)
 - [PMNDRS helpers](../pmndrs/README.md)
 - [Atmosphere](../atmosphere/README.md) and [planet material](../planet-material/README.md)
 - [Cell planets](../worldgen/render/README.md) and [worldgen](../worldgen/README.md)

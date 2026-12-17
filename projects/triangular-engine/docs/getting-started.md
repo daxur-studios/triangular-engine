@@ -15,7 +15,6 @@ This page shows how to add Triangular Engine to an Angular app and render your f
 | three-mesh-bvh  | ^0.9.9   | Required                                                       |
 | RxJS            | ^7.8.0   | Required                                                       |
 | Angular Material | ^20.2.14 | Optional - Scene Tree inspection (`triangular-engine/scene-tree`) |
-| Rapier 3D       | ^0.18.0  | Optional - for physics support                                 |
 | Jolt Physics    | ^1.0.1   | Optional - use the Jolt capability's browser setup               |
 | @pmndrs/vanilla | ^1.24.0  | Optional - Billboard and Sparkles (`triangular-engine/pmndrs`) |
 
@@ -51,7 +50,7 @@ Manual installation remains available:
 npm i triangular-engine @daxur-studios/portal-layout @angular/cdk @angular/forms three three-mesh-bvh dexie rxjs
 ```
 
-(optionally add @dimforge/rapier3d-compat OR jolt-physics for physics, or @pmndrs/vanilla for billboard/sparkles)
+(optionally add jolt-physics for physics, or @pmndrs/vanilla for billboard/sparkles)
 
 ### Required Peer Dependencies
 
@@ -77,7 +76,6 @@ Optional integrations are installed only when used:
 | --- | --- |
 | `triangular-engine/scene-tree` | `@angular/material` |
 | `triangular-engine/jolt` | `jolt-physics` |
-| `triangular-engine/rapier` | `@dimforge/rapier3d-compat` |
 | `triangular-engine/pmndrs` | `@pmndrs/vanilla` |
 | `triangular-engine/postprocessing` | `postprocessing` |
 | `triangular-engine/meshoptimizer` | `meshoptimizer` |

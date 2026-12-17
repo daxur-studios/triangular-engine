@@ -1,5 +1,6 @@
 # Changelog
 
+- **Breaking: `triangular-engine/rapier` removed**, with its `@dimforge/rapier3d-compat` peer dependency. No app used it, and physics is moving to the ribcage library. Existing Rapier code has to use Rapier directly or move to the ribcage library.
 - `triangular-engine/lod-water` adds open water for flat worlds, planets and the inside of habitats, from orbit to under the surface, with realistic and stylized looks. Use `<lodWater>` or `LodWater`. `heightAt` gives physics the same waves. It needs `WebGPURenderer`. See [open water](lod-water/README.md).
 - `LodWater` joins rivers, lakes and floods to the open sea with `addFlow`, fed by your own grid simulation. `sample` gives height, depth and current, `splash` throws up drops, and a cylinder can have a `lengthM`. See [rivers, lakes and floods](lod-water/README.md#rivers-lakes-and-floods).
 - `LodWater` breaks waves on beaches with `setShore`, leaving foam and wet sand. `addDry` keeps the sea out of boats and tunnels, and `disturb` draws wakes. See [beaches](lod-water/README.md#beaches).

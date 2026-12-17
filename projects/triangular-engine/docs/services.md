@@ -26,13 +26,6 @@ Provide per component where you host `<scene>`:
 providers: [EngineService, provideEngineOptions({ showFPS: true })];
 ```
 
-## PhysicsService
-
-- Creates and steps Rapier `World`
-- `beforeStep$`, `stepped$`
-- `setSimulatePhysics(paused)`, `setDebugState(debug)`
-- `meshToBodyMap`, `getRigidBodyById(id)`
-- Debug mesh management
 
 ## LoaderService
 
@@ -78,7 +71,6 @@ providers: EngineService.provide({ showFPS: true });
 ```
 
 - EngineService: `scene`, `renderer`, `tick$`, `elapsedTime$`, `setFPSLimit`, input streams (`keydown$`, `mousemove$`, `mousewheel$`, etc.), `camera$`, `switchCamera(camera)`, `requestSingleRender()`
-- PhysicsService: creates and steps Rapier `World`, `beforeStep$`, `stepped$`, `setSimulatePhysics()`, `setDebugState()`
 - AudioService: audio channel buses (`master`, `music`, `sfx`, `ambient`, `voice`, `ui`), active listener management, autoplay policy unlocking, `playOneShot(src, options)`, `playPositionalOneShot(src, pos, options)`
 - LoaderService: `loadAndCacheGltf(path, cachePath?, force?)`, `loadAndCacheTexture(path)`, `loadAndCacheAudio(path)`; sets Draco path to `/draco/`; builds `userData.objectMap` for GLTF lookup
 - EngineSettingsService: reactive settings (e.g., debug, auto-save)

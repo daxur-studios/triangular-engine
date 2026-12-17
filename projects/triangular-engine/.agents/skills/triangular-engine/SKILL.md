@@ -5,13 +5,13 @@ description: Angular-first 3D engine powered by Three.js. Use this skill when cr
 
 # Triangular Engine Skill
 
-This skill provides comprehensive guidance for working with the `triangular-engine` Angular library — an Angular-first 3D engine powered by Three.js with optional Rapier/Jolt physics.
+This skill provides comprehensive guidance for working with the `triangular-engine` Angular library — an Angular-first 3D engine powered by Three.js with optional Jolt physics.
 
 **Use this skill whenever:**
 
 - Creating or modifying 3D scenes in Angular
 - Adding meshes, lights, cameras, materials, or geometry
-- Setting up physics (Rapier or Jolt)
+- Setting up physics (Jolt)
 - Configuring post-processing effects
 - Loading GLTF models or textures
 - Debugging engine-related issues
@@ -23,7 +23,6 @@ This skill provides comprehensive guidance for working with the `triangular-engi
 Use public package entry points in consumer apps; do not import internal source paths:
 
 - Core: `triangular-engine`
-- Rapier physics: `triangular-engine/rapier`
 - Jolt physics: `triangular-engine/jolt`
 - PMNDRS helpers: `triangular-engine/pmndrs`
 - Post-processing: `triangular-engine/postprocessing`
@@ -50,7 +49,6 @@ in this repository. Each entry's TSDoc also shows in IDE hovers.
 | Services and the frame loop                      | `docs/services.md`, `docs/entry-points.md`                           |
 | Shadows, particles, audio                        | `docs/shadows.md`, `docs/particles.md`, `docs/audio.md`              |
 | Which secondary entry to import                  | `docs/entry-points.md`                                               |
-| Rapier physics                                   | `rapier/README.md`                                                   |
 | Jolt physics                                     | `jolt/README.md`                                                     |
 | PMNDRS billboard and sparkles                    | `pmndrs/README.md`                                                   |
 | Planet atmosphere                                | `atmosphere/README.md`                                               |
@@ -80,10 +78,7 @@ npm i triangular-engine three three-mesh-bvh dexie
 Optional physics:
 
 ```bash
-# Rapier (recommended)
-npm i @dimforge/rapier3d-compat
-
-# OR Jolt
+# Jolt
 npm i jolt-physics
 
 # PMNDRS helpers (optional)
@@ -283,22 +278,6 @@ All components are standalone. Import `EngineModule` for convenience.
 | `css2d`  | Overlay HTML in 3D (screen-aligned)          |
 | `css3d`  | Overlay HTML in 3D (perspective-transformed) |
 
-### Physics (Rapier)
-
-| Selector             | Key Inputs                                                                                                           |
-| -------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| `physics`            | `gravity`, `debug`, `paused`                                                                                         |
-| `rigidBody`          | `rigidBodyType` (0=Dynamic, 1=Fixed, 2=KinematicPosition, 3=KinematicVelocity), `position`, `velocity`, `mass`, `id` |
-| `cuboidCollider`     | `halfExtents`                                                                                                        |
-| `ballCollider`       | `radius`                                                                                                             |
-| `capsuleCollider`    | —                                                                                                                    |
-| `cylinderCollider`   | —                                                                                                                    |
-| `coneCollider`       | —                                                                                                                    |
-| `fixedJoint`         | `anchor1`, `frame1`, `anchor2`, `frame2`                                                                             |
-| `sphericalJoint`     | `anchor1`, `anchor2`                                                                                                 |
-| `springJoint`        | `anchor1`, `anchor2`, `axis`, `stiffness`, `damping`, `target`                                                       |
-| `instancedRigidBody` | `maxCount`                                                                                                           |
-
 ### Physics (Jolt)
 
 | Selector              | Key Inputs                                                                                |
@@ -373,15 +352,6 @@ private readonly engineService = inject(EngineService);
 - `setFPSLimit(fps)` — Limit rendering FPS
 - `composer` — `EffectComposer | undefined` for post-processing
 - Input streams: `keydown$`, `keyup$`, `mousemove$`, `mouseup$`, `mousedown$`, `click$`, `wheel$`, `contextmenu$`
-
-### PhysicsService
-
-Rapier physics world management.
-
-- `world$`, `beforeStep$`, `stepped$`
-- `getRigidBodyById(id)` — Look up a rigid body by its string ID
-- `setSimulatePhysics(paused)` — Pause/resume physics
-- `setDebugState(debug)` — Toggle debug visualization
 
 ### LoaderService
 
@@ -526,35 +496,6 @@ export class DemoComponent {}
 ```
 
 > **Note:** `outputPass` should always be the **last** pass. Post-processing requires `preferredRenderer: 'webgl'`.
-
-### Physics Scene (Rapier)
-
-```html
-<scene [showFps]="true">
-  <camera [position]="[4, 3, 6]" [lookAt]="[0, 0, 0]" />
-  <directionalLight [position]="[3, 5, 2]" />
-
-  <physics [gravity]="[0, -9.81, 0]" [debug]="false">
-    <!-- Ground (Fixed) -->
-    <rigidBody [rigidBodyType]="1">
-      <cuboidCollider [halfExtents]="[50, 0.5, 50]" />
-      <mesh [position]="[0, -0.5, 0]">
-        <boxGeometry [params]="[100, 1, 100]" />
-        <meshStandardMaterial [params]="{ color: '#666' }" />
-      </mesh>
-    </rigidBody>
-
-    <!-- Falling Ball (Dynamic) -->
-    <rigidBody [rigidBodyType]="0" [position]="[0, 4, 0]">
-      <ballCollider [radius]="0.5" />
-      <mesh>
-        <sphereGeometry [params]="{ radius: 0.5, widthSegments: 32, heightSegments: 16 }" />
-        <meshNormalMaterial />
-      </mesh>
-    </rigidBody>
-  </physics>
-</scene>
-```
 
 ### Physics Scene (Jolt)
 
@@ -748,7 +689,6 @@ Each sublibrary's `public-api.ts` is the source of truth for its surface, and it
 - **One engine provider per scene.** Provide `EngineService` in the component that owns `<scene>`: `providers: EngineService.provide({ showFPS: true })`, and set `<scene [showFps]="true">`. Create exactly one `<scene>` per viewport. Switch cameras with `isActive` on a `<camera>` or `<orbitControls>`.
 - **Selectors.** When generating templates, use the selectors in §3. `docs/api/selectors.md` lists the deterministic set.
 - **Frame and input.** Write scene state in `tick$` or `postTick$` (§9). For gameplay input, bind actions with `EngineInputService.bind(action, ...keys)` and read `actions$`. The raw streams on `EngineService` (`keydown$`, `mousemove$`, …) are for low-level integrations.
-- **Physics.** Drive bodies by id with `PhysicsService.getRigidBodyById(id)`. To drag a dynamic body, set it to `KinematicPositionBased` while dragging and restore it afterwards. For many similar objects, use `instancedRigidBody` (Rapier) or `instancedMesh`.
 - **Assets.** Prefer `LoaderService.loadAndCacheGltf` and `loadAndCacheTexture`. Draco decoders are served from `/draco/` (§1).
 - **Profiling.** `docs/entry-points.md` (Profiling) covers `engine-stats`, `telemetry.register` and the **Copy for Agent** report.
 - **Characters.** Drive facial performances through `FacialAnimationController` from `triangular-engine/characters`; see `characters/README.md`.

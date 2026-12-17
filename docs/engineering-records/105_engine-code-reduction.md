@@ -134,6 +134,16 @@ shore-height test in `stock-bodies.spec.ts`, whose code this batch did not touch
 include the `celestial` specs. Demo tests: 1109 of 1111 pass; the two failures are the launch-link (`testMode`) specs already noted
 in ER 069. Not compared: the ported page's look against the old one.
 
+### 2026-12-17 — Rapier removed
+
+**Decision (owner).** Remove what is completely safe, such as Rapier. Keep the puff clouds and `cloud-puffs-lab` for now.
+The rest of the **unused** batch waits until the owner has watched a short clip of each example page.
+
+**Removed.** `triangular-engine/rapier` and the `@dimforge/rapier3d-compat` dependency. No engine, demo or consumer source
+imported it. `@types/three` still brings its own older copy as a type dependency.
+
+The owner also reports that the consumer app has dropped CDLOD.
+
 ## Scope history
 
 <!-- tri:scope-history -->

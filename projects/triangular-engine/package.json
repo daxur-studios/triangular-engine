@@ -1,7 +1,7 @@
 {
   "name": "triangular-engine",
   "version": "0.2.0",
-  "description": "Angular-first 3D engine powered by Three.js and optional physics engines (Rapier or Jolt) and optional @pmndrs/vanilla helpers. Declarative components for scenes, meshes, materials, lights, GLTF, post-processing, and physics.",
+  "description": "Angular-first 3D engine powered by Three.js and optional physics engines (Jolt) and optional @pmndrs/vanilla helpers. Declarative components for scenes, meshes, materials, lights, GLTF, post-processing, and physics.",
   "keywords": [
     "angular",
     "three",
@@ -10,7 +10,6 @@
     "webgl",
     "gltf",
     "physics",
-    "rapier",
     "jolt",
     "engine",
     "components",
@@ -36,7 +35,6 @@
     "three-mesh-bvh": "^0.9.16",
     "dexie": "^4.2.1",
     "rxjs": "^7.8.0",
-    "@dimforge/rapier3d-compat": "^0.18.0",
     "jolt-physics": "^1.0.1",
     "@pmndrs/vanilla": "^1.24.0",
     "postprocessing": "^6.39.5",
@@ -48,9 +46,6 @@
       "optional": true
     },
     "@daxur-studios/mermaid-runtime": {
-      "optional": true
-    },
-    "@dimforge/rapier3d-compat": {
       "optional": true
     },
     "jolt-physics": {

@@ -90,9 +90,6 @@ importers:
       '@daxur-studios/stop-motion-ui':
         specifier: link:../stop-motion-ui
         version: link:../stop-motion-ui
-      '@dimforge/rapier3d-compat':
-        specifier: ^0.18.0
-        version: 0.18.2
       '@playwright/test':
         specifier: ^1.55.0
         version: 1.55.0
@@ -511,9 +508,6 @@ packages:
 
   '@dimforge/rapier3d-compat@0.12.0':
     resolution: {integrity: sha512-uekIGetywIgopfD97oDL5PfeezkFpNhwlzlaEYNOA0N6ghdsOvh/HYjSMek5Q2O1PYvRSDFcqFVJl4r4ZBwOow==}
-
-  '@dimforge/rapier3d-compat@0.18.2':
-    resolution: {integrity: sha512-DTXrOsn3ra9ZonB+VyqJc16xnRXWsHVa5FK230Z+R1PJ7q8oSRmWQ+AU6e+IJYBHxkM0a5QVDqd729DyeEhHPA==}
 
   '@esbuild/aix-ppc64@0.25.9':
     resolution: {integrity: sha512-OaGtL73Jck6pBKjNIe24BnFE6agGl+6KxDtTfHhy1HmhthfKouEcOhqpSL64K4/0WCtbKFLOdzD/44cJ4k9opA==}
@@ -4395,8 +4389,6 @@ snapshots:
       tslib: 2.8.1
 
   '@dimforge/rapier3d-compat@0.12.0': {}
-
-  '@dimforge/rapier3d-compat@0.18.2': {}
 
   '@esbuild/aix-ppc64@0.25.9':
     optional: true

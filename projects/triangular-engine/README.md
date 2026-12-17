@@ -34,7 +34,6 @@ The package also provides the `triangular` command for project documents and tes
 - Declarative Object3D graph with inputs for `position`, `rotation`, `scale`, `visible`, and common options
 - High-performance GPU-instanced Particle & VFX System (`<particleEmitter>`, `VfxService`) with presets (fire, smoke, sparks, explosion, magic, snow, rain)
 - 3D Spatial Audio & Multi-Bus Mixer (`<audioListener>`, `<positionalAudio>`, `<ambientAudio>`, `AudioService`)
-- Rapier 3D physics integration: rigid bodies, colliders, joints, instanced rigid bodies
 - GLTF loader with optional BVH acceleration for fast raycasts
 - Engine UI helpers: stats overlay and Portal Layout HUD, with opt-in Material Scene Tree inspection
 - Signals-based services: engine tick, inputs, and camera switching
@@ -53,7 +52,6 @@ Import optional features from their secondary entry point so applications only s
 | `triangular-engine/scene-tree` | [scene-tree/README.md](scene-tree/README.md) | Material Scene Tree inspection panel | `@angular/material` |
 | `triangular-engine/demo-kit` | [demo-kit/README.md](demo-kit/README.md) | Camera direction, preferred live views, occlusion checks, shot forecasts, tracked bounds, trails and telemetry | Three.js |
 | `triangular-engine/testing` | [testing/README.md](testing/README.md) | Browser test runner, launch and result contracts, adapter executor | — |
-| `triangular-engine/rapier` | [rapier/README.md](rapier/README.md) | Rapier rigid bodies, colliders, joints, physics components | `@dimforge/rapier3d-compat` |
 | `triangular-engine/jolt` | [jolt/README.md](jolt/README.md) | Jolt physics, constraints, debug rendering, single-precision positions with a floating-origin helper | `jolt-physics` |
 | `triangular-engine/pmndrs` | [pmndrs/README.md](pmndrs/README.md) | Billboard and sparkles wrappers | `@pmndrs/vanilla` |
 | `triangular-engine/postprocessing` | [postprocessing/README.md](postprocessing/README.md) | Declarative effect composer and passes | `postprocessing` |
@@ -88,4 +86,4 @@ The full matrix, including sub-entries such as `triangular-engine/water/jolt`, `
 
 ## Compatibility
 
-Angular ^20.3.3, Three.js ^0.187.0, Dexie ^4.2.1, RxJS ^7.8.0, three-mesh-bvh ^0.9.9, `@daxur-studios/portal-layout` ^0.0.1. Optional: Rapier `@dimforge/rapier3d-compat` ^0.18.0 or Jolt `jolt-physics` ^1.0.1, `@pmndrs/vanilla` ^1.24.0, and `@angular/material` ^20.2.14 for the Scene Tree. The full peer list is in [getting started](docs/getting-started.md).
+Angular ^20.3.3, Three.js ^0.187.0, Dexie ^4.2.1, RxJS ^7.8.0, three-mesh-bvh ^0.9.9, `@daxur-studios/portal-layout` ^0.0.1. Optional: Jolt `jolt-physics` ^1.0.1, `@pmndrs/vanilla` ^1.24.0, and `@angular/material` ^20.2.14 for the Scene Tree. The full peer list is in [getting started](docs/getting-started.md).

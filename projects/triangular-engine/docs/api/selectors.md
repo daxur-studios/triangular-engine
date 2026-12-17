@@ -45,14 +45,6 @@ List of component selectors you can use in templates.
 
 - `css2d`, `css3d`
 
-## Physics
-
-- `physics` — Physics world wrapper
-- `rigidBody` — Rapier rigid body
-- `collider` — Base collider
-- `cuboidCollider`, `ballCollider`, `capsuleCollider`, `cylinderCollider`, `coneCollider`
-- `fixedJoint`, `sphericalJoint`
-- `instancedRigidBody`
 
 ## Post-Processing
 

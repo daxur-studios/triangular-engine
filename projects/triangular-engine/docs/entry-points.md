@@ -13,7 +13,6 @@ Import optional features from their secondary entry point so applications only s
 | `triangular-engine/presence` | People, coded AI and model-driven AI as one kind of participant: points fixed to things, quick signals, natural AI cursor movement on flat or round ground, and a two-player link. Framework-free. See [presence](../presence/README.md). | — |
 | `triangular-engine/presence/render` | Live 3D cursors, signal pins, the signal wheel and click-to-follow. | `three`, core entry |
 | `triangular-engine/testing` | Standalone repeatable-test panel, versioned launch/result DTOs and application-neutral adapter executor. See [testing](../testing/README.md). | Angular Core/Common/Forms |
-| `triangular-engine/rapier` | Rapier rigid bodies, colliders, joints, and physics components. | `@dimforge/rapier3d-compat` |
 | `triangular-engine/jolt` | Jolt physics, rigid bodies, constraints, debug rendering, terrain/scatter adapters, and single-precision positions with a floating-origin helper. | `jolt-physics` |
 | `triangular-engine/pmndrs` | Angular components for PMNDRS billboard and sparkles helpers. | `@pmndrs/vanilla` |
 | `triangular-engine/postprocessing` | Declarative effect composer and post-processing effects. | `postprocessing` |
