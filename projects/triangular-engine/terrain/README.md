@@ -167,7 +167,7 @@ that can be evaluated by a planar or spherical adapter. The current 2.5D clipmap
 also exposes the equivalent shader-side `setMacroVariation` controls. These APIs
 do not depend on mesh topology, UV layout or a demo page.
 
-## Planetary CDLOD (Continuous Distance-Dependent LOD)
+## Clipmap scene handle
 
 The clipmap terrain scene also accepts a bounded `heightSource` and exposes
 `setHeightSource(source)` on its returned handle. Consumers can rebuild a
@@ -187,23 +187,5 @@ Generic Meshoptimizer helpers are available separately from
 become part of the base terrain bundle; install the `meshoptimizer` peer only
 when an application opts into those helpers.
 
-For high-speed planetary bodies and large-scale terrains, `CdlodPlanetComponent`
-provides GPU vertex geomorphing, roughness-based feature decimation, motion look-ahead,
-and multithreaded Web Worker meshing.
-
-```html
-<cdlodPlanet
-  [body]="body"
-  [quality]="'balanced'"
-  [cdlodMorphing]="true"
-  [featureAdaptive]="true"
-  [useWorkers]="true"
-/>
-```
-
-CDLOD eliminates LOD popping by morphing odd grid vertices towards their coarser parent
-locations on the GPU, avoiding geometry skirts and T-junction cracks across LOD boundaries.
-
-Current design and implementation gates are tracked in
-`docs/runbook/004_multi_surface_terrain.md` and
-`docs/runbook/019_cdlod_celestial_migration.md`.
+For spheres, cylinders and planes use `<terrainSurface>` with the matching domain.
+For planets built from worldgen cells use `triangular-engine/lod-surface`.

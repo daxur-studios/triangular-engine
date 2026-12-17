@@ -94,7 +94,7 @@ interface IChunkMeshUserData {
  * `ensureOceanShell()`/`updatePreviewColors()`/`rebuildRiverOverlays()` (see
  * `docs/runbook/022_v4_voronoi_cell_planets.md`) — same structure and tuning, restated as
  * `input()`/`effect()`-driven state instead of page-local signals, following
- * `CdlodPlanetComponent`'s (`terrain/cdlod`) shape.
+ * `TerrainSurfaceComponent`'s shape.
  *
  * Deliberately excludes the lab's debug-only features (raw site/edge point clouds, 2D map
  * canvas, chunk-boundary/pin-highlight debug coloring, the M4d collider-patch overlay) — a

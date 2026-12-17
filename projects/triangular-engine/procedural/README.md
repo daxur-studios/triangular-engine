@@ -16,7 +16,7 @@ Deterministic procedural generation sublibrary for synthetic 3D assets, macro-sc
 
 - **Core & Generators (`procedural/core`)**: Seeded PRNGs, noise functions, spline utilities, and geometric layout algorithms.
 - **Vegetation & Ecology (`procedural/flora`, `ground-cover`)**: Algorithmic trees, shrubs, foliage density profiles, and ground clutter.
-- **Civil Infrastructure (`procedural/cities`, `structures`)**: Road network graph extraction, building footprints, zoning, and procedural structural facades.
+- **Buildings (`procedural/structures`)**: Building footprints and procedural structural facades.
 - **Modular Assembly (`procedural/parts`, `furniture`)**: Part sockets, snap boundaries, and generative prop composition.
 - **Creatures & Avatars (`procedural/characters`)**: Procedural mesh generation for humanoid and non-humanoid entities.
 

@@ -1,5 +1,5 @@
 <div class="flex-page">
-  <scene>
+  <scene [showFps]="true">
     <raycastOrbitControls
       [cameraPosition]="cameraPosition()"
       [target]="cameraTarget()"
@@ -11,51 +11,34 @@
 
     <directionalLight
       [position]="[10000000, 20000000, 10000000]"
-      [intensity]="2.2"
+      [intensity]="3.2"
     />
-    <ambientLight [intensity]="0.35" />
+    <ambientLight [intensity]="1.1" />
 
-    <!-- CDLOD Multi-Surface Terrain -->
-    @if (selectedShape() === 'sphere') {
-      <cdlodPlanet
-        [body]="selectedBody()"
-        [quality]="selectedQuality()"
-        [wireframe]="wireframe()"
-        [cdlodMorphing]="cdlodMorphing()"
-        [featureAdaptive]="featureAdaptive()"
-        [showTerrain]="showTerrain()"
-        [showOcean]="showOcean()"
-        [freezeLod]="freezeLod()"
-        [useWorkers]="useWorkers()"
-        (telemetry)="onTelemetry($event)"
-      />
-    } @else if (selectedShape() === 'plane') {
-      <cdlodPlane
-        [body]="selectedBody()"
-        [rootPatchSizeM]="planeRootSizeM()"
-        [streamingRadiusTiles]="planeStreamingRadius()"
-        [maxLevel]="planeMaxLevel()"
-        [baseResolution]="planeBaseResolution()"
-        [wireframe]="wireframe()"
-        [cdlodMorphing]="cdlodMorphing()"
-        [featureAdaptive]="featureAdaptive()"
-        [freezeLod]="freezeLod()"
-        [useWorkers]="useWorkers()"
-        (telemetry)="onTelemetry($event)"
-      />
-    } @else if (selectedShape() === 'cylinder') {
-      <cdlodCylinder
-        [body]="selectedBody()"
-        [radiusM]="cylinderRadiusM()"
-        [rootSectors]="cylinderRootSectors()"
-        [axialStreamingRadius]="cylinderAxialRadius()"
-        [maxLevel]="cylinderMaxLevel()"
-        [wireframe]="wireframe()"
-        [cdlodMorphing]="cdlodMorphing()"
-        [featureAdaptive]="featureAdaptive()"
-        [freezeLod]="freezeLod()"
-        [useWorkers]="useWorkers()"
-        (telemetry)="onTelemetry($event)"
+    <terrainSurface
+      [field]="terrain().field"
+      [domain]="$any(terrain().domain)"
+      [roots]="terrain().roots"
+      [maxLod]="terrainMaxLod()"
+      [refinementDistance]="terrainRefinementDistance()"
+      [patchSelector]="$any(terrainSelector())"
+      [resolution]="terrainResolution"
+      [generationBudget]="12"
+      [meshGenerator]="terrainMeshGenerator()"
+      [createMaterial]="createTerrainMaterial"
+      [createColors]="createTerrainColors()"
+      (lodChange)="terrainStats.set($event)"
+    />
+    @if (oceanField(); as field) {
+      <terrainSurface
+        [field]="field"
+        [domain]="$any(terrain().domain)"
+        [roots]="terrain().roots"
+        [maxLod]="terrainMaxLod()"
+        [refinementDistance]="terrainRefinementDistance()"
+        [patchSelector]="$any(oceanSelector())"
+        [resolution]="terrainResolution"
+        [createMaterial]="createOceanMaterial"
       />
     }
   </scene>
@@ -63,9 +46,9 @@
   <!-- Control Sidebar -->
   <div class="overlay-panel">
     <header class="panel-header">
-      <h2>CDLOD Animal & Scatter World Lab</h2>
+      <h2>Animal & Scatter World Lab</h2>
       <p class="subtitle">
-        Planetary CDLOD + Dynamic Scatter Streamer + On-Demand Wildlife
+        Streamed Terrain + Dynamic Scatter Streamer + On-Demand Wildlife
       </p>
     </header>
 
@@ -113,39 +96,6 @@
         }
       </select>
     </section>
-
-    <!-- Quality Preset -->
-    @if (selectedShape() === 'sphere') {
-      <section class="control-group">
-        <label class="control-label">CDLOD Quality</label>
-        <div class="pill-group">
-          <button
-            type="button"
-            class="pill-btn"
-            [class.active]="selectedQuality() === 'laptop'"
-            (click)="selectedQuality.set('laptop')"
-          >
-            Laptop
-          </button>
-          <button
-            type="button"
-            class="pill-btn"
-            [class.active]="selectedQuality() === 'balanced'"
-            (click)="selectedQuality.set('balanced')"
-          >
-            Balanced
-          </button>
-          <button
-            type="button"
-            class="pill-btn"
-            [class.active]="selectedQuality() === 'ultra'"
-            (click)="selectedQuality.set('ultra')"
-          >
-            Ultra
-          </button>
-        </div>
-      </section>
-    }
 
     <!-- Universal Time Simulation Controls -->
     <section class="control-group">
@@ -282,14 +232,14 @@
           <span class="stat-label">Active Wildlife</span>
           <span class="stat-val">{{ activeAnimalCount() }}</span>
         </div>
-        @if (telemetry(); as t) {
+        @if (terrainStats(); as t) {
           <div class="telemetry-stat">
-            <span class="stat-label">CDLOD Patches</span>
-            <span class="stat-val">{{ t.activePatches }}</span>
+            <span class="stat-label">Terrain Patches</span>
+            <span class="stat-val">{{ t.resident }}</span>
           </div>
           <div class="telemetry-stat">
-            <span class="stat-label">CDLOD Triangles</span>
-            <span class="stat-val">{{ (t.activeTriangles / 1000).toFixed(0) }}k</span>
+            <span class="stat-label">Terrain Triangles</span>
+            <span class="stat-val">{{ (t.triangles / 1000).toFixed(0) }}k</span>
           </div>
         }
       </div>

@@ -50,7 +50,7 @@ export class JoltDebugRendererComponent implements OnDestroy {
    * All debug objects use depthTest:false so they're never occluded, but that
    * only protects them from writing *into* the depth buffer — it does nothing
    * about draw order. Three.js still sorts opaque objects by distance, so a
-   * CDLOD terrain patch (normal depth test/write) can draw after a debug line
+   * terrain patch (normal depth test/write) can draw after a debug line
    * and paint straight over it. A high renderOrder forces debug objects to
    * draw last regardless of distance sort, guaranteeing they land on top.
    */

@@ -1,6 +1,8 @@
 # 026 — Procedural Cities, Multi-Modal Roads, and 3D Terrain Adaptation
 
-Status: Draft & Design (2026-08-30).
+Status: **Abandoned; code removed (2026-12-16)**. Reason: an early draft that no app used. No replacement. Removal: [ER 105](105_engine-code-reduction.md).
+
+Original status: Draft & Design (2026-08-30).
 
 Related plans:
 

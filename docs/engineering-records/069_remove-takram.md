@@ -44,6 +44,12 @@ Plan: [PLAN-069](/docs/plans/069_remove-takram.md).
 
 Append dated findings, decisions, scope changes and verification. Do not erase earlier outcomes when a plan is superseded.
 
+### 2026-12-16 — Kept copy deleted
+
+**Decision (owner).** Delete the reference copy as well: `projects/demo-app/deprecated/`, the placeholder page, the Takram
+routes and the index cards. Reason: `atmosphere` and `cloud-volumes` cover what it showed and nothing compiled it.
+Part of [Plan 105](/docs/plans/105_engine-code-reduction.md).
+
 ## Scope history
 
 <!-- tri:scope-history -->

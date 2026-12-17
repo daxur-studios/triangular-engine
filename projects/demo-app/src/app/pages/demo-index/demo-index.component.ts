@@ -35,7 +35,6 @@ export interface DemoItem {
   readonly description: string;
   readonly requiresJolt?: boolean;
   /** Set when the demo depends on code removed from the engine. */
-  readonly deprecated?: boolean;
 }
 
 export const CATEGORIES: readonly DemoCategory[] = [
@@ -67,7 +66,7 @@ export const CATEGORIES: readonly DemoCategory[] = [
   {
     id: 'physics',
     label: 'Physics & FX',
-    description: 'Ribbon trails, vehicle physics, soft-bodies, and destruction dynamics.',
+    description: 'Ribbon trails, vehicle physics and soft-bodies.',
   },
   {
     id: 'core',
@@ -287,19 +286,6 @@ export const DEMOS: readonly DemoItem[] = [
       'Whole-sphere terrain streaming with global continents, mountain belts, volcanic features, river valleys, and adaptive six-face LOD.',
   },
   {
-    id: 'cdlod-planet-lab',
-    number: '02b',
-    title: 'CDLOD Planet Lab',
-    route: '/cdlod-planet-lab',
-    categoryId: 'terrain',
-    tier: 'gem',
-    createdAt: '2026-08-18',
-    entryPoints: ['terrain', 'celestial'],
-    package: 'triangular-engine/terrain',
-    description:
-      'Continuous Distance-Dependent Level of Detail planetary terrain with GPU vertex geomorphing, roughness decimation, and motion prediction.',
-  },
-  {
     id: 'cell-planet-25d-map',
     number: '02c',
     title: 'Cell Planet 2.5D Map',
@@ -453,20 +439,6 @@ export const DEMOS: readonly DemoItem[] = [
     package: 'triangular-engine/atmosphere',
     description:
       'Plan 078 spike: a planet and a smaller moon, each with its own atmosphere, in one scene. Camera presets from space, inside each air, and close to one body; the test suite records frame time and a picture per case.',
-  },
-  {
-    id: 'takram-clouds',
-    number: '03',
-    title: 'Takram Clouds',
-    route: '/takram-clouds',
-    categoryId: 'atmosphere',
-    tier: 'gem',
-    createdAt: '2026-07-14',
-    entryPoints: [],
-    deprecated: true,
-    package: 'deprecated (was triangular-engine/takram)',
-    description:
-      'Declarative volumetric clouds and physical atmospheric haze with smooth daylight cycle transitions.',
   },
   {
     id: 'meadow-lab',
@@ -655,19 +627,6 @@ export const DEMOS: readonly DemoItem[] = [
       'Flat and 3D heightfield path finding with seeded terrain elevation and live dynamic obstacles.',
   },
   {
-    id: 'character-lab',
-    number: '20d',
-    title: 'Character Lab',
-    route: '/character-lab',
-    categoryId: 'core',
-    tier: 'lab',
-    createdAt: '2026-08-30',
-    entryPoints: ['core'],
-    package: 'triangular-engine',
-    description:
-      'Scratch sandbox for iterating on character attempts (people and robots) — procedural mesh, svg, and other techniques side by side.',
-  },
-  {
     id: 'scene-inspection-lab',
     number: '16b',
     title: 'Scene Inspection Lab',
@@ -761,19 +720,6 @@ export const DEMOS: readonly DemoItem[] = [
       'Deterministic spaceport structures (runways, launchpads, Mechazilla chopstick catch towers), 2D grading footprints, sockets, and Jolt compound physics.',
   },
   {
-    id: 'cities-lab',
-    number: '26',
-    title: 'Procedural Cities & Roads Lab',
-    route: '/cities-lab',
-    categoryId: 'terrain',
-    tier: 'lab',
-    createdAt: '2026-08-30',
-    entryPoints: ['procedural', 'terrain', 'city', 'roads'],
-    package: 'triangular-engine/procedural',
-    description:
-      'Procedural city and multi-modal transit graphs (runbook 026): dynamic 3D terrain adaptation (cut-and-fill, valley bridges, mountain tunnels), and procedural road mesh/collider synthesis.',
-  },
-  {
     id: 'scatter-lab',
     number: '21',
 
@@ -841,50 +787,8 @@ export const DEMOS: readonly DemoItem[] = [
     description:
       'Interactive Bezier spline editor: point dragging, handle modes (auto/mirrored/broken/linear), open/closed loops.',
   },
-  {
-    id: 'takram-mini-planet',
-    number: '26',
-    title: 'Takram Mini Planet',
-    route: '/takram-mini-planet',
-    categoryId: 'atmosphere',
-    tier: 'lab',
-    createdAt: '2026-07-16',
-    entryPoints: [],
-    deprecated: true,
-    package: 'deprecated (was triangular-engine/takram)',
-    description:
-      'Small-planet scale and volumetric-to-texture cloud handoff for celestial rendering.',
-  },
-  {
-    id: 'takram-cylinder-clouds',
-    number: '27',
-    title: 'O\'Neill Cylinder Clouds',
-    route: '/takram-cylinder-clouds',
-    categoryId: 'atmosphere',
-    tier: 'lab',
-    createdAt: '2026-07-21',
-    entryPoints: [],
-    deprecated: true,
-    package: 'deprecated (was triangular-engine/takram)',
-    description:
-      'Cylindrical volumetric clouds and internal atmospheric haze inside an O\'Neill habitat.',
-  },
 
   // --- Spikes & Archived ---
-  {
-    id: 'takram-clouds-spike',
-    number: '28',
-    title: 'Takram Clouds Spike',
-    route: '/takram-clouds-spike',
-    categoryId: 'atmosphere',
-    tier: 'archived',
-    createdAt: '2026-07-13',
-    entryPoints: [],
-    deprecated: true,
-    package: 'deprecated (was triangular-engine/takram)',
-    description:
-      'Frozen plain Three.js reference spike for early Takram atmosphere port.',
-  },
   {
     id: 'water-surface-spike',
     number: '29',
@@ -962,20 +866,6 @@ export const DEMOS: readonly DemoItem[] = [
     package: 'triangular-engine/life',
     description:
       'Phase 0: flock of birds avoiding a moving player influence and tree canopies.',
-  },
-  {
-    id: 'destruction-poc',
-    number: '35',
-    title: 'Destruction POC',
-    route: '/destruction-poc',
-    categoryId: 'physics',
-    tier: 'archived',
-    createdAt: '2026-08-09',
-    entryPoints: ['jolt'],
-    package: 'triangular-engine/jolt',
-    requiresJolt: true,
-    description:
-      'Impact-driven permanent squash and deterministic rigid-body fracture debris.',
   },
   {
     id: 'soft-body-lab',

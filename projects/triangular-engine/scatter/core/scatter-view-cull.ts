@@ -31,8 +31,8 @@ function angularRadiusRad(objectRadiusM: number, distM: number): number {
  * Conservative camera-relative cone test — full 3D angle between the
  * camera's forward direction and the direction to the candidate, widened by
  * the candidate's own angular radius so wide objects near the boundary
- * survive. Not a true 6-plane frustum (matches brunos-space-program's
- * cdlod-terrain-lab, which uses the same cheap cone). Full 3D (no XZ/up-axis
+ * survive. Not a true 6-plane frustum — a cheap cone is
+ * enough here. Full 3D (no XZ/up-axis
  * assumption) so it works unmodified under camera pitch and on any terrain
  * shape — a candidate straight below a camera looking straight down is
  * still just "some direction from the camera" to this test.

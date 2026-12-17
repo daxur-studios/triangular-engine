@@ -2,7 +2,8 @@
 
 ## Status
 
-- State: Migrated and integrated into `triangular-engine`
+- State: **CDLOD part superseded and removed (2026-12-16)**; the `celestial` library stays. Reason: not good enough. It was unfinished and had the most draw calls of the planet attempts ([028](028_planet_terrain_attempt_history.md)). Replacement: `lod-surface` with `planet-material` (ER 059), or `terrainSurface` for flat and curved worlds. Removal: [ER 105](105_engine-code-reduction.md).
+- Original state: Migrated and integrated into `triangular-engine`
 - Target entry points: `triangular-engine/terrain` (CDLOD system) & `triangular-engine/celestial` (Astrodynamics & planet definitions)
 - Date: 2026-08-18
 

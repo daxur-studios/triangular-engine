@@ -12,7 +12,7 @@ import { IPlanetSurfaceSampler, IVec3, normalize } from 'triangular-engine/world
  *
  * Why a new file rather than reusing an existing sphere utility (inspected first):
  * - `worldgen/core/fibonacci-sphere.ts` distributes Voronoi sites for the graph, not a render mesh.
- * - `terrain/domains/sphere-terrain-domain.ts` and the `terrain` quadtree/CDLOD modules are the
+ * - `terrain/domains/sphere-terrain-domain.ts` and the `terrain` quadtree modules are the
  *   cubesphere streaming path owned by runbook 031.
  * - `worldgen/core/chunking.ts`'s `buildChunkMeshData()` tessellates graph **cells** (Voronoi
  *   faces) and is the chunk path, not a fixed regular grid.

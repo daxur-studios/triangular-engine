@@ -13,7 +13,7 @@ performance: []
 
 # Plan 069: Remove Takram integration from the engine
 
-Status: **done** (unit tests: see ER 069). Evidence and decisions: [ER 069](/docs/runbook/069_remove-takram.md).
+Status: **done** (unit tests: see ER 069). The kept demo copy and its placeholder pages were deleted on 2026-12-16. Evidence and decisions: [ER 069](/docs/runbook/069_remove-takram.md).
 
 ## Intended outcome
 
@@ -47,12 +47,13 @@ historical plans and records that mention Takram stay as they are.
 | engine-removal | done  |
 | demo-removal   | done  |
 
-<!-- tri:review version="1" scope-hash="3a91e440f570ad16322ac22a9885d18e43d452457730224aee4336c1cdaf3937" reviewed="2026-10-28" reviewer="agent" -->
-<!-- tri:item id="Q1" kind="intent" applies-to="demo-removal" blocks="none" state="open" -->
+<!-- tri:review version="1" scope-hash="fc839dd5a505c229626fee40414c962b3aa51ce320e8f5026955548bd9af057a" reviewed="2026-12-16" reviewer="agent" -->
+<!-- tri:item id="Q1" kind="intent" applies-to="demo-removal" blocks="none" state="resolved" -->
 
-- [ ] Confirm the deprecated demo placeholders are acceptable until the Takram demos are removed for good.
+- [x] Confirm the deprecated demo placeholders are acceptable until the Takram demos are removed for good.
   - Why it matters: the demos stay in the repo as reference code; deleting them later is a separate decision.
-  - Next action: developer decides whether to keep `projects/demo-app/deprecated/` or delete it.
+  - Next action: none.
+  - Resolution: owner, 2026-12-16: delete them, together with the routes and index cards. Git history keeps the code.
     <!-- /tri:item -->
     <!-- /tri:review -->
 

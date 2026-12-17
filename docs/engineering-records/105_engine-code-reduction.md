@@ -40,7 +40,7 @@ is not all removable.
 | Animals | `animals` (ER 011) | `life` (ER 009) | ER 011 rules out reuse |
 | Navigation | `crowd-navigation` (ER 086) | `navigation` (ER 012) | Replaced |
 | Characters | Hooman capsule and capsule cats (ER 074) | articulated builders (ER 027); first capsule actor later | ER 027: not a satisfactory game character |
-| Physics | `jolt` | `rapier` | No user |
+| Physics | ribcage (separate library) | `rapier` now; `jolt` after the main consumer app migrates | Owner direction, 2026-12-16; `rapier` already has no user |
 | Shadows | none on WebGPU yet (Plan 056 names a replacement) | CSM | Does nothing on WebGPU; no app uses it |
 
 `terrain/core`, the plane, cylinder and sphere domains, `terrainSurface` and `worldgen/core` are still needed. They do not go
@@ -61,7 +61,7 @@ with CDLOD.
 | Trails | one trail lab | `trail-lab` or `vehicle-trail-lab` |
 | Characters | `character-studio` | `character-lab`, `characters-lab`, `bob-hair-lock-spike` |
 | Navigation | `crowd-navigation-grid` | `navigation-lab` |
-| Physics | `jolt-perf`, `soft-body-lab` | `destruction-poc` |
+| Physics | `ribcage-lab` | `destruction-poc` now; `jolt-perf`, `soft-body-lab`, `water-buoyancy-poc` with Jolt |
 
 ### Where the audits disagreed
 
@@ -78,7 +78,7 @@ with CDLOD.
 2. Move `gpu-adapter-info.ts` out of `planet-shape-lab` first; two atmosphere labs import it.
 3. Five pages share `cell-planet-25d-map`; move what survivors need before deleting it.
 4. `cylinder-coast` imports water from `planet-showcase`, which imports `water-lod-spike`. None of these can go yet.
-5. `jolt/example.ts` is core Jolt code despite its name.
+5. `jolt/example.ts` is core Jolt code despite its name; it stays until the **jolt** phase.
 6. `terrain/core/tiles` and `terrain/materials/tiles` contain identical files; keep `core`.
 7. The main consumer app's map planet still needs that app's patch materials and level-0 patches files.
 
@@ -91,6 +91,48 @@ audit. Before each deletion, search again for importers, selectors and uncommitt
 ## History
 
 Append dated findings, decisions, scope changes and verification. Do not erase earlier outcomes when a plan is superseded.
+
+### 2026-12-16 — Ribcage replaces both Rapier and Jolt
+
+**Decision (owner).** The engine is moving away from both Rapier and Jolt to ribcage. The first draft of this record listed
+`jolt` as the current physics; that was wrong about direction. The tables above are corrected and the plan has a **jolt** phase.
+
+**Finding.** Jolt cannot be removed yet. The main consumer app still runs its normal world on Jolt and enables ribcage by an
+option; about 100 of its source files import Jolt, two thirds of them example pages. Its migration plan is in progress and
+lists full solid surfaces, performance comparisons and the default switch as open. Ribcage's own rigid-solids milestone
+(shapes, static meshes, queries) is at 0%. No other checked app imports Jolt; a project scaffolding tool still offers it.
+
+**Finding.** In this repository the Jolt entry is about 7.8k lines, of which about 1.2k (wheeled vehicle, leg, fountain) are
+in the **unused** phase already. Outside it, only `water/jolt` in the library and about a dozen demo pages import it. The
+terrain and scatter collider adapters inside `jolt` have no ribcage counterpart here.
+
+### 2026-12-16 — First deletions: eight example pages and their code
+
+**Decision (owner).** Delete `takram-clouds-spike`, `takram-clouds`, `takram-mini-planet`, `takram-cylinder-clouds`,
+`destruction-poc`, `cities-lab`, `character-lab` and `cdlod-planet-lab`, with the code that operates them.
+
+**Removed.** About 24k lines: the pages, routes and cards; the uncompiled Takram tree; `procedural/cities`; and both CDLOD
+copies (`terrain/cdlod` with v3, `celestial/surfaces/cdlod`). The old page addresses no longer resolve.
+
+**Kept.** `createPlaneSurfaceSampler` and `createCylinderSurfaceSampler` lived inside the CDLOD folder but are general, so
+they moved to `celestial/surfaces/shaped-surface-samplers.ts`.
+
+**Changed order.** The plan has consumer apps drop CDLOD before the engine. The owner approved the engine side first. Installed
+packages keep working, but one consumer app cannot take a new engine package until it drops CDLOD.
+
+**Ported.** `animals-terrain-world-lab` was the last demo user of CDLOD. It now draws with `terrainSurface`, with patches
+built in workers and a flat second surface as the sea. Its terrain colours are simpler, and the quality buttons are gone. The
+old page also passed cylinder positions to the sampler in the wrong layout; rendered ground and animals now share one mapping.
+
+**Finding.** Sampling a planet patch takes about 250 ms, so one worker needed over a minute to fill the view. Up to six workers
+and a limit of 200 patches bring that to about 10 seconds on the owner's laptop.
+
+**Checks.** Library build and demo type check pass. Headless hardware-GPU run of the ported page: all three shapes and the moon
+preset stream fully with no console errors. Main unit tests: 2335 of 2337 pass; the two failures are the LOD morph sweep
+benchmarks, which their own comments say fail on purpose. Celestial tests: 314 of 315 pass; the failure is the stock base
+shore-height test in `stock-bodies.spec.ts`, whose code this batch did not touch. It went unseen because `npm test` does not
+include the `celestial` specs. Demo tests: 1109 of 1111 pass; the two failures are the launch-link (`testMode`) specs already noted
+in ER 069. Not compared: the ported page's look against the old one.
 
 ## Scope history
 

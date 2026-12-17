@@ -84,13 +84,6 @@ export const routes: Routes = [
       ),
   },
   {
-    path: 'takram-clouds-spike',
-    loadComponent: () =>
-      import('./pages/deprecated-takram/deprecated-takram-page.component').then(
-        ({ DeprecatedTakramPageComponent }) => DeprecatedTakramPageComponent,
-      ),
-  },
-  {
     path: 'bob-hair-lock-spike',
     loadComponent: () =>
       import('./bob-hair-lock-spike/bob-hair-lock-spike.component').then(
@@ -161,27 +154,6 @@ export const routes: Routes = [
       ),
   },
   {
-    path: 'takram-clouds',
-    loadComponent: () =>
-      import('./pages/deprecated-takram/deprecated-takram-page.component').then(
-        ({ DeprecatedTakramPageComponent }) => DeprecatedTakramPageComponent,
-      ),
-  },
-  {
-    path: 'takram-mini-planet',
-    loadComponent: () =>
-      import('./pages/deprecated-takram/deprecated-takram-page.component').then(
-        ({ DeprecatedTakramPageComponent }) => DeprecatedTakramPageComponent,
-      ),
-  },
-  {
-    path: 'takram-cylinder-clouds',
-    loadComponent: () =>
-      import('./pages/deprecated-takram/deprecated-takram-page.component').then(
-        ({ DeprecatedTakramPageComponent }) => DeprecatedTakramPageComponent,
-      ),
-  },
-  {
     path: 'cloud-puffs-lab',
     loadComponent: () =>
       import('./pages/cloud-puffs-lab/cloud-puffs-lab-page.component').then(
@@ -199,13 +171,6 @@ export const routes: Routes = [
     loadComponent: () =>
       import('./pages/terrain-lab/terrain-lab-page.component').then(
         ({ TerrainLabPageComponent }) => TerrainLabPageComponent,
-      ),
-  },
-  {
-    path: 'cdlod-planet-lab',
-    loadComponent: () =>
-      import('./pages/cdlod-planet-lab/cdlod-planet-lab-page.component').then(
-        ({ CdlodPlanetLabPageComponent }) => CdlodPlanetLabPageComponent,
       ),
   },
   {
@@ -507,19 +472,6 @@ export const routes: Routes = [
       ),
   },
   {
-    path: 'destruction-poc',
-    canActivate: [
-      () =>
-        import('triangular-engine/jolt').then(({ JoltPhysicsService }) =>
-          JoltPhysicsService.load().then(() => true),
-        ),
-    ],
-    loadComponent: () =>
-      import('./pages/destruction-poc/destruction-poc-page.component').then(
-        ({ DestructionPocPageComponent }) => DestructionPocPageComponent,
-      ),
-  },
-  {
     path: 'parts-lab',
     canActivate: [
       () =>
@@ -543,20 +495,6 @@ export const routes: Routes = [
     loadComponent: () =>
       import('./pages/structures-lab/structures-lab-page.component').then(
         ({ StructuresLabPageComponent }) => StructuresLabPageComponent,
-      ),
-  },
-  {
-    path: 'cities-lab',
-    loadComponent: () =>
-      import('./pages/cities-lab/cities-lab-page.component').then(
-        ({ CitiesLabPageComponent }) => CitiesLabPageComponent,
-      ),
-  },
-  {
-    path: 'character-lab',
-    loadComponent: () =>
-      import('./pages/character-lab/character-lab-page.component').then(
-        ({ CharacterLabPageComponent }) => CharacterLabPageComponent,
       ),
   },
   {

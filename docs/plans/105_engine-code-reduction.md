@@ -13,7 +13,7 @@ performance: []
 
 # Plan 105: Engine code reduction
 
-Status: **planned**. Evidence and decisions: [ER 105](/docs/engineering-records/105_engine-code-reduction.md).
+Status: **in progress**. Evidence and decisions: [ER 105](/docs/engineering-records/105_engine-code-reduction.md).
 
 <!-- tri:scope -->
 
@@ -29,7 +29,7 @@ Constraints:
 - Every deletion batch needs the owner's yes. Agents commit nothing.
 - Other sessions edit the route table, demo index and planet pages; change only the lines a removal needs.
 
-Out of scope: new features, rewriting current code, and tooling under `tools/` that other records still use.
+Out of scope: new features (including Angular components for ribcage, which need their own plan), rewriting current code, and tooling under `tools/` that other records still use.
 
 ## Phases and acceptance
 
@@ -40,6 +40,7 @@ Line counts include specs and are approximate.
 - **merge-pages** — About 21k lines. Replace each duplicate page group with its survivor (table in ER 105), and remove the older `life`, `navigation` and articulated-character code with their pages. Acceptance: each survivor shows what the removed pages uniquely showed; salvage notes are recorded first.
 - **parked-experiments** — About 25k lines. Settle the planet shape lab with `gpu-data-flow`, the 2.5D map, globe and clipmap group, and `cell-planet-tsl`. Acceptance: an owner decision per item, then the same checks as **unused**.
 - **after-migration** — About 33k lines. Remove old GLSL water, the WebGL post-processing path, sky box and ocean, the WebGL cell-planet morph and streaming views, the first capsule character and the two large planet spikes, each once its remaining user has moved. Acceptance: named users migrated, and rendering changes checked by eye.
+- **jolt** — About 9k lines. Retire `jolt`, `water/jolt` and the Jolt-only labs (`jolt-perf`, `soft-body-lab`, `water-buoyancy-poc`) in favour of the ribcage library, and move or drop the Jolt parts of the other labs. Starts only after the main consumer app makes ribcage its default and no longer imports Jolt. Until then: no new Jolt features or pages, fixes only. Acceptance: no Jolt import in engine, demo or consumer source, the `jolt-physics` dependency is gone, and each surviving physics page runs on ribcage or is removed with a reason.
 - **records** — Correct the plan index, replace links to the removed runbook folder, add superseded notes to unpaired records, archive finished pairs. Acceptance: `triangular docs records check` passes and no guide recommends removed code.
 
 Guide changes for a removed feature belong to the phase that removes it, not to **records**.
@@ -50,17 +51,22 @@ Guide changes for a removed feature belong to the phase that removes it, not to 
 
 | Phase    | State   |
 | -------- | ------- |
-| unused | planned |
-| cdlod | planned |
+| unused | in_progress |
+| cdlod | in_progress |
 | merge-pages | planned |
 | parked-experiments | planned |
 | after-migration | planned |
+| jolt | planned |
 | records | planned |
 
-<!-- tri:review version="1" scope-hash="d16bbc2ae74b81d01ececde3f4b3c4c37ec88963a468c5bc285c3789fea79d19" reviewed="2026-12-16" reviewer="agent" -->
+**unused**: Takram, cities, `character-lab` and `destruction-poc` are removed; the rest awaits approval. **cdlod**: removed from
+the engine and demo; one consumer app still has to drop it.
+
+<!-- tri:review version="1" scope-hash="0c11f6697192cf1ff45efdea2a43f67b532f350c92a10471b018637990eb15a0" reviewed="2026-12-16" reviewer="agent" -->
 <!-- tri:item id="Q1" kind="intent" applies-to="unused" blocks="unused" state="open" -->
 
-- [ ] May the **unused** batch be deleted?
+- [ ] May the rest of the **unused** batch be deleted?
+  - Progress: on 2026-12-16 the owner approved Takram, cities, `character-lab` and `destruction-poc`, which are done.
   - Why it matters: it is the first deletion and drops the Rapier dependency.
   - Next action: the owner decides.
     <!-- /tri:item -->
@@ -68,6 +74,7 @@ Guide changes for a removed feature belong to the phase that removes it, not to 
 
 - [ ] Does the main consumer app delete its frozen old game now, or first drop only the CDLOD branch inside it?
   - Why it matters: the old game is the main remaining CDLOD user and has features not yet ported to the current game.
+  - Note: the engine side was removed on 2026-12-16, so that app cannot update its engine package until this is done.
   - Next action: the owner decides; dropping only the branch is untested.
     <!-- /tri:item -->
 <!-- tri:item id="Q3" kind="intent" applies-to="parked-experiments" blocks="parked-experiments" state="open" -->

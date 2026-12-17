@@ -111,6 +111,8 @@ Then `plans/deep-research-report--terrain.md` (625 lines, literature-backed: Hop
 
 ## Attempt 2 — CDLOD (continuous distance LOD)
 
+> Removed from the engine on 2026-12-16 ([ER 105](105_engine-code-reduction.md)). `lod-surface` with `planet-material` replaces it.
+
 **Where:** TW `projects/triangular-engine/terrain/cdlod/` (`cdlod-quadtree.ts`, `cdlod-patch-mesher.ts`, `cdlod-materials.ts`, `cdlod-worker-pool.ts`, `cdlod-planet.component.ts`), consumed by BSP via `<cdlodPlanet>` behind `useCdlodTerrain` (defaults **true** — `graphics-settings.service.ts:25`). Origin: BSP `cdlod-terrain-lab` example → migration runbook TW-019 (2026-08-18) → BSP switch-over plan BSP-20 (planning doc, slices 0–6, A/B flag = the current toggle).
 
 **Architecture:** Strugar-style CDLOD on the same cubesphere addressing. Screen-space-error selection with 2:1 neighbor level balancing, feature-adaptive relief weighting, horizon culling (ported from this into TW-017's scatter culling), vertex geomorphing (`coarsePosition` lerp + edge morph) replacing skirts, custom GLSL materials (terrain palette, slope cliffs, ocean Fresnel), worker pool with 0-copy transferables. Claimed benefit vs attempt 1: no skirts (kills the seam class), patch count mathematically bounded ~15–30 at all altitudes (runbook 15 §7 "proven pillars").

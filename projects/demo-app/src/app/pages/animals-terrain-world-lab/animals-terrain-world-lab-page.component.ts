@@ -23,6 +23,7 @@ import {
   Float32BufferAttribute,
   Group,
   InstancedMesh,
+  MathUtils,
   Matrix4,
   Mesh,
   MeshBasicMaterial,
@@ -31,35 +32,19 @@ import {
   Quaternion,
   RingGeometry,
   SphereGeometry,
+  SRGBColorSpace,
   Vector3,
 } from 'three';
 import {
-  CdlodPlanetComponent,
-  CdlodPlaneComponent,
-  CdlodCylinderComponent,
-  ICdlodTelemetry,
-  QualityPresetId,
-  PlaneTerrainDomain,
-  SphereTerrainDomain,
-  CylinderTerrainDomain,
   ConstantTerrainField,
-  type ITerrainFieldSample,
-  type TerrainVector3,
+  createSphereTerrainSurfaceSelector,
+  type ITerrainPatchMesh,
+  type ITerrainSurfaceColorContext,
+  type ITerrainSurfaceGenerationRequest,
+  type ITerrainSurfaceLodStats,
+  TerrainSurfaceComponent,
 } from 'triangular-engine/terrain';
-import {
-  ALPINE_PLANET,
-  ARCHIPELAGO_PLANET,
-  CANYON_PLANET,
-  CRATERED_MOON,
-  FAR_MOON,
-  HOME_MOON,
-  HOME_PLANET,
-  ICelestialBody,
-  createSurfaceSampler,
-  createPlaneSurfaceSampler,
-  createCylinderSurfaceSampler,
-  ISurfaceSampler,
-} from 'triangular-engine/celestial';
+import type { ICelestialBody } from 'triangular-engine/celestial';
 import {
   ScatterStreamingService,
   type ITerrainScatterInstance,
@@ -100,13 +85,22 @@ import {
   generateFloraSkeleton,
 } from 'triangular-engine/procedural';
 
-export type CdlodTopology = 'sphere' | 'plane' | 'cylinder';
+import {
+  CYLINDER_LENGTH_M,
+  CYLINDER_RADIUS_M,
+  PLANET_OPTIONS,
+  type IWorldTerrainWorkerResponse,
+  type WorldTerrainAddress,
+  type WorldTerrainWorkerRequest,
+  type WorldTopology,
+  createWorldTerrain,
+  elevationAt,
+  planetBodyById,
+} from './animals-world-terrain';
 
-interface IPlanetOption {
-  id: string;
-  name: string;
-  body: ICelestialBody;
-}
+const TERRAIN_RESOLUTION = 32;
+const SEABED = new Color().setRGB(0.18, 0.26, 0.28, SRGBColorSpace);
+const SHORE = new Color().setRGB(0.74, 0.66, 0.48, SRGBColorSpace);
 
 interface HerdSimGroup {
   readonly wanderer: ReturnType<typeof createAnimalTopologyWanderPlayback>;
@@ -136,7 +130,7 @@ interface FishSimGroup {
 }
 
 interface TopologyLifeContext {
-  readonly shape: CdlodTopology;
+  readonly shape: WorldTopology;
   readonly root: Group;
   readonly surface: AnimalWorldSurface;
   readonly water: AnimalWaterVolume;
@@ -162,9 +156,7 @@ interface TopologyLifeContext {
     DecimalPipe,
     EngineModule,
     RaycastOrbitControlsComponent,
-    CdlodPlanetComponent,
-    CdlodPlaneComponent,
-    CdlodCylinderComponent,
+    TerrainSurfaceComponent,
   ],
   templateUrl: './animals-terrain-world-lab-page.component.html',
   styleUrl: './animals-terrain-world-lab-page.component.scss',
@@ -182,43 +174,57 @@ interface TopologyLifeContext {
   host: { class: 'flex-page' },
 })
 export class AnimalsTerrainWorldLabPageComponent {
-  readonly selectedShape = signal<CdlodTopology>('sphere');
+  readonly selectedShape = signal<WorldTopology>('sphere');
 
-  readonly planetOptions: readonly IPlanetOption[] = [
-    { id: 'home-planet', name: 'Home Planet (Temperate)', body: HOME_PLANET },
-    { id: 'alpine-planet', name: 'Alpine World (High Peaks)', body: ALPINE_PLANET },
-    { id: 'canyon-planet', name: 'Canyon World (Arid Rifts)', body: CANYON_PLANET },
-    { id: 'archipelago-planet', name: 'Archipelago (Tropical Atolls)', body: ARCHIPELAGO_PLANET },
-    { id: 'cratered-moon', name: 'Cratered Moon (Basalt & Maria)', body: CRATERED_MOON },
-    { id: 'home-moon', name: 'Moon (Gray)', body: HOME_MOON },
-    { id: 'far-moon', name: 'Moon (Icy Cyan Plains)', body: FAR_MOON },
-  ];
+  readonly planetOptions = PLANET_OPTIONS;
 
   readonly selectedPlanetId = signal<string>('home-planet');
-  readonly selectedQuality = signal<QualityPresetId>('balanced');
+  readonly terrainStats = signal<ITerrainSurfaceLodStats | null>(null);
 
-  // Plane parameters
-  readonly planeRootSizeM = signal<number>(4096);
-  readonly planeStreamingRadius = signal<number>(4);
-  readonly planeMaxLevel = signal<number>(6);
-  readonly planeBaseResolution = signal<number>(32);
+  // Rendered terrain. The animals build theirs with the same factory, so heights match.
+  readonly terrain = computed(() =>
+    createWorldTerrain(this.selectedShape(), this.selectedBody()),
+  );
+  readonly terrainResolution = TERRAIN_RESOLUTION;
+  readonly terrainMaxLod = computed(() => (this.selectedShape() === 'sphere' ? 13 : 6));
+  readonly terrainRefinementDistance = computed(() =>
+    this.selectedShape() === 'sphere' ? undefined : 5_000,
+  );
+  readonly terrainSelector = computed(() =>
+    this.sphereSelector(this.terrain().field.minElevationM, this.terrain().field.maxElevationM),
+  );
+  readonly terrainMeshGenerator = computed(() => {
+    const shape = this.selectedShape();
+    const bodyId = this.selectedBody().id;
+    return (request: ITerrainSurfaceGenerationRequest<any>) =>
+      this.generatePatchInWorker(shape, bodyId, request);
+  });
+  readonly createTerrainMaterial = () =>
+    new MeshStandardMaterial({ vertexColors: true, roughness: 0.95, side: DoubleSide });
+  readonly createTerrainColors = computed(() => {
+    const shape = this.selectedShape();
+    const body = this.selectedBody();
+    return (context: ITerrainSurfaceColorContext<any>) => createBodyColors(shape, body, context);
+  });
 
-  // Cylinder parameters
-  readonly cylinderRadiusM = signal<number>(4000);
-  readonly cylinderRootSectors = signal<number>(8);
-  readonly cylinderAxialRadius = signal<number>(3);
-  readonly cylinderMaxLevel = signal<number>(6);
-
-  // CDLOD feature toggles
-  readonly wireframe = signal(false);
-  readonly cdlodMorphing = signal(true);
-  readonly featureAdaptive = signal(true);
-  readonly showTerrain = signal(true);
-  readonly showOcean = signal(true);
-  readonly useWorkers = signal(true);
-  readonly freezeLod = signal(false);
-
-  readonly telemetry = signal<ICdlodTelemetry | null>(null);
+  /** The sea is a second, flat terrain surface at sea level. Dry bodies have none. */
+  readonly oceanField = computed(() => {
+    const ocean = this.selectedBody().terrain?.ocean;
+    return ocean ? new ConstantTerrainField(ocean.seaLevelM) : null;
+  });
+  readonly oceanSelector = computed(() => {
+    const seaLevelM = this.selectedBody().terrain?.ocean?.seaLevelM ?? 0;
+    return this.sphereSelector(seaLevelM, seaLevelM);
+  });
+  readonly createOceanMaterial = () =>
+    new MeshStandardMaterial({
+      color: '#1d6f8f',
+      roughness: 0.25,
+      transparent: true,
+      opacity: 0.72,
+      depthWrite: false,
+      side: DoubleSide,
+    });
 
   // Simulation controls
   readonly universalTime = signal(0);
@@ -270,10 +276,7 @@ export class AnimalsTerrainWorldLabPageComponent {
     return null;
   };
 
-  readonly selectedBody = computed<ICelestialBody>(() => {
-    const id = this.selectedPlanetId();
-    return this.planetOptions.find(p => p.id === id)?.body ?? HOME_PLANET;
-  });
+  readonly selectedBody = computed<ICelestialBody>(() => planetBodyById(this.selectedPlanetId()));
 
   private readonly engine = inject(EngineService);
   private readonly destroyRef = inject(DestroyRef);
@@ -292,7 +295,22 @@ export class AnimalsTerrainWorldLabPageComponent {
   private readonly treeGeometry: BufferGeometry;
   private readonly treeMaterial = new MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: DoubleSide });
 
-  private contexts: Record<CdlodTopology, TopologyLifeContext> | null = null;
+  /** Planet patches take about 250 ms each to sample, so several workers share them. */
+  private readonly terrainWorkers = Array.from(
+    { length: Math.min(6, Math.max(1, (navigator.hardwareConcurrency || 4) - 2)) },
+    () =>
+      new Worker(new URL('./animals-world-terrain.worker', import.meta.url), { type: 'module' }),
+  );
+  private nextTerrainRequestId = 0;
+  private readonly terrainRequests = new Map<
+    number,
+    {
+      readonly resolve: (patch: ITerrainPatchMesh<WorldTerrainAddress>) => void;
+      readonly reject: (error: Error) => void;
+    }
+  >();
+
+  private contexts: Record<WorldTopology, TopologyLifeContext> | null = null;
   private readonly tempMatrix = new Matrix4();
 
   constructor() {
@@ -301,6 +319,16 @@ export class AnimalsTerrainWorldLabPageComponent {
     const { geometry } = buildFloraMesh(skeleton, FLORA_OAK_ARCHETYPE);
     colorizeTree(geometry);
     this.treeGeometry = geometry;
+
+    for (const worker of this.terrainWorkers) {
+      worker.onmessage = ({ data }: MessageEvent<IWorldTerrainWorkerResponse>) => {
+        const pending = this.terrainRequests.get(data.id);
+        this.terrainRequests.delete(data.id);
+        if (data.patch) pending?.resolve(data.patch);
+        else pending?.reject(new Error(data.error ?? 'Terrain worker returned no patch.'));
+      };
+      worker.onerror = () => this.rejectTerrainRequests(new Error('Terrain worker failed.'));
+    }
 
     // Initialize contexts for the active body
     this.rebuildContexts();
@@ -327,6 +355,8 @@ export class AnimalsTerrainWorldLabPageComponent {
 
     this.destroyRef.onDestroy(() => {
       window.clearInterval(timer);
+      for (const worker of this.terrainWorkers) worker.terminate();
+      this.rejectTerrainRequests(new Error('Terrain worker stopped.'));
       if (this.contexts) {
         for (const ctx of Object.values(this.contexts)) {
           ctx.root.removeFromParent();
@@ -343,7 +373,7 @@ export class AnimalsTerrainWorldLabPageComponent {
     });
   }
 
-  setShape(shape: CdlodTopology): void {
+  setShape(shape: WorldTopology): void {
     this.selectedShape.set(shape);
     this.rebuildContexts();
   }
@@ -353,8 +383,36 @@ export class AnimalsTerrainWorldLabPageComponent {
     this.rebuildContexts();
   }
 
-  onTelemetry(event: ICdlodTelemetry): void {
-    this.telemetry.set(event);
+  private sphereSelector(minElevationM: number, maxElevationM: number) {
+    if (this.selectedShape() !== 'sphere') return undefined;
+    return createSphereTerrainSurfaceSelector({
+      radiusM: this.selectedBody().radiusM,
+      minElevationM,
+      maxElevationM,
+      patchResolution: TERRAIN_RESOLUTION,
+      maxPatches: 200,
+      splitErrorPx: 14,
+      mergeErrorPx: 5,
+      screenSpaceErrorFactorPx: 680,
+    }).select;
+  }
+
+  private generatePatchInWorker(
+    shape: WorldTopology,
+    bodyId: string,
+    { field: _field, domain: _domain, ...request }: ITerrainSurfaceGenerationRequest<any>,
+  ): Promise<ITerrainPatchMesh<any>> {
+    const id = this.nextTerrainRequestId++;
+    return new Promise((resolve, reject) => {
+      this.terrainRequests.set(id, { resolve, reject });
+      const message: WorldTerrainWorkerRequest = { ...request, id, shape, bodyId };
+      this.terrainWorkers[id % this.terrainWorkers.length].postMessage(message);
+    });
+  }
+
+  private rejectTerrainRequests(error: Error): void {
+    for (const pending of this.terrainRequests.values()) pending.reject(error);
+    this.terrainRequests.clear();
   }
 
   setUniversalTime(event: Event): void {
@@ -455,7 +513,7 @@ export class AnimalsTerrainWorldLabPageComponent {
     const lifeEnabled = this.enableLifeSimulation();
     const scatterEnabled = this.enableScatterStreaming();
 
-    for (const [shape, ctx] of Object.entries(this.contexts) as [CdlodTopology, TopologyLifeContext][]) {
+    for (const [shape, ctx] of Object.entries(this.contexts) as [WorldTopology, TopologyLifeContext][]) {
       const active = shape === activeShape;
       ctx.root.visible = active;
       if (active) {
@@ -555,20 +613,8 @@ export class AnimalsTerrainWorldLabPageComponent {
     this.activeTreeCount.set(treeInstances.length);
   }
 
-  private buildTopologyLifeContext(shape: CdlodTopology, body: ICelestialBody): TopologyLifeContext {
-    const sampler = shape === 'sphere'
-      ? createSurfaceSampler(body)
-      : shape === 'plane'
-        ? createPlaneSurfaceSampler(body)
-        : createCylinderSurfaceSampler(body, 4000);
-
-    const field = new CelestialTerrainField(sampler, shape);
-    const domain = shape === 'sphere'
-      ? new SphereTerrainDomain(body.radiusM)
-      : shape === 'plane'
-        ? new PlaneTerrainDomain(4096)
-        : new CylinderTerrainDomain({ radiusM: 4000, lengthM: 8000 });
-
+  private buildTopologyLifeContext(shape: WorldTopology, body: ICelestialBody): TopologyLifeContext {
+    const { field, domain } = createWorldTerrain(shape, body);
     const surface = new TerrainAnimalWorldSurface(field, domain, { maxWalkableSlope01: 0.75 });
     const water = this.makeWaterVolume(shape, body.radiusM, surface);
 
@@ -943,7 +989,7 @@ export class AnimalsTerrainWorldLabPageComponent {
     };
   }
 
-  private makeWaterVolume(shape: CdlodTopology, radiusM: number, terrainSurface: AnimalWorldSurface): AnimalWaterVolume {
+  private makeWaterVolume(shape: WorldTopology, radiusM: number, terrainSurface: AnimalWorldSurface): AnimalWaterVolume {
     const surface: WaterSurface = {
       getHeight: () => 0,
       getNormal: (_x, _z, _time, out = new Vector3()) => out.set(0, 1, 0),
@@ -953,7 +999,10 @@ export class AnimalsTerrainWorldLabPageComponent {
       ? new PlaneWaterDomain()
       : shape === 'sphere'
         ? new SphereWaterDomain(radiusM)
-        : new CylinderWaterDomain(4000, { axis: new Vector3(1, 0, 0), lengthM: 8000 });
+        : new CylinderWaterDomain(CYLINDER_RADIUS_M, {
+            axis: new Vector3(1, 0, 0),
+            lengthM: CYLINDER_LENGTH_M,
+          });
 
     return new TerrainWaterAnimalVolume({
       terrain: terrainSurface,
@@ -1213,28 +1262,40 @@ export class AnimalsTerrainWorldLabPageComponent {
   }
 }
 
-/**
- * Connects the celestial body procedural surface samplers to ITerrainField.
- */
-class CelestialTerrainField extends ConstantTerrainField {
-  constructor(private readonly sampler: ISurfaceSampler, private readonly shape: CdlodTopology) {
-    super(0);
-  }
-
-  override sample([x, y, z]: TerrainVector3): ITerrainFieldSample {
-    if (this.shape === 'sphere') {
-      const len = Math.hypot(x, y, z) || 1;
-      const sample = this.sampler.sample([x / len, y / len, z / len]);
-      return { elevationM: sample.elevationM };
+/** Colours terrain by height: seabed, shore, then the body's own low and high tints. */
+function createBodyColors(
+  shape: WorldTopology,
+  body: ICelestialBody,
+  { centerWorldM, surface }: ITerrainSurfaceColorContext<any>,
+): Float32Array {
+  const visual = body.terrain?.visual;
+  const lowRgb: readonly [number, number, number] =
+    body.id === 'home-planet' ? [0.24, 0.52, 0.18] : (visual?.colorRgb ?? [0.5, 0.5, 0.5]);
+  const highRgb = visual?.highColorRgb ?? visual?.colorRgb ?? [0.8, 0.8, 0.8];
+  const low = new Color().setRGB(...lowRgb, SRGBColorSpace);
+  const high = new Color().setRGB(...highRgb, SRGBColorSpace);
+  const seaLevelM = body.terrain?.ocean?.seaLevelM;
+  const highM = Math.max(1, (body.terrain?.maxElevationM ?? 1_000) * 0.6);
+  const { positions } = surface;
+  const colors = new Float32Array(positions.length);
+  const color = new Color();
+  for (let offset = 0; offset < positions.length; offset += 3) {
+    const elevationM = elevationAt(
+      shape,
+      body,
+      centerWorldM[0] + positions[offset],
+      centerWorldM[1] + positions[offset + 1],
+      centerWorldM[2] + positions[offset + 2],
+    );
+    color.copy(low).lerp(high, MathUtils.smoothstep(elevationM, highM * 0.25, highM));
+    if (seaLevelM !== undefined) {
+      const aboveSeaM = elevationM - seaLevelM;
+      if (aboveSeaM < 0) color.copy(SHORE).lerp(SEABED, MathUtils.smoothstep(-aboveSeaM, 0, 30));
+      else color.lerp(SHORE, 1 - MathUtils.smoothstep(aboveSeaM, 2, 8));
     }
-    if (this.shape === 'plane') {
-      const sample = this.sampler.sample([x, 0, z]);
-      return { elevationM: sample.elevationM };
-    }
-    // cylinder
-    const sample = this.sampler.sample([x, y, z]);
-    return { elevationM: sample.elevationM };
+    color.toArray(colors, offset);
   }
+  return colors;
 }
 
 function scale(value: AnimalVector3, factor: number): AnimalVector3 {

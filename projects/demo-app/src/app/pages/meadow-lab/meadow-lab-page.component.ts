@@ -142,8 +142,8 @@ const GRASS_STREAMING_MOVEMENT_THRESHOLD_M = 4;
 /**
  * Directional ("pizza slice") culling: grass outside a cone in front of the
  * camera is dropped entirely, on top of (not instead of) the radial
- * distance fade above — ported from brunos-space-program's cdlod-terrain-lab,
- * which culls terrain quadtree nodes the same way (angle-to-camera-forward
+ * distance fade above — an
+ * angular test (angle-to-camera-forward
  * vs. a fixed half-angle) rather than a true 6-plane frustum. Deliberately
  * wider than the actual camera FOV ("conservative"), same reasoning as that
  * reference: cheap to test, and erring wide avoids pop-in right at the
@@ -478,7 +478,7 @@ export class MeadowLabPageComponent {
     // BehaviorSubject — fires immediately with the starting camera position,
     // which does the field's first (and only startup) grass build. While
     // culling is frozen, skip both the viewpoint update and the rebuild —
-    // same "just stop refreshing" trick cdlod-terrain-lab uses to let the
+    // just stop refreshing, to let the
     // camera roam freely while inspecting an already-culled boundary.
     this.scatterStreaming.viewpointWorldM$
       .pipe(takeUntilDestroyed(destroyRef))
