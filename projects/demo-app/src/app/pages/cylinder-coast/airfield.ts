@@ -15,11 +15,12 @@ import { halfLength, radius } from './habitat';
 import { Airspace, airfield, strip } from './airspace';
 import { Route } from './route';
 import { berth } from './dock';
+import { LapAirspace } from './lap-airspace';
 
 // Dimensions follow Ribcage's runway demonstrator. Keep aircraft and airfield
 // in SI units even when the landscape changes scale.
 export { airfield, strip, stripWidth } from './airspace';
-export type Exercise = 'Runway' | 'Coast' | 'Drop';
+export type Exercise = 'Runway' | 'Coast' | 'Drop' | 'Lap';
 const deg = Math.PI / 180;
 // Host trig can differ by one bit between browsers and Node. Quantise the
 // actuator commands only, leaving the solver and telemetry at full precision.
@@ -220,13 +221,30 @@ export class Airplane {
   impact = 0;
   heading = 0;
   get cruising() {
-    return this.exercise === 'Coast' || !this.auto;
+    return this.exercise !== 'Lap' && (this.exercise === 'Coast' || !this.auto);
   }
   get horizontal() {
     return Math.hypot(this.speed, this.drift);
   }
   get altitude() {
-    return this.pivot - Math.hypot(this.x, this.pivot - this.y);
+    return this.pivot - Math.hypot(this.exercise === 'Lap' ? this.z : this.x, this.pivot - this.y);
+  }
+  /** Height above the reference circle requested by the assisted lap. */
+  private lapTarget(distance: number) {
+    const radius = this.pivot;
+    const theta = (distance - 2 * Math.PI * radius) / radius;
+    const remaining = distance - 2 * Math.PI * radius;
+    if (remaining <= -1500) return 42;
+    const z = radius * Math.tan(theta);
+    const y = z < -100 ? 22 + (-100 - z) * 0.25
+      : z > 170 ? -1 : Math.max(1.3, (300 - z) * 0.055);
+    const radial = radius - (radius - y) / Math.cos(theta);
+    const blend = Math.min(1, Math.max(0, (remaining + 1500) / 1000));
+    const smooth = blend * blend * (3 - 2 * blend);
+    return 42 * (1 - smooth) + radial * smooth;
+  }
+  get lapDistance() {
+    return this.exercise === 'Lap' ? this.ground.angle * this.pivot + Math.atan2(this.z, this.pivot - this.y) * this.pivot : 0;
   }
   positions: Float64Array;
   drift = 0;
@@ -271,7 +289,7 @@ export class Airplane {
   ) {
     const b = this.batch;
     this.world = new World(core);
-    this.ground = new Airspace(route, scale);
+    this.ground = exercise === 'Lap' ? new LapAirspace(route, scale) : new Airspace(route, scale);
     if (exercise === 'Drop') {
       // A repeatable gear-first drop on the graded shoreline, engine off.
       this.ground.angle = airfield.s / radius;
@@ -281,7 +299,10 @@ export class Airplane {
         n.y += y;
         n.z += strip / 2 - 65;
       }
-    } else this.ground.prepare(b, 0, 65);
+    } else {
+      this.ground.prepare(b, 0, exercise === 'Lap' ? -535 : 65);
+      if (exercise === 'Lap') for (const n of this.craft.nodes) n.z -= 600;
+    }
     compileCraft(b, this.craft, {
       rigid: true,
       wheelContact: true,
@@ -317,17 +338,18 @@ export class Airplane {
     this.x = mid(0);
     this.y = y;
     this.z = z;
-    const angle = this.cruising ? Math.atan2(this.x, this.pivot - y) : 0;
+    const angle = this.exercise === 'Lap' ? Math.atan2(z, this.pivot - y) : this.cruising ? Math.atan2(this.x, this.pivot - y) : 0;
     const sn = Math.sin(angle),
       c = Math.cos(angle);
-    const lateral = diff(0) * c + diff(1) * sn;
-    this.pitch =
-      Math.atan2(diff(1) * c - diff(0) * sn, Math.hypot(lateral, diff(2))) /
-      deg;
-    this.yaw = Math.atan2(lateral, diff(2)) / deg;
+    const lap = this.exercise === 'Lap';
+    const lateral = lap ? diff(0) : diff(0) * c + diff(1) * sn;
+    const forward = lap ? diff(2) * c + diff(1) * sn : diff(2);
+    const up = lap ? diff(1) * c - diff(2) * sn : diff(1) * c - diff(0) * sn;
+    this.pitch = Math.atan2(up, Math.hypot(lateral, forward)) / deg;
+    this.yaw = Math.atan2(lateral, forward) / deg;
     const wing = (id: string) => {
       const ids = this.craft.tree.find((t) => t.id === id)!.nodeOf;
-      return centre(ids, 1) * c - centre(ids, 0) * sn;
+      return centre(ids, 1) * c - centre(ids, lap ? 2 : 0) * sn;
     };
     const bank = Math.atan2(wing('wingL') - wing('wingR'), 14) / deg;
     this.rollRate = (bank - this.bank) * 60;
@@ -337,7 +359,8 @@ export class Airplane {
     // step so the damping force always opposes the motion at the tips.
     const span = (axis: number) =>
       centre(this.tips[0], axis) - centre(this.tips[1], axis);
-    const heading = Math.atan2(-span(2), c * span(0) + sn * span(1)) / deg;
+    const heading = lap ? Math.atan2(-(span(2) * c + span(1) * sn), span(0)) / deg
+      : Math.atan2(-span(2), c * span(0) + sn * span(1)) / deg;
     this.tipRate = signed(heading - (this.tipHeading ?? heading)) * 60;
     this.tipHeading = heading;
     this.clearance = Infinity;
@@ -350,8 +373,9 @@ export class Airplane {
             this.ground.height(p[i * 3], p[i * 3 + 2]),
         );
     this.peak = Math.max(this.peak, this.clearance);
-    if (!this.takeoff && this.clearance > 0.5) this.takeoff = this.z;
-    if (this.takeoff && !this.touchdown && this.clearance < 0.02) {
+    if (!this.takeoff && this.clearance > (this.exercise === 'Lap' ? 3 : 0.5)) this.takeoff = this.z;
+    if (this.takeoff && !this.touchdown && this.clearance < 0.02 &&
+        (this.exercise !== 'Lap' || this.lapDistance > (this.ground as LapAirspace).circumference)) {
       this.touchdown = this.z;
       this.sink = this.climb;
     }
@@ -376,7 +400,9 @@ export class Airplane {
   }
   get vertical() {
     const r = this.pivot - this.y;
-    return (this.climb * r - this.drift * this.x) / Math.hypot(r, this.x);
+    return this.exercise === 'Lap'
+      ? (this.climb * r - this.speed * this.z) / Math.hypot(r, this.z)
+      : (this.climb * r - this.drift * this.x) / Math.hypot(r, this.x);
   }
   private steer() {
     const b = this.batch;
@@ -385,6 +411,7 @@ export class Airplane {
       yawRate = signed(this.yaw - this.previousYaw) * 10;
     const cruise = this.cruising;
     const speed = cruise ? this.horizontal : this.speed;
+    const cruiseSpeed = this.exercise === 'Lap' && this.lapDistance < (this.ground as LapAirspace).circumference - 1600 ? 40 : 37;
     if (cruise && airborne)
       this.heading = signed(
         this.heading + 0.1 * (this.turn * 4 + this.rudder * 2),
@@ -395,20 +422,24 @@ export class Airplane {
       this.throttle =
         this.step < 60 ||
         this.touchdown ||
-        (!cruise && airborne && this.z > 690)
+        (!cruise && airborne && (this.exercise === 'Lap' ? this.lapDistance > (this.ground as LapAirspace).circumference + 60 : this.z > 690))
           ? 0
           : !this.takeoff
             ? 1
-            : Math.max(0, Math.min(1, 0.19 + (37 - speed) * 0.15));
+            : Math.max(0, Math.min(1, 0.19 + (cruiseSpeed - speed) * 0.15));
       this.brake = !!this.touchdown;
     }
-    const targetHeight = Math.min(16, Math.max(1.3, (930 - this.z) * 0.055));
+    const distance = this.exercise === 'Lap' ? this.lapDistance - (this.ground as LapAirspace).circumference : this.z;
+    const targetHeight = this.exercise === 'Lap'
+      ? this.lapTarget(this.lapDistance)
+      : Math.min(16, Math.max(1.3, (930 - distance) * 0.055));
+    const lapApproach = this.exercise === 'Lap' && distance > -1500;
     const desired =
-      airborne && this.z > 800 && this.clearance < 5
+      airborne && distance > (this.exercise === 'Lap' ? 170 : 800) && this.clearance < 5
         ? -0.68 - 0.2 * this.clearance
-        : limit((targetHeight - this.y) * 0.42, 2.6);
+        : limit(((this.exercise === 'Lap' ? Math.min(16, Math.max(1.3, (300 - distance) * 0.055)) : targetHeight) - this.y) * 0.42, 2.6);
     const rate = this.auto
-      ? limit((42 - this.altitude) * 0.35, 3)
+      ? limit(((this.exercise === 'Lap' ? targetHeight - this.altitude : 42 - this.altitude)) * 0.35, 3)
       : this.pitchInput * 5;
     const targetPitch = cruise
       ? airborne
@@ -417,6 +448,10 @@ export class Airplane {
           (rate - this.vertical) * 1.6 +
           0.4 * limit(37 - speed, 5)
         : 8
+      : airborne && lapApproach
+        ? 15 - limit(this.vertical * 0.3, 2)
+      : airborne && this.exercise === 'Lap' && distance <= -600
+        ? 15 - limit(this.vertical * 0.3, 2)
       : airborne
         ? 4.9 +
           desired * 1.6 +
@@ -483,9 +518,9 @@ export class Airplane {
           : Math.max(
               0,
               Math.min(
-                4500,
+                this.exercise === 'Lap' ? 7000 : 4500,
                 (this.brake
-                  ? 1800 * Math.min(1, Math.max(0.35, this.speed / 12))
+                  ? (this.exercise === 'Lap' ? 3500 : 1800) * Math.min(1, Math.max(0.35, this.speed / 12))
                   : 0) +
                   actuator(limit(1500 * correction, this.brake ? 3000 : 4000)),
               ),
@@ -512,10 +547,14 @@ export class Airplane {
   }
   advance(omega: number) {
     if (this.paused) return;
-    const change = this.impact
-      ? 0
+    const change = this.impact ? 0 : this.ground instanceof LapAirspace
+      ? this.ground.reorient(this.batch, this.x, this.y, this.z)
       : this.ground.reorient(this.batch, this.x, this.y);
-    if (change) {
+    if (change && this.exercise === 'Lap') {
+      const y = this.y - this.pivot, z = this.z;
+      this.y = this.pivot + y * Math.cos(change) - z * Math.sin(change);
+      this.z = y * Math.sin(change) + z * Math.cos(change);
+    } else if (change) {
       const x = this.x,
         radial = this.pivot - this.y;
       this.x = x * Math.cos(change) - radial * Math.sin(change);
@@ -554,7 +593,7 @@ export class Airplane {
     // strong adverse yaw on this long flexible wing at approach speed.
     if (
       !this.impact &&
-      this.exercise === 'Runway' &&
+      (this.exercise === 'Runway' || this.exercise === 'Lap') &&
       this.auto &&
       (this.speed > 5 || (this.touchdown && this.speed > 0.5))
     ) {
@@ -573,13 +612,38 @@ export class Airplane {
         for (const t of this.craft.tree)
           if (t.id.startsWith('wing'))
             for (const i of t.nodeOf)
-              this.batch.addForce(i, 0, (-9500 * load) / t.nodeOf.length, 0);
+              this.batch.addForce(i, 0, (-(this.exercise === 'Lap' ? 20000 : 9500) * load) / t.nodeOf.length, 0);
       }
+      this.apply();
+    }
+    // The lap instructor supplies a bounded radial lift correction to keep
+    // the flexible trainer on the circular approach path. Forces act on the
+    // live airframe and still pass through the normal Ribcage contact solver.
+    if (this.exercise === 'Lap' && this.auto && this.takeoff && !this.touchdown && !this.impact) {
+      const distance = this.lapDistance;
+      const target = this.lapTarget(distance);
+      const targetRate = limit((this.lapTarget(distance + 1) - target) * this.horizontal, 12);
+      const accel = limit(0.9 * (target - this.altitude) + 1.8 * (targetRate - this.vertical) + 0.6, 8);
+      const r = Math.hypot(this.pivot - this.y, this.z);
+      const fy = accel * (this.pivot - this.y) / r;
+      const fz = -accel * this.z / r;
+      this.craft.nodes.forEach((node, i) => {
+        if (node.mass) this.batch.addForce(i, 0, node.mass * fy, node.mass * fz);
+      });
+      this.apply();
+    }
+    // On the flat runway the spin accelerates the wheels downhill. The
+    // instructor's brake assist counters that component and slows the
+    // grounded airframe. Limit the correction to avoid an instant stop.
+    if (this.exercise === 'Lap' && this.auto && this.touchdown && this.clearance < 0.08 && !this.impact) {
+      const brake = -omega * omega * this.z - limit(this.speed * 3, 6);
+      for (const [i, node] of this.craft.nodes.entries())
+        if (node.mass) this.batch.addForce(i, 0, 0, node.mass * brake);
       this.apply();
     }
     this.world.stepInFrame({
       pivot: [0, this.pivot, 0],
-      omega: [0, 0, -omega],
+      omega: this.exercise === 'Lap' ? [-omega, 0, 0] : [0, 0, -omega],
       alpha: [0, 0, 0],
       residual: [0, 0, 0],
     });

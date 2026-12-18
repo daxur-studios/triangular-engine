@@ -6,11 +6,13 @@ const railCost = process.argv.includes("--rail-cost");
 const lapCost = process.argv.includes("--lap-cost");
 const skyCost = process.argv.includes("--sky-cost");
 const fullLap = process.argv.includes("--full-lap");
+const planeLap = process.argv.includes("--plane-lap") || process.env.CYLINDER_PLANE_LAP === "1";
 const cloudCost = process.argv.includes("--cloud-cost");
 const compareLayers = skyCost || process.argv.includes("--compare-layers");
 const roverCost = process.argv.includes("--rover-cost") || lapCost;
 const timing =
   fullLap ||
+  planeLap ||
   cloudCost ||
   process.argv.includes("--timing") ||
   dockCost ||
@@ -29,7 +31,7 @@ function loadSnapshot() {
   return { total, idle };
 }
 const dir = "artifacts/cylinder-coast/" + Date.now();
-const baseURL = "http://triangular-demo.localhost:4200";
+const baseURL = process.env.CYLINDER_URL || "http://triangular-demo.localhost:4200";
 fs.mkdirSync(dir, { recursive: true });
 console.log(dir);
 (async () => {
@@ -115,7 +117,7 @@ console.log(dir);
         .waitFor({ timeout: 10000 });
     }
     await page.goto(
-      layers || compareLayers || fullLap || cloudCost
+      layers || compareLayers || fullLap || planeLap || cloudCost
         ? "/cylinder-coast"
         : "/cylinder-coast?bare",
     );
@@ -384,6 +386,11 @@ console.log(dir);
         !/swiftshader|software/i.test(info["gpu.description"]),
     );
     assert.deepEqual([info.width, info.height, info.dpr], [1920, 1080, 1]);
+    if (planeLap) {
+      await require("./cylinder-plane-lap-browser.cjs")(page, dir, info);
+      assert.equal(errors.length, 0);
+      return;
+    }
     if (fullLap) {
       await require("./cylinder-full-lap.cjs")(page, dir, info);
       assert.equal(errors.length, 0);

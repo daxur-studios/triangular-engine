@@ -448,6 +448,14 @@ Run `node tools/cylinder-actors.cjs --handling` to take over at 13 s with full p
 
 The [27-second keyboard flight](../../artifacts/videos/cylinder-handling/run-gTznKI/demo.mp4) is local only. Regenerate with `node node_modules/@daxur-studios/stop-motion-ui/bin/stop-motion-ui.mjs run tools/scene-tests/cylinder-handling.video.mjs --out artifacts/videos/cylinder-handling --codec h264`. It takes over before lift-off and checks bank and heading six seconds after each key release in Chrome.
 
+### Assisted aircraft lap
+
+The Fly lap exercise uses a second runway along the cylinder's circumference. Ribcage rotates the live flexible aircraft between overlapping tangent frames and supplies the spin field. The instructor adds a bounded, mass-proportional lift correction and a grounded brake correction to counter acceleration along the flat runway. The aircraft remains in the physical contact world while the map unfolds or its cut moves.
+
+The Large fixture completed the lap in 26,252 fixed steps. It touched down at 253.2 m along the runway, with a local descent rate of 1.61 m/s, and stopped at 330.5 m. No beams broke. The stop was 0.58 m off the centreline. This is an assisted flight test. Unassisted flight and other cylinder sizes have not been verified for the lap.
+
+Run `node tools/cylinder-plane-lap.cjs` through the machine's test queue. The local result is `artifacts/cylinder-coast/plane-lap-node.json`. For live rendering and moving-seam timing, set `CYLINDER_URL` to the served checkout and `CYLINDER_PLANE_LAP=1`, then run `node tools/cylinder-check.cjs` in an exclusive slot. Normal-speed windows and accelerated simulation frames are reported separately.
+
 ## Scope history
 
 <!-- tri:scope-history -->

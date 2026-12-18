@@ -11,13 +11,16 @@ import { MeshBasicNodeMaterial } from 'three/webgpu';
 import { attribute, uniform, varying } from 'three/tsl';
 import { Coast, projectedPosition } from './coast';
 import { wrap, local } from './dock';
-import { halfWrap } from './habitat';
+import { halfWrap, radius } from './habitat';
+import { lapStrip, lapStripOffset } from './lap-airspace';
 import { Airplane, airfield, strip, stripWidth } from './airfield';
 import { Pedestrian } from './pedestrian';
 
 export type Actor = Airplane | Pedestrian;
 export function actorSite(actor: Actor, x: number, y: number, z: number) {
   const scale = actor.scale;
+  if (actor instanceof Airplane && actor.exercise === 'Lap')
+    return local(actor.origin, x / scale, y / scale, z / scale);
   return actor instanceof Airplane
     ? local(actor.origin, (z - strip / 2) / scale, y / scale, -x / scale)
     : local(actor.origin, x / scale, y / scale, z / scale);
@@ -37,6 +40,7 @@ export class ActorView {
   private station = 0;
   private stripOffset = 0;
   private drawingStrip = false;
+  private drawingLap = false;
   private readonly tint = new Color();
   constructor(
     coast: Coast,
@@ -66,10 +70,17 @@ export class ActorView {
   }
   private vertex(p: Vector3) {
     const scale = this.actor.scale;
-    const { x, h, s } = this.drawingStrip
+    const pivot = (radius - airfield.h) * scale;
+    const along = lapStripOffset + (p.z - strip / 2) * lapStrip / strip;
+    const { x, h, s } = this.drawingLap
+      ? { x: airfield.x + p.x / scale, h: radius - Math.hypot(pivot, along) / scale + p.y / scale,
+          s: airfield.s + radius * Math.atan2(along, pivot) }
+      : this.drawingStrip
       ? local(airfield, (p.z - strip / 2) / scale, p.y / scale, -p.x / scale)
       : actorSite(this.actor, p.x, p.y, p.z);
-    const delta = this.drawingStrip
+    const delta = this.drawingLap
+      ? this.stripOffset + (s - airfield.s)
+      : this.drawingStrip
       ? s - airfield.s + this.stripOffset
       : s - this.station;
     this.xyz.setXYZ(this.count, x, h, delta);
@@ -173,14 +184,17 @@ export class ActorView {
       color: string,
     ) => {
       this.tint.set(color);
-      this.quad(
-        new Vector3(x - w / 2, y, z - d / 2),
-        new Vector3(x + w / 2, y, z - d / 2),
-        new Vector3(x + w / 2, y, z + d / 2),
-        new Vector3(x - w / 2, y, z + d / 2),
-      );
+      const count = this.drawingLap ? Math.ceil(d / 40) : 1;
+      for (let i = 0; i < count; i++) {
+        const lo = z - d / 2 + d * i / count, hi = z - d / 2 + d * (i + 1) / count;
+        this.quad(
+          new Vector3(x - w / 2, y, lo), new Vector3(x + w / 2, y, lo),
+          new Vector3(x + w / 2, y, hi), new Vector3(x - w / 2, y, hi),
+        );
+      }
     };
     this.drawingStrip = true;
+    this.drawingLap = a.exercise === 'Lap';
     mark(0, strip / 2, stripWidth, strip, 0, '#354757');
     for (const side of [-1, 1]) {
       mark(56 * side, strip / 2, 1.5, strip, 0.012, '#ffb139');
@@ -193,7 +207,7 @@ export class ActorView {
       mark(0, z, 1.1, 18, 0.022, '#f8fbf6');
     // The elevated strip drops away to the landscape at both edges.
     this.tint.set('#263b4f');
-    for (const side of [-1, 1]) {
+    if (!this.drawingLap) for (const side of [-1, 1]) {
       const x = (side * stripWidth) / 2;
       this.quad(
         new Vector3(x, 0, 0),
@@ -202,7 +216,7 @@ export class ActorView {
         new Vector3(x, -airfield.h * a.scale, 0),
       );
     }
-    this.drawingStrip = false;
+    this.drawingStrip = this.drawingLap = false;
     const pts = a.craft.nodes.map((_, i) => this.point(i));
     const paint = pts.map(() => '#dfebf3');
     for (const t of a.craft.tree)
