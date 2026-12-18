@@ -27,6 +27,12 @@ const actuator = (n: number) => Math.round(n * 1e6) / 1e6;
 const signed = (a: number) => a - 360 * Math.floor((a + 180) / 360);
 const limit = (x: number, max: number) => Math.max(-max, Math.min(max, x));
 
+/** Soft power limit for the flexible trainer. Cuts thrust progressively
+ * near cruise without clamping velocity or adding drag in a dive. */
+export function assistedPower(request: number, speed: number) {
+  return Math.min(request, Math.max(0, 0.18 + (40 - speed) * 0.23));
+}
+
 function trainer() {
   const main = {
     span: 14,
@@ -197,6 +203,9 @@ export class Airplane {
   private readonly nose = this.craft.tree.find((t) => t.id === 'nose')!.nodeOf;
   private readonly tail = this.craft.tree.find((t) => t.id === 'engine')!
     .nodeOf;
+  private readonly tips = ['wingR', 'wingL'].map((id) =>
+    this.craft.tree.find((t) => t.id === id)!.nodeOf.slice(-4),
+  );
   private readonly brakes = ['mainWheelL', 'mainWheelR'].map((id) =>
     this.craft.joints.findIndex((j) => this.craft.tree[j.child].id === id),
   );
@@ -238,6 +247,10 @@ export class Airplane {
   stopped = false;
   outside = false;
   throttle = 0;
+  delivered = 0;
+  private tipHeading?: number;
+  private tipRate = 0;
+  private rollRate = 0;
   pitchInput = 0;
   rudder = 0;
   roll = 0;
@@ -316,7 +329,17 @@ export class Airplane {
       const ids = this.craft.tree.find((t) => t.id === id)!.nodeOf;
       return centre(ids, 1) * c - centre(ids, 0) * sn;
     };
-    this.bank = Math.atan2(wing('wingL') - wing('wingR'), 14) / deg;
+    const bank = Math.atan2(wing('wingL') - wing('wingR'), 14) / deg;
+    this.rollRate = (bank - this.bank) * 60;
+    this.bank = bank;
+    // Measure at the jets, in the local tangent plane. A flexible wing can
+    // sweep fore/aft while the nose moves the other way. Sample every solver
+    // step so the damping force always opposes the motion at the tips.
+    const span = (axis: number) =>
+      centre(this.tips[0], axis) - centre(this.tips[1], axis);
+    const heading = Math.atan2(-span(2), c * span(0) + sn * span(1)) / deg;
+    this.tipRate = signed(heading - (this.tipHeading ?? heading)) * 60;
+    this.tipHeading = heading;
     this.clearance = Infinity;
     for (const wheel of this.wheels)
       for (const i of wheel.nodeOf)
@@ -347,6 +370,9 @@ export class Airplane {
   }
   private get turn() {
     return this.auto ? (this.z > 400 && this.heading < 42 ? 1 : 0) : this.roll;
+  }
+  private get manualBank() {
+    return this.takeoff && !this.touchdown ? this.roll * 15 : 0;
   }
   get vertical() {
     const r = this.pivot - this.y;
@@ -412,7 +438,9 @@ export class Airplane {
       speed > 3
         ? cruise
           ? limit(
-              signed(this.heading - this.yaw) - yawRate + 8 * this.rudder,
+              signed(this.heading - this.yaw) -
+                yawRate * (this.auto ? 1 : 0.25) +
+                8 * this.rudder,
               20,
             )
           : limit(
@@ -424,7 +452,13 @@ export class Airplane {
               20,
             )
         : 0;
-    b.setThrottle(0, actuator(this.throttle));
+    const aileron = this.auto
+      ? this.roll
+      : airborne
+        ? limit((this.manualBank - this.bank) * 0.28, 4)
+        : 0;
+    this.delivered = this.auto ? this.throttle : assistedPower(this.throttle, speed);
+    b.setThrottle(0, actuator(this.delivered));
     this.craft.aero.forEach((e, i) => {
       if (e.control === 'elevator')
         b.setAeroDeflection(i, actuator(-elevator * deg));
@@ -433,7 +467,7 @@ export class Airplane {
       if (e.control === 'aileron')
         b.setAeroDeflection(
           i,
-          this.roll * deg * (this.craft.nodes[e.nodes[0].node].x < 0 ? 1 : -1),
+          actuator(aileron * deg) * (this.craft.nodes[e.nodes[0].node].x < 0 ? 1 : -1),
         );
     });
     for (let i = 0; i < 2; i++) {
@@ -462,9 +496,7 @@ export class Airplane {
   }
   private jets(x: number, y: number, z: number) {
     for (const side of [1, -1]) {
-      const tip = this.craft.tree
-        .find((t) => t.id === (side === 1 ? 'wingR' : 'wingL'))!
-        .nodeOf.slice(-4);
+      const tip = this.tips[side === 1 ? 0 : 1];
       const k = side / tip.length;
       for (const i of tip)
         this.batch.addForce(
@@ -500,11 +532,15 @@ export class Airplane {
         c = Math.cos(t),
         yaw = this.yaw * deg;
       const bank = limit(
-        300 * (this.bank - this.turn * 17) + 150 * this.bankRate,
+        this.auto
+          ? 300 * (this.bank - this.turn * 17) + 150 * this.bankRate
+          : 720 * (this.bank - this.manualBank) + 475 * this.rollRate,
         2400,
       );
       const torque = limit(
-        250 * signed(this.yaw - this.heading) + 150 * this.yawRate,
+        this.auto
+          ? 250 * signed(this.yaw - this.heading) + 150 * this.yawRate
+          : 350 * signed(this.yaw - this.heading) + 165 * this.tipRate,
         2400,
       );
       this.jets(
@@ -555,7 +591,7 @@ export class Airplane {
       if (!this.impact) {
         this.impact = this.step;
         this.heading = this.yaw;
-        this.throttle = 0;
+        this.delivered = this.throttle = 0;
         this.batch.setThrottle(0, 0);
         this.apply();
       }

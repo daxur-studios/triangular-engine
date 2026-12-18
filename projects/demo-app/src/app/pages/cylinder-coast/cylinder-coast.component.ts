@@ -77,6 +77,7 @@ export class CylinderCoastComponent {
   readonly exercise = signal<Exercise>('Runway');
   readonly instruments = signal('');
   readonly power = signal(0);
+  readonly limitedPower = signal<number | null>(null);
   actorView?: ActorView;
   get inspecting() {
     return this.mode() === 'Exterior' || this.mode() === 'Section';
@@ -269,6 +270,7 @@ export class CylinderCoastComponent {
     this.walking.set(true);
     this.pilot.set(true);
     this.power.set(0);
+    this.limitedPower.set(null);
     if (focus) this.view('Follow');
   }
   walk() {
@@ -460,6 +462,11 @@ export class CylinderCoastComponent {
       )
         this.actorView!.update(this.shift);
       if (actor instanceof Airplane) {
+        this.limitedPower.set(
+          !actor.auto && !actor.impact && actor.delivered < actor.throttle
+            ? Math.round(actor.delivered * 100)
+            : null,
+        );
         if (actor.auto) this.power.set(Math.round(actor.throttle * 100));
         this.instruments.set(
           actor.broken

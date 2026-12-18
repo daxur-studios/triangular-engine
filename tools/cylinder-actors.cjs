@@ -31,6 +31,12 @@ export { radius } from './habitat';
   const core = await Core.load(
     fs.readFileSync(require.resolve('@daxur-studios/ribcage/beam_core.wasm')),
   );
+  if (process.argv.includes('--handling')) {
+    const { checkHandling } = require('./cylinder-departure.cjs');
+    for (const scale of [1, 0.25, 0.5, 10])
+      checkHandling({ core, Airplane, radius }, scale);
+    return;
+  }
   if (process.argv.includes('--coast')) {
     const { exerciseFlight } = require('./cylinder-departure.cjs');
     for (const scale of [1,0.25,0.5,10]) {

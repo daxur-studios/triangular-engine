@@ -1,5 +1,44 @@
 const assert = require("node:assert/strict");
 
+// Take over at 13 seconds with takeoff power still selected. Hold D for
+// three seconds, release for six, then reverse and pitch up. Measure the
+// live airframe every step, including motion the chase camera may hide.
+exports.checkHandling = function ({ core, Airplane, radius }, scale) {
+  const a = new Airplane(core, scale);
+  const omega = Math.sqrt(9.81 / (radius * scale));
+  const peaks = { speed: 0, right: 0, left: 0, reversal: 0, bank: 0, yaw: 0, climb: 0 };
+  try {
+    for (let i = 0; i < 2460; i++) {
+      if (i === 780) {
+        a.auto = false;
+        a.heading = a.yaw;
+        a.throttle = 1;
+      }
+      a.roll = i >= 1020 && i < 1200 ? -1 : i >= 1560 && i < 1680 ? 1 : 0;
+      a.pitchInput = i >= 1820 && i < 1920 ? 1 : 0;
+      a.advance(omega);
+      assert.ok(!a.paused && !a.impact && !a.touchdown, "lost flight at " + i);
+      peaks.speed = Math.max(peaks.speed, a.horizontal);
+      if (a.roll < 0) peaks.right = Math.max(peaks.right, -a.bank);
+      if (a.roll > 0) peaks.left = Math.max(peaks.left, a.bank);
+      if (i >= 1200 && i < 1560)
+        peaks.reversal = Math.max(peaks.reversal, a.bank);
+      if ((i >= 1440 && i < 1560) || i >= 2220) {
+        peaks.bank = Math.max(peaks.bank, Math.abs(a.bank));
+        peaks.yaw = Math.max(peaks.yaw, Math.abs(a.yaw - a.heading));
+      }
+      if (i >= 1820) peaks.climb = Math.max(peaks.climb, a.vertical);
+      if (i % 600 === 0) console.log(scale, i, "steps");
+    }
+    console.log({ scale, ...peaks });
+    assert.ok(a.takeoff && peaks.speed < 42 && peaks.climb > 2);
+    assert.ok(peaks.right > 9 && peaks.left > 9 && a.yaw < -2);
+    assert.ok(peaks.reversal < 3 && peaks.bank < 3 && peaks.yaw < 0.5);
+  } finally {
+    a.dispose();
+  }
+};
+
 exports.exerciseFlight = function (
   { core, Airplane, Route, berth, BEAM_BROKEN, radius },
   scale,

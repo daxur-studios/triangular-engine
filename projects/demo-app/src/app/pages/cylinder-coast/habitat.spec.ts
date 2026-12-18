@@ -15,7 +15,7 @@ import {
 } from './habitat';
 import { hoopMPa, sizes, shells, Hull } from './hull';
 import { actorSite } from './actor-view';
-import { Airplane, airfield, strip, stripWidth } from './airfield';
+import { Airplane, airfield, assistedPower, strip, stripWidth } from './airfield';
 import { Airspace } from './airspace';
 import { CommandBatch } from '@daxur-studios/ribcage';
 import { local } from './dock';
@@ -60,6 +60,14 @@ describe('cylindrical coast', () => {
     hull.update('End', 0, 0, 0);
     expect(hull.mesh.visible).toBeFalse();
     hull.dispose();
+  });
+  it('allows full takeoff power and trims the engine without overriding a lower request', () => {
+    expect(assistedPower(1, 35)).toBe(1);
+    expect(assistedPower(1, 39)).toBeCloseTo(0.41);
+    expect(assistedPower(1, 40)).toBeCloseTo(0.18);
+    expect(assistedPower(0.1, 40)).toBe(0.1);
+    expect(assistedPower(0, 25)).toBe(0);
+    expect(assistedPower(1, 45)).toBe(0);
   });
   it('keeps the runway axial, the right wing against spin and the airframe in metres', () => {
     for (const { scale } of sizes) {

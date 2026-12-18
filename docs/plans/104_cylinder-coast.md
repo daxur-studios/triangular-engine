@@ -31,7 +31,7 @@ Open the [grove](http://triangular-demo.localhost:4200/cylinder-coast?grove). To
 
 Open the [exterior](http://triangular-demo.localhost:4200/cylinder-coast?hull). Drag to orbit and scroll to zoom. Change the hull design, then choose **Cutaway** and drag **Section** to see another half. **Interior** returns to planning. Changing size restarts physics. The three steel concepts and one speculative size use Earth gravity at sea level. See [the assumptions](../engineering-records/104_cylinder-coast.md#hull-and-size-assumptions).
 
-**Walk** starts on the coast opposite the dock. Use W to start, S to stop and A/D to turn. **Fly plane** runs a short assisted takeoff, climb, descent and braked rollout. Choose **Coast flight** to take off, bank left and leave the strip. Use **Take control** or move the throttle for assisted manual flight. W/S pitch down/up, A/D bank and turn, Q/E steer the rudder, and space applies the brakes. **Gear drop** starts a separate 24 m engine-off test over the road. **Runway landing** returns to the original approach. **Restart** repeats the selected exercise. **Follow** resumes the camera, and **Center here** moves the cut away from the subject.
+**Walk** starts on the coast opposite the dock. Use W to start, S to stop and A/D to turn. **Fly plane** runs a short assisted takeoff, climb, descent and braked rollout. Choose **Coast flight** to take off, bank left and leave the strip. Use **Take control** or move the throttle for assisted manual flight. W/S pitch down/up, A/D bank and turn, Q/E steer the rudder, and space applies the brakes. Release A/D to roll level. Manual flight eases back the engine near 40 m/s. The slider keeps your power request and the upper left readout shows the reduced engine setting while speed assist is active. **Gear drop** starts a separate 24 m engine-off test over the road. **Runway landing** returns to the original approach. **Restart** repeats the selected exercise. **Follow** resumes the camera, and **Center here** moves the cut away from the subject.
 
 <!-- tri:scope -->
 
@@ -80,6 +80,8 @@ Keep the physical habitat rotating while its interior opens to a rectangle. A pl
 <!-- /tri:review -->
 
 ## Delivery progress
+
+2026-12-18 — Manual steering now damps wing sweep and levels after release. [ER 104](../engineering-records/104_cylinder-coast.md#manual-turns) records the full-power reproduction and four-size check.
 
 2026-12-18 — Assisted coast departure, manual turn and a separate gear-first drop passed at four sizes. [ER 104](../engineering-records/104_cylinder-coast.md#departure-checks) records the replay comparison, terrain contact limits and performance.
 

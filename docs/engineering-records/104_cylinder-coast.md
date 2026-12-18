@@ -431,6 +431,23 @@ In Large, all 37 one-second departure samples, four one-second drop samples and 
 
 The [56-second narrated departure and impact](../../artifacts/videos/cylinder-flight/run-1nDbMB/demo.mp4) is local only. Regenerate with `node node_modules/@daxur-studios/stop-motion-ui/bin/stop-motion-ui.mjs run tools/scene-tests/cylinder-flight.video.mjs --out artifacts/videos/cylinder-flight --codec h264`. Set `CYLINDER_URL` to target an isolated preview. The takeoff wait is labelled at 4×.
 
+### Manual turns
+
+Taking control during the takeoff run could leave the engine at 100% indefinitely. In Large, after three seconds of right turn and six seconds hands off, the trainer had swung from 21.09° right bank to 30.01° left. Heading error peaked at 9.54° in the final two seconds. We measured the deformable solver nodes before camera projection. Damping alone reduced the initial swing but still let the plane accelerate into another oscillation.
+
+Manual flight now measures the orientation of the line between the two tip jets at 60 Hz, with wraparound and the cylinder's local vertical accounted for. The jets damp changes in that orientation. Ailerons steer toward 15° of bank and help roll level after release. The 10 Hz rudder loop reacts less to rapid nose motion. The wing structure, rotating frame, automatic approaches and camera are unchanged. A soft governor reduces engine thrust near 40 m/s without increasing low power requests. The slider retains the requested setting. A dive can still exceed this speed.
+
+Run `node tools/cylinder-actors.cjs --handling` to take over at 13 s with full power selected, hold D at 17–20 s, release until 26 s, then turn left and pull up. The test samples every physics step. Settled errors cover 24–26 s and 37–41 s. All four sizes climbed above 4.5 m/s during the pitch command and response, with no damage or touchdown. All 26 cylinder specifications passed. The 15% throttle takeover check in `--coast` passed at all sizes. Every sampled departure and drop hash before manual input matched the previous build.
+
+| Habitat | Peak speed (m/s) | Opposite bank after D | Max settled bank | Max settled heading error |
+| --- | ---: | ---: | ---: | ---: |
+| Small | 40.27 | 0.27° | 0.69° | 0.071° |
+| Medium | 40.18 | 0.45° | 0.48° | 0.063° |
+| Large | 40.16 | 0.49° | 0.49° | 0.049° |
+| Future | 40.13 | 0.41° | 0.41° | 0.021° |
+
+The [27-second keyboard flight](../../artifacts/videos/cylinder-handling/run-gTznKI/demo.mp4) is local only. Regenerate with `node node_modules/@daxur-studios/stop-motion-ui/bin/stop-motion-ui.mjs run tools/scene-tests/cylinder-handling.video.mjs --out artifacts/videos/cylinder-handling --codec h264`. It takes over before lift-off and checks bank and heading six seconds after each key release in Chrome.
+
 ## Scope history
 
 <!-- tri:scope-history -->
