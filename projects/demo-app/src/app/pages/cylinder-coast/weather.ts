@@ -281,6 +281,8 @@ export class Weather {
     );
   }
 
+  hideSky(){this.sky.visible=false;}
+
   /** Keep trees and houses on the visible side of their supporting wall.
    * Evaluate at the base station, so a building disappears as one piece.
    * Half angles keep the signed distance finite at the plane endpoint. */

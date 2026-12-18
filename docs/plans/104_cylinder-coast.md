@@ -29,6 +29,10 @@ Steer with **A/D** or the steering slider to take over at normal speed. **W/S** 
 
 Open the [grove](http://triangular-demo.localhost:4200/cylinder-coast?grove). Toggle **Trees · Auto LOD** for a close look at the paint used across the habitat. Choose **Look up**, then **Flat map** to see the opposite coast turn away. **Grove** returns to the same beach in the current projection. In **Overview**, slide the seam through a cloud and switch off **Clouds** to see the ground underneath. **Planet layers** returns to the original surface for comparison.
 
+Open the [exterior](http://triangular-demo.localhost:4200/cylinder-coast?hull). Drag to orbit and scroll to zoom. Change the hull design, then choose **Cutaway** and drag **Section** to see another half. **Interior** returns to planning. Changing size restarts physics. The three steel concepts and one speculative size use Earth gravity at sea level. See [the assumptions](../engineering-records/104_cylinder-coast.md#hull-and-size-assumptions).
+
+**Walk** starts on the coast opposite the dock. Use W to start, S to stop and A/D to turn. **Fly plane** runs a short assisted takeoff, climb, descent and braked rollout. Use **Take control** or move the throttle to fly with pitch assistance. W/S pitch down/up, A/D roll, Q/E steer the rudder, and space applies the brakes. The aircraft test has a bounded runway. **Restart** repeats the assisted run. **Follow** resumes the camera, and **Center here** moves the cut away from the subject.
+
 <!-- tri:scope -->
 
 ## Intended outcome
@@ -46,6 +50,8 @@ Keep the physical habitat rotating while its interior opens to a rectangle. A pl
 - **lap** — Leave the roof and drive around the curved terrain in the shared moving frame. Acceptance: Return to the same dock with one live vehicle after a full turn at both scales. Compare the moving view against a fixed replay, check tyre clearance and continuity across changes of basis, take over manually, and measure driving during morph and seam changes.
 - **environment** — Use the cell-planet materials inside the wall. Acceptance: Inspect the same shoreline, lit cloud volumes and trees through the bend and moving cut. Near models must give way to surface paint from the same placements on the opposite wall. Compare frame cost with the bare coast while the rover runs.
 - **clouds** — Vary the cloud banks and reduce work in empty space. Acceptance: Compare identical weather and camera paths with the original box march. Record a complete assisted lap with all layers active while continually changing projection and seam. Track tyre clearance and separate normal and accelerated rates.
+- **inspection** — Inspect a closed, configurable hull and a lengthwise section. Acceptance: Orbit both, switch between four physical radii and resume interior play without changing the simulation on a view change. Record the material assumptions.
+- **inhabitants** — Walk on the coast and fly a flexible gear plane in the moving frame. Acceptance: Show a controlled walk, lift-off and touchdown on a marked axial strip, with the visual cut independent of physics. Measure the new modes.
 
 ## Relationships
 
@@ -65,11 +71,15 @@ Keep the physical habitat rotating while its interior opens to a rectangle. A pl
 | lap | done |
 | environment | done |
 | clouds | done |
+| inspection | done |
+| inhabitants | done |
 
-<!-- tri:review version="1" scope-hash="849153c58ac74d3ea0cee246553dd2c78edfab870d724f469e526841279be491" reviewed="2026-12-16" reviewer="agent" -->
+<!-- tri:review version="1" scope-hash="7ca000b4aacebb6c9c74a97d6d3a70371efb64311d6dffe1d5a7408070d1a709" reviewed="2026-12-18" reviewer="agent" -->
 <!-- /tri:review -->
 
 ## Delivery progress
+
+2026-12-18 — The three exterior designs, section view, walking and assisted runway flight are ready for visual review. All four physical sizes passed the scripted walk and flight. [ER 104](../engineering-records/104_cylinder-coast.md#checks-on-18-december) records the assistance, bounds and measurements.
 
 2026-12-16 — Rover checkpoints at 180° matched byte for byte in Node and Chrome at 1× and 10×. Both runtimes restored the Node save and matched every remaining physics step through docking. [ER 104](../engineering-records/104_cylinder-coast.md) records the checkpoint data, hashes and scope.
 

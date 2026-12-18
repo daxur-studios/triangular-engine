@@ -1,0 +1,440 @@
+import {
+  CommandBatch,
+  compileCraft,
+  Core,
+  JOINT_ROTOR,
+  loadCraft,
+  lockJoint,
+  saveCraft,
+  withGear,
+  World,
+  type LegSpec,
+} from '@daxur-studios/ribcage';
+import { radius, type Address } from './habitat';
+
+// Dimensions follow Ribcage's runway demonstrator. Keep aircraft and airfield
+// in SI units even when the landscape changes scale.
+export const strip = 3200,
+  stripWidth = 120;
+export const airfield: Address = { x: 0, h: 660, s: 1750 };
+const deg = Math.PI / 180;
+const limit = (x: number, max: number) => Math.max(-max, Math.min(max, x));
+
+function trainer() {
+  const main = {
+    span: 14,
+    chord: 1.5,
+    taper: 1,
+    thickness: 0.5,
+    bays: 5,
+    material: 'carbon',
+    sparArea: 0.00024,
+    skinArea: 0.00035,
+    mass: 610,
+    control: 1,
+    controlBays: 2,
+  };
+  const tail = {
+    span: 3,
+    chord: 0.8,
+    taper: 0.8,
+    thickness: 0.5,
+    bays: 2,
+    material: 'aluminium',
+    mass: 100,
+    control: 2,
+    controlBays: 2,
+  };
+  const body = { section: 'square', width: 0.5, material: 'aluminium' };
+  const ring = { ringNodes: 4, material: 'aluminium' };
+  const parts = [
+    {
+      id: 'fuselage',
+      type: 'truss',
+      params: { ...body, length: 4.5, bays: 3, memberArea: 0.0014, mass: 500 },
+    },
+    {
+      id: 'tail',
+      type: 'truss',
+      params: { ...body, length: 4, bays: 5, memberArea: 0.0006, mass: 200 },
+    },
+    {
+      id: 'nose',
+      type: 'pod',
+      params: {
+        ...ring,
+        bottomRadius: Math.SQRT1_2 / 2,
+        topRadius: 0.2,
+        height: 1,
+        memberArea: 0.0002,
+        mass: 410,
+      },
+    },
+    {
+      id: 'engine',
+      type: 'engine',
+      params: {
+        ...ring,
+        topRadius: Math.SQRT1_2 / 2,
+        nozzleRadius: 0.3,
+        height: 0.8,
+        memberArea: 0.0006,
+        mass: 290,
+        maxThrust: 12000,
+      },
+    },
+    { id: 'wingR', type: 'wing', params: main },
+    { id: 'wingL', type: 'wing', params: { ...main, mirror: 1 } },
+    { id: 'tailR', type: 'wing', params: tail },
+    { id: 'tailL', type: 'wing', params: { ...tail, mirror: 1 } },
+    {
+      id: 'fin',
+      type: 'wing',
+      params: { ...tail, span: 2.5, taper: 0.7, bays: 3, control: 3 },
+    },
+  ];
+  const joins = [
+    ['nose', 'bottom', 'fuselage', 'bottom'],
+    ['tail', 'bottom', 'fuselage', 'top'],
+    ['engine', 'top', 'tail', 'top'],
+    ['wingR', 'mount', 'fuselage', 'side-2-3'],
+    ['wingL', 'mount', 'fuselage', 'side-2-1'],
+    ['tailR', 'mount', 'tail', 'side-4-3'],
+    ['tailL', 'mount', 'tail', 'side-4-1'],
+    ['fin', 'mount', 'tail', 'side-2-0'],
+  ].map(([child, childPort, parent, parentPort]) => ({
+    child,
+    childPort,
+    parent,
+    parentPort,
+    clock: 0,
+  }));
+  const base = loadCraft(
+    JSON.stringify({
+      format: 'ribcage-craft',
+      version: 1,
+      root: 'fuselage',
+      place: { x: 0, y: 20, z: 0, yaw: 0, pitch: -1 },
+      parts,
+      joins,
+    }),
+  );
+  const gear: LegSpec[] = [true, false].map((front) => ({
+    id: front ? 'main' : 'aft',
+    parent: front ? 'fuselage' : 'tail',
+    parentPort: front ? 'side-0-2' : 'side-1-2',
+    mountWidth: 0.5,
+    mountHeight: front ? 1.5 : 0.8,
+    offset: 0.45,
+    lean: 0.97,
+    strutLength: front ? 1.6 : 0.8,
+    shock: 0.5,
+    strutWidth: 0.2,
+    reach: 0.2,
+    stroke: 0.3,
+    stiffness: 250000,
+    damping: 20000,
+    memberArea: 0.0004,
+    mirror: true,
+    bracketArea: front ? 0.0015 : 0.001,
+    ...(front ? { bracketMaterial: 'carbon' as const } : {}),
+    masses: [100, 80, 60],
+    swingRate: 1,
+    swingCap: 20000,
+    wheels: {
+      track: 2.4,
+      stub: 0.15,
+      rimNodes: 24,
+      radius: 0.6,
+      mass: 60,
+      memberArea: 0.0002,
+    },
+    drag: { bracket: 0.02, strut: 0.04, carriage: 0.05, wheel: 0.06 },
+  }));
+  const { craft } = loadCraft(saveCraft(withGear(base.file, gear).file));
+  const nodes = (id: string) => craft.tree.find((t) => t.id === id)!.nodeOf;
+  // Rotate into a three-point stance, solving the supporting rim pair again
+  // when the low node changes. The solver takes over at the first step.
+  let angle = 0;
+  const pose = () =>
+    craft.nodes.map((n) => ({
+      ...n,
+      y: n.y * Math.cos(angle) + n.z * Math.sin(angle),
+      z: n.z * Math.cos(angle) - n.y * Math.sin(angle),
+    }));
+  const bottom = (n: (typeof craft.nodes)[number]) => n.y - n.radius;
+  for (let i = 0; i < 6; i++) {
+    const p = pose();
+    const low = (id: string) =>
+      nodes(id)
+        .map((j) => p[j])
+        .reduce((a, b) => (bottom(a) < bottom(b) ? a : b));
+    const a = low('mainWheelL'),
+      b = low('aftWheelL');
+    angle -= Math.atan2(bottom(a) - bottom(b), a.z - b.z);
+  }
+  const p = pose(),
+    floor = Math.min(...p.map(bottom)),
+    start = Math.min(...p.map((n) => n.z));
+  craft.nodes = p.map((n) => ({ ...n, y: n.y - floor, z: n.z - start + 60 }));
+  return craft;
+}
+
+/** The airplane's +Z runs along the cylinder's +X. Its +X is against
+ * spin, hence omega is about -Z. Still air in this frame co-rotates. */
+export class Airplane {
+  readonly world: World;
+  readonly craft = trainer();
+  readonly wheels = this.craft.tree.filter((t) => t.type === 'wheel');
+  private readonly batch = new CommandBatch();
+  private readonly nose = this.craft.tree.find((t) => t.id === 'nose')!.nodeOf;
+  private readonly tail = this.craft.tree.find((t) => t.id === 'engine')!
+    .nodeOf;
+  private readonly brakes = ['mainWheelL', 'mainWheelR'].map((id) =>
+    this.craft.joints.findIndex((j) => this.craft.tree[j.child].id === id),
+  );
+  get pivot() {
+    return (radius - airfield.h) * this.scale;
+  }
+  positions: Float64Array;
+  drift = 0;
+  private still = 0;
+  step = 0;
+  x = 0;
+  y = 0;
+  z = 0;
+  pitch = 0;
+  yaw = 0;
+  speed = 0;
+  climb = 0;
+  clearance = 0;
+  peak = 0;
+  takeoff = 0;
+  touchdown = 0;
+  sink = 0;
+  stopped = false;
+  outside = false;
+  throttle = 0;
+  pitchInput = 0;
+  rudder = 0;
+  roll = 0;
+  brake = false;
+  auto = true;
+  private previousPitch = 0;
+  private previousYaw = 0;
+  private previousBank = 0;
+  bankRate = 0;
+  yawRate = 0;
+  bank = 0;
+  rebound = 0;
+  constructor(
+    core: Core,
+    readonly scale: number,
+  ) {
+    const b = this.batch;
+    this.world = new World(core);
+    b.setTerrain(2, 33, -stripWidth / 2, 0, stripWidth, 0.8);
+    compileCraft(b, this.craft, {
+      rigid: true,
+      wheelContact: true,
+      aero: true,
+    });
+    for (const id of ['mainStrut', 'aftStrut'])
+      lockJoint(b, this.craft, id, true, 500000);
+    b.setThrottle(0, 0);
+    this.apply();
+    this.positions = this.world.positions();
+    this.read();
+    this.previousPitch = this.pitch;
+    this.previousYaw = this.yaw;
+  }
+  private apply() {
+    const result = this.world.apply(this.batch);
+    this.batch.clear();
+    if (result.rejected) throw Error('Aircraft command rejected');
+  }
+  private read() {
+    const p = (this.positions = this.world.positions());
+    const centre = (ns: number[], axis: number) =>
+      ns.reduce((v, n) => v + p[n * 3 + axis], 0) / ns.length;
+    const diff = (axis: number) =>
+      centre(this.nose, axis) - centre(this.tail, axis);
+    const mid = (axis: number) =>
+      (centre(this.nose, axis) + centre(this.tail, axis)) / 2;
+    const y = mid(1),
+      z = mid(2);
+    this.climb = this.step ? (y - this.y) * 60 : 0;
+    this.speed = this.step ? (z - this.z) * 60 : 0;
+    this.drift = (mid(0) - this.x) * 60;
+    this.x = mid(0);
+    this.y = y;
+    this.z = z;
+    this.pitch = Math.atan2(diff(1), Math.hypot(diff(0), diff(2))) / deg;
+    this.yaw = Math.atan2(diff(0), diff(2)) / deg;
+    const wing = (id: string) =>
+      centre(this.craft.tree.find((t) => t.id === id)!.nodeOf, 1);
+    this.bank = Math.atan2(wing('wingL') - wing('wingR'), 14) / deg;
+    this.clearance = Infinity;
+    for (const wheel of this.wheels)
+      for (const i of wheel.nodeOf)
+        this.clearance = Math.min(
+          this.clearance,
+          p[i * 3 + 1] - this.craft.nodes[i].radius,
+        );
+    this.peak = Math.max(this.peak, this.clearance);
+    if (!this.takeoff && this.clearance > 0.5) this.takeoff = this.z;
+    if (this.takeoff && !this.touchdown && this.clearance < 0.02) {
+      this.touchdown = this.z;
+      this.sink = this.climb;
+    }
+    if (this.touchdown) this.rebound = Math.max(this.rebound, this.clearance);
+    this.still =
+      this.touchdown &&
+      Math.hypot(this.speed, this.drift, this.climb) < 0.25 &&
+      Math.abs(this.bank) < 4 &&
+      this.clearance < 0.03
+        ? this.still + 1
+        : 0;
+    this.stopped = this.still >= 60;
+    this.outside =
+      this.z < 6 || this.z > strip - 6 || Math.abs(this.x) > stripWidth / 2 - 2;
+  }
+  private steer() {
+    const b = this.batch;
+    const airborne = !!this.takeoff && !this.touchdown;
+    const pitchRate = (this.pitch - this.previousPitch) * 10,
+      yawRate = (this.yaw - this.previousYaw) * 10;
+    this.previousPitch = this.pitch;
+    this.previousYaw = this.yaw;
+    if (this.auto) {
+      this.throttle =
+        this.step < 60 || this.touchdown || (airborne && this.z > 690)
+          ? 0
+          : !this.takeoff
+            ? 1
+            : Math.max(0, Math.min(1, 0.19 + (37 - this.speed) * 0.15));
+      this.brake = !!this.touchdown;
+    }
+    const targetHeight = Math.min(16, Math.max(1.3, (930 - this.z) * 0.055));
+    const desired =
+      airborne && this.z > 800 && this.clearance < 5
+        ? -0.68 - 0.2 * this.clearance
+        : limit((targetHeight - this.y) * 0.42, 2.6);
+    const targetPitch = !this.auto
+      ? 5
+      : airborne
+        ? 4.9 +
+          desired * 1.6 +
+          (desired - this.climb) * 1.2 +
+          0.4 * limit(37 - this.speed, 4)
+        : 8;
+    const bankRate = (this.bank - this.previousBank) * 10;
+    this.previousBank = this.bank;
+    this.bankRate = bankRate;
+    this.yawRate = yawRate;
+    const elevator = this.touchdown
+      ? this.speed > 20
+        ? limit(1.3 * (2 - this.pitch) - 1.5 * pitchRate - 3, 25)
+        : 0
+      : this.speed > 25
+        ? limit(
+            targetPitch - this.pitch - 2 * pitchRate + this.pitchInput * 14,
+            24,
+          )
+        : 0;
+    const rudder =
+      this.speed > 3
+        ? limit(
+            -this.yaw -
+              yawRate -
+              0.04 * this.x -
+              this.drift * 0.45 +
+              this.rudder * 14,
+            20,
+          )
+        : 0;
+    b.setThrottle(0, this.throttle);
+    this.craft.aero.forEach((e, i) => {
+      if (e.control === 'elevator') b.setAeroDeflection(i, -elevator * deg);
+      if (e.control === 'rudder') b.setAeroDeflection(i, rudder * deg);
+      if (e.control === 'aileron')
+        b.setAeroDeflection(
+          i,
+          this.roll *
+            5 *
+            deg *
+            (this.craft.nodes[e.nodes[0].node].x < 0 ? 1 : -1),
+        );
+    });
+    for (let i = 0; i < 2; i++) {
+      const correction =
+        (i === 0 ? 1 : -1) * (this.yaw + 0.1 * yawRate + this.drift * 0.3);
+      b.setJointTarget(
+        this.brakes[i],
+        JOINT_ROTOR,
+        0,
+        100,
+        airborne
+          ? 0
+          : Math.max(
+              0,
+              Math.min(
+                4500,
+                (this.brake
+                  ? 1800 * Math.min(1, Math.max(0.35, this.speed / 12))
+                  : 0) + limit(1500 * correction, this.brake ? 3000 : 4000),
+              ),
+            ),
+      );
+    }
+    this.apply();
+  }
+  advance(omega: number) {
+    if (this.outside) return;
+    if (this.step % 6 === 0) this.steer();
+    // Simulated wingtip reaction jets for bank hold. Ailerons alone give
+    // strong adverse yaw on this long flexible wing at approach speed.
+    if (this.auto && (this.speed > 5 || (this.touchdown && this.speed > 0.5))) {
+      const thrust = limit(
+        300 * this.bank + 150 * this.bankRate + 65 * this.drift + 6 * this.x,
+        2400,
+      );
+      const yaw = limit(
+        250 * this.yaw + 150 * this.yawRate + 150 * this.drift + 14 * this.x,
+        2400,
+      );
+      for (const side of [1, -1]) {
+        const tip = this.craft.tree
+          .find((t) => t.id === (side === 1 ? 'wingR' : 'wingL'))!
+          .nodeOf.slice(-4);
+        for (const i of tip)
+          this.batch.addForce(
+            i,
+            0,
+            (side * thrust) / tip.length,
+            (side * yaw) / tip.length,
+          );
+      }
+      if (this.touchdown) {
+        // Lift dump during rollout, distributed across the main wing spars.
+        const load = Math.max(0, Math.min(1, (this.speed - 17) / 15));
+        for (const t of this.craft.tree)
+          if (t.id.startsWith('wing'))
+            for (const i of t.nodeOf)
+              this.batch.addForce(i, 0, (-9500 * load) / t.nodeOf.length, 0);
+      }
+      this.apply();
+    }
+    this.world.stepInFrame({
+      pivot: [0, this.pivot, 0],
+      omega: [0, 0, -omega],
+      alpha: [0, 0, 0],
+      residual: [0, 0, 0],
+    });
+    this.step++;
+    this.read();
+  }
+  dispose() {
+    this.world.free();
+  }
+}

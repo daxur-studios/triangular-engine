@@ -38,7 +38,7 @@ h1 {
 }
 .desk {
   pointer-events: auto;
-  width: min(680px, 85vw);
+  width: min(725px, 85vw);
   // Leave the lower map lip accessible to pointer capture in Overview.
   padding-block: 10px;
 }
@@ -78,6 +78,7 @@ input {
   accent-color: #6ce2cf;
   cursor: pointer;
 }
+select,
 button {
   background: #1e354b;
   border: 1px solid #b9e2ff20;

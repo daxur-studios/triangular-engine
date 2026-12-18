@@ -13,6 +13,10 @@ import {
   radius,
   site,
 } from './habitat';
+import { hoopMPa, sizes, shells, Hull } from './hull';
+import { actorSite } from './actor-view';
+import { Airplane, airfield, strip } from './airfield';
+import { local } from './dock';
 import { Coast, indices } from './coast';
 import { HabitatAirVolume } from 'triangular-engine/atmosphere';
 import { halfLength as extent } from './habitat';
@@ -22,6 +26,55 @@ import { GroundWindow, Route, ring } from './route';
 import type { CommandBatch } from '@daxur-studios/ribcage';
 
 describe('cylindrical coast', () => {
+  it('keeps the steel scenarios below the example hoop allowance and flags the future case', () => {
+    expect(sizes.map((s) => s.scale * radius)).toEqual([
+      800, 1600, 3200, 32000,
+    ]);
+    for (const { scale } of sizes.slice(0, 3))
+      expect(hoopMPa(scale)).toBeLessThan(345);
+    expect(hoopMPa(10)).toBeGreaterThan(690);
+  });
+  it('closes both ends, changes shell recipes and clips only in section view', () => {
+    const hull = new Hull();
+    const counts = new Set<number>();
+    for (const [i] of shells.entries()) {
+      hull.update('Exterior', i, 0, 0.25);
+      expect(hull.mesh.rotation.x).toBe(-0.25);
+      expect(hull.section.enabled).toBeFalse();
+      const geometry = hull.mesh.geometry;
+      geometry.computeBoundingBox();
+      expect(geometry.boundingBox!.min.x).toBeLessThan(-extent);
+      expect(geometry.boundingBox!.max.x).toBeGreaterThan(extent);
+      counts.add(geometry.getAttribute('position').count);
+      hull.update('Section', i, halfWrap, 0.25);
+      expect(hull.section.enabled).toBeTrue();
+      expect(hull.mesh.rotation.x).toBeCloseTo(Math.PI);
+      expect(
+        hull.section.clippingPlanes[0].distanceToPoint(
+          project({ x: 0, s: 0, h: 0 }, 0),
+        ),
+      ).toBeGreaterThan(0);
+    }
+    expect(counts.size).toBe(shells.length);
+    hull.update('End', 0, 0, 0);
+    expect(hull.mesh.visible).toBeFalse();
+    hull.dispose();
+  });
+  it('keeps the runway axial, the right wing against spin and the airframe in metres', () => {
+    for (const { scale } of sizes) {
+      const plane = Object.assign(Object.create(Airplane.prototype), { scale });
+      const centre = actorSite(plane, 0, 0, strip / 2);
+      expect(centre).toEqual(airfield);
+      const wing = actorSite(plane, 14, 0, strip / 2);
+      expect(wing.s).toBeLessThan(centre.s);
+      expect(
+        project(wing, 0).distanceTo(project(centre, 0)) * scale,
+      ).toBeCloseTo(14, 6);
+      expect(actorSite(plane, 0, 0, 0)).toEqual(
+        local(airfield, -strip / 2 / scale, 0, 0),
+      );
+    }
+  });
   it('keeps the full cloud ellipsoid inside the tighter proxy while bending', () => {
     let largest = 0;
     for (const { size } of profiles)
@@ -66,7 +119,7 @@ describe('cylindrical coast', () => {
   });
 
   it('keeps interior air and shadow addresses through every bend and both map lips', () => {
-    const air = new HabitatAirVolume(radius,extent);
+    const air = new HabitatAirVolume(radius, extent);
     for (let i = 0; i < 8; i++)
       for (let j = 0; j < 6; j++) {
         const { x, s } = weatherCell(i, j);
@@ -74,7 +127,9 @@ describe('cylindrical coast', () => {
           for (const shift of [0, halfWrap, halfWrap * 1.9]) {
             const station = wrap(s - shift);
             air.setUnroll(flat);
-            expect(air.contains(project({ x,s:station,h:1250 },flat))).toBeTrue();
+            expect(
+              air.contains(project({ x, s: station, h: 1250 }, flat)),
+            ).toBeTrue();
             const row =
               (wrap(station + shift) + halfWrap - 1580 * Math.sin(i * 13 + 1)) /
               ((2 * halfWrap) / 6);
@@ -98,7 +153,7 @@ describe('cylindrical coast', () => {
     restored.restore(JSON.parse(JSON.stringify(patch.save())));
     prepare(restored, 0, 0);
     expect(cmd.setTerrain).not.toHaveBeenCalled();
-    prepare(patch, 0, route.axis * Math.tan((2 * Math.PI) / 48 * 2));
+    prepare(patch, 0, route.axis * Math.tan(((2 * Math.PI) / 48) * 2));
     restored.restore(JSON.parse(JSON.stringify(patch.save())));
     expect(restored.station).toBeCloseTo(ring / 24, 8);
     prepare(restored, 23, 0);

@@ -14,7 +14,16 @@
         {{ scale()*3.2 }} km radius &nbsp; × &nbsp; {{ scale()*32 }} km long
       </div>
       <div class="live">{{ status() }}</div>
+      @if(inspecting){
+        <div class="dock">{{scale()===10?'Future composite · speculative':'Steel concept · '+hoop(scale()).toFixed(0)+' MPa hoop'}}
+          <div>{{((flight?.omega||0)*30/3.14159).toFixed(2)}} rpm · 1 g at sea level</div>
+        </div>
+      }
       <div>{{ stats() }}</div>
+      @if(activity()!=='Vehicle'){
+        <div class="dock live"><strong>{{activity()==='Walk'?'Coast walk':'Runway 01'}}</strong>
+        <div>{{info()}}</div>@if(activity()==='Plane'){<div>3.2 km × 120 m · runway test</div>}</div>
+      }@else if(!inspecting){
       <div class="dock" [class.active]="selected()">
         <strong
           >Dock 01 · {{mode()==='Ride'?'Following':selected()?'Selected':'Drag
@@ -34,6 +43,7 @@
         </div>
         }
       </div>
+      }
       @if(error()) {
       <div role="alert">{{error()}}</div>
       }
@@ -42,6 +52,12 @@
   @if(!testing) {
   <ng-template portalTarget="overlay" lane="topEnd" [order]="12">
     <section class="climate" [inert]="busy()">
+      @if(inspecting){
+        <small>OUTER HULL</small>
+        @for(option of shells; track option.name; let i=$index){
+          <div class="line"><button (click)="design.set(i)" [class.on]="design()===i">{{option.name}} · {{option.bays}} bays</button></div>
+        }
+      }@else{
       <div class="line">
         <button (click)="view('Grove')" [class.on]="mode()==='Grove'">
           Grove
@@ -90,11 +106,26 @@
       }
       <div class="live">{{forestStats()}}</div>
       }
+      }
     </section>
   </ng-template>
   }
   <ng-template portalTarget="overlay" lane="bottomCenter">
     <section class="desk" [inert]="busy()">
+      @if(!testing){
+      <div class="line">
+        <button (click)="view('Exterior')" [class.on]="mode()==='Exterior'">Exterior</button>
+        <button (click)="view('Section')" [class.on]="mode()==='Section'">Cutaway</button>
+        <button (click)="view('End')" [class.on]="!inspecting">Interior</button>
+        <select aria-label="Habitat size" [value]="scale()" (change)="scale.set(+$any($event.target).value);resetFlight()">
+          @for(size of sizes;track size.name){<option [value]="size.scale" [selected]="scale()===size.scale">{{size.name}} · {{size.scale*3.2}} km radius</option>}
+        </select>
+        <button (click)="play('Vehicle')" [class.on]="mode()==='Ride'">{{rails()?'Shuttle':'Rover'}}</button>
+        <button (click)="activity()==='Walk'?view('Follow'):play('Walk')" [class.on]="activity()==='Walk'">Walk</button>
+        <button (click)="activity()==='Plane'?view('Follow'):play('Plane')" [class.on]="activity()==='Plane'">Fly plane</button>
+      </div>
+      }
+      @if(!inspecting){
       <div class="line">
         <button (click)="unfold(0)" [class.on]="flat()===0">Cylinder</button>
         <label
@@ -123,9 +154,10 @@
             (input)="seam.set(+$any($event.target).value)"
           />
         </label>
-        <button (click)="placeCut(false)">Cut at dock</button>
-        <button (click)="placeCut(true)">Center dock</button>
+        <button (click)="placeCut(false)">{{activity()==='Vehicle'?'Cut at dock':'Cut here'}}</button>
+        <button (click)="placeCut(true)">{{activity()==='Vehicle'?'Center dock':'Center here'}}</button>
       </div>
+      @if(activity()==='Vehicle'){
       <div class="line">
         <button (click)="view('End')" [class.on]="mode()==='End'">
           Overview
@@ -144,12 +176,7 @@
         <button (click)="view('Crossing')" [class.on]="mode()==='Crossing'">
           Fly across
         </button>
-        <button
-          (click)="scale.set(scale()===1?10:1);resetFlight()"
-          title="Switch size and restart the throw"
-        >
-          {{scale()}}× size
-        </button>
+
         <button (click)="reference.set(!reference())">
           {{reference()?'All coarse':'Auto LOD'}}
         </button>
@@ -208,8 +235,25 @@
         }
       </div>
       }
+      }@else{
+        <div class="line">
+          <button (click)="view('Follow')" [class.on]="mode()==='Follow'">Follow</button>
+          <button (click)="play(activity())">Restart</button>
+          @if(activity()==='Walk'){
+            <button (click)="walk()">{{walking()?'Stop':'Resume'}}</button>
+            <small>W / S start & stop · A / D turn</small>
+          }@else{
+            <button [disabled]="!pilot()" (click)="manual()" [class.on]="!pilot()">{{pilot()?'Take control':'Manual'}}</button>
+            <label>Power {{power()}}%<input aria-label="Throttle" type="range" min="0" max="100" [value]="power()" (input)="manual(+$any($event.target).value)"/></label>
+          }
+        </div>
+        @if(activity()==='Plane'){<div class="hint">{{pilot()?'Auto · wingtip jets + lift dump':'Pitch assist'}} · W/S pitch · A/D roll · Q/E rudder · Space brakes</div>}
+      }
+      }@else if(mode()==='Section'){
+        <div class="line"><label>Section {{seam().toFixed(1)}}°<input aria-label="Section" type="range" min="0" max="360" step="0.1" [value]="seam()" (input)="seam.set(+$any($event.target).value)"/></label></div>
+      }
       <div class="hint">
-        <b>◆ &nbsp; {{pin()}}</b> &nbsp; {{flat()===1?'Click land or water to
+        @if(!inspecting){<b>◆ &nbsp; {{pin()}}</b>} &nbsp; {{flat()===1?'Click land or water to
         move pin':'Drag to orbit · Scroll to zoom'}} &nbsp;
         <span>● Ribcage</span>
       </div>

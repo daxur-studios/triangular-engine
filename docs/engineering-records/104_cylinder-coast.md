@@ -360,6 +360,48 @@ No cylinder interval exceeded 16.67 ms in 4,800 intervals per run including fixe
 
 The final isolated run includes the dock and vehicle materials. All GPU checks passed, with zero intervals over 16.67 ms among 4,800. Moving-clock median GPU / p95 interval in ms was 0.68–0.73 / 6.9–7.1 in the grove, 0.95–1.05 / 6.8–7.4 just outside, 0.42–0.45 / 6.8–7.1 far away, 0.62–0.68 / 6.8 while unrolling and 0.99–1.01 / 6.7–6.9 flat. These are whole-scene measurements from `artifacts/094/sun/worlds/timing.json`. The vehicle close-up was a separate visual check.
 
+### 2026-12-18 · Exterior, walking and axial flight
+
+#### Hull and size assumptions
+
+The exterior uses a generated shell with end caps, docking collars, rings, service panels and ribs. Exterior looks from inertial space. The half section locks to the body and clips the whole scene at the axis. Its slider rotates the wall under the plane using the existing map seam. Returning to the interior removes the hull. Hidden interiors skip their environment and terrain updates while fixed steps continue. Geometry comes from three small recipes. These are preview parameters only. There is no editor file format, hull stress solver or global collision mesh.
+
+| Concept | Radius | Length | rpm at 1 g | Example steel hoop load |
+| --- | ---: | ---: | ---: | ---: |
+| Small | 800 m | 8 km | 1.06 | 158 MPa |
+| Medium | 1,600 m | 16 km | 0.75 | 220 MPa |
+| Large | 3,200 m | 32 km | 0.53 | 343 MPa |
+| Future | 32 km | 320 km | 0.17 | 2,561 MPa |
+
+A thin rotating ring gives a preliminary comparison. Assume a steel density of 7,850 kg/m³, payload of 2,000 kg/m², internal pressure of 101,325 Pa, and an equivalent load-bearing thickness of radius / 800. Equilibrium gives hoop stress = density × g × radius + (pressure + payload × g) × radius / thickness. The first three examples fall below an illustrative half of a 690 MPa yield strength. [SSAB lists structural plate in this strength range](https://www.ssab.com/en/brands-and-products/strenx/product-offer/700/e-f). The thickness is an equivalent area of many members, far beyond a single plate. The large case is marginal even under these assumptions. The visual oceans and hills have no simulated mass. Filling them with rock and water would invalidate the assumed payload. Shielding, pressure bulkheads, connections, fatigue, buckling, thermal cycles, stability and assembly are open. [The NASA settlement study](https://nss.org/settlement/nasa/75SummerStudy/Chapt4.html) illustrates why shielding and rotation matter. These are gameplay studies. The last case presumes a hypothetical higher specific strength without assigning a nanotube rating.
+
+#### Local worlds
+
+The vehicle, walker and aircraft use the same fixed clock. Each maintains its own Ribcage contact world. A view change leaves the active actor intact. Choosing another actor frees the previous actor world. The rover continues to exist in its own world. The actors cannot collide with one another. Size changes start a new simulation. The human and plane keep their dimensions in metres while the existing rover, dock and terrain scale together.
+
+The walker uses the station gait and the rover's sliding fine terrain grid, starting halfway around the wall from the dock. Its mesh follows the live joint frames. The plane uses the dimensions and part layout of the Ribcage runway experiment with modified gear. The 3,200 × 120 m strip is a dedicated raised surface. The aircraft flies toward local +Z, aligned to habitat +X. The cabin axis in aircraft coordinates is therefore along Z and the spin vector is (0, 0, −ω). The axis passes through (0, (radius − runway altitude) × scale, 0). The solver applies centrifugal and Coriolis acceleration in both worlds. Co-rotating still air is the aero compiler's zero wind. The scenery and clouds do not supply wind or density.
+
+Auto flight commands engine throttle, elevators, rudder and differential brakes. In trials the long flexible wings developed severe adverse yaw with aileron feedback alone. The pilot also applies bounded opposing wingtip forces for roll and yaw and a speed-dependent downward load during rollout to represent lift dumping. These are explicit control assists without a simulated fuel supply. Takeover gives direct throttle and control inputs with pitch and heading damping. The demo pauses the plane outside the strip's test bounds. There is no free-flight collision field for the rest of the cylinder. Wing surfaces follow live node triangles. The shadow is a vertical footprint on the strip.
+
+#### Checks on 18 December
+
+All 22 headless habitat specifications and the engine build passed. To repeat the checks, run the installed Angular CLI with `test demo-app --include=**/cylinder-coast/habitat.spec.ts --watch=false --browsers=ChromeHeadless`, then `build triangular-engine`. The repository document check still reports five unrelated findings in plans 081, 087 and 088.
+
+`node tools/cylinder-actors.cjs` exercises the installed Wasm in Node. Walk for eight seconds with a turn, stop for three seconds, then run the 269-node plane from rest. Local results are in `artifacts/cylinder-coast/actors-<pid>.json`. Stations below are metres from the beginning of the strip, measured at the midpoint between nose and engine. Takeoff requires half a metre of wheel clearance. Touchdown is the first return within 2 cm. Stopping requires speed under 0.25 m/s for a second, contact within 3 cm and less than four degrees of bank.
+
+| Size | Takeoff | Touchdown | Vertical speed (m/s) | Stop | Max lateral displacement |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Small | 271 | 1,023 | −0.90 | 1,412 | 13.8 |
+| Medium | 273 | 1,008 | −1.02 | 1,473 | 10.8 |
+| Large | 272 | 999 | −1.10 | 1,355 | 13.4 |
+| Future | 270 | 990 | −1.21 | 1,475 | 1.6 |
+
+No broken beams. After touchdown, the lowest wheel point rose at most 5.1 cm and bank reached about ten degrees on some rollouts. Axial displacement during the two seconds after stopping was at most 4 mm, rounded to millimetres. In every size the walker ended the moving segment about 4.1 m forward and 1.2 m to the side and stayed upright. The walker moved at most 11 cm more during the stop.
+
+Run `node tools/cylinder-inspect.cjs http://triangular-demo.localhost:4200 --land` in an exclusive slot for a headless browser check. It switches all sizes, moves the section, turns and stops the human, unfolds and refolds during flight, checks touchdown and switches from throttle and rudder input back to the rover. Local screenshots regenerate under `artifacts/cylinder-coast/<timestamp>/`. A headless hardware WebGPU run on NVIDIA Ampere at 1600 × 960 measured 120 intervals per pose after 22 warm frames. Sample p95 was 7.2 ms exterior, 6.7–6.9 ms section, 9.5 ms walking, 11.0 ms flying and 11.0 ms in flat flight. These are short render intervals on an intermediate build before the final differential braking and gear drawing changes. One exterior interval reached 18.9 ms. This is not a full gameplay budget or a measurement of transition hitches.
+
+The [68-second narrated walkthrough](../../artifacts/videos/cylinder-hull/run-rfjmqr/demo.mp4) is local only. Regenerate from the workspace root with `node node_modules/@daxur-studios/stop-motion-ui/bin/stop-motion-ui.mjs run tools/scene-tests/cylinder-hull.video.mjs --out artifacts/videos/cylinder-hull --codec h264`. Set `CYLINDER_URL` to the preview host when testing an isolated checkout. The recording exercised the revised gear drawing, section rotation and a full assisted runway run while unfolding and closing. It includes labelled accelerated waits. A manually flown landing and an unrestricted circuit remain untested.
+
 ## Scope history
 
 <!-- tri:scope-history -->

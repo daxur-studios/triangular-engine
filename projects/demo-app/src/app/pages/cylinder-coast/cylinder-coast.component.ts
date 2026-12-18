@@ -8,6 +8,10 @@ import {
   type TestRunAdapter,
   type TestSuite,
 } from 'triangular-engine/testing';
+import { Hull, shells, sizes, hoopMPa } from './hull';
+import { ActorView, actorSite } from './actor-view';
+import { Airplane } from './airfield';
+import { Pedestrian } from './pedestrian';
 import { Coast } from './coast';
 import { Flight, loadCore } from './flight';
 import { berth, local, onShell, wrap } from './dock';
@@ -18,7 +22,17 @@ import { dx, dz, halfLength, halfWrap, project, radius, site } from './habitat';
 
 const clamp = (v: number, min = 0, max = 1) => Math.max(min, Math.min(max, v));
 const ease = (v: number) => v * v * (3 - 2 * v);
-type View = 'End' | 'Bay' | 'Crossing' | 'Dock' | 'Ride' | 'Grove' | 'Sky';
+type View =
+  | 'Exterior'
+  | 'Section'
+  | 'Follow'
+  | 'End'
+  | 'Bay'
+  | 'Crossing'
+  | 'Dock'
+  | 'Ride'
+  | 'Grove'
+  | 'Sky';
 
 @Component({
   selector: 'app-cylinder-coast',
@@ -51,6 +65,20 @@ export class CylinderCoastComponent {
   readonly busy = signal(false);
   private readonly destroy = inject(DestroyRef);
   readonly coast = new Coast();
+  readonly hull = new Hull();
+  readonly shells = shells;
+  readonly sizes = sizes;
+  readonly hoop = hoopMPa;
+  readonly design = signal(0);
+  readonly activity = signal<'Vehicle' | 'Walk' | 'Plane'>('Vehicle');
+  readonly info = signal('');
+  readonly walking = signal(true);
+  readonly pilot = signal(true);
+  readonly power = signal(0);
+  actorView?: ActorView;
+  get inspecting() {
+    return this.mode() === 'Exterior' || this.mode() === 'Section';
+  }
   readonly details = signal(
     !this.testing && !new URLSearchParams(location.search).has('bare'),
   );
@@ -61,11 +89,11 @@ export class CylinderCoastComponent {
   readonly hour = signal(16);
 
   toggleCycle() {
-    this.cycle.update(active=>!active);
+    this.cycle.update((active) => !active);
     this.playing.set(this.cycle());
   }
 
-  setHour(t:number) {
+  setHour(t: number) {
     this.playing.set(false);
     this.hour.set(t);
   }
@@ -80,7 +108,11 @@ export class CylinderCoastComponent {
   readonly stats = signal('');
   readonly pin = signal('');
   readonly mode = signal<View>(
-    new URLSearchParams(location.search).has('grove') ? 'Grove' : 'End',
+    new URLSearchParams(location.search).has('grove')
+      ? 'Grove'
+      : new URLSearchParams(location.search).has('hull')
+        ? 'Exterior'
+        : 'End',
   );
   readonly seam = signal(0);
   readonly telemetry = signal('');
@@ -127,7 +159,8 @@ export class CylinderCoastComponent {
   constructor() {
     const engine = this.engine;
     engine.scene.background = new Color('#061326');
-    engine.scene.add(
+    engine.scene.add(this.hull.section, this.hull.stars);
+    this.hull.section.add(
       this.coast.root,
       this.dockView.mesh,
       this.carView.mesh,
@@ -157,6 +190,8 @@ export class CylinderCoastComponent {
       frame.unsubscribe();
       renders.unsubscribe();
       errors.unsubscribe();
+      this.actorView?.dispose();
+      this.hull.dispose();
       this.flight?.dispose();
       this.dockView.dispose();
       this.carView.dispose();
@@ -185,10 +220,71 @@ export class CylinderCoastComponent {
       this.lastStep = -1;
       previous?.dispose();
       this.showDock();
+      if (this.activity() !== 'Vehicle') this.play(this.activity(), false);
       this.status.set('');
       this.describePin();
     } catch (e) {
       this.status.set(String(e));
+    }
+  }
+  play(activity: 'Vehicle' | 'Walk' | 'Plane', focus = true) {
+    const flight = this.flight;
+    if (!flight) return;
+    if (activity !== 'Vehicle' && !(flight.vehicle instanceof Rover)) {
+      this.activity.set(activity);
+      this.rails.set(false);
+      if (focus) this.view('Follow');
+      void this.resetFlight();
+      return;
+    }
+    this.actorView?.dispose();
+    this.actorView = undefined;
+    this.releaseKeys();
+    this.drive(0);
+    this.fast.set(false);
+    this.activity.set(activity);
+    if (activity === 'Vehicle') {
+      if (focus) this.view('Ride');
+      return;
+    }
+    if (!(flight.vehicle instanceof Rover)) return;
+    const actor =
+      activity === 'Walk'
+        ? new Pedestrian(flight.deck.core, this.scale(), flight.vehicle.route)
+        : new Airplane(flight.deck.core, this.scale());
+    this.actorView = new ActorView(this.coast, actor);
+    this.actorView.update(this.shift);
+    this.hull.section.add(this.actorView.root);
+    this.walking.set(true);
+    this.pilot.set(true);
+    this.power.set(0);
+    if (focus) this.view('Follow');
+  }
+  walk() {
+    const a = this.actorView?.actor;
+    if (a instanceof Pedestrian) this.walking.set((a.walking = !a.walking));
+  }
+  manual(power = this.power()) {
+    const a = this.actorView?.actor;
+    if (!(a instanceof Airplane)) return;
+    this.pilot.set((a.auto = false));
+    this.power.set(power);
+    a.throttle = power / 100;
+    this.inputs();
+  }
+  private inputs() {
+    const a = this.actorView?.actor;
+    const axis = (left: string, right: string) =>
+      +this.keys.has(right) - +this.keys.has(left);
+    if (a instanceof Pedestrian) {
+      a.turn = axis('d', 'a');
+      if (this.keys.has('w') || this.keys.has('s'))
+        this.walking.set((a.walking = this.keys.has('w')));
+    } else if (a instanceof Airplane) {
+      a.pitchInput = axis('w', 's');
+      a.roll = axis('a', 'd');
+      a.rudder = axis('q', 'e');
+      if (!a.auto) a.brake = this.keys.has(' ');
     }
   }
   environment() {
@@ -206,18 +302,23 @@ export class CylinderCoastComponent {
   }
   scrub(f: number) {
     this.animation = undefined;
+    if (this.inspecting) this.view('End');
     this.flat.set(clamp(f));
     if (this.mode() === 'Crossing') this.view('End');
   }
   unfold(to: number) {
+    if (this.inspecting) this.view('End');
     if (this.mode() === 'Crossing') this.view('End');
     this.animation = { start: performance.now(), from: this.flat(), to };
   }
   placeCut(centre: boolean) {
     if (!this.flight) return;
-    const s = this.flight.dock.s + (centre ? 0 : halfWrap);
+    const a = this.actorView?.actor;
+    const s =
+      (a ? actorSite(a, a.x, a.y, a.z) : this.flight.dock).s +
+      (centre ? 0 : halfWrap);
     this.seam.set(((((s / halfWrap) * 180) % 360) + 360) % 360);
-    if (this.mode() !== 'Ride') this.view('Dock');
+    if (!this.actorView && this.mode() !== 'Ride') this.view('Dock');
   }
   land() {
     this.flight?.drop();
@@ -258,6 +359,26 @@ export class CylinderCoastComponent {
   }
   key(event: KeyboardEvent, down: boolean) {
     const key = event.key.toLowerCase();
+    if (
+      this.actorView &&
+      !this.busy() &&
+      ['a', 'd', 'w', 's', 'q', 'e', ' '].includes(key)
+    ) {
+      if (event.ctrlKey || event.altKey || event.metaKey) return;
+      if (
+        key === ' ' &&
+        event.target instanceof HTMLButtonElement &&
+        this.pilot()
+      )
+        return;
+      event.preventDefault();
+      if (down) {
+        this.keys.add(key);
+        if (this.activity() === 'Plane' && this.pilot()) this.manual();
+      } else this.keys.delete(key);
+      this.inputs();
+      return;
+    }
     if (this.busy() || this.rails() || !['a', 'd', 'w', 's'].includes(key))
       return;
     if (
@@ -273,6 +394,11 @@ export class CylinderCoastComponent {
     else this.drive(this.keys.has('w') ? 1 : this.keys.has('s') ? -1 : 0);
   }
   releaseKeys() {
+    if (this.actorView) {
+      this.keys.clear();
+      this.inputs();
+      return;
+    }
     if (this.keys.has('a') || this.keys.has('d')) this.steer(0);
     if (this.keys.has('w') || this.keys.has('s')) this.drive(0);
     this.keys.clear();
@@ -281,6 +407,10 @@ export class CylinderCoastComponent {
     this.cancel();
     if (mode === 'Dock' && this.flight) this.focus = this.flight.dock;
     this.mode.set(mode);
+    if (this.inspecting) {
+      this.animation = undefined;
+      this.flat.set(0);
+    }
     this.zoom = 1;
     this.turn = this.tilt = 0;
     if (mode === 'Crossing') {
@@ -296,6 +426,7 @@ export class CylinderCoastComponent {
     if (!(camera instanceof PerspectiveCamera) || !this.flight) return;
     const dt = this.last ? (start - this.last) / 1000 : 0;
     this.last = start;
+    const before = this.flight.steps;
     const address = this.flight.advance(
       dt,
       this.flight.vehicle instanceof Rover &&
@@ -304,6 +435,52 @@ export class CylinderCoastComponent {
         ? 20
         : 1,
     );
+    const actor = this.actorView?.actor;
+    if (actor) {
+      for (let i = before; i < this.flight.steps; i++)
+        actor.advance(this.flight.omega);
+      if (
+        this.lastShift !== this.shift ||
+        before !== this.flight.steps ||
+        !actor.step
+      )
+        this.actorView!.update(this.shift);
+      if (actor instanceof Airplane) {
+        if (actor.auto) this.power.set(Math.round(actor.throttle * 100));
+        this.info.set(
+          (actor.outside
+            ? 'Outside strip · paused'
+            : actor.stopped
+              ? 'Stopped'
+              : actor.touchdown
+                ? 'Rollout'
+                : actor.takeoff
+                  ? 'Flying'
+                  : 'Takeoff') +
+            ' · ' +
+            actor.speed.toFixed(1) +
+            ' m/s · ' +
+            Math.max(0, actor.clearance).toFixed(1) +
+            ' m clear',
+        );
+      } else
+        this.info.set(
+          (actor.walking ? 'Walking' : 'Standing') +
+            ' · ' +
+            actor.distance.toFixed(1) +
+            ' m',
+        );
+    }
+    this.hull.update(this.mode(), this.design(), this.shift, this.flight.spin);
+    const show = this.mode() !== 'Exterior';
+    this.coast.root.visible = this.dockView.mesh.visible = show;
+    this.coast.marker.visible =
+      this.coast.pin.visible =
+      this.coast.probe.visible =
+        !actor && !this.inspecting;
+    if (this.actorView) this.actorView.root.visible = show;
+    this.carView.mesh.visible = show && this.rails();
+    this.roverView.root.visible = show && !this.rails();
     const anim = this.animation;
     if (anim) {
       const t = clamp((start - anim.start) / 3200);
@@ -360,29 +537,35 @@ export class CylinderCoastComponent {
         );
       }
     }
-    if(this.playing()) this.hour.set((this.hour()+dt*0.4)%24);
+    if (this.playing()) this.hour.set((this.hour() + dt * 0.4) % 24);
     this.coast.weather.atmosphere.density.value = this.strength();
-    this.coast.weather.atmosphere.setTime(this.hour(), this.details() && this.cycle());
-    this.coast.environment(
-      this.engine.renderer as WebGPURenderer,
-      camera,
-      this.flat(),
-      this.shift,
-      dock,
-      this.details(),
-      this.air(),
-      this.clouds(),
-      this.water(),
-      this.models(),
+    this.coast.weather.atmosphere.setTime(
+      this.hour(),
+      this.details() && this.cycle(),
     );
-    this.coast.update(
-      camera,
-      this.engine.renderer.domElement.height,
-      this.flat(),
-      address,
-      this.reference(),
-      this.shift,
-    );
+    if (show)
+      this.coast.environment(
+        this.engine.renderer as WebGPURenderer,
+        camera,
+        this.flat(),
+        this.shift,
+        dock,
+        this.details(),
+        this.air(),
+        this.clouds(),
+        this.water(),
+        this.models(),
+      );
+    if (show)
+      this.coast.update(
+        camera,
+        this.engine.renderer.domElement.height,
+        this.flat(),
+        address,
+        this.reference(),
+        this.shift,
+      );
+    if (this.mode() === 'Section') this.coast.weather.hideSky();
     this.cpu = performance.now() - start;
     if (dt) this.intervals.push(dt * 1000);
     if (this.intervals.length >= 30) {
@@ -398,9 +581,9 @@ export class CylinderCoastComponent {
       this.stats.set(
         p95.toFixed(1) +
           ' ms p95  ·  ' +
-          this.coast.visible +
+          (show ? this.coast.visible : 0) +
           ' patches  ·  ' +
-          this.coast.fine +
+          (show ? this.coast.fine : 0) +
           ' fine',
       );
       this.status.set(
@@ -423,7 +606,51 @@ export class CylinderCoastComponent {
       0.09,
       0.22,
     );
-    if (this.mode() === 'Crossing') {
+    if (this.inspecting) {
+      const yaw = this.turn + 0.58,
+        pitch = clamp(
+          this.tilt + (this.mode() === 'Section' ? 0.95 : 0.37),
+          -1.52,
+          1.52,
+        );
+      target.set(0, radius, 0);
+      camera.up.set(0, 1, 0);
+      camera.position
+        .set(
+          Math.sin(yaw) * Math.cos(pitch),
+          Math.sin(pitch),
+          Math.cos(yaw) * Math.cos(pitch),
+        )
+        .multiplyScalar(Math.max(33200, 46100 / camera.aspect) * this.zoom)
+        .add(target);
+      this.hull.stars.position.copy(camera.position);
+      camera.far = Math.max(160000, camera.position.length() + 26000);
+    } else if (this.mode() === 'Follow' && this.actorView) {
+      const a = this.actorView.actor,
+        plane = a instanceof Airplane;
+      const p = actorSite(a, a.x, a.y, a.z),
+        s = wrap(p.s - this.shift);
+      project({ ...p, s }, f, target);
+      const pitch = clamp(
+        (plane ? 0.21 : 0.105) + this.tilt + f * 0.86,
+        0.04,
+        1.55,
+      );
+      const look = new Vector3(0, Math.sin(pitch), Math.cos(pitch));
+      camera.up.set(0, Math.cos(pitch), -Math.sin(pitch));
+      for (const v of [look, camera.up]) {
+        v.applyAxisAngle(
+          new Vector3(0, 1, 0),
+          this.turn +
+            (plane ? -Math.PI / 2 + 0.37 : Math.PI + a.heading + 0.62),
+        );
+        v.applyAxisAngle(new Vector3(1, 0, 0), (-(1 - f) * s) / radius);
+      }
+      camera.near = (plane ? 0.25 : 0.025) / a.scale;
+      camera.position
+        .copy(target)
+        .addScaledVector(look, ((plane ? 55 : 5.4) * this.zoom) / a.scale);
+    } else if (this.mode() === 'Crossing') {
       const progress = clamp((now - this.tourStart) / 16000);
       const t = (1 - Math.cos(2 * Math.PI * progress)) / 2;
       // Roll continuously instead of computing up from a zero radius at the axis.
@@ -539,9 +766,14 @@ export class CylinderCoastComponent {
       camera.aspect,
       1,
       0,
-      this.mode() === 'End' || this.mode() === 'Dock' || this.mode() === 'Ride'
-        ? lift
-        : 0,
+      this.inspecting
+        ? 0.05
+        : this.mode() === 'Follow' ||
+            this.mode() === 'End' ||
+            this.mode() === 'Dock' ||
+            this.mode() === 'Ride'
+          ? lift
+          : 0,
       camera.aspect,
       1,
     );
@@ -595,7 +827,13 @@ export class CylinderCoastComponent {
     if (!(event.target instanceof HTMLCanvasElement)) return;
     event.target.setPointerCapture(event.pointerId);
     const hit = this.dockView.pick(this.aim(event));
-    if (hit && this.mode() !== 'Crossing' && this.mode() !== 'Ride') {
+    if (
+      hit &&
+      !this.inspecting &&
+      !this.actorView &&
+      this.mode() !== 'Crossing' &&
+      this.mode() !== 'Ride'
+    ) {
       this.animation = undefined;
       this.selected.set(true);
       const site = this.flight.dock;
@@ -724,6 +962,9 @@ export class CylinderCoastComponent {
     capture: () => {
       const mode = this.mode();
       if (
+        mode === 'Exterior' ||
+        mode === 'Section' ||
+        mode === 'Follow' ||
         mode === 'Crossing' ||
         mode === 'Grove' ||
         mode === 'Sky' ||
