@@ -50,9 +50,14 @@ test('seeds reproduce, edited codes round trip, corrupt codes fail closed', () =
     assert.equal(decode(code), undefined);
 });
 
-test('Bruno can swap his cap for wire frames and keep his trim in saved looks', () => {
+test('Bruno keeps the goatee with cap or wire frames and can restore the earlier trim', () => {
   const start = original(bruno);
-  assert.equal(start.moustache, 4);
+  assert.equal(start.moustache, 5);
+  const old = decode('C3-09010f160503000p1l07020004030000')!;
+  assert.equal(old.moustache, 4);
+  const head = (model: ReturnType<typeof crewMember>) =>
+    (model.root.getObjectByName('head') as Mesh).material as ShaderMaterial;
+  assert.equal(head(crewMember(data, old)).defines['GOATEE'], undefined);
   assert.equal(start.cap, 1);
   assert.equal(decode(encode({ ...start, eyewear: 2 })), undefined);
   for (const cap of [0, 1])
@@ -60,6 +65,16 @@ test('Bruno can swap his cap for wire frames and keep his trim in saved looks', 
       const look = { ...start, cap, eyewear };
       assert.deepEqual(decode(encode(look)), look);
       const model = crewMember(data, look);
+      assert.equal(head(model).defines['GOATEE'], 1);
+      const eye = model.root.getObjectByName('eye') as Mesh;
+      const upper = (eye.material as ShaderMaterial).uniforms['upper'];
+      model.update();
+      const resting = upper.value;
+      assert.ok(resting < 29);
+      model.update(0, undefined, 'Excited');
+      assert.equal(upper.value, 31);
+      model.update();
+      assert.equal(upper.value, resting);
       const named = (name: string) =>
         model.root.getObjectsByProperty('name', name) as Mesh[];
       assert.equal(named('brim').length, cap);
@@ -97,6 +112,28 @@ test('Bruno can swap his cap for wire frames and keep his trim in saved looks', 
                 part.name,
               );
           }
+      }
+    }
+});
+
+test('Bruno keeps the long locks above the temples with or without a cap', () => {
+  for (const cap of [0, 1])
+    for (const volume of limits.volume) {
+      const { root } = crewMember(data, { ...original(bruno), cap, volume });
+      const head = root.getObjectByName('head') as Mesh;
+      const skin = head.material as ShaderMaterial;
+      assert.equal(skin.defines['CROP'], 1);
+      // Moustache locks live under the expression group.
+      const locks = head.parent!.children.filter((c) => c.name === 'lock') as Mesh[];
+      assert.ok(locks.length);
+      for (const lock of locks) {
+        const paint = lock.material as ShaderMaterial;
+        assert.equal(paint.defines['TIPPED'], 1);
+        assert.ok(
+          paint.uniforms['roots'].value.equals(skin.uniforms['roots'].value),
+        );
+        lock.geometry.computeBoundingBox();
+        assert.ok(lock.geometry.boundingBox!.min.y > 395);
       }
     }
 });
@@ -192,7 +229,7 @@ test('moods leave the gait alone and release to the automatic wave and blink', (
 });
 
 test('each expression stays visible through the facial hair at both extremes', () => {
-  for (const moustache of [0, 1, 2, 3, 4]) {
+  for (const moustache of [0, 1, 2, 3, 4, 5]) {
     const model = crewMember(data, { ...original(), moustache, eyewear: 1 });
     const surfaces: Mesh[] = [];
     const centre = new Vector3();

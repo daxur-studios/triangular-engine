@@ -75,6 +75,10 @@ The [kitty study](/docs/plans/096_capsule-kitty.md) supplies the visual directio
 
 ## Delivery progress
 
+- [x] 2026-12-17 — Replaced Bruno’s pointed side locks with a close taper, then refined it to a skin fade. Checked the silhouette with and without the cap.
+
+- [x] 2026-12-17 — Refined the portrait with a lighter goatee and verified both looks while keeping the original Trim option.
+
 - [x] 2026-12-16 — Added Bruno and checked both looks, eye clearance, reactions, phone controls and saved recipes.
 
 - [x] 2026-12-15 — Added four more expressions and optional voices for all eight reactions. Verified sound controls, jaw movement, gear clearance and the responsive layout.

@@ -58,7 +58,7 @@ export const limits = {
   dye: [0, dyes.length - 1],
   skin: [0, skins.length - 1],
   accent: [0, accents.length - 1],
-  moustache: [0, 4],
+  moustache: [0, 5],
   eyewear: [0, 3],
   radio: [0, 1],
   cap: [0, 1],
@@ -92,7 +92,7 @@ export function original(preset = 0): Look {
       legs: 28,
       eyes: 93,
       skin: 2,
-      moustache: 4,
+      moustache: 5,
       cap: 1,
     }),
   };

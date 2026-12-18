@@ -440,9 +440,14 @@ export function crewMember(data: Data, look: Look) {
 
   parent = head.group;
   const complexion = clay(skin, 0.014, true);
-  if (style === 'crop') complexion.defines['CHEEK_MARKS'] = 1;
-  if (o.moustache === 4) {
+  if (style === 'crop') {
+    complexion.defines['CROP'] = 1;
+    complexion.uniforms['roots'] = { value: new Color(o.palette[3]) };
+  }
+  const goatee = o.moustache === 5;
+  if (o.moustache === 4 || goatee) {
     complexion.defines['TRIM'] = 1;
+    if (goatee) complexion.defines['GOATEE'] = 1;
     complexion.uniforms['stubble'] = { value: new Color(dark) };
     complexion.uniforms['chin'] = { value: profile === 'neck' ? 295 : 288 };
   }
@@ -468,7 +473,7 @@ export function crewMember(data: Data, look: Look) {
     eyes.push({ s, lid, gaze, lashes, socket, pupil: focus, brow });
     parent = focus.group;
     const iris = oval(
-      clay('#352c2c', 0.054, false, lid, true),
+      clay(style === 'crop' ? '#4c3024' : '#352c2c', 0.054, false, lid, true),
       pupil,
       8.8,
       9.1,
@@ -512,7 +517,7 @@ export function crewMember(data: Data, look: Look) {
   tube(
     style === 'pigtails' || style === 'pony' ? '#9f4035' : '#542e27',
     2.2,
-    [-15, 335, 58.8],
+    [-15, style === 'crop' ? 333.5 : 335, 58.8],
     [-10, 331, 60.1],
     [0, 329, 61],
     [10, 331, 60.1],
@@ -530,7 +535,7 @@ export function crewMember(data: Data, look: Look) {
     sweep(col, r, style === 'shaggy' ? bendLock(path, o) : path, false);
   }
   function sweep(
-    col: string,
+    col: string | Paint,
     r: number,
     path: P[],
     curl: boolean,
@@ -602,7 +607,18 @@ export function crewMember(data: Data, look: Look) {
     mesh.geometry.computeVertexNormals();
   }
   if (style === 'crop') {
-    crop(o, { add, oval, tube, lock, scalp, block });
+    const tips = new Map<string, Paint>();
+    function tipped(col: string, r: number, ...path: P[]) {
+      let paint = tips.get(col);
+      if (!paint) {
+        paint = clay(col);
+        paint.defines['TIPPED'] = 1;
+        paint.uniforms['roots'] = complexion.uniforms['roots'];
+        tips.set(col, paint);
+      }
+      sweep(paint, r, path, false);
+    }
+    crop(o, { add, oval, tube, lock: tipped, block });
   } else if (style === 'bob') {
     scalp(dark, [0, 412, -10], 69, 61, 65);
     const hem = hinge(head.group, 0, 431, 0);
@@ -1070,20 +1086,20 @@ export function crewMember(data: Data, look: Look) {
       }
     }
   }
-  if (o.moustache === 4) {
+  if (o.moustache === 4 || goatee) {
     parent = expression;
     mouth.position.y = -2.5;
     laugh.position.y -= 3;
     tongue.position.y -= 3;
     for (const s of [-1, 1])
       sweep(
-        dark,
-        2.5,
+        goatee ? hair : dark,
+        goatee ? 1.75 : 2.5,
         [
-          [0, 343, 61],
+          [goatee ? s * 1.2 : 0, 343, 61],
           [s * 6, 343, 62.2],
           [s * 14, 342, 60.8],
-          [s * 22, 338, 57.5],
+          [s * (goatee ? 20 : 22), 338, goatee ? 58.5 : 57.5],
         ],
         false,
         false,
@@ -1138,7 +1154,7 @@ export function crewMember(data: Data, look: Look) {
     // Keep the handlebar below the lower eye, including its exaggerated pose.
     if (o.moustache)
       expression.position.y =
-        (o.moustache === 4 ? -1.5 : o.moustache === 1 ? -4 : -6) -
+        (o.moustache >= 4 ? -1.5 : o.moustache === 1 ? -4 : -6) -
         3 * fit.fun -
         Math.max(0, (fit.eyes - 1) * 29);
   }
@@ -1193,7 +1209,9 @@ export function crewMember(data: Data, look: Look) {
       pupil.turn(0, 0, 0);
       brow.turn(0, 0, s * eye.tilt);
       brow.group.position.y += eye.brow;
-      lid.upper.value = eye.top ?? 31;
+      // A relaxed resting gaze. Keep the full range for reactions and waves.
+      const relaxed = style === 'crop' && mouth.visible;
+      lid.upper.value = relaxed ? 20 + s * 1.5 : eye.top ?? 31;
       lid.lower.value = eye.bottom ?? -31;
       lid.slope.value = s * (eye.slope ?? 0);
       const tracking = mood === 'Clueless' || eye.top != null ? 0.17 : 1;

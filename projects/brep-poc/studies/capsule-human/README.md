@@ -4,7 +4,7 @@
 
 Open `artifacts/capsule-human/workshop.html` after running the build below. The page works offline. Pick a starting look or **Shuffle** the crew. Try seeds **15**, **17** and **32**. A seed restores the initial shuffle. **Look code** captures the exact character after further edits. Keep the code and paste it into the same dialog to load it again.
 
-Open `artifacts/capsule-human/bruno.html` to start on **Bruno**. In **Gear**, choose **Bare** and **Wire** to see the highlighted crop with rectangular glasses. The black cap and raised pilot goggles replace each other. **Trim** adds the short beard, lip patch and slim moustache to any character.
+Open `artifacts/capsule-human/bruno.html` to start on **Bruno**. In **Gear**, choose **Bare** and **Wire** to see the highlighted crop with rectangular glasses. The black cap and raised pilot goggles replace each other. Bruno starts with **Goatee**, a slim moustache and a small crescent of hair on the chin. Choose **Trim** for the previous jawline beard. Both work on any character.
 
 **Original**, **Drawing** and **3D guide** set head size and leg length together. Switch between a capsule and short neck, tune eye size and spacing, then try **Hair & suit**. Shaggy’s locks sweep sideways. The bunches on Pigtails move around the scalp. Bob cut varies the length below a fixed fringe. Curly afro lifts the curls around the crown. Ponytail swings around one high tie that matches the suit accent. All ten looks support volume and colour changes.
 

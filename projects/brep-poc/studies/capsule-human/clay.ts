@@ -44,7 +44,10 @@ export function clay(
       #include <common>
       #include <logdepthbuf_pars_vertex>
       varying vec3 n, v, p;
-      #if defined(TRIM) || defined(CHEEK_MARKS)
+      #ifdef TIPPED
+        varying float alongLock;
+      #endif
+      #if defined(TRIM) || defined(CROP)
         varying vec3 facePoint;
       #endif
       #ifdef SMOOTH_SHADOW
@@ -53,7 +56,10 @@ export function clay(
       #endif
       void main() {
         p = (modelMatrix * vec4(position,1.)).xyz;
-        #if defined(TRIM) || defined(CHEEK_MARKS)
+        #ifdef TIPPED
+          alongLock = uv.x;
+        #endif
+        #if defined(TRIM) || defined(CROP)
           facePoint = position;
         #endif
         v = cameraPosition - p;
@@ -68,8 +74,14 @@ export function clay(
       #include <logdepthbuf_pars_fragment>
       uniform vec2 floorScale;
       uniform vec3 base;
-      #if defined(TRIM) || defined(CHEEK_MARKS)
+      #if defined(TRIM) || defined(CROP)
         varying vec3 facePoint;
+      #endif
+      #if defined(CROP) || defined(TIPPED)
+        uniform vec3 roots;
+      #endif
+      #ifdef TIPPED
+        varying float alongLock;
       #endif
       #ifdef TRIM
         uniform vec3 stubble;
@@ -90,7 +102,22 @@ export function clay(
       void main(){
         #include <logdepthbuf_fragment>
         vec3 pigment=base;
-        #ifdef TRIM
+        #ifdef TIPPED
+          pigment=mix(roots,base,smoothstep(.32,.96,alongLock));
+        #endif
+        #ifdef GOATEE
+          // A short crescent wrapping under the chin. Limit the pigment
+          // to the front of the loft so the cheeks and neck stay bare.
+          float x=abs(facePoint.x);
+          float y=facePoint.y-max(chin,295.);
+          float edge=y-.014*x*x;
+          float tuft=length(vec2(x/18.,(edge-8.)/6.8));
+          float lipY=facePoint.y-318.;
+          float lip=length(vec2(x/(5.+.55*clamp(lipY,-3.,3.)),lipY/2.6));
+          float amount=max(.87*(1.-smoothstep(.74,1.12,tuft)),
+                           .79*(1.-smoothstep(.66,1.14,lip)));
+          pigment=mix(pigment,stubble,amount*smoothstep(32.,45.,facePoint.z));
+        #elif defined(TRIM)
           // Follow the loft around the jaw, fading towards the temples.
           float side=abs(facePoint.x);
           float height=facePoint.y-chin;
@@ -101,7 +128,16 @@ export function clay(
           trim=max(trim, (1.-smoothstep(.48,1.15,soul))*step(45.,facePoint.z)*.94);
           pigment=mix(pigment,stubble,1.-pow(1.-trim,1.5));
         #endif
-        #ifdef CHEEK_MARKS
+        #ifdef CROP
+          // Mid skin fade. Leave the ear and nape completely clear, dropping
+          // the blend towards the back. Keep a defined edge at the forehead.
+          float z=facePoint.z;
+          float start=350.+21.*smoothstep(-58.,9.,z);
+          float temple=smoothstep(20.,33.,z);
+          float line=mix(start,399.,temple)+17.*smoothstep(31.,49.,z);
+          float width=mix(36.,5.,temple);
+          float density=smoothstep(line,line+width,facePoint.y);
+          pigment=mix(pigment,roots,density*(2.-density));
           float spot=min(distance(facePoint.xy,vec2(-34.,332.)),distance(facePoint.xy,vec2(43.,342.)));
           pigment*=1.-.73*step(20.,facePoint.z)*(1.-smoothstep(.85,1.7,spot));
         #endif

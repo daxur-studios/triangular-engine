@@ -23,7 +23,7 @@
    If `docs/handover/` has a handover for the work you are picking up, read it first. Write a handover only when the owner
    asks for one; when a session ends with work open, offer one in your closing message and wait for a yes
    ([convention](docs/handover/README.md)).
-5. **DO NOT COMMIT**: Never create git commits (`git commit`). Multiple agents and developers work concurrently in the workspace; creating commits interferes with concurrent branches, worktrees, and tasks. Leave all changes uncommitted in the working tree.
+5. Follow the owner's global `work-practices/commits-and-review.md` for local staging, commits, worktrees and merges. If unavailable, leave changes unstaged for review. Push only on request.
 
 ## Common commands
 
@@ -46,7 +46,6 @@ For a library-only edit loop, use `npm run watch`. `npm run start` prepares a li
 
 ## Change conventions
 
-- **Do not commit**: Never run `git commit`. Leave all changes in the working tree for the user/maintainer.
 - **No private repos in this public repo**: never name private/consumer repositories, apps or their paths (code, docs, engineering records, plans, CHANGELOG, commit text). Write generic wording such as "a consumer app"; keep repo-specific notes in that repo.
 - Keep public exports and secondary-entry-point `public-api.ts` files intentional.
 - Add or update a colocated `*.spec.ts` for behavior changes.

@@ -7,94 +7,62 @@ type Tools = {
   add: (g: BufferGeometry, col: string, p: Point, gloss?: number) => Mesh;
   tube: (col: string, r: number, ...path: Point[]) => Mesh;
   lock: (col: string, r: number, ...path: Point[]) => void;
-  scalp: (col: string, p: Point, x: number, y: number, z: number) => void;
   oval: (col: string, p: Point, x: number, y: number, z: number) => Mesh;
   block: (p: Point, r: number) => void;
 };
 
 export function crop(
   o: Appearance,
-  { add, oval, scalp, lock, block, tube }: Tools,
+  { add, oval, lock, block, tube }: Tools,
 ) {
-  const [hair, dark, light, base, upper, lower] = o.palette;
-  scalp(base, [0, 409, -7], 66, 58, 63);
-  scalp(dark, [0, 385, -33], 62, 53, 36);
-  for (let i = -6; i <= 6; i++) {
-    const a = i * 0.267;
-    const polar = (radius: number, y: number, turn = 0): Point => [
-      radius * Math.sin(a + turn),
-      y,
-      -radius * Math.cos(a + turn) - 3,
-    ];
-    const end = 332 + 32 * (i / 6) ** 4 + 3 * Math.cos(4 * i);
-    lock(
-      i % 2 ? base : hair,
-      11,
-      polar(48, 425, -0.17),
-      polar(62, 398, -0.08),
-      polar(62, end + 19),
-      polar(56, end, 0.06),
-    );
-  }
-  for (const s of [-1, 1]) {
-    lock(
-      hair,
-      9,
-      [s * 39, 430, 28],
-      [s * 58, 405, 29],
-      [s * 62, 383, 21],
-      [s * 60, 359, 19],
-    );
-    lock(
-      base,
-      11,
-      [s * 25, 434, 32],
-      [s * 51, 419, 33],
-      [s * 64, 395, 23],
-      [s * 66, 374, 12],
-    );
-  }
-  // Only the loose tips project past the band. Keep their roots inside the cap.
+  const [hair, , light, , upper, lower] = o.palette;
+  // The short sides follow the face loft. Bury the longer locks at the
+  // crown, drawing the outer ones in so their roots blend into the taper.
   const sweep = (o.angle - 12) * 0.42;
   if (!o.cap) {
+    const rise = (o.size - 1) * 49;
     for (let i = -3; i <= 3; i++) {
-      const x = 16 * i,
-        drop = i * i * 2.3,
-        rise = (o.size - 1) * 49;
+      const x = 14 * i,
+        drop = i * i * 2.05 + 3 * Math.sin(i * 4);
       lock(
-        i % 2 ? lower : upper,
-        16 * o.size,
-        [x, 419, -48],
-        [x - 9, 452 - drop, -28],
-        [x + 3, 464 - drop + rise, 8],
-        [x + 14 + sweep, 457 - drop + rise, 38],
+        Math.abs(i) === 3 ? lower : i % 2 ? upper : light,
+        (16 - Math.abs(i)) * o.size,
+        [x * 0.78, 408, -40],
+        [x - 4, 445 - drop, -32],
+        [x + 3, 463 - drop + rise, 5],
+        [
+          x + (13 + sweep) * (1 - Math.abs(i) / 4),
+          450 - drop + rise,
+          40 - drop * 0.6,
+        ],
       );
     }
     lock(
       light,
-      10,
-      [0, 447, 6],
-      [2, 465, 16],
-      [10, 478, 21],
-      [6 + sweep, 485 + o.lift * 0.4, 20],
+      11 * o.size,
+      [-10, 445, 6],
+      [-2, 465 + rise, 18],
+      [12 + sweep * 0.4, 476 + rise, 24],
+      [32 + sweep * 0.6, 478 + rise, 18],
     );
   }
+  // Only the loose tips project past the band. Keep their roots inside the cap.
   for (let i = -3; i <= 3; i++) {
     const x = i * 15,
       d = i * i * 1.85;
     const lift = o.cap ? 0 : (o.size - 1) * 38;
     const y = (o.cap ? 435 : 459 + lift + 4 * Math.sin(3.8 * i)) - d * 0.54;
     const tip = Math.max(
-      410,
-      416 + 5 * Math.sin(4 * i) + 4 * Math.cos(3 * i) - Math.abs(i) * 1.7,
+      411,
+      420 + 7 * Math.sin(4 * i) + 4 * Math.cos(3 * i) - Math.abs(i) * 1.7,
     );
     lock(
-      [lower, upper, lower, upper, light, upper, lower][i + 3],
-      (o.cap ? 9 : 13) * o.size,
+      [hair, lower, upper, upper, light, upper, lower][i + 3],
+      (o.cap ? 9 : 12.5 - Math.abs(i) * 0.7) * o.size,
       [x - 7, 427 - d * 0.5, 28],
-      [x - 5, y, 45 - d],
-      [x + 5, y - 10, (o.cap ? 55 : 59) - d],
-      [x + (i < -1 ? -4 : 11) + sweep, tip, 60 - d],
+      [x - 6, y, 45 - d],
+      [x + 1, y - 10, (o.cap ? 55 : 59) - d],
+      [x + (i < -1 ? -4 : 12) + sweep * (1 - Math.abs(i) / 4), tip, 60 - d],
     );
   }
   if (!o.cap) return;
@@ -151,8 +119,8 @@ export function crop(
     p.setXYZ(
       i,
       x * (1 - 0.1 * v * v),
-      p.getY(i) - 15 * u * u + 13 * v,
-      86 * v - 24 * u ** 4 * v,
+      p.getY(i) - 15 * u * u + 13 * v + 6 * (1 - v),
+      86 * v - 24 * u ** 4,
     );
   }
   bill.computeVertexNormals();

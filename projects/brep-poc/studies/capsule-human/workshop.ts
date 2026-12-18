@@ -335,6 +335,7 @@ function controls() {
       'Classic',
       'Beard',
       'Trim',
+      'Goatee',
     ]);
     choice('Eyewear', 'eyewear', ['None', 'Glasses', 'Goggles', 'Wire']);
     choice('Headphones', 'radio', ['Off', 'Radio']);

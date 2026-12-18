@@ -177,6 +177,12 @@ The portrait uses the existing workshop rig. Keep the cap and glasses independen
 
 All 27 workshop tests and strict TypeScript passed. Checked front, side and oblique renders, full-body framing and a phone-width run with the mischievous expression. The first pass let an outer lock touch an enlarged eye and generated conflicting headwear. Raised the outer locks and made the headwear choice exclusive in the generator and controls.
 
+2026-12-17 — Bruno now starts with a small goatee, a thinner moustache, brown eyes and a relaxed half-smile. The new facial hair choice uses a separate value so saved Trim recipes still select the original beard. Existing shuffle ranges are unchanged. Inspected both looks from the front and side, checked the phone controls and tested the resting gaze after a reaction. Strict TypeScript and all 27 workshop tests passed.
+
+2026-12-17 — The crop now follows the head surface around the ears and fades at the nape. Only the longer hair on top uses separate locks. Their roots share the taper colour and transition into highlights along the sweep. Adjusted the brim to meet the cap at the temples. Checked front, profile and rear renders, alternate dyes and both volume limits. Strict TypeScript and all 28 workshop tests passed.
+
+2026-12-17 — Bruno wears a skin fade. The blend now starts at bare skin above the ears and dips towards the nape. The mid height is a visual choice for this portrait. The forehead edge, highlighted locks and facial hair remain independent of the fade.
+
 ## Scope history
 
 <!-- tri:scope-history -->
