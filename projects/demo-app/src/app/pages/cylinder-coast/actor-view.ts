@@ -19,7 +19,7 @@ export type Actor = Airplane | Pedestrian;
 export function actorSite(actor: Actor, x: number, y: number, z: number) {
   const scale = actor.scale;
   return actor instanceof Airplane
-    ? local(airfield, (z - strip / 2) / scale, y / scale, -x / scale)
+    ? local(actor.origin, (z - strip / 2) / scale, y / scale, -x / scale)
     : local(actor.origin, x / scale, y / scale, z / scale);
 }
 
@@ -35,6 +35,8 @@ export class ActorView {
   private count = 0;
   private split = false;
   private station = 0;
+  private stripOffset = 0;
+  private drawingStrip = false;
   private readonly tint = new Color();
   constructor(
     coast: Coast,
@@ -63,11 +65,21 @@ export class ActorView {
     return new Vector3().fromArray(this.actor.positions, 3 * i);
   }
   private vertex(p: Vector3) {
-    const { x, h, s } = actorSite(this.actor, p.x, p.y, p.z);
-    const delta = s - this.station;
+    const scale = this.actor.scale;
+    const { x, h, s } = this.drawingStrip
+      ? local(airfield, (p.z - strip / 2) / scale, p.y / scale, -p.x / scale)
+      : actorSite(this.actor, p.x, p.y, p.z);
+    const delta = this.drawingStrip
+      ? s - airfield.s + this.stripOffset
+      : s - this.station;
     this.xyz.setXYZ(this.count, x, h, delta);
     this.rgb.setXYZ(this.count++, this.tint.r, this.tint.g, this.tint.b);
-    if (Math.abs(this.offsets[0].value + delta) > halfWrap) this.split = true;
+    const v = this.offsets[0].value + delta;
+    if (Math.abs(v) > halfWrap) {
+      this.split = true;
+      this.offsets[1].value =
+        this.offsets[0].value - Math.sign(v) * 2 * halfWrap;
+    }
   }
   private quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3) {
     this.vertex(a);
@@ -168,6 +180,7 @@ export class ActorView {
         new Vector3(x - w / 2, y, z + d / 2),
       );
     };
+    this.drawingStrip = true;
     mark(0, strip / 2, stripWidth, strip, 0, '#354757');
     for (const side of [-1, 1]) {
       mark(56 * side, strip / 2, 1.5, strip, 0.012, '#ffb139');
@@ -189,6 +202,7 @@ export class ActorView {
         new Vector3(x, -airfield.h * a.scale, 0),
       );
     }
+    this.drawingStrip = false;
     const pts = a.craft.nodes.map((_, i) => this.point(i));
     const paint = pts.map(() => '#dfebf3');
     for (const t of a.craft.tree)
@@ -217,7 +231,12 @@ export class ActorView {
       this.vertex(q);
       this.vertex(r);
       this.tint.set('#223341');
-      for (const v of [p, q, r]) this.vertex(new Vector3(v.x, 0.03, v.z));
+      if (a.clearance < 80) {
+        const heights = [p, q, r].map((v) => a.ground.height(v.x, v.z));
+        if (Math.max(...heights) - Math.min(...heights) < 4)
+          for (const [i, v] of [p, q, r].entries())
+            this.vertex(new Vector3(v.x, heights[i] + 0.055, v.z));
+      }
     };
     for (const {
       nodes: [i, j, k],
@@ -277,9 +296,14 @@ export class ActorView {
   }
   update(shift: number) {
     const a = this.actor;
-    this.station = a instanceof Airplane ? airfield.s : a.origin.s;
+    this.station = a.origin.s;
     const centre = (this.offsets[0].value = wrap(this.station - shift));
-    this.offsets[1].value = centre + (centre < 0 ? 2 : -2) * halfWrap;
+    // The strip stays attached to the original shore as the plane changes basis.
+    const distance = wrap(airfield.s - this.station);
+    this.stripOffset =
+      Math.abs(distance) < halfWrap / 2
+        ? distance
+        : wrap(airfield.s - shift) - centre;
     this.count = 0;
     this.split = false;
     if (a instanceof Airplane) this.airplane(a);

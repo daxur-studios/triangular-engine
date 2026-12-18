@@ -31,6 +31,15 @@ export { radius } from './habitat';
   const core = await Core.load(
     fs.readFileSync(require.resolve('@daxur-studios/ribcage/beam_core.wasm')),
   );
+  if (process.argv.includes('--coast')) {
+    const { exerciseFlight } = require('./cylinder-departure.cjs');
+    for (const scale of [1,0.25,0.5,10]) {
+      const run = exerciseFlight({ core, Airplane, Route, berth, BEAM_BROKEN, radius }, scale);
+      fs.mkdirSync('artifacts/cylinder-coast', {recursive:true});
+      fs.writeFileSync('artifacts/cylinder-coast/coast-'+process.pid+'-'+scale+'.json', JSON.stringify(run));
+    }
+    return;
+  }
   const results = [];
   for (const scale of [0.25, 0.5, 1, 10]) {
     const omega = Math.sqrt(9.81 / (radius * scale));

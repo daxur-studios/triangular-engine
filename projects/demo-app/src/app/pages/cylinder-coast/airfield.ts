@@ -3,6 +3,7 @@ import {
   compileCraft,
   Core,
   JOINT_ROTOR,
+  EVENT_BREAK,
   loadCraft,
   lockJoint,
   saveCraft,
@@ -10,14 +11,20 @@ import {
   World,
   type LegSpec,
 } from '@daxur-studios/ribcage';
-import { radius, type Address } from './habitat';
+import { halfLength, radius } from './habitat';
+import { Airspace, airfield, strip } from './airspace';
+import { Route } from './route';
+import { berth } from './dock';
 
 // Dimensions follow Ribcage's runway demonstrator. Keep aircraft and airfield
 // in SI units even when the landscape changes scale.
-export const strip = 3200,
-  stripWidth = 120;
-export const airfield: Address = { x: 0, h: 660, s: 1750 };
+export { airfield, strip, stripWidth } from './airspace';
+export type Exercise = 'Runway' | 'Coast' | 'Drop';
 const deg = Math.PI / 180;
+// Host trig can differ by one bit between browsers and Node. Quantise the
+// actuator commands only, leaving the solver and telemetry at full precision.
+const actuator = (n: number) => Math.round(n * 1e6) / 1e6;
+const signed = (a: number) => a - 360 * Math.floor((a + 180) / 360);
 const limit = (x: number, max: number) => Math.max(-max, Math.min(max, x));
 
 function trainer() {
@@ -193,8 +200,24 @@ export class Airplane {
   private readonly brakes = ['mainWheelL', 'mainWheelR'].map((id) =>
     this.craft.joints.findIndex((j) => this.craft.tree[j.child].id === id),
   );
+  readonly ground: Airspace;
   get pivot() {
-    return (radius - airfield.h) * this.scale;
+    return this.ground.pivot;
+  }
+  get origin() {
+    return this.ground.origin;
+  }
+  broken = 0;
+  impact = 0;
+  heading = 0;
+  get cruising() {
+    return this.exercise === 'Coast' || !this.auto;
+  }
+  get horizontal() {
+    return Math.hypot(this.speed, this.drift);
+  }
+  get altitude() {
+    return this.pivot - Math.hypot(this.x, this.pivot - this.y);
   }
   positions: Float64Array;
   drift = 0;
@@ -230,10 +253,22 @@ export class Airplane {
   constructor(
     core: Core,
     readonly scale: number,
+    route = new Route(berth()),
+    readonly exercise: Exercise = 'Runway',
   ) {
     const b = this.batch;
     this.world = new World(core);
-    b.setTerrain(2, 33, -stripWidth / 2, 0, stripWidth, 0.8);
+    this.ground = new Airspace(route, scale);
+    if (exercise === 'Drop') {
+      // A repeatable gear-first drop on the graded shoreline, engine off.
+      this.ground.angle = airfield.s / radius;
+      this.ground.prepare(b, 0, strip / 2);
+      const y = this.ground.height(0, strip / 2) + 24;
+      for (const n of this.craft.nodes) {
+        n.y += y;
+        n.z += strip / 2 - 65;
+      }
+    } else this.ground.prepare(b, 0, 65);
     compileCraft(b, this.craft, {
       rigid: true,
       wheelContact: true,
@@ -269,17 +304,27 @@ export class Airplane {
     this.x = mid(0);
     this.y = y;
     this.z = z;
-    this.pitch = Math.atan2(diff(1), Math.hypot(diff(0), diff(2))) / deg;
-    this.yaw = Math.atan2(diff(0), diff(2)) / deg;
-    const wing = (id: string) =>
-      centre(this.craft.tree.find((t) => t.id === id)!.nodeOf, 1);
+    const angle = this.cruising ? Math.atan2(this.x, this.pivot - y) : 0;
+    const sn = Math.sin(angle),
+      c = Math.cos(angle);
+    const lateral = diff(0) * c + diff(1) * sn;
+    this.pitch =
+      Math.atan2(diff(1) * c - diff(0) * sn, Math.hypot(lateral, diff(2))) /
+      deg;
+    this.yaw = Math.atan2(lateral, diff(2)) / deg;
+    const wing = (id: string) => {
+      const ids = this.craft.tree.find((t) => t.id === id)!.nodeOf;
+      return centre(ids, 1) * c - centre(ids, 0) * sn;
+    };
     this.bank = Math.atan2(wing('wingL') - wing('wingR'), 14) / deg;
     this.clearance = Infinity;
     for (const wheel of this.wheels)
       for (const i of wheel.nodeOf)
         this.clearance = Math.min(
           this.clearance,
-          p[i * 3 + 1] - this.craft.nodes[i].radius,
+          p[i * 3 + 1] -
+            this.craft.nodes[i].radius -
+            this.ground.height(p[i * 3], p[i * 3 + 2]),
         );
     this.peak = Math.max(this.peak, this.clearance);
     if (!this.takeoff && this.clearance > 0.5) this.takeoff = this.z;
@@ -297,22 +342,38 @@ export class Airplane {
         : 0;
     this.stopped = this.still >= 60;
     this.outside =
-      this.z < 6 || this.z > strip - 6 || Math.abs(this.x) > stripWidth / 2 - 2;
+      Math.abs(this.z - strip / 2) >= halfLength * this.scale - 16 ||
+      Math.hypot(this.x, this.pivot - this.y) < 30;
+  }
+  private get turn() {
+    return this.auto ? (this.z > 400 && this.heading < 42 ? 1 : 0) : this.roll;
+  }
+  get vertical() {
+    const r = this.pivot - this.y;
+    return (this.climb * r - this.drift * this.x) / Math.hypot(r, this.x);
   }
   private steer() {
     const b = this.batch;
     const airborne = !!this.takeoff && !this.touchdown;
     const pitchRate = (this.pitch - this.previousPitch) * 10,
-      yawRate = (this.yaw - this.previousYaw) * 10;
+      yawRate = signed(this.yaw - this.previousYaw) * 10;
+    const cruise = this.cruising;
+    const speed = cruise ? this.horizontal : this.speed;
+    if (cruise && airborne)
+      this.heading = signed(
+        this.heading + 0.1 * (this.turn * 4 + this.rudder * 2),
+      );
     this.previousPitch = this.pitch;
     this.previousYaw = this.yaw;
     if (this.auto) {
       this.throttle =
-        this.step < 60 || this.touchdown || (airborne && this.z > 690)
+        this.step < 60 ||
+        this.touchdown ||
+        (!cruise && airborne && this.z > 690)
           ? 0
           : !this.takeoff
             ? 1
-            : Math.max(0, Math.min(1, 0.19 + (37 - this.speed) * 0.15));
+            : Math.max(0, Math.min(1, 0.19 + (37 - speed) * 0.15));
       this.brake = !!this.touchdown;
     }
     const targetHeight = Math.min(16, Math.max(1.3, (930 - this.z) * 0.055));
@@ -320,8 +381,16 @@ export class Airplane {
       airborne && this.z > 800 && this.clearance < 5
         ? -0.68 - 0.2 * this.clearance
         : limit((targetHeight - this.y) * 0.42, 2.6);
-    const targetPitch = !this.auto
-      ? 5
+    const rate = this.auto
+      ? limit((42 - this.altitude) * 0.35, 3)
+      : this.pitchInput * 5;
+    const targetPitch = cruise
+      ? airborne
+        ? 5 +
+          rate * 1.6 +
+          (rate - this.vertical) * 1.6 +
+          0.4 * limit(37 - speed, 5)
+        : 8
       : airborne
         ? 4.9 +
           desired * 1.6 +
@@ -336,34 +405,35 @@ export class Airplane {
       ? this.speed > 20
         ? limit(1.3 * (2 - this.pitch) - 1.5 * pitchRate - 3, 25)
         : 0
-      : this.speed > 25
-        ? limit(
-            targetPitch - this.pitch - 2 * pitchRate + this.pitchInput * 14,
-            24,
-          )
+      : speed > 25
+        ? limit(targetPitch - this.pitch - 2 * pitchRate, 24)
         : 0;
     const rudder =
-      this.speed > 3
-        ? limit(
-            -this.yaw -
-              yawRate -
-              0.04 * this.x -
-              this.drift * 0.45 +
-              this.rudder * 14,
-            20,
-          )
+      speed > 3
+        ? cruise
+          ? limit(
+              signed(this.heading - this.yaw) - yawRate + 8 * this.rudder,
+              20,
+            )
+          : limit(
+              -this.yaw -
+                yawRate -
+                0.04 * this.x -
+                this.drift * 0.45 +
+                this.rudder * 14,
+              20,
+            )
         : 0;
-    b.setThrottle(0, this.throttle);
+    b.setThrottle(0, actuator(this.throttle));
     this.craft.aero.forEach((e, i) => {
-      if (e.control === 'elevator') b.setAeroDeflection(i, -elevator * deg);
-      if (e.control === 'rudder') b.setAeroDeflection(i, rudder * deg);
+      if (e.control === 'elevator')
+        b.setAeroDeflection(i, actuator(-elevator * deg));
+      if (e.control === 'rudder')
+        b.setAeroDeflection(i, actuator(rudder * deg));
       if (e.control === 'aileron')
         b.setAeroDeflection(
           i,
-          this.roll *
-            5 *
-            deg *
-            (this.craft.nodes[e.nodes[0].node].x < 0 ? 1 : -1),
+          this.roll * deg * (this.craft.nodes[e.nodes[0].node].x < 0 ? 1 : -1),
         );
     });
     for (let i = 0; i < 2; i++) {
@@ -382,19 +452,76 @@ export class Airplane {
                 4500,
                 (this.brake
                   ? 1800 * Math.min(1, Math.max(0.35, this.speed / 12))
-                  : 0) + limit(1500 * correction, this.brake ? 3000 : 4000),
+                  : 0) +
+                  actuator(limit(1500 * correction, this.brake ? 3000 : 4000)),
               ),
             ),
       );
     }
     this.apply();
   }
+  private jets(x: number, y: number, z: number) {
+    for (const side of [1, -1]) {
+      const tip = this.craft.tree
+        .find((t) => t.id === (side === 1 ? 'wingR' : 'wingL'))!
+        .nodeOf.slice(-4);
+      const k = side / tip.length;
+      for (const i of tip)
+        this.batch.addForce(
+          i,
+          actuator(x * k),
+          actuator(y * k),
+          actuator(z * k),
+        );
+    }
+  }
+  get paused() {
+    return this.outside || (this.impact > 0 && this.step - this.impact >= 150);
+  }
   advance(omega: number) {
-    if (this.outside) return;
-    if (this.step % 6 === 0) this.steer();
+    if (this.paused) return;
+    const change = this.impact
+      ? 0
+      : this.ground.reorient(this.batch, this.x, this.y);
+    if (change) {
+      const x = this.x,
+        radial = this.pivot - this.y;
+      this.x = x * Math.cos(change) - radial * Math.sin(change);
+      this.y = this.pivot - radial * Math.cos(change) - x * Math.sin(change);
+    }
+    if (this.ground.prepare(this.batch, this.x, this.z)) this.apply();
+    if (this.step % 6 === 0 && !this.impact && this.exercise !== 'Drop')
+      this.steer();
+    if (this.cruising && !this.impact && this.horizontal > 5) {
+      // The two tip jets form a couple, with no net force. Rotate them with
+      // the local vertical and the aircraft's horizontal heading.
+      const t = Math.atan2(this.x, this.pivot - this.y);
+      const sn = Math.sin(t),
+        c = Math.cos(t),
+        yaw = this.yaw * deg;
+      const bank = limit(
+        300 * (this.bank - this.turn * 17) + 150 * this.bankRate,
+        2400,
+      );
+      const torque = limit(
+        250 * signed(this.yaw - this.heading) + 150 * this.yawRate,
+        2400,
+      );
+      this.jets(
+        -sn * bank + c * Math.sin(yaw) * torque,
+        c * bank + sn * Math.sin(yaw) * torque,
+        Math.cos(yaw) * torque,
+      );
+      this.apply();
+    }
     // Simulated wingtip reaction jets for bank hold. Ailerons alone give
     // strong adverse yaw on this long flexible wing at approach speed.
-    if (this.auto && (this.speed > 5 || (this.touchdown && this.speed > 0.5))) {
+    if (
+      !this.impact &&
+      this.exercise === 'Runway' &&
+      this.auto &&
+      (this.speed > 5 || (this.touchdown && this.speed > 0.5))
+    ) {
       const thrust = limit(
         300 * this.bank + 150 * this.bankRate + 65 * this.drift + 6 * this.x,
         2400,
@@ -403,18 +530,7 @@ export class Airplane {
         250 * this.yaw + 150 * this.yawRate + 150 * this.drift + 14 * this.x,
         2400,
       );
-      for (const side of [1, -1]) {
-        const tip = this.craft.tree
-          .find((t) => t.id === (side === 1 ? 'wingR' : 'wingL'))!
-          .nodeOf.slice(-4);
-        for (const i of tip)
-          this.batch.addForce(
-            i,
-            0,
-            (side * thrust) / tip.length,
-            (side * yaw) / tip.length,
-          );
-      }
+      this.jets(0, thrust, yaw);
       if (this.touchdown) {
         // Lift dump during rollout, distributed across the main wing spars.
         const load = Math.max(0, Math.min(1, (this.speed - 17) / 15));
@@ -433,6 +549,17 @@ export class Airplane {
     });
     this.step++;
     this.read();
+    for (const e of this.world.events()) {
+      if (e.kind !== EVENT_BREAK) continue;
+      this.broken++;
+      if (!this.impact) {
+        this.impact = this.step;
+        this.heading = this.yaw;
+        this.throttle = 0;
+        this.batch.setThrottle(0, 0);
+        this.apply();
+      }
+    }
   }
   dispose() {
     this.world.free();

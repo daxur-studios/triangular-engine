@@ -75,6 +75,11 @@ console.log(dir);
       await page.screenshot({ path: dir + '/' + name + '.jpg', quality: 90 });
       assert.equal(metrics[4], '');
     };
+    if (process.argv.includes('--departure')) {
+      await require('./cylinder-departure.cjs').inspect(page, click, snap, process.argv[process.argv.indexOf('--departure')+1]);
+      assert.deepEqual(errors, []);
+      return;
+    }
     await snap('outside');
     console.log(await page.evaluate(() => lab.environment()));
     for (const size of ['0.25', '0.5', '10', '1']) {
@@ -140,7 +145,7 @@ console.log(dir);
         () =>
           !lab.actorView.actor.auto &&
           lab.actorView.actor.throttle === 0.4 &&
-          lab.actorView.actor.rudder === -1,
+          lab.actorView.actor.rudder === 1,
       ),
     );
     await page.keyboard.up('q');

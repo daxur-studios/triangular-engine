@@ -10,7 +10,7 @@ import {
 } from 'triangular-engine/testing';
 import { Hull, shells, sizes, hoopMPa } from './hull';
 import { ActorView, actorSite } from './actor-view';
-import { Airplane } from './airfield';
+import { Airplane, type Exercise } from './airfield';
 import { Pedestrian } from './pedestrian';
 import { Coast } from './coast';
 import { Flight, loadCore } from './flight';
@@ -74,6 +74,8 @@ export class CylinderCoastComponent {
   readonly info = signal('');
   readonly walking = signal(true);
   readonly pilot = signal(true);
+  readonly exercise = signal<Exercise>('Runway');
+  readonly instruments = signal('');
   readonly power = signal(0);
   actorView?: ActorView;
   get inspecting() {
@@ -227,6 +229,10 @@ export class CylinderCoastComponent {
       this.status.set(String(e));
     }
   }
+  sortie(exercise: Exercise) {
+    this.exercise.set(exercise);
+    this.play('Plane');
+  }
   play(activity: 'Vehicle' | 'Walk' | 'Plane', focus = true) {
     const flight = this.flight;
     if (!flight) return;
@@ -251,7 +257,12 @@ export class CylinderCoastComponent {
     const actor =
       activity === 'Walk'
         ? new Pedestrian(flight.deck.core, this.scale(), flight.vehicle.route)
-        : new Airplane(flight.deck.core, this.scale());
+        : new Airplane(
+            flight.deck.core,
+            this.scale(),
+            flight.vehicle.route,
+            this.exercise(),
+          );
     this.actorView = new ActorView(this.coast, actor);
     this.actorView.update(this.shift);
     this.hull.section.add(this.actorView.root);
@@ -266,7 +277,8 @@ export class CylinderCoastComponent {
   }
   manual(power = this.power()) {
     const a = this.actorView?.actor;
-    if (!(a instanceof Airplane)) return;
+    if (!(a instanceof Airplane) || a.exercise === 'Drop' || a.impact) return;
+    if (a.auto) a.heading = a.yaw;
     this.pilot.set((a.auto = false));
     this.power.set(power);
     a.throttle = power / 100;
@@ -282,8 +294,9 @@ export class CylinderCoastComponent {
         this.walking.set((a.walking = this.keys.has('w')));
     } else if (a instanceof Airplane) {
       a.pitchInput = axis('w', 's');
-      a.roll = axis('a', 'd');
-      a.rudder = axis('q', 'e');
+      // Looking along aircraft +Z with +Y up, screen right is -X.
+      a.roll = axis('d', 'a');
+      a.rudder = axis('e', 'q');
       if (!a.auto) a.brake = this.keys.has(' ');
     }
   }
@@ -437,28 +450,50 @@ export class CylinderCoastComponent {
     );
     const actor = this.actorView?.actor;
     if (actor) {
+      const previousStep = actor.step;
       for (let i = before; i < this.flight.steps; i++)
         actor.advance(this.flight.omega);
       if (
         this.lastShift !== this.shift ||
-        before !== this.flight.steps ||
+        previousStep !== actor.step ||
         !actor.step
       )
         this.actorView!.update(this.shift);
       if (actor instanceof Airplane) {
         if (actor.auto) this.power.set(Math.round(actor.throttle * 100));
+        this.instruments.set(
+          actor.broken
+            ? actor.broken +
+                (actor.broken === 1 ? ' beam broken · ' : ' beams broken · ') +
+                Math.abs(actor.sink).toFixed(1) +
+                ' m/s sink'
+            : 'Heading ' +
+                (Math.round(360 - actor.yaw) % 360) +
+                '° · Bank ' +
+                (-actor.bank).toFixed(0) +
+                '° · ' +
+                (actor.vertical >= 0 ? '+' : '') +
+                actor.vertical.toFixed(1) +
+                ' m/s',
+        );
         this.info.set(
-          (actor.outside
-            ? 'Outside strip · paused'
-            : actor.stopped
-              ? 'Stopped'
-              : actor.touchdown
-                ? 'Rollout'
-                : actor.takeoff
-                  ? 'Flying'
-                  : 'Takeoff') +
+          (actor.impact
+            ? actor.paused
+              ? 'Impact · paused'
+              : 'Impact'
+            : actor.outside
+              ? 'Flight limit · paused'
+              : actor.exercise === 'Drop'
+                ? 'Drop test'
+                : actor.stopped
+                  ? 'Stopped'
+                  : actor.touchdown
+                    ? 'Rollout'
+                    : actor.takeoff
+                      ? 'Flying'
+                      : 'Takeoff') +
             ' · ' +
-            actor.speed.toFixed(1) +
+            actor.horizontal.toFixed(1) +
             ' m/s · ' +
             Math.max(0, actor.clearance).toFixed(1) +
             ' m clear',
@@ -627,12 +662,13 @@ export class CylinderCoastComponent {
       camera.far = Math.max(160000, camera.position.length() + 26000);
     } else if (this.mode() === 'Follow' && this.actorView) {
       const a = this.actorView.actor,
-        plane = a instanceof Airplane;
+        plane = a instanceof Airplane,
+        drop = plane && a.exercise === 'Drop';
       const p = actorSite(a, a.x, a.y, a.z),
         s = wrap(p.s - this.shift);
       project({ ...p, s }, f, target);
       const pitch = clamp(
-        (plane ? 0.21 : 0.105) + this.tilt + f * 0.86,
+        (drop ? 0.13 : plane ? 0.21 : 0.105) + this.tilt + f * 0.86,
         0.04,
         1.55,
       );
@@ -642,14 +678,21 @@ export class CylinderCoastComponent {
         v.applyAxisAngle(
           new Vector3(0, 1, 0),
           this.turn +
-            (plane ? -Math.PI / 2 + 0.37 : Math.PI + a.heading + 0.62),
+            (plane
+              ? -Math.PI / 2 +
+                (drop ? 0.98 : 0.37) +
+                ((a.impact ? a.heading : a.yaw) * Math.PI) / 180
+              : Math.PI + a.heading + 0.62),
         );
         v.applyAxisAngle(new Vector3(1, 0, 0), (-(1 - f) * s) / radius);
       }
       camera.near = (plane ? 0.25 : 0.025) / a.scale;
       camera.position
         .copy(target)
-        .addScaledVector(look, ((plane ? 55 : 5.4) * this.zoom) / a.scale);
+        .addScaledVector(
+          look,
+          ((drop ? 34 : plane ? 55 : 5.4) * this.zoom) / a.scale,
+        );
     } else if (this.mode() === 'Crossing') {
       const progress = clamp((now - this.tourStart) / 16000);
       const t = (1 - Math.cos(2 * Math.PI * progress)) / 2;

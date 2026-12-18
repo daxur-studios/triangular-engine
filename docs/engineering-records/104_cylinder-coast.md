@@ -402,6 +402,35 @@ Run `node tools/cylinder-inspect.cjs http://triangular-demo.localhost:4200 --lan
 
 The [68-second narrated walkthrough](../../artifacts/videos/cylinder-hull/run-rfjmqr/demo.mp4) is local only. Regenerate from the workspace root with `node node_modules/@daxur-studios/stop-motion-ui/bin/stop-motion-ui.mjs run tools/scene-tests/cylinder-hull.video.mjs --out artifacts/videos/cylinder-hull --codec h264`. Set `CYLINDER_URL` to the preview host when testing an isolated checkout. The recording exercised the revised gear drawing, section rotation and a full assisted runway run while unfolding and closing. It includes labelled accelerated waits. A manually flown landing and an unrestricted circuit remain untested.
 
+## Coast flight and gear drop
+
+**Coast flight** starts another takeoff. At 400 m along the runway the assist commands a left bank and a 42° heading change, then levels out. **Take control** retains pitch damping, heading hold and wingtip jets. In the chase view the pilot looks along local +Z with +Y up, so D and E turn toward −X. The runway approach retains its original differential braking and lift dump. The three exercises each start a fresh aircraft.
+
+The previous strip-only contact world stopped at its edges. A moving 49 × 49 grid at 2 m spacing now samples the graded fine coast triangles in aircraft axes, with the original 3.2 km × 120 m platform overriding the ground under the runway. Updates occur at 22 m offsets. The wheel readout follows the solver grid's diagonal. At 6° from the current tangent, a rigid change of coordinates rotates the intact craft and its velocities around the habitat axis in 7.5° increments. The runway remains in its construction frame. The cut only changes draw offsets. Ribcage still supplies the spin field once per step.
+
+The coast grid approximates sharp edges over a cell and treats water as solid. There is no separate underside or wall contact, endcap solver, collision with trees or buildings, or continuous simulation of debris far from the fuselage. The test pauses within 16 m of an end or 30 m of the spin axis. The assisted departure holds an altitude relative to the runway and does not avoid mountains. A full circuit, a manual return and a flown crash into rough ground remain open.
+
+**Gear drop** starts with the engine off and a nominal 24 m drop over the default road at axial and circumferential zero. This is an isolated vertical impact experiment. On the first break the motor cuts and the tangent frame stays fixed. After 150 more physics steps the aircraft pauses for inspection. The count is from beam break events checked against the final solver flags. The display still simplifies gear and skin geometry.
+
+### Departure checks
+
+Run `node tools/cylinder-actors.cjs` for the original walks and landings and `node tools/cylinder-actors.cjs --coast` for the new exercises. The latter writes local replay references to `artifacts/cylinder-coast/coast-<pid>-<scale>.json`. The new suite follows each departure with five seconds of right turn at 15% throttle. All four turns passed. Normal landings stopped with zero breaks and at most 5.1 cm rebound. The 25 cylinder specifications passed.
+
+| Habitat | Departure time before takeover | Changes of basis | Clearance at takeover | Drop sink speed | Beams broken in drop |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Small | 45 s | 7 | 207 m | 17.52 m/s | 7 |
+| Medium | 45 s | 3 | 371 m | 17.85 m/s | 15 |
+| Large | 126.7 s | 8 | 702 m | 17.93 m/s | 6 |
+| Future | 45 s | 0 | 4,984 m | 15.73 m/s | 1 |
+
+Large reached axial station 3,487 m from the near threshold, 287 m beyond the far threshold. No takeoff or departure broke a beam. On steps changing basis the maximum radial displacement was 2.9 cm across the runs, including actual flight motion. The first cross-runtime replay disagreed by step 60. Initial geometry and position arrays were identical, but host trigonometry differed in the final decimal places. Rounding control outputs to six decimals before issuing commands kept solver precision intact.
+
+For the browser check run `node tools/cylinder-inspect.cjs http://triangular-demo.localhost:4200 --departure artifacts/cylinder-coast/coast-<pid>-1.json` in an exclusive slot. Use the matching Large reference from the same build. Local screenshots regenerate under `artifacts/cylinder-coast/<timestamp>/`.
+
+In Large, all 37 one-second departure samples, four one-second drop samples and the paused impact state matched between Node, a fixed-view Chrome control and Chrome with projection and cut changes. The browser exercised manual takeover and a right turn. One isolated WebGPU run on NVIDIA Ampere at 1600 × 960 sampled 120 render intervals per pose after 22 warm frames. The 95th percentile was 19.4 ms banking, 14.3 ms at the cut, 17.1 ms over the coast, 16.2 ms in the manual turn and 7.4–7.5 ms with the aircraft paused. Worst sampled interval was 26.3 ms. Machine load was not capped. An earlier run reached 30.8 ms at the 95th percentile in the bank. A steady 60 fps with gameplay headroom remains unproven.
+
+The [56-second narrated departure and impact](../../artifacts/videos/cylinder-flight/run-1nDbMB/demo.mp4) is local only. Regenerate with `node node_modules/@daxur-studios/stop-motion-ui/bin/stop-motion-ui.mjs run tools/scene-tests/cylinder-flight.video.mjs --out artifacts/videos/cylinder-flight --codec h264`. Set `CYLINDER_URL` to target an isolated preview. The takeoff wait is labelled at 4×.
+
 ## Scope history
 
 <!-- tri:scope-history -->

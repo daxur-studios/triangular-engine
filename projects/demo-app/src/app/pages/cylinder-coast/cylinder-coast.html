@@ -21,8 +21,8 @@
       }
       <div>{{ stats() }}</div>
       @if(activity()!=='Vehicle'){
-        <div class="dock live"><strong>{{activity()==='Walk'?'Coast walk':'Runway 01'}}</strong>
-        <div>{{info()}}</div>@if(activity()==='Plane'){<div>3.2 km × 120 m · runway test</div>}</div>
+        <div class="dock live"><strong>{{activity()==='Walk'?'Coast walk':exercise()==='Drop'?'Gear drop · 24 m':exercise()==='Coast'?'Coast flight':'Runway 01'}}</strong>
+        <div>{{info()}}</div>@if(activity()==='Plane'){<div>{{instruments()}}</div>}</div>
       }@else if(!inspecting){
       <div class="dock" [class.active]="selected()">
         <strong
@@ -242,12 +242,23 @@
           @if(activity()==='Walk'){
             <button (click)="walk()">{{walking()?'Stop':'Resume'}}</button>
             <small>W / S start & stop · A / D turn</small>
-          }@else{
+          }@else if(exercise()!=='Drop'){
             <button [disabled]="!pilot()" (click)="manual()" [class.on]="!pilot()">{{pilot()?'Take control':'Manual'}}</button>
             <label>Power {{power()}}%<input aria-label="Throttle" type="range" min="0" max="100" [value]="power()" (input)="manual(+$any($event.target).value)"/></label>
           }
         </div>
-        @if(activity()==='Plane'){<div class="hint">{{pilot()?'Auto · wingtip jets + lift dump':'Pitch assist'}} · W/S pitch · A/D roll · Q/E rudder · Space brakes</div>}
+        @if(activity()==='Plane'){
+          <div class="line">
+            <button (click)="sortie('Runway')" [class.on]="exercise()==='Runway'">Runway landing</button>
+            <button (click)="sortie('Coast')" [class.on]="exercise()==='Coast'">Coast flight</button>
+            <button (click)="sortie('Drop')" [class.on]="exercise()==='Drop'">Gear drop</button>
+          </div>
+          @if(exercise()==='Drop'){
+            <div class="hint">Engine off · 24 m above the road · pauses after breakage</div>
+          }@else{
+            <div class="hint">{{pilot()?'Auto':'Manual'}} · Wingtip assist · W/S pitch · A/D turn · Q/E rudder · Space brakes</div>
+          }
+        }
       }
       }@else if(mode()==='Section'){
         <div class="line"><label>Section {{seam().toFixed(1)}}°<input aria-label="Section" type="range" min="0" max="360" step="0.1" [value]="seam()" (input)="seam.set(+$any($event.target).value)"/></label></div>

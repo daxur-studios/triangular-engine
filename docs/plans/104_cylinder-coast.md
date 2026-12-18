@@ -31,7 +31,7 @@ Open the [grove](http://triangular-demo.localhost:4200/cylinder-coast?grove). To
 
 Open the [exterior](http://triangular-demo.localhost:4200/cylinder-coast?hull). Drag to orbit and scroll to zoom. Change the hull design, then choose **Cutaway** and drag **Section** to see another half. **Interior** returns to planning. Changing size restarts physics. The three steel concepts and one speculative size use Earth gravity at sea level. See [the assumptions](../engineering-records/104_cylinder-coast.md#hull-and-size-assumptions).
 
-**Walk** starts on the coast opposite the dock. Use W to start, S to stop and A/D to turn. **Fly plane** runs a short assisted takeoff, climb, descent and braked rollout. Use **Take control** or move the throttle to fly with pitch assistance. W/S pitch down/up, A/D roll, Q/E steer the rudder, and space applies the brakes. The aircraft test has a bounded runway. **Restart** repeats the assisted run. **Follow** resumes the camera, and **Center here** moves the cut away from the subject.
+**Walk** starts on the coast opposite the dock. Use W to start, S to stop and A/D to turn. **Fly plane** runs a short assisted takeoff, climb, descent and braked rollout. Choose **Coast flight** to take off, bank left and leave the strip. Use **Take control** or move the throttle for assisted manual flight. W/S pitch down/up, A/D bank and turn, Q/E steer the rudder, and space applies the brakes. **Gear drop** starts a separate 24 m engine-off test over the road. **Runway landing** returns to the original approach. **Restart** repeats the selected exercise. **Follow** resumes the camera, and **Center here** moves the cut away from the subject.
 
 <!-- tri:scope -->
 
@@ -52,6 +52,7 @@ Keep the physical habitat rotating while its interior opens to a rectangle. A pl
 - **clouds** — Vary the cloud banks and reduce work in empty space. Acceptance: Compare identical weather and camera paths with the original box march. Record a complete assisted lap with all layers active while continually changing projection and seam. Track tyre clearance and separate normal and accelerated rates.
 - **inspection** — Inspect a closed, configurable hull and a lengthwise section. Acceptance: Orbit both, switch between four physical radii and resume interior play without changing the simulation on a view change. Record the material assumptions.
 - **inhabitants** — Walk on the coast and fly a flexible gear plane in the moving frame. Acceptance: Show a controlled walk, lift-off and touchdown on a marked axial strip, with the visual cut independent of physics. Measure the new modes.
+- **departure** — Fly past the runway on the curved coast. Acceptance: Keep the plane intact through a change of basis, take over and turn, compare sampled states during seam and projection changes, and demonstrate structural damage in a separate gear-first impact. Recheck normal landings at all sizes.
 
 ## Relationships
 
@@ -73,11 +74,14 @@ Keep the physical habitat rotating while its interior opens to a rectangle. A pl
 | clouds | done |
 | inspection | done |
 | inhabitants | done |
+| departure | done |
 
-<!-- tri:review version="1" scope-hash="7ca000b4aacebb6c9c74a97d6d3a70371efb64311d6dffe1d5a7408070d1a709" reviewed="2026-12-18" reviewer="agent" -->
+<!-- tri:review version="1" scope-hash="f8ebf0d96c2713a282f92dbb438f8e44628778d26c374eea850fe8669cd0b53f" reviewed="2026-12-18" reviewer="agent" -->
 <!-- /tri:review -->
 
 ## Delivery progress
+
+2026-12-18 — Assisted coast departure, manual turn and a separate gear-first drop passed at four sizes. [ER 104](../engineering-records/104_cylinder-coast.md#departure-checks) records the replay comparison, terrain contact limits and performance.
 
 2026-12-18 — The three exterior designs, section view, walking and assisted runway flight are ready for visual review. All four physical sizes passed the scripted walk and flight. [ER 104](../engineering-records/104_cylinder-coast.md#checks-on-18-december) records the assistance, bounds and measurements.
 

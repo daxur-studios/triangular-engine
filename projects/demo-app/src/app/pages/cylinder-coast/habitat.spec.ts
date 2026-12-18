@@ -15,7 +15,9 @@ import {
 } from './habitat';
 import { hoopMPa, sizes, shells, Hull } from './hull';
 import { actorSite } from './actor-view';
-import { Airplane, airfield, strip } from './airfield';
+import { Airplane, airfield, strip, stripWidth } from './airfield';
+import { Airspace } from './airspace';
+import { CommandBatch } from '@daxur-studios/ribcage';
 import { local } from './dock';
 import { Coast, indices } from './coast';
 import { HabitatAirVolume } from 'triangular-engine/atmosphere';
@@ -23,7 +25,6 @@ import { halfLength as extent } from './habitat';
 import { weatherCell, cloudBounds, profiles } from './weather';
 import { soil } from './woodland';
 import { GroundWindow, Route, ring } from './route';
-import type { CommandBatch } from '@daxur-studios/ribcage';
 
 describe('cylindrical coast', () => {
   it('keeps the steel scenarios below the example hoop allowance and flags the future case', () => {
@@ -62,7 +63,10 @@ describe('cylindrical coast', () => {
   });
   it('keeps the runway axial, the right wing against spin and the airframe in metres', () => {
     for (const { scale } of sizes) {
-      const plane = Object.assign(Object.create(Airplane.prototype), { scale });
+      const plane = Object.assign(Object.create(Airplane.prototype), {
+        scale,
+        ground: new Airspace(new Route(berth()), scale),
+      });
       const centre = actorSite(plane, 0, 0, strip / 2);
       expect(centre).toEqual(airfield);
       const wing = actorSite(plane, 14, 0, strip / 2);
@@ -73,6 +77,55 @@ describe('cylindrical coast', () => {
       expect(actorSite(plane, 0, 0, 0)).toEqual(
         local(airfield, -strip / 2 / scale, 0, 0),
       );
+    }
+  });
+  it('ends the elevated runway at both thresholds and both shoulders', () => {
+    for (const { scale } of sizes) {
+      const air = new Airspace(new Route(berth()), scale);
+      for (const z of [0, strip])
+        for (const sign of [-1, 1]) {
+          const edge = (sign * stripWidth) / 2;
+          air.prepare(new CommandBatch(), edge, z);
+          expect(air.height(edge, z)).toBe(0);
+          expect(air.height(edge + sign * 4, z)).toBeLessThan(-1);
+          expect(air.height(edge, z + (z ? 4 : -4))).toBeLessThan(-1);
+        }
+    }
+  });
+  it('samples graded coast vertices at the seam and after a full rotation', () => {
+    const route = new Route(berth());
+    for (const { scale } of sizes)
+      for (const j of [-240, 0, 59, 240, 480]) {
+        const air = new Airspace(route, scale);
+        air.angle = (airfield.s - j * dz) / radius;
+        air.prepare(new CommandBatch(), 0, strip / 2);
+        expect(air.height(0, strip / 2)).toBeCloseTo(
+          (route.vertex(0, j) - airfield.h) * scale,
+          5,
+        );
+      }
+  });
+  it('keeps physical positions unchanged across an airborne change of basis', () => {
+    for (const { scale } of sizes) {
+      const ground = new Airspace(new Route(berth()), scale);
+      const plane = Object.assign(Object.create(Airplane.prototype), {
+        scale,
+        ground,
+      });
+      const r = ground.pivot - 45,
+        x = -0.16 * r;
+      const before = actorSite(plane, x, 45, 550);
+      const t = ground.reorient(new CommandBatch(), x, 45);
+      expect(t).toBeLessThan(0);
+      const after = actorSite(
+        plane,
+        x * Math.cos(t) - r * Math.sin(t),
+        ground.pivot - r * Math.cos(t) - x * Math.sin(t),
+        550,
+      );
+      expect(after.x).toEqual(before.x);
+      expect(after.h).toBeCloseTo(before.h, 7);
+      expect(after.s).toBeCloseTo(before.s, 7);
     }
   });
   it('keeps the full cloud ellipsoid inside the tighter proxy while bending', () => {
