@@ -48,7 +48,8 @@ module.exports = async function planeLap(page, dir, info) {
       angle: a.lapDistance / ring * 360, stopped: a.stopped, broken: a.broken,
       touchdown: a.touchdown, sink: a.sink, rebound: a.rebound,
       elapsed: (performance.now() - start) / 1000, rows,
-      gpu: metrics.gpuPasses?.total, verdict: metrics.verdict, issues: metrics.invalidReasons,
+      gpu: metrics.gpuPasses?.total && { count: metrics.gpuPasses.total.count, medianMs: metrics.gpuPasses.total.medianMs, p95Ms: metrics.gpuPasses.total.p95Ms },
+      verdict: metrics.verdict, issues: metrics.invalidReasons,
     };
   });
   const { rows, ...summary } = result;

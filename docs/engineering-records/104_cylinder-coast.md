@@ -454,6 +454,10 @@ The Fly lap exercise uses a second runway along the cylinder's circumference. Ri
 
 The Large fixture completed the lap in 26,252 fixed steps. It touched down at 253.2 m along the runway, with a local descent rate of 1.61 m/s, and stopped at 330.5 m. No beams broke. The stop was 0.58 m off the centreline. This is an assisted flight test. Unassisted flight and other cylinder sizes have not been verified for the lap.
 
+An isolated WebGPU run at 1920 × 1080 on an RTX 3080 Laptop GPU sampled 120 normal-speed frames near each of 60°, 180° and 300°. With all layers on, the seam moving and the projection sweeping from 0 to 1, the combined median frame interval was 16.9 ms and p95 was 26.1 ms. The worst interval was 137.7 ms. The three window p95 values were 21.9, 23.8 and 29.5 ms. This run does not establish a steady 60 fps or gameplay headroom.
+
+The rest of the lap used extra fixed steps per rendered frame to shorten the test. Those frames had a 133.1 ms median and 151.0 ms p95 and are reported separately. The combined GPU timer verdict was inconclusive because the accelerated frames reduced sampling cadence. The live landing matched the headless result and had no broken beams. Machine load was not capped. The local trace is `artifacts/cylinder-coast/1797626809088/plane-lap.json`.
+
 Run `node tools/cylinder-plane-lap.cjs` through the machine's test queue. The local result is `artifacts/cylinder-coast/plane-lap-node.json`. For live rendering and moving-seam timing, set `CYLINDER_URL` to the served checkout and `CYLINDER_PLANE_LAP=1`, then run `node tools/cylinder-check.cjs` in an exclusive slot. Normal-speed windows and accelerated simulation frames are reported separately.
 
 ## Scope history
