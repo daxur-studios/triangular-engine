@@ -11,6 +11,10 @@ const DEEPSEEK_MODEL = 'opencode-go/deepseek-v4.1-flash';
 const HYDROGEN_MODEL = 'gemini-4-hydrogen-low';
 const HYDROGEN_HIGH_MODEL = 'gemini-4-hydrogen-high';
 const HYDROGEN_MEDIUM_MODEL = 'gemini-4-hydrogen-medium';
+const AGY_MODELS = [
+  HYDROGEN_MODEL, HYDROGEN_MEDIUM_MODEL, HYDROGEN_HIGH_MODEL,
+  'gemini-helium-low', 'gemini-helium-medium', 'gemini-helium-high',
+];
 const MAX_SOURCE_BYTES = 20_000;
 const MAX_PROMPT_BYTES = 80_000;
 const MAX_OUTPUT_BYTES = 1_000_000;
@@ -23,7 +27,7 @@ export function validate(config) {
   const names = config.participants.map(p => typeof p === 'string' ? p : p?.name);
   if (names.some(p => typeof p !== 'string' || !/^[a-zA-Z][a-zA-Z0-9_-]{0,31}$/.test(p)) || new Set(names).size !== names.length)
     throw new Error('participant names must be unique simple identifiers');
-  if (config.participants.some(p => typeof p !== 'string' && (!p || ![MODEL, CODEX_MODEL, DEEPSEEK_MODEL, HYDROGEN_MODEL, HYDROGEN_MEDIUM_MODEL, HYDROGEN_HIGH_MODEL].includes(p.model)))) throw new Error('unsupported participant model');
+  if (config.participants.some(p => typeof p !== 'string' && (!p || ![MODEL, CODEX_MODEL, DEEPSEEK_MODEL, ...AGY_MODELS].includes(p.model)))) throw new Error('unsupported participant model');
   if (config.repositories?.length === 0 && config.participants.some(p => p?.model === CODEX_MODEL)) throw new Error('Codex requires a repository in this prototype');
   for (const [key, max, fallback] of [['rounds', 4, 2], ['secondsPerTurn', 120, 45], ['maxTotalCalls', 24, 8]]) {
     const value = config[key] ?? fallback;
@@ -354,7 +358,7 @@ export async function hydrogenTurn({ prompt, session, timeoutMs, repositories = 
 async function providerTurn(request) {
   if (request.model === CODEX_MODEL) return codexTurn(request);
   if (request.model === DEEPSEEK_MODEL) return deepseekTurn(request);
-  if ([HYDROGEN_MODEL, HYDROGEN_MEDIUM_MODEL, HYDROGEN_HIGH_MODEL].includes(request.model)) return hydrogenTurn(request);
+  if (AGY_MODELS.includes(request.model)) return hydrogenTurn(request);
   return claudeTurn(request);
 }
 

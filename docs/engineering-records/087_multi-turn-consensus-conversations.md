@@ -207,6 +207,10 @@ reviews and transcript compatibility, and verify the migrated workflow before re
 looking toward the active speaker. This reduces other characters crossing the line of sight;
 the agreement replay retains its wide camera. The change does not alter participant positions.
 
+### 2026-12-19 — Antigravity participants
+
+**[action]** Accept Gemini Helium at low, medium and high effort in the conversation coordinator. Existing Hydrogen configurations still use their original model IDs.
+
 ## Scope history
 
 <!-- tri:scope-history -->
