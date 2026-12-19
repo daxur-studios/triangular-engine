@@ -431,3 +431,24 @@ test('per-model effort overrides reach each participant and facilitator', async 
   assert.equal(result.effortByModel['gpt-6-luna'], 'low');
   await assert.rejects(run({ question: '?', participants: ['a', 'b'], effortByModel: { 'gpt-6-luna': 'invalid' } }), /invalid effortByModel/);
 });
+
+test('trusted panel upgrades all providers and synthesis without widening standalone JSON', async () => {
+  const approvedModels = { claude: 'claude-next', codex: 'codex-next', agy: 'agy-next-high', opencode: 'go/next' };
+  const participants = Object.entries(approvedModels).map(([name, model]) => ({ name, model }));
+  const config = { question: '?', participants, rounds: 1, synthesize: true, schemaOutput: true,
+    effortByModel: { 'claude-next': 'medium', 'codex-next': 'low' } };
+  assert.throws(() => validate({ ...config, approvedModels }), /unsupported participant/);
+  assert.throws(() => validate(config, { ...approvedModels, agy: 'other' }), /unsupported participant/);
+  assert.throws(() => validate(config, { ...approvedModels, agy: approvedModels.codex }), /invalid approved/);
+  const requests = [];
+  await run(config, { approvedModels, turn: async request => {
+    requests.push(request);
+    const reply = request.role === 'facilitator' ? { commonGround: [], disagreements: [], nextSteps: [] }
+      : { action: 'speak', speech: 'view', readiness: 'ready', agreement: {}, questions: [], responses: [] };
+    return { session: request.model, text: JSON.stringify(reply), usage: {} };
+  } });
+  assert.deepEqual(requests.map(r => r.model), [...Object.values(approvedModels), approvedModels.claude]);
+  assert.equal(requests.at(-1).effort, 'medium');
+  assert.equal(requests[1].effort, 'low');
+  assert.equal(requests[3].schema, undefined);
+});

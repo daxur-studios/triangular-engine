@@ -217,3 +217,8 @@ the agreement replay retains its wide camera. The change does not alter particip
 <!-- tri:scope-baseline state="unconfirmed" -->
 <!-- /tri:scope-baseline -->
 <!-- /tri:scope-history -->
+
+## 2026-12-19 — Provider choices
+
+- **[decision]** Accept the IAE panel through the trusted runner options. Keep standalone config validation separate and use the selected Claude model for synthesis.
+- **[verification]** All 33 coordinator tests and the library build passed. The replacement-panel test uses mock turns including synthesis.

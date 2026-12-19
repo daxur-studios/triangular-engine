@@ -1,6 +1,6 @@
 # Conversation coordinator prototype
 
-Runs separate Claude Haiku, Codex Luna, OpenCode DeepSeek V4.1 Flash, and Antigravity sessions and saves a JSON transcript after each turn. Antigravity accepts `gemini-helium-low`, `gemini-helium-medium` and `gemini-helium-high` alongside the existing Hydrogen IDs.
+Runs separate Claude, Codex, OpenCode and Antigravity sessions and saves a JSON transcript after each turn. IAE passes its approved provider IDs through the programmatic runner. Standalone JSON remains limited to the built-in models.
 
 **Ownership:** This is a prototype temporarily hosted in the engine workspace. The intended owner is
 the agentic environment, so discussions and consensus tooling can serve any repository. The capsule
