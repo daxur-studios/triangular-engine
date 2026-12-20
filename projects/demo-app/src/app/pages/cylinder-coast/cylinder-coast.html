@@ -21,9 +21,10 @@
       }
       <div>{{ stats() }}</div>
       @if(activity()!=='Vehicle'){
-        <div class="dock live"><strong>{{activity()==='Walk'?'Coast walk':exercise()==='Drop'?'Gear drop · 24 m':exercise()==='Coast'?'Coast flight':exercise()==='Lap'?'Cylinder flight lap':'Runway 01'}}</strong>
+        <div class="dock live"><strong>{{activity()==='Walk'?'Coast walk':exercise()==='Drop'?'Gear drop · 24 m':exercise()==='Soar'?'Thermal soaring':exercise()==='Coast'?'Coast flight':exercise()==='Lap'?'Cylinder flight lap':'Runway 01'}}</strong>
         <div>{{info()}}</div>@if(activity()==='Plane'){
           <div>{{instruments()}}</div>
+          @if(exercise()==='Soar') { <div>{{airflow()}}</div> }
           @if(limitedPower()!==null){
             <div>Speed assist · 40 m/s target · Engine {{limitedPower()}}%</div>
           }
@@ -257,9 +258,13 @@
             <button (click)="sortie('Runway')" [class.on]="exercise()==='Runway'">Runway landing</button>
             <button (click)="sortie('Coast')" [class.on]="exercise()==='Coast'">Coast flight</button>
             <button (click)="sortie('Lap')" [class.on]="exercise()==='Lap'">Fly lap</button>
+            <button (click)="sortie('Soar')" [class.on]="exercise()==='Soar'">Soar</button>
               <button (click)="sortie('Drop')" [class.on]="exercise()==='Drop'">Gear drop</button>
           </div>
-          @if(exercise()==='Drop'){
+          @if(exercise()==='Soar'){
+            <div class="line"><button (click)="showThermals.set(!showThermals())" [class.on]="showThermals()">Thermal markers</button></div>
+            <div class="hint">Auto launch, then engine off · Teal rises, amber sinks · Take control to steer</div>
+          }@else if(exercise()==='Drop'){
             <div class="hint">Engine off · 24 m above the road · pauses after breakage</div>
           }@else{
             <div class="hint">{{pilot()?'Auto':'Manual'}} · Wingtip assist · W/S pitch · A/D turn · Q/E rudder · Space brakes</div>

@@ -54,6 +54,8 @@ Keep the physical habitat rotating while its interior opens to a rectangle. A pl
 - **inhabitants** — Walk on the coast and fly a flexible gear plane in the moving frame. Acceptance: Show a controlled walk, lift-off and touchdown on a marked axial strip, with the visual cut independent of physics. Measure the new modes.
 - **departure** — Fly past the runway on the curved coast. Acceptance: Keep the plane intact through a change of basis, take over and turn, compare sampled states during seam and projection changes, and demonstrate structural damage in a separate gear-first impact. Recheck normal landings at all sizes.
 
+- **soaring** — Launch under power, then glide through a wall-fixed thermal. Show rising and sinking air in both projections. A pilot can take over and use the same wind field.
+
 ## Relationships
 
 - Related to [surface detail](059_lod_surface_core.md). This is an independent fixture with no new public engine API.
@@ -75,6 +77,7 @@ Keep the physical habitat rotating while its interior opens to a rectangle. A pl
 | inspection | done |
 | inhabitants | done |
 | departure | done |
+| soaring | in_progress |
 
 <!-- tri:review version="1" scope-hash="f8ebf0d96c2713a282f92dbb438f8e44628778d26c374eea850fe8669cd0b53f" reviewed="2026-12-18" reviewer="agent" -->
 <!-- /tri:review -->

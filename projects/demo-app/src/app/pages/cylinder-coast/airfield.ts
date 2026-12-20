@@ -16,11 +16,12 @@ import { Airspace, airfield, strip } from './airspace';
 import { Route } from './route';
 import { berth } from './dock';
 import { LapAirspace } from './lap-airspace';
+import { soaringFlow, type SoaringFlow } from './soaring-weather';
 
 // Dimensions follow Ribcage's runway demonstrator. Keep aircraft and airfield
 // in SI units even when the landscape changes scale.
 export { airfield, strip, stripWidth } from './airspace';
-export type Exercise = 'Runway' | 'Coast' | 'Drop' | 'Lap';
+export type Exercise = 'Runway' | 'Coast' | 'Drop' | 'Lap' | 'Soar';
 const deg = Math.PI / 180;
 // Host trig can differ by one bit between browsers and Node. Quantise the
 // actuator commands only, leaving the solver and telemetry at full precision.
@@ -221,8 +222,10 @@ export class Airplane {
   impact = 0;
   heading = 0;
   get cruising() {
-    return this.exercise !== 'Lap' && (this.exercise === 'Coast' || !this.auto);
+    return this.exercise !== 'Lap' && (this.exercise === 'Coast' || this.exercise === 'Soar' || !this.auto);
   }
+  flow?: SoaringFlow;
+  private soaring = false;
   get horizontal() {
     return Math.hypot(this.speed, this.drift);
   }
@@ -393,6 +396,7 @@ export class Airplane {
       Math.hypot(this.x, this.pivot - this.y) < 30;
   }
   private get turn() {
+    if (this.exercise === 'Soar' && this.auto) return 0;
     return this.auto ? (this.z > 400 && this.heading < 42 ? 1 : 0) : this.roll;
   }
   private get manualBank() {
@@ -424,6 +428,8 @@ export class Airplane {
         this.touchdown ||
         (!cruise && airborne && (this.exercise === 'Lap' ? this.lapDistance > (this.ground as LapAirspace).circumference + 60 : this.z > 690))
           ? 0
+          : this.exercise === 'Soar' && this.soaring
+            ? 0
           : !this.takeoff
             ? 1
             : Math.max(0, Math.min(1, 0.19 + (cruiseSpeed - speed) * 0.15));
@@ -441,7 +447,9 @@ export class Airplane {
     const rate = this.auto
       ? limit(((this.exercise === 'Lap' ? targetHeight - this.altitude : 42 - this.altitude)) * 0.35, 3)
       : this.pitchInput * 5;
-    const targetPitch = cruise
+    const targetPitch = this.exercise === 'Soar' && this.soaring && airborne
+      ? 3 + limit((speed - (this.flow?.wind[2] ?? 0) - 32) * 0.8, 8) - limit(this.vertical * 0.25, 3)
+      : cruise
       ? airborne
         ? 5 +
           rate * 1.6 +
@@ -561,6 +569,15 @@ export class Airplane {
       this.y = this.pivot - radial * Math.cos(change) - x * Math.sin(change);
     }
     if (this.ground.prepare(this.batch, this.x, this.z)) this.apply();
+    if (this.exercise === 'Soar' && this.takeoff && this.clearance > 30) this.soaring = true;
+    if (this.exercise === 'Soar' && this.step % 6 === 0) {
+      this.flow = soaringFlow(this.x, this.y, this.z, this.ground.angle, this.scale, this.step);
+      // Hold the sampled flow for six solver steps. Ribcage computes air-relative
+      // forces on each aero element; no extra lift force is applied here.
+      const wind = this.flow.wind.map(v => actuator(v)) as [number, number, number];
+      this.batch.setAir(1.225, 0, wind, 340);
+      this.apply();
+    }
     if (this.step % 6 === 0 && !this.impact && this.exercise !== 'Drop')
       this.steer();
     if (this.cruising && !this.impact && this.horizontal > 5) {

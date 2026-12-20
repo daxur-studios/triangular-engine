@@ -18,6 +18,7 @@ import { berth, local, onShell, wrap } from './dock';
 import { apron, carriage, DockView } from './dock-view';
 import { Rover } from './rover';
 import { RoverView } from './rover-view';
+import { SoaringView } from './soaring-view';
 import { dx, dz, halfLength, halfWrap, project, radius, site } from './habitat';
 
 const clamp = (v: number, min = 0, max = 1) => Math.max(min, Math.min(max, v));
@@ -103,6 +104,9 @@ export class CylinderCoastComponent {
   readonly clouds = signal(true);
   readonly water = signal(true);
   readonly models = signal(true);
+  readonly showThermals = signal(true);
+  readonly soaringView = new SoaringView();
+  readonly airflow = signal('');
   readonly forestStats = signal('');
   readonly flat = signal(0);
   readonly scale = signal(1);
@@ -168,6 +172,7 @@ export class CylinderCoastComponent {
       this.dockView.mesh,
       this.carView.mesh,
       this.roverView.root,
+      this.soaringView.mesh,
     );
     this.carView.mesh.visible = this.roverView.root.visible = false;
     this.resetFlight();
@@ -194,6 +199,7 @@ export class CylinderCoastComponent {
       renders.unsubscribe();
       errors.unsubscribe();
       this.actorView?.dispose();
+      this.soaringView.dispose();
       this.hull.dispose();
       this.flight?.dispose();
       this.dockView.dispose();
@@ -462,6 +468,10 @@ export class CylinderCoastComponent {
       )
         this.actorView!.update(this.shift);
       if (actor instanceof Airplane) {
+        if (actor.exercise === 'Soar' && actor.flow) {
+          const f = actor.flow;
+          this.airflow.set(`Air rise ${f.rise >= 0 ? '+' : ''}${f.rise.toFixed(1)} m/s · Thermal ${Math.round(f.distance)} m away · Axial wind ${f.wind[2].toFixed(1)} m/s`);
+        }
         this.limitedPower.set(
           !actor.auto && !actor.impact && actor.delivered < actor.throttle
             ? Math.round(actor.delivered * 100)
@@ -515,6 +525,8 @@ export class CylinderCoastComponent {
     }
     this.hull.update(this.mode(), this.design(), this.shift, this.flight.spin);
     const show = this.mode() !== 'Exterior';
+    this.soaringView.mesh.visible = show && actor instanceof Airplane && actor.exercise === 'Soar' && this.showThermals();
+    if (this.soaringView.mesh.visible) this.soaringView.update(this.flat(), this.shift, this.scale());
     this.coast.root.visible = this.dockView.mesh.visible = show;
     this.coast.marker.visible =
       this.coast.pin.visible =

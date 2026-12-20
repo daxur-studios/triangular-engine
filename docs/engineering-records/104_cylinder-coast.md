@@ -31,6 +31,12 @@ Plan: [PLAN-104](/docs/plans/104_cylinder-coast.md).
 
 ## History
 
+### 2026-12-20 · Thermal soaring preview
+
+The Soar exercise samples a wall-fixed rising core and sinking ring in the aircraft's current tangent frame. Ribcage receives the sampled air velocity every six steps and computes aerodynamic forces on the flexible airframe. The launch instructor cuts power after gaining clearance. The optional coloured rings and arrows are diagnostic overlays that follow the map cut and unfolding.
+
+The isolated app compiled successfully. The wind is uniform across the aircraft between samples; it does not yet model spatial gust loads on individual wings. The fixture uses the existing powered trainer with its engine off after launch. Sustained circling, measured climb performance and a dedicated sailplane remain open. The narrated preview recipe is `tools/scene-tests/cylinder-soaring.video.mjs`.
+
 ### 2026-12-15 · First fixture
 
 - A location stores axial metres, signed distance around the rim, and inward altitude. Decrease curvature from 1/R to zero while preserving distance along sea level. At zero curvature the two ends of the map cut differ by exactly one circumference. The map keeps relief for planning. The camera rides with the wall. It rolls through the middle of the flight without taking a normal at the axis.
