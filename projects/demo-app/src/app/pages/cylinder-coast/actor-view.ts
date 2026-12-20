@@ -14,9 +14,10 @@ import { wrap, local } from './dock';
 import { halfWrap, radius } from './habitat';
 import { lapStrip, lapStripOffset } from './lap-airspace';
 import { Airplane, airfield, strip, stripWidth } from './airfield';
+import { Boat, reach } from './boat';
 import { Pedestrian } from './pedestrian';
 
-export type Actor = Airplane | Pedestrian;
+export type Actor = Airplane | Pedestrian | Boat;
 export function actorSite(actor: Actor, x: number, y: number, z: number) {
   const scale = actor.scale;
   if (actor instanceof Airplane && actor.exercise === 'Lap')
@@ -132,6 +133,118 @@ export class ActorView {
         this.vertex(end.clone().add(p));
         this.vertex(end.clone().add(q));
       }
+    }
+  }
+  private boat(a: Boat) {
+    const right = this.point(1).sub(this.point(0)).normalize();
+    const up = this.point(2).sub(this.point(0)).normalize();
+    const bow = this.point(4).sub(this.point(0)).normalize();
+    const at = (x: number, y: number, z: number) =>
+      new Vector3(a.x, a.y, a.z)
+        .addScaledVector(right, x)
+        .addScaledVector(up, y)
+        .addScaledVector(bow, z);
+    const box = (
+      x: number,
+      y: number,
+      z: number,
+      w: number,
+      h: number,
+      l: number,
+      paint: string,
+    ) => {
+      const corners = Array.from({ length: 8 }, (_, i) =>
+        at(
+          x + (i & 1 ? w : -w) / 2,
+          y + (i & 2 ? h : -h) / 2,
+          z + (i & 4 ? l : -l) / 2,
+        ),
+      );
+      for (const [i, j, k, m, light] of [
+        [0, 4, 6, 2, 0.9],
+        [1, 3, 7, 5, 0.72],
+        [0, 1, 5, 4, 0.42],
+        [2, 6, 7, 3, 1],
+        [0, 2, 3, 1, 0.64],
+        [4, 5, 7, 6, 0.85],
+      ]) {
+        this.tint.set(paint).multiplyScalar(light);
+        this.quad(corners[i], corners[j], corners[k], corners[m]);
+      }
+    };
+    // Deck, gunwales, cabin glass, roof, antenna and safety ring.
+    box(0, 0, 0, 2.2, 0.78, 4.8, '#123853');
+    box(0, 0.21, 0, 2.22, 0.14, 4.82, '#f5662c');
+    box(0, 0.39, 0, 2.22, 0.08, 4.82, '#fff4cf');
+    for (let i = -5; i <= 5; i++)
+      box(i * 0.18, 0.43, 0, 0.17, 0.025, 4.48, '#c78a51');
+    box(0, 0.76, 0.46, 1.65, 0.68, 2.12, '#ffe5be');
+    box(0, 1.36, 0.46, 1.62, 0.57, 2.06, '#174664');
+    for (const x of [-0.8, 0.8]) {
+      for (const z of [-0.54, 0.4, 1.46])
+        box(x, 1.36, z, 0.09, 0.58, 0.1, '#fff3db');
+      for (const z of [-1.62, -0.2, 1.32])
+        this.tube(at(x * 1.4, 0.04, z), at(x * 1.4, 0.42, z), 0.115, '#293744');
+    }
+    box(0, 1.7, 0.46, 1.95, 0.15, 2.36, '#ff6b21');
+    box(0, 1.81, 0.46, 1.6, 0.08, 2, '#fff3db');
+    this.tube(at(0, 1.8, 0.26), at(0, 2.46, 0.26), 0.04, '#19324a');
+    this.tube(at(0, 2.46, 0.26), at(0, 2.62, 0.26), 0.105, '#ffbd38');
+    const ring = (i: number) =>
+      at(
+        0.28 * Math.cos((i * Math.PI) / 8),
+        0.84 + 0.28 * Math.sin((i * Math.PI) / 8),
+        -0.68,
+      );
+    for (let i = 0; i < 16; i++)
+      this.tube(ring(i), ring(i + 1), 0.067, i % 4 ? '#ff5420' : '#ffffff', 5);
+    for (const x of [-0.98, 0.98]) {
+      for (const z of [-2.2, -0.7, 1.7, 2.2])
+        this.tube(at(x, 0.43, z), at(x, 0.79, z), 0.03, '#e2eced');
+      this.tube(at(x, 0.79, -2.2), at(x, 0.79, 2.2), 0.035, '#e2eced');
+    }
+    this.tube(at(-0.98, 0.79, -2.2), at(0.98, 0.79, -2.2), 0.035, '#e2eced');
+
+    // Fixed posts and surface streaks in the wall chart, never on the boat.
+    const r = radius * a.scale;
+    const water = (side: number, h: number, along: number) => {
+      const x = side * Math.cos(a.heading) + along * Math.sin(a.heading);
+      const angle =
+        (along * Math.cos(a.heading) - side * Math.sin(a.heading)) / r;
+      return new Vector3(
+        x,
+        r - (r - h) * Math.cos(angle),
+        (r - h) * Math.sin(angle),
+      );
+    };
+    const river = a.waterway === 'River';
+    for (const x of [-1, 1]) {
+      const side = x * (river ? 9 : 6);
+      for (let z = -4; z <= (river ? reach : 8); z += 12) {
+        if (Math.abs(z - a.distance) > 31) continue;
+        this.tube(water(side, -0.3, z), water(side, 1.2, z), 0.16, '#24405a');
+        this.tube(water(side, 1.2, z), water(side, 1.5, z), 0.17, '#fff9d8');
+        this.tube(
+          water(side, 1.5, z),
+          water(side, 1.85, z),
+          0.17,
+          x > 0 ? '#ff5420' : '#12da98',
+        );
+      }
+    }
+    this.tint.set('#c2f4ef');
+    for (let i = 0; i < 100; i++) {
+      const x = ((i * 7.837) % 16) - 8;
+      const z =
+        ((i * 3.417 + a.waterTravel - a.distance + 120) % 40) + a.distance - 14;
+      if (Math.abs(x) < 1.2 && Math.abs(z - a.distance) < 2.6) continue;
+      const end = z + (river ? 0.82 : 0.28);
+      this.quad(
+        water(x, 0.09, z),
+        water(x + 0.035, 0.09, z),
+        water(x + 0.035, 0.09, end),
+        water(x, 0.09, end),
+      );
     }
   }
   private walker(a: Pedestrian) {
@@ -321,6 +434,7 @@ export class ActorView {
     this.count = 0;
     this.split = false;
     if (a instanceof Airplane) this.airplane(a);
+    else if (a instanceof Boat) this.boat(a);
     else this.walker(a);
     if (this.count > this.xyz.count)
       throw Error('Actor vertex capacity exceeded');

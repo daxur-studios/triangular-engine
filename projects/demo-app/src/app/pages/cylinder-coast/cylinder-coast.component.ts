@@ -11,6 +11,7 @@ import {
 import { Hull, shells, sizes, hoopMPa } from './hull';
 import { ActorView, actorSite } from './actor-view';
 import { Airplane, type Exercise } from './airfield';
+import { Boat, type Waterway } from './boat';
 import { Pedestrian } from './pedestrian';
 import { Coast } from './coast';
 import { Flight, loadCore } from './flight';
@@ -71,7 +72,9 @@ export class CylinderCoastComponent {
   readonly sizes = sizes;
   readonly hoop = hoopMPa;
   readonly design = signal(0);
-  readonly activity = signal<'Vehicle' | 'Walk' | 'Plane'>('Vehicle');
+  readonly waterway = signal<Waterway>('Lake');
+  readonly flowOn = signal(true);
+  readonly activity = signal<'Vehicle' | 'Walk' | 'Plane' | 'Boat'>('Vehicle');
   readonly info = signal('');
   readonly walking = signal(true);
   readonly pilot = signal(true);
@@ -240,7 +243,16 @@ export class CylinderCoastComponent {
     this.exercise.set(exercise);
     this.play('Plane');
   }
-  play(activity: 'Vehicle' | 'Walk' | 'Plane', focus = true) {
+  launch(site: Waterway) {
+    this.waterway.set(site);
+    this.water.set(true);
+    this.play('Boat');
+  }
+  toggleFlow() {
+    const a = this.actorView?.actor;
+    if (a instanceof Boat) this.flowOn.set((a.flowing = !a.flowing));
+  }
+  play(activity: 'Vehicle' | 'Walk' | 'Plane' | 'Boat', focus = true) {
     const flight = this.flight;
     if (!flight) return;
     if (activity !== 'Vehicle' && !(flight.vehicle instanceof Rover)) {
@@ -261,15 +273,18 @@ export class CylinderCoastComponent {
       return;
     }
     if (!(flight.vehicle instanceof Rover)) return;
+    this.flowOn.set(true);
     const actor =
-      activity === 'Walk'
-        ? new Pedestrian(flight.deck.core, this.scale(), flight.vehicle.route)
-        : new Airplane(
-            flight.deck.core,
-            this.scale(),
-            flight.vehicle.route,
-            this.exercise(),
-          );
+      activity === 'Boat'
+        ? new Boat(flight.deck.core, this.scale(), this.waterway())
+        : activity === 'Walk'
+          ? new Pedestrian(flight.deck.core, this.scale(), flight.vehicle.route)
+          : new Airplane(
+              flight.deck.core,
+              this.scale(),
+              flight.vehicle.route,
+              this.exercise(),
+            );
     this.actorView = new ActorView(this.coast, actor);
     this.actorView.update(this.shift);
     this.hull.section.add(this.actorView.root);
@@ -515,6 +530,11 @@ export class CylinderCoastComponent {
             Math.max(0, actor.clearance).toFixed(1) +
             ' m clear',
         );
+      } else if (actor instanceof Boat) {
+        this.info.set((actor.finished ? 'Reach complete · ' : '') +
+          actor.distance.toFixed(1) + ' m · Boat ' + actor.speed.toFixed(2) +
+          ' m/s · Water ' + actor.current.toFixed(2) +
+          ' m/s · Draft ' + Math.round(actor.immersion * 100) + ' cm');
       } else
         this.info.set(
           (actor.walking ? 'Walking' : 'Standing') +
@@ -618,6 +638,7 @@ export class CylinderCoastComponent {
         address,
         this.reference(),
         this.shift,
+        actor instanceof Boat,
       );
     if (this.mode() === 'Section') this.coast.weather.hideSky();
     this.cpu = performance.now() - start;
@@ -687,7 +708,7 @@ export class CylinderCoastComponent {
         s = wrap(p.s - this.shift);
       project({ ...p, s }, f, target);
       const pitch = clamp(
-        (drop ? 0.13 : plane ? 0.21 : 0.105) + this.tilt + f * 0.86,
+        (drop ? 0.13 : plane ? 0.21 : a instanceof Boat ? 0.32 : 0.105) + this.tilt + f * 0.86,
         0.04,
         1.55,
       );
@@ -710,7 +731,7 @@ export class CylinderCoastComponent {
         .copy(target)
         .addScaledVector(
           look,
-          ((drop ? 34 : plane ? 55 : 5.4) * this.zoom) / a.scale,
+          ((drop ? 34 : plane ? 55 : a instanceof Boat ? 13 : 5.4) * this.zoom) / a.scale,
         );
     } else if (this.mode() === 'Crossing') {
       const progress = clamp((now - this.tourStart) / 16000);

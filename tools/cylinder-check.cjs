@@ -6,12 +6,14 @@ const railCost = process.argv.includes("--rail-cost");
 const lapCost = process.argv.includes("--lap-cost");
 const skyCost = process.argv.includes("--sky-cost");
 const fullLap = process.argv.includes("--full-lap");
+const boat = process.argv.includes("--boat");
 const planeLap = process.argv.includes("--plane-lap") || process.env.CYLINDER_PLANE_LAP === "1";
 const cloudCost = process.argv.includes("--cloud-cost");
 const compareLayers = skyCost || process.argv.includes("--compare-layers");
 const roverCost = process.argv.includes("--rover-cost") || lapCost;
 const timing =
   fullLap ||
+  boat ||
   planeLap ||
   cloudCost ||
   process.argv.includes("--timing") ||
@@ -118,7 +120,7 @@ console.log(dir);
         .waitFor({ timeout: 10000 });
     }
     await page.goto(
-      layers || compareLayers || fullLap || planeLap || cloudCost
+      layers || compareLayers || fullLap || planeLap || boat || cloudCost
         ? "/cylinder-coast"
         : "/cylinder-coast?bare",
     );
@@ -387,6 +389,11 @@ console.log(dir);
         !/swiftshader|software/i.test(info["gpu.description"]),
     );
     assert.deepEqual([info.width, info.height, info.dpr], [1920, 1080, 1]);
+    if (boat) {
+      await require("./cylinder-boat-browser.cjs")(page, dir, info);
+      assert.equal(errors.length, 0);
+      return;
+    }
     if (planeLap) {
       await require("./cylinder-plane-lap-browser.cjs")(page, dir, info);
       assert.equal(errors.length, 0);

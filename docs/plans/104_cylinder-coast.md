@@ -35,6 +35,8 @@ Open the [exterior](http://triangular-demo.localhost:4200/cylinder-coast?hull). 
 
 <!-- tri:scope -->
 
+Choose **Boat** to float on the lake. **River** starts a fresh hull in a 68 m reach. Toggle **Cut flow** and **Start flow** while drifting. **Flat map**, **Seam**, **Cut here** and **Center here** change the view. The boat pauses at the end of the reach.
+
 ## Intended outcome
 
 Keep the physical habitat rotating while its interior opens to a rectangle. A planning mark, instanced buildings, still water and a moving test body must agree on which way is up. Exercise a 3.2 km radius by 32 km long habitat and a geometrically similar 10× version. Keep this fixture in its own demo. Leave shared terrain, editor, physics and atmosphere work untouched.
@@ -85,6 +87,8 @@ The Large fixture now uses Ribcage spatial wind for **Soar** and **Fly lap**. Se
 <!-- /tri:review -->
 
 ## Delivery progress
+
+2026-12-20 — The unpowered boat floats and drifts at four sizes. [ER 104](../engineering-records/104_cylinder-coast.md#lake-and-river) records the wall-relative flow, paired projection check and bounds.
 
 2026-12-18 — Manual steering now damps wing sweep and levels after release. [ER 104](../engineering-records/104_cylinder-coast.md#manual-turns) records the full-power reproduction and four-size check.
 

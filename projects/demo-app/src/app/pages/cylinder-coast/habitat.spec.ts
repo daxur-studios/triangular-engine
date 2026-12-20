@@ -378,6 +378,44 @@ describe('cylindrical coast', () => {
       coast.dispose();
     }
   });
+  it("refines the launch waterlines without holes or inverted triangles", () => {
+    const coast = new Coast();
+    try {
+      let tiles = 0;
+      for (const { mesh, extra } of coast.patches) {
+        if (!extra) continue;
+        tiles++;
+        const p = mesh.geometry.getAttribute("position");
+        const index = mesh.geometry.index!;
+        let area = 0;
+        for (let i = index.count - extra; i < index.count; i += 3) {
+          const a = index.getX(i),
+            b = index.getX(i + 1),
+            c = index.getX(i + 2);
+          const twice =
+            (p.getZ(b) - p.getZ(a)) * (p.getX(c) - p.getX(a)) -
+            (p.getZ(c) - p.getZ(a)) * (p.getX(b) - p.getX(a));
+          if (!(twice > 0)) fail("Invalid waterline winding");
+          area += twice / 2;
+          if (
+            Math.abs(p.getX(a) - 6000) < 20 &&
+            Math.abs(p.getZ(a) - 38) < 12
+          ) {
+            const span =
+              Math.max(p.getZ(a), p.getZ(b), p.getZ(c)) -
+              Math.min(p.getZ(a), p.getZ(b), p.getZ(c));
+            // At ten times reference scale keep the chord error below 11 mm.
+            if ((10 * span * span) / (8 * radius) > 0.011)
+              fail("Coarse water at the boat");
+          }
+        }
+        expect(Math.abs(area / (48 * dx * 48 * dz) - 1)).toBeLessThan(0.00001);
+      }
+      expect(tiles).toBeGreaterThan(1);
+    } finally {
+      coast.dispose();
+    }
+  });
   it('reads the same foundation elevation from cached patches across the cut', () => {
     const coast = new Coast();
     try {

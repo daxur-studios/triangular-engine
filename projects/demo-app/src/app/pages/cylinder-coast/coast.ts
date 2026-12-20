@@ -26,6 +26,7 @@ import {
   macroVariationLayer,
 } from 'triangular-engine/planet-material';
 import { shelfColour } from '../planet-showcase/shelf-water';
+import { launches } from './boat';
 import { Weather } from './weather';
 import { Woodland } from './woodland';
 import {
@@ -140,6 +141,74 @@ export function indices(samples: Float32Array, fine: boolean) {
   return result;
 }
 
+// A 42 m chord can hide 69 cm of hull on the largest habitat. Subdivide
+// wet edges around the launches along the curved direction only. Adjacent
+// quads share the same edge list, including where the detail fans out.
+function waterline(xyz: number[], rgb: number[], samples: Float32Array) {
+  const sites = Object.values(launches).filter(
+    (site) =>
+      Math.abs(site.x - xyz[0] - (cells * dx) / 2) < (cells * dx) / 2 + 330 &&
+      Math.abs(site.s - xyz[2] - (cells * dz) / 2) < (cells * dz) / 2 + 330,
+  );
+  if (!sites.length) return { bed: samples, extra: [] };
+  const bed = Array.from(samples);
+  const extra: number[] = [];
+  // Preserve the terrain's original diagonal. A mixed wet/dry edge also
+  // needs subdivision or its long fan can cover part of a floating hull.
+  function edge(a: number, b: number) {
+    const row = [a];
+    if (
+      (samples[a] < 0 || samples[b] < 0) &&
+      sites.some(
+        (site) =>
+          Math.abs(site.x - xyz[3 * a]) < 330 &&
+          Math.abs(site.s - xyz[3 * a + 2]) < 330,
+      )
+    ) {
+      for (let k = 1; k < 8; k++) {
+        const t = k / 8;
+        row.push(bed.length);
+        bed.push(samples[a] * (1 - t) + samples[b] * t);
+        for (let c = 0; c < 3; c++) {
+          xyz.push(xyz[3 * a + c] * (1 - t) + xyz[3 * b + c] * t);
+          rgb.push(rgb[3 * a + c] * (1 - t) + rgb[3 * b + c] * t);
+        }
+      }
+    }
+    row.push(b);
+    return row;
+  }
+  function connect(left: number[], right: number[]) {
+    const sharedStart = left[0] === right[0];
+    // A strip with only one subdivided side is a fan. Always use the
+    // opposite corner as its apex, never the shared end of the two edges.
+    if (left.length < right.length) {
+      const apex = left[sharedStart ? 1 : 0];
+      for (let i = 1; i < right.length; i++) extra.push(apex, right[i], right[i-1]);
+    } else if (right.length < left.length) {
+      const apex = right[sharedStart ? 1 : 0];
+      for (let i = 1; i < left.length; i++) extra.push(left[i-1], left[i], apex);
+    } else {
+      for (let i = 1; i < left.length; i++) {
+        if (left[i-1] !== right[i-1]) extra.push(left[i-1], left[i], right[i-1]);
+        if (left[i] !== right[i]) extra.push(left[i], right[i], right[i-1]);
+      }
+    }
+  }
+  for (let j = 0; j < cells; j++) {
+    let left = edge(j * stride, (j + 1) * stride);
+    for (let i = 0; i < cells; i++) {
+      const p = j * stride + i;
+      const diagonal = edge(p + 1, p + stride);
+      const right = edge(p + 1, p + 1 + stride);
+      connect(left, diagonal);
+      connect(diagonal, right);
+      left = right;
+    }
+  }
+  return { bed, extra };
+}
+
 type Surface = MeshBasicNodeMaterial | PlanetSurfaceMaterial;
 function patch(i0: number, j0: number, material: Surface) {
   const xyz: number[] = [],
@@ -158,12 +227,13 @@ function patch(i0: number, j0: number, material: Surface) {
       paint(h, x, s, colour);
       rgb.push(colour.r, colour.g, colour.b);
     }
+  const { bed, extra } = waterline(xyz, rgb, samples);
   const geo = new BufferGeometry();
   geo.setAttribute('position', new Float32BufferAttribute(xyz, 3));
   geo.setAttribute('color', new Float32BufferAttribute(rgb, 3));
-  geo.setAttribute('bed', new Float32BufferAttribute(samples, 1));
+  geo.setAttribute('bed', new Float32BufferAttribute(bed, 1));
   const coarse = indices(samples, false);
-  geo.setIndex(coarse.concat(indices(samples, true)));
+  geo.setIndex(coarse.concat(indices(samples, true), extra));
   const mesh = new Mesh(geo, material);
   mesh.frustumCulled = false;
   const pivot = site(i0 + cells / 2, j0 + cells / 2);
@@ -184,6 +254,7 @@ function patch(i0: number, j0: number, material: Surface) {
     pivot,
     bound,
     split: coarse.length,
+    extra: extra.length,
     samples,
     rgb: Float32Array.from(rgb),
     i0,
@@ -604,6 +675,7 @@ export class Coast {
     flight: Address,
     reference: boolean,
     shift = 0,
+    boating = false,
   ) {
     this.bend.value = 1 - flat;
     this.shifts[0].value = -shift;
@@ -669,7 +741,7 @@ export class Coast {
       camera.reversedDepth,
     );
     this.visible = this.fine = this.triangles = 0;
-    for (const { mesh, other, pivot, bound, split } of this.patches) {
+    for (const { mesh, other, pivot, bound, split, extra, graded } of this.patches) {
       const s = pivot.s - shift,
         reach = (cells * dz) / 2;
       let distance = Infinity;
@@ -695,8 +767,9 @@ export class Coast {
         !reference &&
         (dx * pixels * camera.projectionMatrix.elements[5]) / (2 * distance) >
           6;
-      const count = fine ? cells * cells * 6 : split;
-      mesh.geometry.setDrawRange(fine ? split : 0, count);
+      const refine = boating && fine && extra > 0 && !graded;
+      const count = refine ? extra : fine ? cells * cells * 6 : split;
+      mesh.geometry.setDrawRange(refine ? split + cells*cells*6 : fine ? split : 0, count);
       this.triangles += (draws * count) / 3;
       if (fine) this.fine += draws;
     }
