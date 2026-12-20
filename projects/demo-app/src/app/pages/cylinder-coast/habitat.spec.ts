@@ -14,6 +14,7 @@ import {
   site,
 } from './habitat';
 import { hoopMPa, sizes, shells, Hull } from './hull';
+import { launches, Shore } from './waterway';
 import { actorSite } from './actor-view';
 import { Airplane, airfield, assistedPower, strip, stripWidth } from './airfield';
 import { Airspace } from './airspace';
@@ -378,6 +379,13 @@ describe('cylindrical coast', () => {
       coast.dispose();
     }
   });
+  it("keeps a submerged route from the river mouth to the lake", () => {
+    const shore = new Shore();
+    for (let x = launches.Mouth.x; x <= launches.Lake.x; x += 2)
+      expect(shore.bed(x, launches.Mouth.s)).toBeLessThan(-10);
+    expect(shore.bed(7600, -560)).toBeGreaterThan(0);
+    expect(shore.bed(7600, -560 + 2 * halfWrap)).toBeCloseTo(shore.bed(7600, -560), 6);
+  });
   it("refines the launch waterlines without holes or inverted triangles", () => {
     const coast = new Coast();
     try {
@@ -386,6 +394,10 @@ describe('cylindrical coast', () => {
         if (!extra) continue;
         tiles++;
         const p = mesh.geometry.getAttribute("position");
+        const bed = mesh.geometry.getAttribute("bed");
+        for (let n = 0; n < p.count; n++)
+          if (Math.abs(p.getY(n) - Math.max(0, bed.getX(n))) > 0.0001)
+            fail("Water rises over the bed");
         const index = mesh.geometry.index!;
         let area = 0;
         for (let i = index.count - extra; i < index.count; i += 3) {

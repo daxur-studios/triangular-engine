@@ -19,6 +19,22 @@ const rect = projectDemoBoundsPx(localBox, camera, canvas.clientWidth, canvas.cl
 
 Use the optional fourth camera argument for displacement of an outgoing follow subject. Lens settings and shot composition stay with the host. For a world-space Box3 omit the matrix. Project each actor separately in the camera's render frame. A missing rectangle means hide the annotation. Check `rect.inside` to require a full frame. Report shot completion and semantic targets on your own page API so automation can wait for rendered state.
 
+### Following curved ground
+
+Stop Motion UI captures the rendered page. The host sets the horizon before capture. `DemoKit` accepts a live `up()` for camera calculations, but the host applies the resulting pose and camera roll. The side shot holds its chosen axis. `DemoFollowCamera.offsetM()` and `interpolateDemoCameraPose` both assume Y-up.
+
+For those helpers, keep offsets and glides in a subject-centred frame with +Y along the **displayed** surface normal. Transform the result back every frame, including during a glide. Supply a continuous heading tangent as well, since up alone leaves yaw ambiguous. In this example `surfaceRotation` is the local-to-render quaternion, `aim` and `camera` share render coordinates and one unit is a metre.
+
+```ts
+const offset = new Vector3(...follow.offsetM()).applyQuaternion(surfaceRotation);
+camera.position.copy(aim).add(offset);
+camera.up.set(0, 1, 0).applyQuaternion(surfaceRotation);
+camera.lookAt(aim);
+camera.updateMatrixWorld();
+```
+
+Use the same transform when testing candidate angles for occlusion. At exact overhead, aim and surface up are parallel. Use a tangent for screen up or stop short of vertical. On a globe, follow the outward normal at the anchor. On an interior cylinder, face the axis. During a morph, derive the frame from the current projection, including the wrapped station after moving a map cut. Avoid interpolating between opposite map edges. A useful recording check is that screen right stays tangent to the displayed surface and screen up has positive dot product with its normal in an oblique follow shot.
+
 ## Automatic angles and occlusion
 
 Create one `DemoSightLines` per director. In each update, call `prepare` with a small set of opaque mesh roots or low-detail proxies. Supply only geometry that should block the shot. Exclude the subject, effects, hidden camera layers, ground and UI. For example, given world-space Three.js Vector3 eye positions and a moving character's head and torso:

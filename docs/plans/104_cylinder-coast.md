@@ -35,7 +35,7 @@ Open the [exterior](http://triangular-demo.localhost:4200/cylinder-coast?hull). 
 
 <!-- tri:scope -->
 
-Choose **Boat** to float on the lake. **River** starts a fresh hull in a 68 m reach. Toggle **Cut flow** and **Start flow** while drifting. **Flat map**, **Seam**, **Cut here** and **Center here** change the view. The boat pauses at the end of the reach.
+Choose **Boat**, then launch at **River**, **Mouth** or **Lake**. These start a new hull on the same continuous waterway. Hold W for ahead, S for reverse and A/D to turn. Release to drift. On Small, drive straight from Mouth for a short crossing into the lake. **Cut flow** and **Start flow** control the supply. **Flat map**, **Seam**, **Cut here** and **Center here** change the view. See [navigation checks and limitations](../engineering-records/104_cylinder-coast.md#powered-river-to-lake-navigation).
 
 ## Intended outcome
 

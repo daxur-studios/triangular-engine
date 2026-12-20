@@ -311,7 +311,10 @@ export class CylinderCoastComponent {
     const a = this.actorView?.actor;
     const axis = (left: string, right: string) =>
       +this.keys.has(right) - +this.keys.has(left);
-    if (a instanceof Pedestrian) {
+    if (a instanceof Boat) {
+      a.throttle = axis('s', 'w');
+      a.helm = axis('a', 'd');
+    } else if (a instanceof Pedestrian) {
       a.turn = axis('d', 'a');
       if (this.keys.has('w') || this.keys.has('s'))
         this.walking.set((a.walking = this.keys.has('w')));
@@ -531,10 +534,11 @@ export class CylinderCoastComponent {
             ' m clear',
         );
       } else if (actor instanceof Boat) {
-        this.info.set((actor.finished ? 'Reach complete · ' : '') +
-          actor.distance.toFixed(1) + ' m · Boat ' + actor.speed.toFixed(2) +
-          ' m/s · Water ' + actor.current.toFixed(2) +
-          ' m/s · Draft ' + Math.round(actor.immersion * 100) + ' cm');
+        this.info.set(actor.region + ' · ' +
+          (actor.throttle > 0 ? 'Ahead' : actor.throttle < 0 ? 'Reverse' : 'Neutral') +
+          ' ' + actor.speed.toFixed(1) + ' m/s · Flow ' + actor.current.toFixed(2) +
+          ' m/s · ' + (actor.clearance < 0.04 ? 'Aground' :
+            actor.clearance.toFixed(1) + ' m clear'));
       } else
         this.info.set(
           (actor.walking ? 'Walking' : 'Standing') +
@@ -722,7 +726,7 @@ export class CylinderCoastComponent {
               ? -Math.PI / 2 +
                 (drop ? 0.98 : 0.37) +
                 ((a.impact ? a.heading : a.yaw) * Math.PI) / 180
-              : Math.PI + a.heading + 0.62),
+              : Math.PI + a.heading + (a instanceof Boat ? 0.17 : 0.62)),
         );
         v.applyAxisAngle(new Vector3(1, 0, 0), (-(1 - f) * s) / radius);
       }

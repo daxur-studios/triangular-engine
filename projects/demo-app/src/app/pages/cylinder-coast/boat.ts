@@ -8,30 +8,27 @@ import {
 } from '@daxur-studios/ribcage';
 import { radius } from './habitat';
 
-// Two surveyed launch sites on the same coast grid. The short river reach
-// runs diagonally down the existing channel towards increasing axial X.
-export const launches = {
-  Lake: { x: 8000, s: -373, h: 0 },
-  River: { x: 6000, s: 38, h: 0 },
-};
-export type Waterway = keyof typeof launches;
-const angle = -0.69;
-const forward = Math.cos(angle),
-  around = Math.sin(angle);
-export const reach = 68;
+import { launches, River, Shore, type Waterway } from './waterway';
+export type { Waterway } from './waterway';
+
 const width = 2.2,
   length = 4.8,
   depth = 0.78,
   draft = 0.22;
 const mass = width * length * draft * 1000;
 
-/** A rigid workboat with one sealed compartment. No motor, position
- * correction or ground. Only pressure and wetted drag support the hull. */
+/** One sealed rigid hull. The two screws act on the stern nodes and
+ * Ribcage applies pressure, drag, ground contacts and frame forces. */
 export class Boat {
   readonly world: World;
   readonly frame: FrameMotion;
   readonly origin;
-  readonly heading = Math.PI / 2 - angle;
+  readonly shore = new Shore();
+  readonly river: River;
+  private readonly commands = new CommandBatch();
+  heading = 0;
+  throttle = 0;
+  helm = 0;
   positions: Float64Array;
   step = 0;
   x = 0;
@@ -40,18 +37,31 @@ export class Boat {
   speed = 0;
   distance = 0;
   current = 0;
-  waterTravel = 0;
   immersion = 0;
   flowing = true;
-  get finished() {
-    return this.distance >= reach;
+  clearance = Infinity;
+  get region() {
+    return this.axial < 7450 ? 'River' : this.axial < 7900 ? 'Mouth' : 'Lake';
+  }
+  get axial() {
+    return this.origin.x + this.x / this.scale;
+  }
+  get station() {
+    return (
+      this.origin.s + radius * Math.atan2(this.z, radius * this.scale - this.y)
+    );
   }
   constructor(
     core: Core,
     readonly scale: number,
     readonly waterway: Waterway,
   ) {
-    this.origin = launches[waterway];
+    this.origin = { ...launches[waterway] };
+    this.river = new River(core, scale);
+    const angle =
+      waterway === 'River' ? -0.72 : waterway === 'Lake' ? Math.PI : 0;
+    const forward = Math.cos(angle),
+      around = Math.sin(angle);
     const r = radius * scale;
     this.frame = {
       pivot: [0, r, 0],
@@ -62,7 +72,7 @@ export class Boat {
         axis: 'x',
         radius: r,
         bearing: 0,
-        current: { east: 0, axial: 0, halfWidth: 12 },
+        current: { east: 0, axial: 0 },
       },
     };
     const b = new CommandBatch();
@@ -101,6 +111,7 @@ export class Boat {
       b.setAeroFrame(e, [i & 3, i | 4]);
     }
     b.makeRigid(0);
+    this.shore.prepare(b, this.origin, scale, 0, 0, true);
     this.world = new World(core);
     if (this.world.apply(b).rejected) {
       this.world.free();
@@ -114,35 +125,90 @@ export class Boat {
     this.x = (p[0] + p[21]) / 2;
     this.y = (p[1] + p[22]) / 2;
     this.z = (p[2] + p[23]) / 2;
-    const s = this.world.cylinderWaterAt(this.x, this.y, this.z, this.frame);
-    this.immersion = depth / 2 + s.depth;
-    const arc =
-      radius * this.scale * Math.atan2(this.z, radius * this.scale - this.y);
-    const next = this.x * forward + arc * around;
-    this.speed = (next - this.distance) / STEP_SECONDS;
-    this.distance = next;
-  }
-  advance(omega: number) {
-    if (this.finished) return;
-    this.frame.omega = [-omega, 0, 0];
-    if (this.waterway === 'River' && this.step % 2 === 0) {
-      // Fixed supply and outlet, 30 Hz virtual pipe, 60 Hz craft.
-      this.current = this.world.core.riverSpeed(
-        this.current,
-        this.flowing ? 0.12 : 0,
-        2,
-        omega * omega * radius * this.scale,
+    const r = radius * this.scale;
+    const a = Math.atan2(this.z, r - this.y);
+    const c = Math.cos(a),
+      s = Math.sin(a);
+    this.heading = Math.atan2(
+      p[12] - p[0],
+      (p[14] - p[2]) * c + (p[13] - p[1]) * s,
+    );
+    const { vel } = this.world.bodies();
+    this.speed = Math.hypot(vel[0], vel[1] * s + vel[2] * c);
+    const water = this.world.cylinderWaterAt(
+      this.x,
+      this.y,
+      this.z,
+      this.frame,
+    );
+    this.immersion = depth / 2 + water.depth;
+    this.clearance = Infinity;
+    for (const i of [0, 3, 12, 15]) {
+      const h = r - Math.hypot(p[i + 2], r - p[i + 1]);
+      const bed = this.shore.bed(
+        this.origin.x + p[i] / this.scale,
+        this.origin.s + radius * Math.atan2(p[i + 2], r - p[i + 1]),
       );
-      this.frame.cylinder!.current = {
-        east: -around * this.current,
-        axial: forward * this.current,
-        halfWidth: 12,
-      };
+      this.clearance = Math.min(this.clearance, h - bed * this.scale - 0.05);
     }
+  }
+
+  advance(omega: number) {
+    const b = this.commands;
+    b.clear();
+    const r = radius * this.scale;
+    this.frame.omega = [-omega, 0, 0];
+    if (this.step % 2 === 0)
+      this.river.advance(this.flowing, omega * omega * r);
+    const flow = this.river.sample(this.axial, this.station);
+    this.current = Math.hypot(flow.x, flow.s);
+    this.frame.cylinder!.current = { east: -flow.s, axial: flow.x };
+
+    // Rotate the live hull, including its velocity, to keep the bed
+    // single-valued. The view's cut and morph never enter this calculation.
+    let a = Math.atan2(this.z, r - this.y);
+    const rotated = Math.abs(a) > 0.075;
+    if (rotated) {
+      b.sendMove([0, 0, 0], [a, 0, 0], [{ node: 0, pivot: [0, r, 0] }]);
+      this.origin.s += radius * a;
+      a = 0;
+    }
+    this.shore.prepare(
+      b,
+      this.origin,
+      this.scale,
+      this.x,
+      rotated ? 0 : this.z,
+      rotated,
+    );
+    const sn = Math.sin(a),
+      cs = Math.cos(a);
+    const { omega: spin } = this.world.bodies();
+    const angle = Math.atan2(this.z, r - this.y);
+    const yaw = spin[1] * Math.cos(angle) - spin[2] * Math.sin(angle);
+    const turn = Math.max(
+      -3200,
+      Math.min(3200, (-this.helm * 0.55 - yaw) * 8200),
+    );
+    for (const i of [0, 1]) {
+      const p = this.positions;
+      const wet = Math.hypot(p[3 * i + 2], r - p[3 * i + 1]) - r;
+      // Ease off in the shallows to avoid stranding both screws.
+      // Reverse can still pull a grounded bow away from the bank.
+      const power =
+        this.throttle > 0 ? Math.max(0, Math.min(1, this.clearance / 1.5)) : 1;
+      const thrust =
+        (this.throttle * power * 4800 + (i ? -turn : turn)) *
+        Math.max(0, Math.min(1, (wet + 0.2) / 0.26));
+      const along = thrust * Math.cos(this.heading);
+      b.addForce(i, thrust * Math.sin(this.heading), along * sn, along * cs);
+    }
+    if (this.world.apply(b).rejected)
+      throw Error('Boat control or terrain rejected');
     this.world.stepInFrame(this.frame);
-    this.waterTravel += this.current * STEP_SECONDS;
     this.step++;
     this.read();
+    this.distance += this.speed * STEP_SECONDS;
   }
   dispose() {
     this.world.free();

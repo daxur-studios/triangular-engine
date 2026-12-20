@@ -26,7 +26,7 @@ import {
   macroVariationLayer,
 } from 'triangular-engine/planet-material';
 import { shelfColour } from '../planet-showcase/shelf-water';
-import { launches } from './boat';
+import { launches } from './waterway';
 import { Weather } from './weather';
 import { Woodland } from './woodland';
 import {
@@ -145,32 +145,54 @@ export function indices(samples: Float32Array, fine: boolean) {
 // wet edges around the launches along the curved direction only. Adjacent
 // quads share the same edge list, including where the detail fans out.
 function waterline(xyz: number[], rgb: number[], samples: Float32Array) {
-  const sites = Object.values(launches).filter(
-    (site) =>
-      Math.abs(site.x - xyz[0] - (cells * dx) / 2) < (cells * dx) / 2 + 330 &&
-      Math.abs(site.s - xyz[2] - (cells * dz) / 2) < (cells * dz) / 2 + 330,
-  );
-  if (!sites.length) return { bed: samples, extra: [] };
+  const left = launches.River.x-550, right = launches.Lake.x+1000;
+  if (xyz[0] > right || xyz[0]+cells*dx < left ||
+      xyz[2] > 900 || xyz[2]+cells*dz < -1200) return { bed: samples, extra: [] };
   const bed = Array.from(samples);
   const extra: number[] = [];
+  // Split mixed triangles at bed zero. Interpolating already clamped
+  // heights would raise water over the bow before it touched the bank.
+  const shore = (a: number,b: number) => {
+    const t = bed[a]/(bed[a]-bed[b]);
+    if (t < 0.001) return a;
+    if (t > 0.999) return b;
+    const n = bed.length;
+    bed.push(0);
+    for(let c=0;c<3;c++){
+      xyz.push(c===1?0:xyz[3*a+c]*(1-t)+xyz[3*b+c]*t);
+      rgb.push(rgb[3*a+c]*(1-t)+rgb[3*b+c]*t);
+    }
+    return n;
+  };
+  function triangle(a:number,b:number,c:number) {
+    const wet = bed[a]<0;
+    if ((bed[b]<0)===wet && (bed[c]<0)===wet) {
+      extra.push(a,b,c);
+      return;
+    }
+    if ((bed[b]<0)===wet) [a,b,c]=[c,a,b];
+    else if ((bed[c]<0)===wet) [a,b,c]=[b,c,a];
+    const ab=shore(a,b), ac=shore(a,c);
+    if (ab!==a && ac!==a) extra.push(a,ab,ac);
+    if (ab!==b) extra.push(ab,b,c);
+    if (ac!==c && ac!==ab) extra.push(ab,c,ac);
+  }
   // Preserve the terrain's original diagonal. A mixed wet/dry edge also
   // needs subdivision or its long fan can cover part of a floating hull.
   function edge(a: number, b: number) {
     const row = [a];
     if (
       (samples[a] < 0 || samples[b] < 0) &&
-      sites.some(
-        (site) =>
-          Math.abs(site.x - xyz[3 * a]) < 330 &&
-          Math.abs(site.s - xyz[3 * a + 2]) < 330,
-      )
+      xyz[3*a] >= left && xyz[3*a] <= right &&
+      xyz[3*a+2] >= -1200 && xyz[3*a+2] <= 900
     ) {
       for (let k = 1; k < 8; k++) {
         const t = k / 8;
         row.push(bed.length);
         bed.push(samples[a] * (1 - t) + samples[b] * t);
         for (let c = 0; c < 3; c++) {
-          xyz.push(xyz[3 * a + c] * (1 - t) + xyz[3 * b + c] * t);
+          xyz.push(c===1 ? Math.max(0, bed[bed.length-1]) :
+            xyz[3 * a + c] * (1 - t) + xyz[3 * b + c] * t);
           rgb.push(rgb[3 * a + c] * (1 - t) + rgb[3 * b + c] * t);
         }
       }
@@ -184,14 +206,14 @@ function waterline(xyz: number[], rgb: number[], samples: Float32Array) {
     // opposite corner as its apex, never the shared end of the two edges.
     if (left.length < right.length) {
       const apex = left[sharedStart ? 1 : 0];
-      for (let i = 1; i < right.length; i++) extra.push(apex, right[i], right[i-1]);
+      for (let i = 1; i < right.length; i++) triangle(apex, right[i], right[i-1]);
     } else if (right.length < left.length) {
       const apex = right[sharedStart ? 1 : 0];
-      for (let i = 1; i < left.length; i++) extra.push(left[i-1], left[i], apex);
+      for (let i = 1; i < left.length; i++) triangle(left[i-1], left[i], apex);
     } else {
       for (let i = 1; i < left.length; i++) {
-        if (left[i-1] !== right[i-1]) extra.push(left[i-1], left[i], right[i-1]);
-        if (left[i] !== right[i]) extra.push(left[i], right[i], right[i-1]);
+        if (left[i-1] !== right[i-1]) triangle(left[i-1], left[i], right[i-1]);
+        if (left[i] !== right[i]) triangle(left[i], right[i], right[i-1]);
       }
     }
   }

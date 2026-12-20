@@ -21,7 +21,7 @@
       }
       <div>{{ stats() }}</div>
       @if(activity()!=='Vehicle'){
-        <div class="dock live"><strong>{{activity()==='Boat'?waterway()+' · Unpowered boat':activity()==='Walk'?'Coast walk':exercise()==='Drop'?'Gear drop · 24 m':exercise()==='Soar'?'Thermal soaring':exercise()==='Coast'?'Coast flight':exercise()==='Lap'?'Cylinder flight lap':'Runway 01'}}</strong>
+        <div class="dock live"><strong>{{activity()==='Boat'?'Motorboat':activity()==='Walk'?'Coast walk':exercise()==='Drop'?'Gear drop · 24 m':exercise()==='Soar'?'Thermal soaring':exercise()==='Coast'?'Coast flight':exercise()==='Lap'?'Cylinder flight lap':'Runway 01'}}</strong>
         <div>{{info()}}</div>@if(activity()==='Plane'){
           <div>{{instruments()}}</div>
           @if(exercise()==='Soar'||exercise()==='Lap') { <div>{{airflow()}}</div> }
@@ -249,9 +249,8 @@
           @if(activity()==='Boat'){
             <button (click)="launch('Lake')" [class.on]="waterway()==='Lake'">Lake</button>
             <button (click)="launch('River')" [class.on]="waterway()==='River'">River</button>
-            @if(waterway()==='River'){
-              <button (click)="toggleFlow()" [class.on]="flowOn()">{{flowOn()?'Cut flow':'Start flow'}}</button>
-            }
+            <button (click)="launch('Mouth')" [class.on]="waterway()==='Mouth'">Mouth</button>
+            <button (click)="toggleFlow()" [class.on]="flowOn()">{{flowOn()?'Cut flow':'Start flow'}}</button>
           }@else if(activity()==='Walk'){
             <button (click)="walk()">{{walking()?'Stop':'Resume'}}</button>
             <small>W / S start & stop · A / D turn</small>
@@ -261,7 +260,7 @@
           }
         </div>
         @if(activity()==='Boat'){
-          <div class="hint">{{waterway()==='Lake'?'Still water · Select River to drift downstream':'68 m reach · Striped posts mark the banks of the current'}}</div>
+          <div class="hint">W / S ahead & reverse · A / D steer · Release to drift<br/>Launch at Mouth and head straight for the lake.</div>
         }
         @if(activity()==='Plane'){
           <div class="line">

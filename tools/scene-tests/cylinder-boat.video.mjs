@@ -9,10 +9,12 @@ export default defineVideo({
   audioProvider: kokoroNarration(),
   pointer: { x: 1190, y: 465 },
   segments: [
-    { id: 'lake', caption: '01 / Still water', narration: 'This boat has no motor. On the lake it floats with twenty two centimetres of hull below the surface.' },
-    { id: 'river', caption: '02 / River current', narration: 'Now we launch on the river. The current builds first. Water pushing on the hull carries the boat past the posts.' },
-    { id: 'map', caption: '03 / Same boat, new view', narration: 'Unfold the wall and move the cut. The boat keeps drifting in the spinning frame.' },
-    { id: 'coast', caption: '04 / Cut the flow', narration: 'With the supply off, the river slows. The boat coasts on its own momentum.' },
+    { id: 'flow', caption: '01 / River • neutral', narration: 'The current follows this channel. In neutral, the river starts carrying the boat downstream.' },
+    { id: 'drive', caption: '02 / River mouth • W', narration: 'Let’s start closer to the lake. I’m holding W to drive through the mouth. Watch the flow reading as the river opens out.' },
+    { id: 'map', caption: '03 / Moving the cut', narration: 'The camera follows the local surface. We can flatten the cylinder and move the cut without disturbing the boat.' },
+    { id: 'lake', caption: '04 / Open lake', narration: 'Here the water is still. When I let go, drag slows the boat down.' },
+    { id: 'bank', caption: '05 / Port turn • W + A', narration: 'Back at the mouth, I’ll turn left towards the bank. The motors ease off in shallow water. The hull touches the bottom and comes to a stop.' },
+    { id: 'reverse', caption: '06 / Backing off • S', narration: 'Now reverse. Watch the clearance rise as the bow comes free.' },
   ],
   async ready(page) {
     await page.routeWebSocket(/.*/, () => {});
@@ -22,7 +24,9 @@ export default defineVideo({
       return el && (window.lab = window.ng?.getComponent(el))?.frames > 60;
     });
     await page.addStyleTag({ content: '.desk{margin-bottom:86px!important;zoom:.78} .capture-controls{display:none!important}' });
+    await page.getByLabel('Habitat size').selectOption('0.25');
     await page.getByRole('button', { name: 'Boat', exact: true }).click();
+    await page.getByRole('button', { name: 'River', exact: true }).click();
     await page.waitForFunction(() => lab.actorView?.actor?.step > 120);
   },
   async run({ page, video }) {
@@ -31,27 +35,43 @@ export default defineVideo({
       const target = await page.evaluate(n => lab.actorView.actor.step + n, steps);
       await page.waitForFunction(n => lab.actorView.actor.step >= n, target);
     };
-    await video.segment('lake', async () => {
-      await wait(290);
-      await page.waitForFunction(() => Math.abs(lab.actorView.actor.immersion - .22) < .01);
+    await video.segment('flow', async () => {
+      await page.waitForFunction(() => lab.actorView.actor.distance > 3);
     });
-    await video.segment('river', async () => {
-      await click('River');
-      await page.waitForFunction(() => lab.actorView.actor.distance > 6);
+    await video.segment('drive', async () => {
+      await click('Mouth');
+      await page.keyboard.down('w');
+      await page.waitForFunction(() => lab.actorView.actor.axial > 7600);
     });
     await video.segment('map', async () => {
       await click('Flat map');
       await page.waitForFunction(() => lab.flat() === 1);
       await click('Cut here');
-      await wait(65);
+      await wait(50);
       await click('Center here');
-      await wait(70);
+      await wait(40);
     });
-    await video.segment('coast', async () => {
+    await video.segment('lake', async () => {
       await click('Cylinder');
-      await click('Cut flow');
-      await page.waitForFunction(() => lab.flat() === 0 && lab.actorView.actor.current < .25);
-      await page.waitForFunction(() => lab.actorView.actor.speed > lab.actorView.actor.current);
+      await page.waitForFunction(() => lab.actorView.actor.axial > 7960 && !lab.actorView.actor.current);
+      await page.keyboard.up('w');
+      await page.waitForFunction(() => lab.flat() === 0 && lab.actorView.actor.speed < 3);
+    });
+    await video.segment('bank', async () => {
+      await click('Mouth');
+      await page.keyboard.down('w');
+      await page.keyboard.down('a');
+      await page.waitForFunction(() => lab.actorView.actor.heading > 2.16);
+      await page.keyboard.up('a');
+      await page.waitForFunction(() => lab.actorView.actor.clearance < .04 && lab.actorView.actor.speed < .1);
+      await page.keyboard.up('w');
+      await wait(50);
+    });
+    await video.segment('reverse', async () => {
+      await page.keyboard.down('s');
+      await page.waitForFunction(() => lab.actorView.actor.clearance > 1.5 && lab.actorView.actor.speed > 3);
+      await page.keyboard.up('s');
+      await wait(65);
     });
   },
 });

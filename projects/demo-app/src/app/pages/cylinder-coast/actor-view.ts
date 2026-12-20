@@ -14,7 +14,8 @@ import { wrap, local } from './dock';
 import { halfWrap, radius } from './habitat';
 import { lapStrip, lapStripOffset } from './lap-airspace';
 import { Airplane, airfield, strip, stripWidth } from './airfield';
-import { Boat, reach } from './boat';
+import { Boat } from './boat';
+import { launches } from './waterway';
 import { Pedestrian } from './pedestrian';
 
 export type Actor = Airplane | Pedestrian | Boat;
@@ -205,46 +206,37 @@ export class ActorView {
     }
     this.tube(at(-0.98, 0.79, -2.2), at(0.98, 0.79, -2.2), 0.035, '#e2eced');
 
-    // Fixed posts and surface streaks in the wall chart, never on the boat.
+    // Shore markers stay fixed in the chart, including when the hull turns.
     const r = radius * a.scale;
-    const water = (side: number, h: number, along: number) => {
-      const x = side * Math.cos(a.heading) + along * Math.sin(a.heading);
-      const angle =
-        (along * Math.cos(a.heading) - side * Math.sin(a.heading)) / r;
-      return new Vector3(
-        x,
-        r - (r - h) * Math.cos(angle),
-        (r - h) * Math.sin(angle),
-      );
+    const water = (x: number, h: number, s: number) => {
+      const angle = (s - a.origin.s)/radius;
+      return new Vector3((x-a.origin.x)*a.scale,
+        r-(r-h)*Math.cos(angle), (r-h)*Math.sin(angle));
     };
-    const river = a.waterway === 'River';
-    for (const x of [-1, 1]) {
-      const side = x * (river ? 9 : 6);
-      for (let z = -4; z <= (river ? reach : 8); z += 12) {
-        if (Math.abs(z - a.distance) > 31) continue;
-        this.tube(water(side, -0.3, z), water(side, 1.2, z), 0.16, '#24405a');
-        this.tube(water(side, 1.2, z), water(side, 1.5, z), 0.17, '#fff9d8');
-        this.tube(
-          water(side, 1.5, z),
-          water(side, 1.85, z),
-          0.17,
-          x > 0 ? '#ff5420' : '#12da98',
-        );
+    for (const site of Object.values(launches)) {
+      if (Math.hypot(site.x-a.axial,site.s-a.station)*a.scale>160) continue;
+      for (const side of [-1,1]) {
+        const s = site.s + side*7/a.scale;
+        const post = (h:number) => water(site.x,h,s);
+        this.tube(post(-0.3),post(1.2),0.16,'#24405a');
+        this.tube(post(1.2),post(1.5),0.17,'#fff9d8');
+        this.tube(post(1.5),post(1.85),0.17,side>0?'#ff5420':'#12da98');
       }
     }
+    // A fixed lattice of tracers, each advancing with the local water.
     this.tint.set('#c2f4ef');
-    for (let i = 0; i < 100; i++) {
-      const x = ((i * 7.837) % 16) - 8;
-      const z =
-        ((i * 3.417 + a.waterTravel - a.distance + 120) % 40) + a.distance - 14;
-      if (Math.abs(x) < 1.2 && Math.abs(z - a.distance) < 2.6) continue;
-      const end = z + (river ? 0.82 : 0.28);
-      this.quad(
-        water(x, 0.09, z),
-        water(x + 0.035, 0.09, z),
-        water(x + 0.035, 0.09, end),
-        water(x, 0.09, end),
-      );
+    for (let i=-6;i<=6;i++) for (let j=-6;j<=6;j++) {
+      const u = Math.floor(a.axial*a.scale/4)+i;
+      const v = Math.floor(a.station*a.scale/4)+j;
+      const seed = Math.sin(u*71+v*19)*192;
+      const x = (u*4+seed%1.8)/a.scale, s = (v*4+seed%2.3)/a.scale;
+      if (a.shore.bed(x,s)*a.scale > -0.5) continue;
+      const flow = a.river.sample(x,s);
+      const t = (a.step/60+Math.abs(seed))%2-1;
+      const corner = (side:number, dt:number) => water(
+        x+((t+dt)*flow.x+dt*0.7)/a.scale,0.055,
+        s+((t+dt)*flow.s+side)/a.scale);
+      this.quad(corner(0,0),corner(0.04,0),corner(0.04,0.38),corner(0,0.38));
     }
   }
   private walker(a: Pedestrian) {
