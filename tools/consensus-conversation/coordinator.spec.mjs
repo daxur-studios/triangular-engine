@@ -3,9 +3,15 @@ import assert from 'node:assert/strict';
 import { mkdtemp, writeFile, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { parseReply, parseClaudeStream, parseCodexStream, parseCodexCompactions, parseDeepseekStream, parseOpenCodeCompactions, parseHydrogenStream, replySchema, resolveRepositories, runConversation as run, sourceContext } from './coordinator.mjs';
+import { validate, parseReply, parseClaudeStream, parseCodexStream, parseCodexCompactions, parseDeepseekStream, parseOpenCodeCompactions, parseHydrogenStream, replySchema, resolveRepositories, runConversation as run, sourceContext } from './coordinator.mjs';
 
 const runConversation = (config, options) => run({ synthesize: false, identityMode: 'names', ...config }, options);
+
+test('Helium uses the supported Antigravity effort IDs only', () => {
+  const check = model => validate({ question: '?', participants: [{ name: 'helium', model }, 'b'] });
+  for (const level of ['low', 'medium', 'high']) check(`gemini-helium-${level}`);
+  assert.throws(() => check('gemini-helium-unknown'), /unsupported participant model/);
+});
 
 test('Antigravity checkpoint is a possible signal, never a confirmed compaction', () => {
   const init = { event: 'init', conversation_id: 's' };
@@ -405,7 +411,7 @@ test('invalid facilitator output preserves the discussion and counts its usage',
 
 test('high-effort configuration reaches participants and facilitator', async () => {
   const requests = [];
-  const result = await run({ question: '?', participants: [{ name: 'a', model: 'gemini-4-hydrogen-high' }, { name: 'b', model: 'gpt-6-luna' }], rounds: 1, consensusHighEffort: true, synthesize: true }, {
+  const result = await run({ question: '?', participants: [{ name: 'a', model: 'gemini-helium-high' }, { name: 'b', model: 'gpt-6-luna' }], rounds: 1, consensusHighEffort: true, synthesize: true }, {
     turn: async request => { requests.push(request); return { session: request.session ?? request.model ?? 'facilitator', text: JSON.stringify({ action: 'speak', speech: 'view', readiness: 'ready', agreement: {}, questions: [], responses: [] }) }; }
   });
   assert.ok(requests.length >= 2);
@@ -424,4 +430,25 @@ test('per-model effort overrides reach each participant and facilitator', async 
   assert.equal(requests.find(r => r.role === 'facilitator').effort, 'medium');
   assert.equal(result.effortByModel['gpt-6-luna'], 'low');
   await assert.rejects(run({ question: '?', participants: ['a', 'b'], effortByModel: { 'gpt-6-luna': 'invalid' } }), /invalid effortByModel/);
+});
+
+test('trusted panel upgrades all providers and synthesis without widening standalone JSON', async () => {
+  const approvedModels = { claude: 'claude-next', codex: 'codex-next', agy: 'agy-next-high', opencode: 'go/next' };
+  const participants = Object.entries(approvedModels).map(([name, model]) => ({ name, model }));
+  const config = { question: '?', participants, rounds: 1, synthesize: true, schemaOutput: true,
+    effortByModel: { 'claude-next': 'medium', 'codex-next': 'low' } };
+  assert.throws(() => validate({ ...config, approvedModels }), /unsupported participant/);
+  assert.throws(() => validate(config, { ...approvedModels, agy: 'other' }), /unsupported participant/);
+  assert.throws(() => validate(config, { ...approvedModels, agy: approvedModels.codex }), /invalid approved/);
+  const requests = [];
+  await run(config, { approvedModels, turn: async request => {
+    requests.push(request);
+    const reply = request.role === 'facilitator' ? { commonGround: [], disagreements: [], nextSteps: [] }
+      : { action: 'speak', speech: 'view', readiness: 'ready', agreement: {}, questions: [], responses: [] };
+    return { session: request.model, text: JSON.stringify(reply), usage: {} };
+  } });
+  assert.deepEqual(requests.map(r => r.model), [...Object.values(approvedModels), approvedModels.claude]);
+  assert.equal(requests.at(-1).effort, 'medium');
+  assert.equal(requests[1].effort, 'low');
+  assert.equal(requests[3].schema, undefined);
 });
