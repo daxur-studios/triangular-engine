@@ -466,6 +466,15 @@ The rest of the lap used extra fixed steps per rendered frame to shorten the tes
 
 Run `node tools/cylinder-plane-lap.cjs` through the machine's test queue. The local result is `artifacts/cylinder-coast/plane-lap-node.json`. For live rendering and moving-seam timing, set `CYLINDER_URL` to the served checkout and `CYLINDER_PLANE_LAP=1`, then run `node tools/cylinder-check.cjs` in an exclusive slot. Normal-speed windows and accelerated simulation frames are reported separately.
 
+### Cylindrical wind and runway return
+
+2026-12-20. The demo pins the local 0.29.0 Ribcage package snapshot `ca16c955`, including matching optional Wasm exports. The earlier uniform wind preview is superseded. A fixed weather command and one thermal feed the moving frame. Each element sees local wind. The probe drives the instruments and airspeed controller. The long runway uses positive Z as the axis. On the lap the axis is positive X and the patch bearing reverses sign. The projection and seam stay in rendering.
+
+- **Soar, Large.** The powered trainer cut thrust before the 360 m measured pass. With a 7 m/s column it climbed from 33.96 to 45.28 m above the reference circle. With the column removed it descended from 35.73 to 8.35 m. Both passes had zero thrust throughout that interval and no broken beams. The wingtip attitude assist remains enabled. No lap lift correction runs in Soar. The markers use the column's actual radius and height range.
+- **Fly lap, Large.** The first approach stalled. A stop alone allowed a sideways landing. The instructor now eases into the glide slope and reduces pitch at low airspeed. Both checks require forward speed, limited sink, bank, pitch and heading error. The assisted WebGPU run crossed 44 patch changes and measured air from −1.25 to +4.98 m/s along local up. It touched down at 38.18 m/s forward, 1.75 m/s down, 2.19° pitch, −1.50° yaw and 0.02° bank. It stopped 343.48 m along the strip, 9.06 m off centre with no breaks. This exercise uses power, radial lift and brake assistance.
+- **Rendering.** All environment layers on, projection 0 to 1 and cut 0 to 358.17°. On an RTX 3080 Laptop GPU at 1920 × 1080 DPR 1 the three normal-speed windows (360 frames) gave 8.9 ms median and 15.2 ms p95. Nine intervals exceeded 16.67 ms, worst 91.7 ms. The other 1,369 accelerated frames gave 81.3 ms median and 102 ms p95. Combined timing inconclusive due to uneven cadence. No sustained frame budget claimed.
+- **Reproduction.** With the local snapshot installed, run `node tools/cylinder-plane-lap.cjs` for the paired glides and headless lap. Set `CYLINDER_URL` to the served checkout and optionally `CYLINDER_BROWSER_PATH` to the installed Chrome executable. Run `node tools/cylinder-check.cjs --plane-lap` in an exclusive slot for the browser trace (local only, `artifacts/cylinder-coast/1797784398300/plane-lap.json`). Use Stop Motion UI with `tools/scene-tests/cylinder-soaring.video.mjs` for the narrated glide. Habitat specs and library build passed. Manual control, sustained circling and full flights at other scales remain open.
+
 ## Scope history
 
 <!-- tri:scope-history -->

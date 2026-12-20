@@ -37,6 +37,7 @@ console.log(dir);
 (async () => {
   const browser = await chromium.launch({
     channel: "chrome",
+    executablePath: process.env.CYLINDER_BROWSER_PATH,
     args: [
       "--use-angle=d3d11",
       "--enable-unsafe-webgpu",

@@ -468,9 +468,9 @@ export class CylinderCoastComponent {
       )
         this.actorView!.update(this.shift);
       if (actor instanceof Airplane) {
-        if (actor.exercise === 'Soar' && actor.flow) {
+        if (actor.flow) {
           const f = actor.flow;
-          this.airflow.set(`Air rise ${f.rise >= 0 ? '+' : ''}${f.rise.toFixed(1)} m/s · Thermal ${Math.round(f.distance)} m away · Axial wind ${f.wind[2].toFixed(1)} m/s`);
+          this.airflow.set(`Air rise ${f.rise >= 0 ? '+' : ''}${f.rise.toFixed(1)} m/s · Thermal ${Math.round(f.distance)} m away · Axial wind ${f.axial.toFixed(1)} m/s`);
         }
         this.limitedPower.set(
           !actor.auto && !actor.impact && actor.delivered < actor.throttle

@@ -56,6 +56,8 @@ Keep the physical habitat rotating while its interior opens to a rectangle. A pl
 
 - **soaring** — Launch under power, then glide through a wall-fixed thermal. Show rising and sinking air in both projections. A pilot can take over and use the same wind field.
 
+The Large fixture now uses Ribcage spatial wind for **Soar** and **Fly lap**. See the [glide comparison and assisted landing](../engineering-records/104_cylinder-coast.md#cylindrical-wind-and-runway-return) for results. Manual flight review and sustained circling remain open.
+
 ## Relationships
 
 - Related to [surface detail](059_lod_surface_core.md). This is an independent fixture with no new public engine API.

@@ -7,6 +7,7 @@ module.exports = async function planeLap(page, dir, info) {
     await c.resetFlight();
     c.sortie('Lap');
     const a = c.actorView.actor, ring = a.ground.circumference;
+    let lift = 0, sink = 0, patches = 0, bearing = a.ground.angle;
     const rows = [], windows = [60, 180, 300];
     let normal = 0, index = 0, frame = 0, previous = performance.now();
     const start = previous;
@@ -27,7 +28,15 @@ module.exports = async function planeLap(page, dir, info) {
               index++;
             }
             const accelerated = normal === 0;
-            rows.push([renderedAt - previous, c.cpu, angle, c.flat(), c.seam(), accelerated, a.clearance, a.broken]);
+            if (bearing !== a.ground.angle) {
+              patches++;
+              bearing = a.ground.angle;
+            }
+            if (a.flow) {
+              lift = Math.max(lift, a.flow.rise);
+              sink = Math.min(sink, a.flow.rise);
+            }
+            rows.push([renderedAt - previous, c.cpu, angle, c.flat(), c.seam(), accelerated, a.clearance, a.broken, a.flow?.rise]);
             previous = renderedAt;
             if (a.stopped || a.paused || a.broken || renderedAt - start > 420000) {
               sub.unsubscribe();
@@ -46,7 +55,7 @@ module.exports = async function planeLap(page, dir, info) {
     } finally { metrics = sampler.stop(); }
     return {
       angle: a.lapDistance / ring * 360, stopped: a.stopped, broken: a.broken,
-      touchdown: a.touchdown, sink: a.sink, rebound: a.rebound,
+      landing: a.landing, lift, airSink: sink, patches, stopZ: a.z, offset: a.x, touchdown: a.touchdown, sink: a.sink, rebound: a.rebound,
       elapsed: (performance.now() - start) / 1000, rows,
       gpu: metrics.gpuPasses?.total && { count: metrics.gpuPasses.total.count, medianMs: metrics.gpuPasses.total.medianMs, p95Ms: metrics.gpuPasses.total.p95Ms },
       verdict: metrics.verdict, issues: metrics.invalidReasons,
@@ -62,8 +71,16 @@ module.exports = async function planeLap(page, dir, info) {
   summary.normal = describe(rows.filter(r => !r[5]));
   summary.accelerated = describe(rows.filter(r => r[5]));
   fs.writeFileSync(dir + '/plane-lap.json', JSON.stringify({ info, ...summary,
-    columns: ['intervalMs','cpuMs','degrees','flat','seam','accelerated','clearance','broken'], rows }));
+    columns: ['intervalMs','cpuMs','degrees','flat','seam','accelerated','clearance','broken','updraft'], rows }));
   console.log(JSON.stringify(summary));
+  require('./cylinder-plane-lap.cjs').checkLanding(summary);
   assert.equal(summary.normal.frames, 360);
+  assert.ok(summary.lift > 4 && summary.airSink < -0.5 && summary.patches > 30);
+  assert.ok(summary.stopZ > 0 && summary.stopZ < 1400 && Math.abs(summary.offset) < 60);
+  for (const i of [3, 4]) {
+    const values = rows.map(r => r[i]);
+    const range = i === 3 ? 1 : 360;
+    assert.ok(Math.min(...values) < range * .01 && Math.max(...values) > range * .99);
+  }
   assert.ok(summary.stopped && !summary.broken && summary.angle >= 360);
 };

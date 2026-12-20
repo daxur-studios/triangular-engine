@@ -17,6 +17,7 @@ import { hoopMPa, sizes, shells, Hull } from './hull';
 import { actorSite } from './actor-view';
 import { Airplane, airfield, assistedPower, strip, stripWidth } from './airfield';
 import { Airspace } from './airspace';
+import { flightFrame } from './soaring-weather';
 import { CommandBatch } from '@daxur-studios/ribcage';
 import { local } from './dock';
 import { Coast, indices } from './coast';
@@ -27,6 +28,17 @@ import { soil } from './woodland';
 import { GroundWindow, Route, ring } from './route';
 
 describe('cylindrical coast', () => {
+  it('tracks the wall bearing with opposite signs in the two runway bases', () => {
+    for (const { scale } of sizes) {
+      const pivot = (radius - airfield.h) * scale;
+      const angle = Math.PI / 24;
+      const axial = flightFrame(pivot, angle, 0.1, false, true);
+      const lap = flightFrame(pivot, angle, 0.1, true, true);
+      expect(axial.cylinder).toEqual({ axis: 'z', radius: pivot, bearing: angle });
+      expect(lap.cylinder).toEqual({ axis: 'x', radius: pivot, bearing: -angle });
+      expect(flightFrame(pivot, angle, 0.1, false, false).cylinder).toBeUndefined();
+    }
+  });
   it('keeps the steel scenarios below the example hoop allowance and flags the future case', () => {
     expect(sizes.map((s) => s.scale * radius)).toEqual([
       800, 1600, 3200, 32000,

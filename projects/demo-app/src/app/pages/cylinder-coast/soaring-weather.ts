@@ -1,40 +1,43 @@
-import { airfield, strip } from './airspace';
-import { radius } from './habitat';
-import { wrap } from './dock';
+import type { CommandBatch, FrameMotion, World } from '@daxur-studios/ribcage';
 
-/** Wind in aircraft solver axes, in m/s. The thermal is fixed to the wall. */
-export interface SoaringFlow {
-  wind: readonly [number, number, number];
-  rise: number;
-  distance: number;
+/** Physical metres at runway height. The lap's column is a quarter turn ahead. */
+export const thermalRadius = 360;
+export const thermalZ = 1190;
+
+export function flightWeather(batch: CommandBatch, lap: boolean, pivot: number) {
+  batch.setWeather({ east: 1.2, north: lap ? -0.35 : -5, gust: 0.1, seed: 17 });
+  batch.setThermal({
+    base: lap ? [-pivot * Math.PI / 2, 0, 0] : [0, 0, thermalZ],
+    radius: thermalRadius,
+    rise: lap ? 5 : 7,
+  });
 }
 
-/**
- * A wall-fixed thermal and a breeze along the cylinder. The solver's +Z is
- * axial and its +X is against spin. Frame changes rotate the sample back into
- * the new tangent frame; the weather never follows the camera or map seam.
- */
-export function soaringFlow(
-  x: number, y: number, z: number, angle: number, scale: number, step: number,
-): SoaringFlow {
-  const pivot = (radius - airfield.h) * scale;
-  const radial = Math.hypot(x, pivot - y);
-  const theta = Math.atan2(x, pivot - y);
-  const station = airfield.s - radius * (angle + theta);
-  const axial = z - strip / 2;
-  const alongWall = wrap(station - airfield.s) * scale;
-  const distance = Math.hypot(axial - 900, alongWall);
-  const h = pivot - radial;
-  // Smooth rising core and compensating sinking ring, fading at top and base.
-  const r2 = (distance / 650) ** 2;
-  const fade = Math.max(0, Math.min(1, h / 40, (1500 - h) / 350));
-  const rise = r2 < 1 ? 5 * fade * (1 - r2) ** 2 * (1 - 4 * r2) : 0;
-  const gust = 0.7 * Math.sin(step / 60 * Math.PI / 4 + axial / 180);
-  const tangent = 1.2 + 0.4 * gust;
-  const upX = -x / radial, upY = (pivot - y) / radial;
+/** Local +Z runs along the axis on the long runway and along spin on the lap.
+ * Ribcage bearings are right-handed about the positive cylinder axis. */
+export function flightFrame(pivot: number, angle: number, omega: number, lap: boolean, weather: boolean): FrameMotion {
   return {
-    wind: [upX * rise + upY * tangent, upY * rise - upX * tangent, 5 + gust],
-    rise,
-    distance,
+    pivot: [0, pivot, 0],
+    omega: lap ? [-omega, 0, 0] : [0, 0, -omega],
+    alpha: [0, 0, 0],
+    residual: [0, 0, 0],
+    cylinder: weather ? { axis: lap ? 'x' : 'z', radius: pivot, bearing: lap ? -angle : angle } : undefined,
+  };
+}
+
+/** Instruments only. Ribcage samples the same field at every aerodynamic element. */
+export function readAir(world: World, frame: FrameMotion, x: number, y: number, z: number) {
+  const wall = frame.cylinder!;
+  const lap = wall.axis === 'x';
+  const wind = world.windAt(x, y, z, frame);
+  const down = wall.radius - y;
+  const tangent = lap ? -z : x;
+  const angle = wall.bearing + Math.atan2(tangent, down) + (lap ? Math.PI / 2 : 0);
+  const arc = (angle - 2 * Math.PI * Math.round(angle / (2 * Math.PI))) * wall.radius;
+  return {
+    wind,
+    rise: (down * wind[1] - (lap ? z * wind[2] : x * wind[0])) / Math.hypot(down, tangent),
+    distance: Math.hypot(arc, lap ? x : z - thermalZ),
+    axial: lap ? wind[0] : wind[2],
   };
 }
