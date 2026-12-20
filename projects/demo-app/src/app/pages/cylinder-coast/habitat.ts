@@ -1,4 +1,5 @@
 import { Vector3 } from 'three';
+import type { DemoCameraFrame } from 'triangular-engine/demo-kit';
 
 // The scene uses reference metres. The large fixture scales all three axes together.
 export const radius = 3200,
@@ -30,6 +31,13 @@ export function project(
     ((2 * radius) / k) * Math.sin(a / 2) ** 2 + h * Math.cos(a),
     (radius / k - h) * Math.sin(a),
   );
+}
+
+/** Inward normal and tangent along increasing wrapped station in the displayed projection. */
+export function wallCameraFrame(frame: DemoCameraFrame, s: number, flat: number) {
+  const a = ((1 - flat) * s) / radius;
+  const c = Math.cos(a), t = Math.sin(a);
+  return frame.set(new Vector3(0, c, -t), new Vector3(0, t, c));
 }
 
 /** A point in the inertial YZ plane, observed from the spinning habitat. */

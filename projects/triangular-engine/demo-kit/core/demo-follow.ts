@@ -1,4 +1,5 @@
 import type { Vector3Tuple } from 'three';
+import type { DemoCameraFrame } from './demo-camera-frame';
 import { chooseDemoAngle } from './demo-visibility';
 
 /** Y-up orbit about the subject. Zero yaw is +Z, positive yaw turns towards +X. */
@@ -71,11 +72,11 @@ export class DemoFollowCamera<T extends string> {
 
   get angle(): T { return this.active; }
 
-  /** World-space displacement from the aim. */
-  offsetM(angle: T = this.active): Readonly<Vector3Tuple> {
+  /** Displacement from aim. Pass the current surface frame for world-space sight lines and placement. */
+  offsetM(angle: T = this.active, frame?: DemoCameraFrame): Readonly<Vector3Tuple> {
     const offset = this.offsets.get(angle);
     if (!offset) throw new RangeError('Unknown follow angle');
-    return offset;
+    return frame ? frame.direction(offset) : offset;
   }
 
   /** Restore an angle on a snapshot, or start with fresh framing on the next update. */

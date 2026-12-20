@@ -21,19 +21,32 @@ Use the optional fourth camera argument for displacement of an outgoing follow s
 
 ### Following curved ground
 
-Stop Motion UI captures the rendered page. The host sets the horizon before capture. `DemoKit` accepts a live `up()` for camera calculations, but the host applies the resulting pose and camera roll. The side shot holds its chosen axis. `DemoFollowCamera.offsetM()` and `interpolateDemoCameraPose` both assume Y-up.
-
-For those helpers, keep offsets and glides in a subject-centred frame with +Y along the **displayed** surface normal. Transform the result back every frame, including during a glide. Supply a continuous heading tangent as well, since up alone leaves yaw ambiguous. In this example `surfaceRotation` is the local-to-render quaternion, `aim` and `camera` share render coordinates and one unit is a metre.
+Stop Motion UI captures the rendered page. Set the horizon on the host before rendering. Use one `DemoCameraFrame` per shot. Its local +Y is the **displayed** normal. Its local +Z sets the bearing at zero yaw. On a cell planet use the same projection, basis and morph as the material. On an inner cylinder use the inward normal and the tangent toward increasing wrapped station after applying the current cut.
 
 ```ts
-const offset = new Vector3(...follow.offsetM()).applyQuaternion(surfaceRotation);
-camera.position.copy(aim).add(offset);
-camera.up.set(0, 1, 0).applyQuaternion(surfaceRotation);
-camera.lookAt(aim);
+import { DemoCameraFrame, interpolateDemoCameraPose, type DemoCameraPose } from 'triangular-engine/demo-kit';
+
+const frame = new DemoCameraFrame();
+const start: DemoCameraPose = { positionM: [-8, 4, 6], targetM: [0, 0, 0] };
+const end: DemoCameraPose = { positionM: [0, 12, 3], targetM: [0, 0, 0] };
+
+// Every frame, using CellPlanetMorphCameraRig and a body-fixed unit direction.
+const ground = rig.groundFrame(anchorDirection, morph);
+frame.set(ground.normal, ground.north.clone().negate());
+const pose = interpolateDemoCameraPose(start, end, progress, undefined, {
+  frame, anchorM: ground.position.toArray(),
+});
+camera.position.set(...pose.positionM);
+camera.up.set(...pose.up!);
+camera.lookAt(...pose.targetM);
 camera.updateMatrixWorld();
 ```
 
-Use the same transform when testing candidate angles for occlusion. At exact overhead, aim and surface up are parallel. Use a tangent for screen up or stop short of vertical. On a globe, follow the outward normal at the anchor. On an interior cylinder, face the axis. During a morph, derive the frame from the current projection, including the wrapped station after moving a map cut. Avoid interpolating between opposite map edges. A useful recording check is that screen right stays tangent to the displayed surface and screen up has positive dot product with its normal in an oblique follow shot.
+Keep both glide endpoints and any follow displacement local. The frame places them at the current anchor once, so even an abrupt move to the other map edge carries the whole shot. Glides keep a level horizon. At exact overhead supply local screen up for a specific bearing, or use `frame.orbit(yawRadians, elevationRadians)` for a unit direction from aim to eye and perpendicular screen up. If orbit controls own the camera, update their target and up too.
+
+For live follow, call `follow.offsetM(angle, frame)` to score world-space sight lines. Apply the selected shot with `frame.pose({ positionM: [...follow.offsetM()], targetM: [0, 0, 0] }, anchorM)`. This takes the **local** offset. Passing the frame again to the inner call would rotate the eye twice.
+
+For the director, provide `cameraFrame: () => frame` and apply `view.up` before aiming in `applyCameraView`. Subject, velocity and frame must share the displayed axes. A static eye stays fixed. The side shot locks a local bearing through reversals. With only `up()`, DemoKit carries the previous bearing by the shortest rotation between normals. Up alone cannot express a turn about that normal. For repeatable seeks, cuts or pole crossings supply both axes explicitly. Direct callers of `computeDemoCameraView` can keep a side by saving `frame.localDirection(view.sideAxis!)` and passing `frame.direction(savedSide)` after updating the frame.
 
 ## Automatic angles and occlusion
 

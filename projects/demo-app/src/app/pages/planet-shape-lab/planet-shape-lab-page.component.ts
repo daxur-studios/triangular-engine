@@ -89,7 +89,7 @@ const BODY_FRAME_NOTE ='Body-fixed frame: the camera rides with the surface, so 
     '(contextmenu)': 'onContextMenu($event)',
   },
   template: `
-    <scene />
+    <scene [showFps]="true" />
 
     @if (!webGpuOk()) {
       <div class="blocker" role="alert">

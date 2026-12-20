@@ -1,10 +1,12 @@
 import { PerspectiveCamera, Ray, Vector3 } from 'three';
+import { DemoCameraFrame } from 'triangular-engine/demo-kit';
 import { berth, corners, inertial, onShell, wrap } from './dock';
 import { apron, carriage, panels } from './dock-view';
 import { Shuttle } from './shuttle';
 import {
   dx,
   dz,
+  wallCameraFrame,
   fromFlight,
   halfWrap,
   height,
@@ -29,6 +31,19 @@ import { soil } from './woodland';
 import { GroundWindow, Route, ring } from './route';
 
 describe('cylindrical coast', () => {
+  it('keeps the shot level against the projected wall through a moving cut and a full lap', () => {
+    const frame = new DemoCameraFrame();
+    for (let i = 0; i <= 120; i++) {
+      const s = wrap(2 * halfWrap * i / 120 - 500 * Math.sin(i / 7));
+      const f = Math.sin(i * Math.PI / 120) ** 2;
+      const p = (h: number) => project({ x: 30, s, h }, f);
+      const normal = p(1).sub(p(0)).normalize();
+      const { back, up } = wallCameraFrame(frame, s, f).orbit(1.2, 0.4);
+      expect(back.dot(normal)).toBeCloseTo(Math.sin(0.4), 9);
+      expect(up.dot(normal)).toBeCloseTo(Math.cos(0.4), 9);
+      expect(back.cross(up).dot(normal)).toBeCloseTo(0, 9);
+    }
+  });
   it('tracks the wall bearing with opposite signs in the two runway bases', () => {
     for (const { scale } of sizes) {
       const pivot = (radius - airfield.h) * scale;

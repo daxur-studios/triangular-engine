@@ -8,6 +8,7 @@ import {
   type TestRunAdapter,
   type TestSuite,
 } from 'triangular-engine/testing';
+import { DemoCameraFrame } from 'triangular-engine/demo-kit';
 import { Hull, shells, sizes, hoopMPa } from './hull';
 import { ActorView, actorSite } from './actor-view';
 import { Airplane, type Exercise } from './airfield';
@@ -20,7 +21,7 @@ import { apron, carriage, DockView } from './dock-view';
 import { Rover } from './rover';
 import { RoverView } from './rover-view';
 import { SoaringView } from './soaring-view';
-import { dx, dz, halfLength, halfWrap, project, radius, site } from './habitat';
+import { wallCameraFrame, dx, dz, halfLength, halfWrap, project, radius, site } from './habitat';
 
 const clamp = (v: number, min = 0, max = 1) => Math.max(min, Math.min(max, v));
 const ease = (v: number) => v * v * (3 - 2 * v);
@@ -675,6 +676,8 @@ export class CylinderCoastComponent {
     }
   }
 
+  private readonly shot = new DemoCameraFrame();
+
   private pose(camera: PerspectiveCamera, f: number, now: number) {
     camera.near = 3;
     camera.far = 160000;
@@ -716,20 +719,11 @@ export class CylinderCoastComponent {
         0.04,
         1.55,
       );
-      const look = new Vector3(0, Math.sin(pitch), Math.cos(pitch));
-      camera.up.set(0, Math.cos(pitch), -Math.sin(pitch));
-      for (const v of [look, camera.up]) {
-        v.applyAxisAngle(
-          new Vector3(0, 1, 0),
-          this.turn +
-            (plane
-              ? -Math.PI / 2 +
-                (drop ? 0.98 : 0.37) +
-                ((a.impact ? a.heading : a.yaw) * Math.PI) / 180
-              : Math.PI + a.heading + (a instanceof Boat ? 0.17 : 0.62)),
-        );
-        v.applyAxisAngle(new Vector3(1, 0, 0), (-(1 - f) * s) / radius);
-      }
+      const yaw = this.turn + (plane
+        ? -Math.PI / 2 + (drop ? 0.98 : 0.37) + ((a.impact ? a.heading : a.yaw) * Math.PI) / 180
+        : Math.PI + a.heading + (a instanceof Boat ? 0.17 : 0.62));
+      const { back: look, up } = wallCameraFrame(this.shot, s, f).orbit(yaw, pitch);
+      camera.up.copy(up);
       camera.near = (plane ? 0.25 : 0.025) / a.scale;
       camera.position
         .copy(target)
@@ -746,28 +740,18 @@ export class CylinderCoastComponent {
       camera.up.set(0, Math.cos(Math.PI * t), Math.sin(Math.PI * t));
       if (progress === 1) this.view('Bay');
     } else if (this.mode() === 'Sky') {
-      const s = wrap(-600 - this.shift),
-        angle = ((1 - f) * s) / radius;
+      const s = wrap(-600 - this.shift);
       const pitch = clamp(0.86 + this.tilt, -0.4, Math.PI / 2);
-      const look = new Vector3(0, Math.sin(pitch), Math.cos(pitch));
-      camera.up.set(0, Math.cos(pitch), -Math.sin(pitch));
-      for (const v of [look, camera.up]) {
-        v.applyAxisAngle(new Vector3(0, 1, 0), this.turn - 0.6);
-        v.applyAxisAngle(new Vector3(1, 0, 0), -angle);
-      }
+      const { back: look, up } = wallCameraFrame(this.shot, s, f).orbit(this.turn - 0.6, pitch);
+      camera.up.copy(up);
       project({ x: 2200, s, h: 110 }, f, camera.position);
       target.copy(camera.position).add(look);
       camera.fov = 75;
     } else if (this.mode() === 'Grove') {
-      const s = wrap(-600 - this.shift),
-        angle = ((1 - f) * s) / radius;
+      const s = wrap(-600 - this.shift);
       const pitch = clamp(0.19 + f * 1.14 + this.tilt, -0.5, Math.PI / 2);
-      const look = new Vector3(0, Math.sin(pitch), Math.cos(pitch));
-      camera.up.set(0, Math.cos(pitch), -Math.sin(pitch));
-      for (const v of [look, camera.up]) {
-        v.applyAxisAngle(new Vector3(0, 1, 0), this.turn + 0.32);
-        v.applyAxisAngle(new Vector3(1, 0, 0), -angle);
-      }
+      const { back: look, up } = wallCameraFrame(this.shot, s, f).orbit(this.turn + 0.32, pitch);
+      camera.up.copy(up);
       project({ x: 2200, s, h: 55 }, f, target);
       camera.position.copy(target).addScaledVector(look, 610 * this.zoom);
     } else if (this.mode() === 'Dock' || this.mode() === 'Ride') {
@@ -786,21 +770,14 @@ export class CylinderCoastComponent {
         : { ...this.focus, h: this.focus.h + 110 };
       const s = wrap(p.s - this.shift);
       project({ ...p, s }, f, target);
-      const angle = ((1 - f) * s) / radius;
       const pitch = clamp(
         (ride ? 0.42 + f * 0.91 : 1.06 + f * 0.5) + this.tilt,
         0.12,
         Math.PI / 2,
       );
-      const look = new Vector3(0, Math.sin(pitch), Math.cos(pitch));
-      camera.up.set(0, Math.cos(pitch), -Math.sin(pitch));
-      for (const v of [look, camera.up]) {
-        v.applyAxisAngle(
-          new Vector3(0, 1, 0),
-          this.turn + (rover ? Math.PI + rover.heading : ride ? 2.25 : 0.35),
-        );
-        v.applyAxisAngle(new Vector3(1, 0, 0), -angle);
-      }
+      const yaw = this.turn + (rover ? Math.PI + rover.heading : ride ? 2.25 : 0.35);
+      const { back: look, up } = wallCameraFrame(this.shot, s, f).orbit(yaw, pitch);
+      camera.up.copy(up);
       camera.position
         .copy(target)
         .addScaledVector(

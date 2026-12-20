@@ -22,6 +22,7 @@ import {
   EngineService,
   RaycastOrbitControlsComponent,
 } from 'triangular-engine';
+import { DemoCameraFrame, interpolateDemoCameraPose } from 'triangular-engine/demo-kit';
 import { PlanetAtmosphereComponent } from 'triangular-engine/atmosphere';
 import {
   cellLookupLayer,
@@ -134,7 +135,7 @@ const STATIC_BASIS = { forward: new Vector3(0, 0, 1), up: new Vector3(0, 1, 0), 
   }),
   host: { class: 'flex-page' },
   template: `
-    <scene>
+    <scene [showFps]="true">
       <raycastOrbitControls
         [cameraPosition]="cameraPosition()"
         [target]="cameraTarget()"
@@ -519,6 +520,9 @@ export class CellPlanetTslPageComponent {
           }
         : STATIC_BASIS,
   });
+  /** Opt-in recording shot. Keep the ordinary interactive orbit free of scripted moves. */
+  private readonly surfaceShot = query.get('surfaceShot') === '1' ? new DemoCameraFrame() : undefined;
+  private readonly shotAnchor = new Vector3(0.76, 0.3, 0.55).normalize();
   readonly morphProgress = signal(0);
   readonly projectionKind = signal<MapProjectionKind>(PROJECTION);
   /** Project in the shader from the tracked basis instead of mixing the baked flat positions. */
@@ -729,7 +733,22 @@ export class CellPlanetTslPageComponent {
       const morph = this.morphProgress();
       this.surface.morph.uMorph.value = morph;
       const controls = this.orbit()?.orbitControls();
-      if (controls && this.keepGroundOn()) this.morphCamera.update(controls, morph);
+      if (controls && this.surfaceShot) {
+        // Same geographic anchor even if the projection centre or map cut moves.
+        const ground = this.morphCamera.groundFrame(this.shotAnchor, morph);
+        this.surfaceShot.set(ground.normal, ground.north.clone().negate());
+        const r = this.radius;
+        const pose = interpolateDemoCameraPose(
+          { positionM: [-0.4 * r, 0.32 * r, 0.55 * r], targetM: [0, 0, 0] },
+          { positionM: [0, 1.7 * r, 0.45 * r], targetM: [0, 0, 0] },
+          morph, undefined, { frame: this.surfaceShot, anchorM: ground.position.toArray() },
+        );
+        controls.enabled = false;
+        controls.target.set(...pose.targetM);
+        controls.object.position.set(...pose.positionM);
+        controls.setUpVector(new Vector3(...pose.up!));
+        controls.object.lookAt(controls.target);
+      } else if (controls && this.keepGroundOn()) this.morphCamera.update(controls, morph);
       else this.morphCamera.reset();
     });
     this.engine.beforeRender$.subscribe(() => {

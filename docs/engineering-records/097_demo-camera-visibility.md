@@ -43,6 +43,18 @@ Plan: [PLAN-097](/docs/plans/097_demo-camera-visibility.md).
 
 </details>
 
+## Surface camera walkthroughs
+
+2026-12-20
+
+**[decision]** Keep the shot in local coordinates and place it once per frame. The host supplies the projection's current ground normal and zero-yaw tangent. A recording needs no knowledge of the physical spin. A moving map cut can still change which terrain is visible at the edge.
+
+**[action]** Cylinder follow, dock, ride, grove and sky views use the wrapped wall frame. Planet shape lab uses the cell planet ground frame. For a scripted Equal Earth glide open `/cell-planet-tsl?surfaceShot=1` and move the morph slider. The shot owns the camera for this page load. Omit the query for interactive orbit.
+
+**[verification]** Focused DemoKit, cylindrical coast and planet shape lab specs and the library build passed. Recorded both morph directions on a driven boat and the cell planet. The recipe checks positive screen-up alignment and absolute screen-right dot normal below 0.000001 at each sample. It also checks the planet orbit target stays within 0.01 m of the base-surface anchor. This excludes height relief and does not measure pixel drift on individual terrain features.
+
+**[verification]** Local only. Run `node node_modules/@daxur-studios/stop-motion-ui/bin/stop-motion-ui.mjs run tools/scene-tests/surface-camera.video.mjs --out artifacts/videos/surface-camera-cylinder --codec h264`. Repeat with `SURFACE_CAMERA=planet` and output folder `artifacts/videos/surface-camera-planet`. Set `CYLINDER_URL` to the demo host if using a separate checkout.
+
 ## Scope history
 
 <!-- tri:scope-history -->
