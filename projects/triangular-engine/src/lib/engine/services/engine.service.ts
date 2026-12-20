@@ -604,7 +604,10 @@ export class EngineService implements IEngine {
     this.startAnimationLoop();
   }
 
+  #loopRunning = false;
+
   public startAnimationLoop() {
+    this.#loopRunning = true;
     this.renderer!.setAnimationLoop((time) => this.tick(time));
   }
 
@@ -616,7 +619,13 @@ export class EngineService implements IEngine {
 
   /** Stop the rendering loop */
   stopLoop() {
+    this.#loopRunning = false;
     this.renderer?.setAnimationLoop(null);
+  }
+
+  /** Whether the engine's live animation loop is currently active. */
+  public get isLoopRunning(): boolean {
+    return this.#loopRunning;
   }
 
   //#region Offline stepping

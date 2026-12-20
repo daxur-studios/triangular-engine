@@ -161,3 +161,24 @@ at 8 Mbps), so a ten-minute clip needs roughly 600 MB.
 
   A 58 s 1476×1050 split clip at 12 Mbps came out at 14 MB as VP9 and 3.4 MB as CRF 18
   H.264, with the thin wireframes intact.
+
+## External stepped capture adapter
+
+For external browser-level recorders that capture both the WebGL canvas and DOM HUD on a
+virtual clock without touching Angular dev globals, a scene can opt in explicitly:
+
+```ts
+import { DestroyRef, inject } from '@angular/core';
+import { EngineService, registerSteppedCaptureAdapter } from 'triangular-engine';
+
+const dispose = registerSteppedCaptureAdapter(inject(EngineService), {
+  id: 'main',
+  afterStep: () => { /* optional UI/HUD flush */ },
+});
+inject(DestroyRef).onDestroy(dispose);
+```
+
+This publishes `window.__triangularSteppedCapture` (`begin(startMs?)`, `step(deltaMs)`,
+`end()`, `state()`, and `scenes[id]`). `step()` checks WebGL context loss and surfaces
+uncaught `engine.error$` phase failures; `end()` and `dispose()` restore the engine's
+previous live animation-loop state automatically.
