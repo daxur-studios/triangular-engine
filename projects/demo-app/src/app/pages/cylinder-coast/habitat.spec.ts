@@ -33,15 +33,24 @@ import { GroundWindow, Route, ring } from './route';
 describe('cylindrical coast', () => {
   it('keeps the shot level against the projected wall through a moving cut and a full lap', () => {
     const frame = new DemoCameraFrame();
+    const camera = new PerspectiveCamera(52, 1600 / 960, 0.1, 160000);
+    camera.setViewOffset(1600, 960, 0, -0.065 * 960, 1600, 960);
     for (let i = 0; i <= 120; i++) {
       const s = wrap(2 * halfWrap * i / 120 - 500 * Math.sin(i / 7));
       const f = Math.sin(i * Math.PI / 120) ** 2;
       const p = (h: number) => project({ x: 30, s, h }, f);
       const normal = p(1).sub(p(0)).normalize();
-      const { back, up } = wallCameraFrame(frame, s, f).orbit(1.2, 0.4);
-      expect(back.dot(normal)).toBeCloseTo(Math.sin(0.4), 9);
-      expect(up.dot(normal)).toBeCloseTo(Math.cos(0.4), 9);
-      expect(back.cross(up).dot(normal)).toBeCloseTo(0, 9);
+      const { back, up } = wallCameraFrame(frame, s, f).orbit(1.2, 0.17);
+      expect(back.dot(normal)).toBeCloseTo(Math.sin(0.17), 9);
+      expect(up.dot(normal)).toBeCloseTo(Math.cos(0.17), 9);
+      expect(up.clone().cross(back).dot(normal)).toBeCloseTo(0, 9);
+      camera.position.copy(p(0)).addScaledVector(back, 52);
+      camera.up.copy(up);
+      camera.lookAt(p(0));
+      camera.updateMatrixWorld();
+      // A ray parallel to the water should hit the same screen row even with a lens shift.
+      const level = back.projectOnPlane(normal).negate().add(camera.position);
+      expect((1 - level.project(camera).y) / 2).toBeCloseTo(0.389, 3);
     }
   });
   it('tracks the wall bearing with opposite signs in the two runway bases', () => {

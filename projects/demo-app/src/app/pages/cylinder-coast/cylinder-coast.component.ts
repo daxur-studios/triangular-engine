@@ -683,7 +683,10 @@ export class CylinderCoastComponent {
     camera.far = 160000;
     camera.fov = 52;
     const target = new Vector3();
-    const lift = clamp(
+    // Keep water and sky visible above the cabin. A positive offset lifts the
+    // target to clear the controls, but also pushes the horizon out of frame.
+    const boatFollow = this.mode() === 'Follow' && this.actorView?.actor instanceof Boat;
+    const lift = boatFollow ? -0.065 : clamp(
       125 / this.engine.renderer.domElement.clientHeight,
       0.09,
       0.22,
@@ -714,14 +717,15 @@ export class CylinderCoastComponent {
       const p = actorSite(a, a.x, a.y, a.z),
         s = wrap(p.s - this.shift);
       project({ ...p, s }, f, target);
+      // Unfold the wall under the camera without changing the driver's tilt.
       const pitch = clamp(
-        (drop ? 0.13 : plane ? 0.21 : a instanceof Boat ? 0.32 : 0.105) + this.tilt + f * 0.86,
+        (drop ? 0.13 : plane ? 0.21 : boatFollow ? 0.17 : 0.105) + this.tilt,
         0.04,
         1.55,
       );
       const yaw = this.turn + (plane
         ? -Math.PI / 2 + (drop ? 0.98 : 0.37) + ((a.impact ? a.heading : a.yaw) * Math.PI) / 180
-        : Math.PI + a.heading + (a instanceof Boat ? 0.17 : 0.62));
+        : Math.PI + a.heading + (boatFollow ? 0.17 : 0.62));
       const { back: look, up } = wallCameraFrame(this.shot, s, f).orbit(yaw, pitch);
       camera.up.copy(up);
       camera.near = (plane ? 0.25 : 0.025) / a.scale;
@@ -729,7 +733,7 @@ export class CylinderCoastComponent {
         .copy(target)
         .addScaledVector(
           look,
-          ((drop ? 34 : plane ? 55 : a instanceof Boat ? 13 : 5.4) * this.zoom) / a.scale,
+          ((drop ? 34 : plane ? 55 : boatFollow ? 13 : 5.4) * this.zoom) / a.scale,
         );
     } else if (this.mode() === 'Crossing') {
       const progress = clamp((now - this.tourStart) / 16000);
@@ -771,7 +775,7 @@ export class CylinderCoastComponent {
       const s = wrap(p.s - this.shift);
       project({ ...p, s }, f, target);
       const pitch = clamp(
-        (ride ? 0.42 + f * 0.91 : 1.06 + f * 0.5) + this.tilt,
+        (ride ? 0.42 : 1.06 + f * 0.5) + this.tilt,
         0.12,
         Math.PI / 2,
       );
@@ -782,7 +786,7 @@ export class CylinderCoastComponent {
         .copy(target)
         .addScaledVector(
           look,
-          (rover ? 88 + 50 * f : ride ? 340 : 2900) * this.zoom,
+          (rover ? 88 : ride ? 340 : 2900) * this.zoom,
         );
     } else {
       const bay = this.mode() === 'Bay';

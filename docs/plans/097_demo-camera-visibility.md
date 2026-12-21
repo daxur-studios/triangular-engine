@@ -41,6 +41,8 @@ Let games measure blocked sight lines and choose stable alternative camera poses
 
 ## Delivery progress
 
+Boat follow correction — The cylinder walkthrough now checks the screen height of the local horizon during both morph directions and a moving seam.
+
 2026-12-20 — Extended follow, framing and director helpers to use displayed ground frames. Exercise the cylinder and cell planet with the [surface camera walkthroughs](/docs/engineering-records/097_demo-camera-visibility.md#surface-camera-walkthroughs).
 
 2026-12-12 — DemoKit built and passed 17 specs. Moon Boop and the external rover verified sight lines and angle selection in the browser.

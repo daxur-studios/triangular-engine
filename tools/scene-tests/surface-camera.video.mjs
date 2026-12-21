@@ -15,8 +15,8 @@ export default defineVideo({
     { id: 'out', caption: 'Cell planet  /  Equal Earth', narration: 'Watch the centre of the frame. The camera pulls back from the same patch of ground as the globe unfolds.' },
     { id: 'back', caption: 'Cell planet  /  Return', narration: 'The local horizon comes back as the map curls into a globe.' },
   ] : [
-    { id: 'out', caption: 'Cylinder  /  River mouth', narration: 'Here the camera follows the boat. Up points in towards the axis, even as the wall flattens.' },
-    { id: 'back', caption: 'Cylinder  /  Moving seam', narration: 'We can move the cut, then roll the wall back up. The horizon stays level.' },
+    { id: 'out', caption: 'Cylinder  /  River mouth', narration: 'Watch the shoreline above the cabin. The camera keeps the same angle while the cylinder unfolds.' },
+    { id: 'back', caption: 'Cylinder  /  Moving seam', narration: 'Now the seam moves as we roll back up. We keep looking ahead over the water.' },
   ],
   async ready(page) {
     await page.routeWebSocket(/.*/, () => {});
@@ -72,6 +72,13 @@ export default defineVideo({
         }
         const dot = i => normal.reduce((sum, n, j) => sum + n * m[i + j], 0);
         if (!(Math.abs(dot(0)) < 1e-6 && dot(4) > 0)) throw Error('Horizon lost at ' + f + ': ' + dot(0));
+        if (!planet) {
+          // Project a ray parallel to the local water. Roll alone still passes a dive into map view.
+          const projection = lab.engine.camera.projectionMatrix.elements;
+          const row = (1 + projection[9] - projection[5] * dot(8) / dot(4)) / 2;
+          if (!(Math.abs(row - 0.389) < 1 / lab.engine.renderer.domElement.clientHeight))
+            throw Error('Boat horizon moved at ' + f + ': ' + row);
+        }
         samples++;
         if (t === 1) break;
       }

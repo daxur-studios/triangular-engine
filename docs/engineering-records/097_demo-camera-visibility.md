@@ -55,6 +55,8 @@ Plan: [PLAN-097](/docs/plans/097_demo-camera-visibility.md).
 
 **[verification]** Local only. Run `node node_modules/@daxur-studios/stop-motion-ui/bin/stop-motion-ui.mjs run tools/scene-tests/surface-camera.video.mjs --out artifacts/videos/surface-camera-cylinder --codec h264`. Repeat with `SURFACE_CAMERA=planet` and output folder `artifacts/videos/surface-camera-planet`. Set `CYLINDER_URL` to the demo host if using a separate checkout.
 
+**[correction]** The first boat recording passed the roll check even though the page added 0.86 radians of pitch as the wall flattened. Follow and ride now keep their local tilt and distance. Dock and overview framing remain separate. The boat starts at 0.17 radians with the hull slightly below centre. The cylinder specs and a new recording passed. On the driven boat the projected local water horizon stayed within one pixel of 38.9% from the top at 1600 × 960 during both sweeps, including a 150° seam move on return. This checks the camera, not the shape of the distant shoreline.
+
 ## Scope history
 
 <!-- tri:scope-history -->
