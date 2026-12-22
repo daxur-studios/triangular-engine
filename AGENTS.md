@@ -105,7 +105,7 @@ The package README, `projects/triangular-engine/docs/` and each entry's `<entry>
 
 ## Demo walkthrough recordings
 
-For narrated UI/game videos, read `node_modules/@daxur-studios/stop-motion-ui/skills/adopt-stop-motion-capture/SKILL.md`. Use `defineVideo` for continuous gameplay and `defineDemo` for reconstructed screenshots. The demo recipe `tools/scene-tests/moon-boop.video.mjs` illustrates the installed API. Await paced pointer helpers, keep input/speech at 1x and label accelerated waits. This development tool does not modify the engine testing recorder or its result-artifact contract.
+For narrated UI/game videos, read `node_modules/@daxur-studios/stop-motion-ui/skills/adopt-stop-motion-capture/SKILL.md`. Use `defineVideo` for continuous gameplay and `defineDemo` for reconstructed screenshots. Prefer stepped capture so recordings advance deterministically without requiring exclusive GPU access: the recorded page opts in with `registerSteppedCaptureAdapter` (from `triangular-engine`), and the `defineVideo` recipe sets `captureMode: 'stepped'` with `stepFrame` and `video.advanceUntil(...)`, as in `tools/scene-tests/moon-boop.video.mjs`. Fall back to real-time capture on pages without a stepped adapter. Await paced pointer helpers, keep input/speech at 1x and label accelerated waits. This development tool does not modify the engine testing recorder or its result-artifact contract.
 
 Use the local Kokoro provider from `tools/kokoro-narration.mjs` for narration. Use Gemini only when the owner explicitly requests it. The Stop Motion UI skill's `daxurSpeech()` example invokes Gemini.
 

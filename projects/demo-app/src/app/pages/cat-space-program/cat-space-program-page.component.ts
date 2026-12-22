@@ -1,5 +1,6 @@
 import {
   ChangeDetectionStrategy,
+  ChangeDetectorRef,
   Component,
   DestroyRef,
   computed,
@@ -29,7 +30,12 @@ import {
   Vector2,
   Vector3,
 } from 'three';
-import { EngineModule, EngineService, OrbitControlsComponent } from 'triangular-engine';
+import {
+  EngineModule,
+  EngineService,
+  OrbitControlsComponent,
+  registerSteppedCaptureAdapter,
+} from 'triangular-engine';
 import { DemoFollowCamera, DemoSightLines, interpolateDemoCameraPose, projectDemoBoundsPx, type DemoCameraPose } from 'triangular-engine/demo-kit';
 import { ALL_CAPSULE_CHARACTER_PRESETS } from 'triangular-engine/characters';
 import {
@@ -161,6 +167,7 @@ const COLORS = [
 export class CatSpaceProgramPageComponent {
   private readonly engine = inject(EngineService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly cdr = inject(ChangeDetectorRef);
   readonly game = new MoonBoopGame();
   readonly ui = signal(this.game.snapshot().state);
   readonly goal = MOON_GOAL;
@@ -418,6 +425,15 @@ export class CatSpaceProgramPageComponent {
     this.root.add(this.towerTarget);
     this.sync();
     if (isDevMode()) window.moonBoopDemo = this.api;
+    const disposeSteppedCapture = isDevMode()
+      ? registerSteppedCaptureAdapter(this.engine, {
+          id: 'cat-space-program',
+          afterStep: () => {
+            this.ui.set(this.game.snapshot().state);
+            this.cdr.detectChanges();
+          },
+        })
+      : undefined;
     this.engine.tick$
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((dt) => this.tick(dt));
@@ -470,6 +486,7 @@ export class CatSpaceProgramPageComponent {
           this.pick(e);
       });
     this.destroyRef.onDestroy(() => {
+      disposeSteppedCapture?.();
       if (window.moonBoopDemo === this.api) delete window.moonBoopDemo;
       for (const actor of this.cats.values()) {
         actor.root.removeFromParent();
