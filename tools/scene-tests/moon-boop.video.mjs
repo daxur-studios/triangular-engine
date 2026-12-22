@@ -4,12 +4,23 @@ import path from 'node:path';
 
 // App-owned recipe. Recording, cursor pacing, speech and retiming live in the
 // installed package; no recorder internals or other source checkout imports.
+// Uses stepped capture (`captureMode: 'stepped'` + `registerSteppedCaptureAdapter`)
+// so frames advance deterministically without requiring exclusive GPU access.
 const speechDirectory = process.env.MOON_BOOP_SPEECH_DIR;
 const speech = (file, narration) => speechDirectory
   ? { audio: path.resolve(speechDirectory, file) }
   : { narration };
+const MAX_STEPPED_WAIT_FRAMES = 3000;
 
 export default defineVideo({
+  captureMode: 'stepped',
+  async stepFrame(page, dtMs) {
+    await page.evaluate((dt) => {
+      const adapter = globalThis.__triangularSteppedCapture;
+      if (!adapter) throw new Error('Missing __triangularSteppedCapture on cat-space-program page');
+      adapter.step(dt);
+    }, dtMs);
+  },
   baseURL: 'http://triangular-demo.localhost:4200',
   viewport: { width: 1440, height: 960 },
   pointer: { x: 1050, y: 400 },
@@ -46,7 +57,10 @@ export default defineVideo({
       await video.hold(2500);
     });
     await video.segment('kitten-countdown', async () => {
-      await page.waitForFunction(() => window.moonBoopDemo.read().cats.filter(c => c.source === 'nursery').length >= 6, undefined, { timeout: 90_000 });
+      await video.advanceUntil(
+        () => page.evaluate(() => window.moonBoopDemo.read().cats.filter(c => c.source === 'nursery').length >= 6),
+        { maxFrames: MAX_STEPPED_WAIT_FRAMES },
+      );
     });
     await video.segment('kitten-arrival', async () => {
       await video.click(page.getByRole('button', { name: 'Follow human', exact: true }));
@@ -54,7 +68,10 @@ export default defineVideo({
       await video.click(page.getByRole('button', { name: 'Overview', exact: true }));
     });
     await video.segment('gathering', async () => {
-      await page.waitForFunction(() => window.moonBoopDemo.read().time >= 37, undefined, { timeout: 120_000 });
+      await video.advanceUntil(
+        () => page.evaluate(() => window.moonBoopDemo.read().time >= 37),
+        { maxFrames: MAX_STEPPED_WAIT_FRAMES },
+      );
     });
     await video.segment('moon-boop', async () => {
       while (!(await page.evaluate(() => window.moonBoopDemo.read().won))) {
@@ -69,5 +86,6 @@ export default defineVideo({
       if (!state.won || state.cats.filter(c => c.place === 'stacked').length !== 18) throw new Error('Expected eighteen-cat Moon victory');
       console.error(`Moon Boop complete: ${JSON.stringify({ won: state.won, time: state.time })}`);
     });
+    await page.evaluate(() => globalThis.__triangularSteppedCapture?.end());
   },
 });
