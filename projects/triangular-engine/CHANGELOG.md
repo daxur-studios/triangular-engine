@@ -1,5 +1,7 @@
 # Changelog
 
+- `NeutralLook` draws any scene in matte grey, without lines, glow or sky, as a layout pass for video-to-video tools. Colour and grey frames can come from the same frozen instant. See [grey layout pass](docs/offline-export.md#grey-layout-pass).
+
 - `triangular-engine/demo-kit` adds `DemoCameraFrame` for local-up orbits, follow offsets, sight lines and glides. DemoKit can follow a live surface frame and reports screen up with camera views. See [following curved ground](demo-kit/README.md#following-curved-ground).
 
 - **Breaking: CDLOD terrain removed.** `triangular-engine/terrain` no longer exports `CdlodPlanetComponent`, `CdlodPlaneComponent`, `CdlodCylinderComponent`, the v3 variant or their telemetry and quality types, and `triangular-engine/celestial` no longer exports the CDLOD quadtrees, meshers, materials and worker protocol. It was an old approach that was never finished and had the highest draw-call count of the planet renderers tried. Use `triangular-engine/lod-surface` with `planet-material` for planets, or `<terrainSurface>` for a streamed sphere, plane or cylinder. `createPlaneSurfaceSampler` and `createCylinderSurfaceSampler` stay in `celestial`.

@@ -162,6 +162,29 @@ at 8 Mbps), so a ten-minute clip needs roughly 600 MB.
   A 58 s 1476×1050 split clip at 12 Mbps came out at 14 MB as VP9 and 3.4 MB as CRF 18
   H.264, with the thin wireframes intact.
 
+## Grey layout pass
+
+Video-to-video tools can take camera, shape and motion from a plain grey clip and their look from a separate picture.
+`NeutralLook` draws the current scene in matte grey for that. Lights and shadows stay. Lines, points, sprites,
+wireframes, see-through surfaces, fog and the sky are left out, so overlays and glow do not leak into the result.
+
+```ts
+import { NeutralLook } from 'triangular-engine';
+
+const grey = new NeutralLook({
+  background: 0.75,
+  toneFor: (object) => (object.name === 'sea' ? 0.35 : undefined), // number, 'hide' or 'keep'
+});
+engine.stepFrame(1000 / 24); // colour: copy the canvas in this task
+grey.render(engine.scene, () => engine.renderer!.render(engine.scene, engine.camera)); // grey: copy it again
+grey.dispose();
+```
+
+Both pictures show the same frozen instant, and the scene is back in colour afterwards. Automatic greys follow each
+material's colour. Paint from textures, vertex colours or a `colorNode` becomes one flat grey, so give large
+surfaces such as terrain a tone of their own if they should stand apart from the sky. The first grey render compiles
+its shaders: draw one or two and discard them before recording.
+
 ## External stepped capture adapter
 
 For external browser-level recorders that capture both the WebGL canvas and DOM HUD on a
