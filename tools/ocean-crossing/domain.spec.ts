@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
 import { crossing, domain, elevation } from './domain.ts';
 import { grid, sample } from './patch.ts';
+import { bed, chart, waveSite } from './beach.ts';
 
 for (const shape of ['planet', 'cylinder', 'plane'] as const) {
   const body = domain(shape, 6371000);
@@ -24,6 +25,20 @@ test('grazing rays and distant cylinder wall', () => {
   assert.equal(crossing(domain('planet', 400), 4, 0.4, [1,0,0]).hit, Infinity);
   assert.equal(crossing(domain('plane', 1), 4, 0.4, [1,0,0]).hit, Infinity);
   assert.throws(() => domain('planet', 0), RangeError);
+});
+
+test('beach stakes cross the same sloped bed on all three shapes',()=>{
+  for(const shape of ['planet','plane','cylinder'] as const) {
+    const h=(along:number,b:number)=>bed(shape,...chart(shape,along,b));
+    assert.equal(h(0,-8),0);
+    for(let a=-15;a<=15;a++) {
+      assert.ok(h(a,-16)<-1 && h(a,0)>1);
+      const offshore=chart(shape,a,-16);
+      assert.deepEqual(waveSite(shape,...offshore),offshore);
+      assert.ok(Math.abs(bed(shape,...waveSite(shape,...chart(shape,a,0))))<1e-8);
+      for(let b=-16;b<0;b++) assert.ok(h(a,b+1)>h(a,b));
+    }
+  }
 });
 
 test('phase weights use both triangles, then fade to the reference surface',()=>{

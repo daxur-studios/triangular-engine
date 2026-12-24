@@ -3,11 +3,15 @@ import { domain, type Shape } from './domain.ts';
 
 // The host supplies spatial phase once per patch, then six time weights per tick.
 // These are the three deep-water harmonics in this experiment.
-export interface Sea {
+export interface Surface {
   phase(x:number,z:number):number[];
   weights():number[];
-  level(x:number,z:number):number;
   step():void;
+  swell?:number;
+  amplitudes?:number[];
+}
+export interface Sea extends Surface {
+  level(x:number,z:number):number;
   points():Float64Array;
   dispose():void;
 }
@@ -19,7 +23,7 @@ export function coordinate(i:number) {
   return Math.sign(i-half)*(d*step + .052*Math.max(0,d-inner)**2);
 }
 
-export function grid(shape:Shape,radius:number,phase:Sea['phase']) {
+export function grid(shape:Shape,radius:number,phase?:Surface['phase']) {
   const {curvature:k,axial}=domain(shape,radius);
   const vertices=new Float32Array(n*n*3), index:number[]=[];
   const field=new Float32Array(n*n*8);
@@ -28,10 +32,13 @@ export function grid(shape:Shape,radius:number,phase:Sea['phase']) {
     const q=x*x+axial*z*z;
     const base=-k*q/(1+Math.sqrt(1-k*k*q));
     vertices.set([x,base,z],p*3);
-    const s=phase(x,z);
-    const fade=1-T.MathUtils.smoothstep(Math.hypot(x,z),34,66);
-    for(let l=0;l<6;l++) field[8*p+l+(l>=3?1:0)]=s[l]*fade;
-    field[p*8+3]=base;
+    if(phase) {
+      const s=phase(x,z);
+      const fade=1-T.MathUtils.smoothstep(Math.hypot(x,z),34,66);
+      for(let l=0;l<6;l++) field[8*p+l+(l>=3?1:0)]=s[l]*fade;
+      field[p*8+3]=base;
+      field[p*8+7]=s[6]??-100;
+    }
     if(i && j) index.push(p-n-1,p-1,p-n,p-n,p-1,p);
   }
   return {vertices,index,field};
@@ -59,11 +66,34 @@ export function sample(field:Float32Array,weights:number[],x:number,z:number) {
 export const fieldShader=`
   uniform sampler2D phaseMap;
   uniform vec3 cosTime, sinTime;
+  #ifdef SHORE
+    uniform float swell;
+    uniform vec3 amplitudes;
+    // Height, breaking intensity, signed water column. Match the host's
+    // angle addition and depth response, verified against its sample sites.
+    vec3 surfSample(ivec2 at) {
+      ivec2 uv=ivec2(at.x*2,at.y);
+      vec4 a=texelFetch(phaseMap,uv,0),b=texelFetch(phaseMap,uv+ivec2(1,0),0);
+      vec3 c=(a.xyz*cosTime+b.xyz*sinTime)/amplitudes;
+      vec3 s=(b.xyz*cosTime-a.xyz*sinTime)/amplitudes;
+      float shallow=clamp(1.+b.w/(5.*swell+.01),0.,1.);
+      float surf=clamp(2.+b.w/(1.6*swell+.01),0.,1.);
+      vec3 crest=(c*c-s*s)*cos(.9)-2.*s*c*sin(.9);
+      float wave=dot(amplitudes,c+.23*shallow*crest);
+      float y=wave*(1.+.35*shallow)*(1.-.56*surf);
+      return vec3(a.w+y,surf*clamp((wave/swell-.05)*2.2,0.,1.),y-b.w);
+    }
+    float foamAt(vec2 sampleData) {
+      return sampleData.y<=0.?0.:min(1.,4.*swell)*max(sampleData.x,1.-sampleData.y/(.35*swell+.001));
+    }
+    float level(ivec2 at){return surfSample(at).x;}
+  #else
   float level(ivec2 at) {
     ivec2 uv=ivec2(at.x*2,at.y);
     vec4 c=texelFetch(phaseMap,uv,0);
     return c.w+dot(c.xyz,cosTime)+dot(texelFetch(phaseMap,uv+ivec2(1,0),0).xyz,sinTime);
   }
+  #endif
   float lensHeight(vec2 xz) {
     vec2 cell=xz*${1/step}.+${half}.;
     ivec2 at=ivec2(cell);
@@ -76,7 +106,7 @@ export const fieldShader=`
 `;
 
 /** Nearest displaced surface beyond the dry lens, including waves above the horizon. */
-export function wavePatch(shape:Shape,radius:number,sea:Sea,pass:T.ShaderMaterial) {
+export function wavePatch(shape:Shape,radius:number,sea:Surface,pass:T.ShaderMaterial,shore=false) {
   const {vertices,index,field}=grid(shape,radius,sea.phase);
   const map=new T.DataTexture(field,n*2,n,T.RGBAFormat,T.FloatType);
   map.needsUpdate=true;
@@ -89,11 +119,19 @@ export function wavePatch(shape:Shape,radius:number,sea:Sea,pass:T.ShaderMateria
   u.phaseMap.value=map;
   u.surfaceDepth.value=depthTexture;
   u.surfaceNormal.value=target.texture;
+  if(shore) {
+    if(!sea.swell || !sea.amplitudes?.every(a=>a>0)) throw Error('Expected positive swell and amplitudes');
+    u.swell.value=sea.swell;
+    u.amplitudes.value.fromArray(sea.amplitudes);
+  }
   const mat=new T.ShaderMaterial({
-    uniforms:{phaseMap:u.phaseMap,cosTime:u.cosTime,sinTime:u.sinTime,lens:u.lens},
+    defines:shore?{SHORE:1}:{},
+    uniforms:{phaseMap:u.phaseMap,cosTime:u.cosTime,sinTime:u.sinTime,lens:u.lens,
+      swell:u.swell,amplitudes:u.amplitudes},
     side:T.DoubleSide,
     vertexShader:fieldShader+`
       varying vec2 slope;
+      varying vec2 breakers;
       varying vec3 offset;
       float axis(int i) {
         float d=float(i-${half});
@@ -102,7 +140,13 @@ export function wavePatch(shape:Shape,radius:number,sea:Sea,pass:T.ShaderMateria
       }
       void main(){
         ivec2 at=ivec2(gl_VertexID%${n},gl_VertexID/${n});
-        float y=level(at);
+        #ifdef SHORE
+          vec3 data=surfSample(at);
+          breakers=data.yz;
+          float y=data.x;
+        #else
+          float y=level(at);
+        #endif
         ivec2 lo=max(at-ivec2(1),ivec2(0)),hi=min(at+ivec2(1),ivec2(${n-1}));
         slope=vec2(level(ivec2(lo.x,at.y))-level(ivec2(hi.x,at.y)),
                    level(ivec2(at.x,lo.y))-level(ivec2(at.x,hi.y))) /
@@ -111,42 +155,64 @@ export function wavePatch(shape:Shape,radius:number,sea:Sea,pass:T.ShaderMateria
         offset=point-cameraPosition;
         gl_Position=projectionMatrix*modelViewMatrix*vec4(point,1.);
       }`,
-    fragmentShader:`
+    fragmentShader:(shore?fieldShader:'')+`
       varying vec2 slope;
+      varying vec2 breakers;
       varying vec3 offset;
       uniform float lens;
       void main(){
         if(dot(offset,offset)<lens*lens) discard;
-        gl_FragColor=vec4(.5+.42*slope,0.,1.);
+        #ifdef SHORE
+          if(breakers.y<=0.) discard;
+          gl_FragColor=vec4(.5+.42*slope,foamAt(breakers),breakers.y/(.45*swell+.02));
+        #else
+          gl_FragColor=vec4(.5+.42*slope,0.,1.);
+        #endif
       }`,
   });
   const mesh=new T.Mesh(geo,mat);
   mesh.frustumCulled=false;
-  // Reuse the actual vertex shader in a tiny top-down diagnostic. Four by
-  // two pixel centres coincide with the eight nominal mooring stations.
+  // Top-down diagnostic. Sample eight mooring stations or eleven by
+  // thirteen beach sites. Match the 20 cm grid before reading every metre.
   const probe=new T.ShaderMaterial({
-    uniforms:mat.uniforms,vertexShader:mat.vertexShader,side:T.DoubleSide,
-    fragmentShader:`void main(){
+    uniforms:mat.uniforms,defines:mat.defines,vertexShader:mat.vertexShader,side:T.DoubleSide,
+    fragmentShader:(shore?fieldShader:'')+`varying vec2 breakers;
+    void main(){
       float d=floor(gl_FragCoord.z*65535.+.5);
-      gl_FragColor=vec4(floor(d/256.),mod(d,256.),0.,255.)/255.;
+      vec2 info=vec2(0.,1.);
+      #ifdef SHORE
+        info=vec2(foamAt(breakers),step(0.,breakers.y));
+      #endif
+      gl_FragColor=vec4(floor(d/256.)/255.,mod(d,256.)/255.,info);
     }`,
   });
-  const view=new T.OrthographicCamera(-4,4,2,-2,0,20);
-  view.position.set(0,10,-12);
+  const width=shore?11:4,height=shore?13:2;
+  const spacing=shore?1:2; // Metres between diagnostic sites on both axes.
+  const dx=width*spacing/2,dy=height*spacing/2;
+  const view=new T.OrthographicCamera(-dx,dx,dy,-dy,0,20);
+  view.position.set(0,10,shore?-8:-12);
   view.rotation.x=-Math.PI/2;
-  const pixels=new Uint8Array(32),tiny=new T.WebGLRenderTarget(4,2);
+  if(shore && shape==='cylinder') {
+    view.position.set(-8,10,0);
+    view.rotateZ(Math.PI/2);
+  }
+  const stride=shore?5:1;
+  const tiny=new T.WebGLRenderTarget(width*stride,height*stride);
+  const pixels=new Uint8Array(tiny.width*tiny.height*4);
   return {
     field,
     probe(renderer:T.WebGLRenderer) {
       mesh.material=probe;
       renderer.setRenderTarget(tiny);
       renderer.render(mesh,view);
-      renderer.readRenderTargetPixels(tiny,0,0,4,2,pixels);
+      renderer.readRenderTargetPixels(tiny,0,0,tiny.width,tiny.height,pixels);
       renderer.setRenderTarget(null);
       mesh.material=mat;
-      return Array.from({length:8},(_,i)=>{
-        const level=10-20*(pixels[i*4]*256+pixels[i*4+1])/65535;
-        return Math.abs(level-sea.level(2*(i%4)-3,i<4?-11:-13));
+      return Array.from({length:width*height},(_,i)=>{
+        const x=Math.floor((i%width+.5)*stride),row=Math.floor((Math.floor(i/width)+.5)*stride);
+        const offset=4*(x+tiny.width*row);
+        const y=10-20*(pixels[offset]*256+pixels[offset+1])/65535;
+        return {y,foam:pixels[offset+2]/255,wet:pixels[offset+3]>0};
       });
     },
     draw(renderer:T.WebGLRenderer,camera:T.Camera,width:number,height:number) {

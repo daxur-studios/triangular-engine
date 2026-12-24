@@ -32,6 +32,36 @@ In the three tug presets, paired median increments were 0.514–0.738 ms. The sl
 
 Across nine 12-second runs sampled at 5 Hz, the largest tilt in each run was 4.47–4.53° calm, 20.23–20.41° in swell and 48.98–49.83° in storms. At 4,320 moving hull points the CPU reconstruction of the actual triangles differed from the independent sampler by at most 3.32 mm. Separately, 864 GPU depth checks from above at fixed grid vertices agreed within 0.16 mm including depth quantisation. Neither test measures perceived alignment at arbitrary viewing angles.
 
+## At the shore
+
+Run `node tools/ocean-crossing/build.mjs <simulation-root> --shore` with the local sampler under `src/ocean.ts`. This build only imports the ocean sampler. Open the local output `artifacts/ocean-crossing/OceanShore.html`. Choose a shape and sea state, use **Beach**, **Overhead** or **Low angle**, and toggle **Foam** to separate white water from the moving surface. The signed number under **Hold sim** measures horizontal wash at the stakes. Positive means inland. Each gap is one metre.
+
+The three shapes use the same uneven test beach, rotated to face the dominant incoming wave. The sand and the water share triangle boundaries. The habitat curves across the beach. Six time weights drive a shallow-water crest correction in the vertex shader. The last in-water phase continues up each strip of exposed sand, keeping the local bed elevation. Independent inland phases produced false puddles. The shader rejects dry fragments and uses the two spare normal-buffer channels for foam intensity and shallow depth. Fine froth and ripples can continue while the wave clock is held.
+
+This is a local height field for a dry observer. The crests steepen and break into white water without overturning or generating spray. The dark sand band estimates exposure from height and swell, with no moisture history. Rocks obscure water but do not redirect it. The shore extension assumes one monotonic slope per transect. Deep troughs can expose patches of seabed. This is not a flood solver or a mask for dry interiors.
+
+### Beach measurements · 2026-12-24
+
+Append `--shore` to the browser check and timing commands below. Use `shore.video.mjs` with output under `artifacts/videos/ocean-shore/`. Results are local in `artifacts/ocean-crossing/shore-surf.json` and `shore-times.json`.
+
+Headless Chromium on integrated AMD Radeon Graphics, D3D11, 1920 × 1080. GPU milliseconds for the two water passes together. The control applies the deep-water waves over the same sand. Both use a dry camera. The third variant keeps the shallow surface and switches off foam shading. Columns give lower medians. The last two columns are paired differences against that control and the foam-off variant, respectively.
+
+| Beach view | Full | Deep control | Foam off | Full − deep | Foam shading |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Planet calm | 1.362 | 1.529 | 1.314 | −0.179 | 0.043 |
+| Planet swell | 1.409 | 1.569 | 1.347 | −0.235 | 0.111 |
+| Planet storm | 1.314 | 1.550 | 1.264 | −0.241 | 0.038 |
+| Cylinder calm | 1.230 | 1.429 | 1.173 | −0.201 | 0.048 |
+| Cylinder swell | 1.346 | 1.438 | 1.207 | −0.187 | 0.120 |
+| Cylinder storm | 1.412 | 1.755 | 1.329 | −0.264 | 0.054 |
+| Plane calm | 1.196 | 1.308 | 1.180 | −0.117 | 0.016 |
+| Plane swell | 1.313 | 1.424 | 1.278 | −0.128 | 0.030 |
+| Plane storm | 1.517 | 1.733 | 1.371 | −0.222 | 0.102 |
+
+Rotate variant order across 12 batches after two warmups, advancing 37 simulation ticks between batches. Repeat each variant eight times per batch at the same phase. Dry clipping and wave shape change the pixels drawn, so the negative differences are specific to this beach. The foam toggle isolates shading only. Low and overhead storm medians were 1.033–1.334 ms. The slowest full batch averaged 1.831 ms. These exclude setup, opaque objects, UI, CPU sampling and presentation.
+
+At the stake line over 12 seconds sampled at 5 Hz in 10 cm intervals, the most inland wet points were 0.7 / 3.7 / 9.4 m on the planet, 0.6 / 3.3 / 8.6 m in the cylinder and 0.6 / 3.6 / 9.1 m on the plane for calm / swell / storm. These are local measurements, not forecasts. Separate orthographic GPU probes at 143 grid sites once per second in each of the nine cases matched all 15,444 wet/dry flags. Maximum height error was 0.154 mm including 16-bit readback. Foam differed by at most 0.00236 on a 0–1 scale. Both sides use the same shoreline phase mapping.
+
 ## Reproduce
 
 Use installed workspace dependencies. Run these checks in a shared functional slot, with GPU access for browser work.
