@@ -1,6 +1,10 @@
 import { Routes } from '@angular/router';
 
 export const routes: Routes = [
+  {
+    path: 'presence-planet',
+    loadComponent: () => import('./pages/presence-planet/presence-planet-page.component').then(m => m.PresencePlanetPageComponent),
+  },
 
   {
     path: 'capsule-crowd',

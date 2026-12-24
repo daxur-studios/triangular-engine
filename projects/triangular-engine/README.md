@@ -74,6 +74,8 @@ Import optional features from their secondary entry point so applications only s
 | `triangular-engine/characters` | [characters/README.md](characters/README.md) | Humanoid rigs, locomotion, IK, facial animation channels | — |
 | `triangular-engine/procedural` | [procedural/README.md](procedural/README.md) | Procedural flora and craft parts with sockets and colliders | `three` |
 | `triangular-engine/celestial` | [celestial/README.md](celestial/README.md) | Keplerian orbits, atmospheric and gravity models, planet presets | — |
+| `triangular-engine/presence` | [presence/README.md](presence/README.md) | People and AI partners as one kind of participant: points, signals and AI cursor movement | — |
+| `triangular-engine/presence/render` | [presence/README.md](presence/README.md) | Live cursors, signal pins and wheel, and click-to-follow | Three.js |
 | `triangular-engine/navigation` | [navigation/README.md](navigation/README.md) | Navigation data contracts and bounded route scheduling | — |
 | `triangular-engine/crowd-navigation` | [crowd-navigation/README.md](crowd-navigation/README.md) | Worker-safe island navigation: cost layers, flags, clearance by unit class, sectors and portals with an abstract path query, lazy per-sector flow fields, multi-source goals, incremental edits (`NavWorld`) and a crowd simulation | — |
 | `triangular-engine/animals` | [animals/README.md](animals/README.md) | Deterministic animal flocks and world responses | — |

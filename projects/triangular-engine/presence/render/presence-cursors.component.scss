@@ -1,0 +1,126 @@
+:host {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+button {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #0b1120;
+  font: 600 0.8rem/1.2 system-ui, sans-serif;
+  cursor: pointer;
+  transform-origin: 0 0;
+
+  &[hidden] {
+    display: none;
+  }
+
+  > * {
+    position: absolute;
+    pointer-events: auto;
+  }
+
+  &:focus-visible .name {
+    outline: 2px solid #fff;
+  }
+}
+
+.pointer {
+  top: 0;
+  left: 0;
+  width: 20px;
+  height: 24px;
+  fill: var(--color);
+  stroke: #fff;
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.5));
+}
+
+.name {
+  top: 20px;
+  left: 14px;
+  padding: 0.15rem 0.5rem;
+  border-radius: 0.6rem;
+  background: var(--color);
+  white-space: nowrap;
+}
+
+.say {
+  top: 44px;
+  left: 14px;
+  width: max-content;
+  max-width: 15rem;
+  padding: 0.35rem 0.6rem;
+  border: 2px solid var(--color);
+  border-radius: 0.3rem 0.8rem 0.8rem;
+  background: #0b1120;
+  color: #f1f5f9;
+  font-weight: 500;
+  text-align: left;
+}
+
+.dot,
+.arrow {
+  display: none;
+}
+
+.dot {
+  top: -6px;
+  left: -6px;
+  width: 12px;
+  height: 12px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: var(--color);
+}
+
+.arrow {
+  top: -14px;
+  left: -14px;
+  width: 28px;
+  color: var(--color);
+  font-size: 1.5rem;
+  font-style: normal;
+  line-height: 28px;
+  text-align: center;
+  text-shadow: 0 0 3px #000;
+  transform: rotate(var(--turn));
+}
+
+[data-mode='dot'] {
+  .pointer,
+  .name,
+  .say {
+    display: none;
+  }
+
+  .dot {
+    display: block;
+  }
+}
+
+[data-mode='edge'] {
+  .pointer,
+  .say {
+    display: none;
+  }
+
+  .arrow {
+    display: block;
+  }
+
+  .name {
+    top: 16px;
+    left: 0;
+    transform: translateX(-50%);
+  }
+}

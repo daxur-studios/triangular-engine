@@ -73,4 +73,5 @@ Records `001`–`042` keep their historical formats; new work uses reciprocal pl
 | [Centripetal Catmull-Rom splines](/docs/engineering-records/103_catmull-rom-splines.md) | [PLAN-103](/docs/plans/103_catmull-rom-splines.md) |
 | [Cylindrical coastline and planning view](/docs/engineering-records/104_cylinder-coast.md) | [PLAN-104](/docs/plans/104_cylinder-coast.md) |
 | [Engine code reduction](/docs/engineering-records/105_engine-code-reduction.md) | [PLAN-105](/docs/plans/105_engine-code-reduction.md) |
+| [Presence](/docs/engineering-records/106_presence.md) | [PLAN-106](/docs/plans/106_presence.md) |
 | [Body-specific planetary geology](/docs/engineering-records/107_body-geology.md) | [PLAN-107](/docs/plans/107_body-geology.md) |
