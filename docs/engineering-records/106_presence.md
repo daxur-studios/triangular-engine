@@ -31,6 +31,16 @@ Plan: [PLAN-106](/docs/plans/106_presence.md).
 
 **Known gaps.** Touch does not end following. A hand's path bends more the farther it works from its surface anchor.
 
+## 2026-12-24 — Entries built and landed
+
+**[milestone]** `triangular-engine/presence` and `triangular-engine/presence/render` exist, with a round-planet demo at `/presence-planet`. A consumer app's two partner pages were switched over to them. The owner approved landing after the narrated walkthrough was sent.
+
+**[finding]** Far-side cursors were too faint to tell apart, so they are now clear dots.
+
+**Checks.** 23 presence specs, the library build, the demo build and a scripted play-through of the planet page with no page errors. The video check flagged one moment, which was fast camera movement.
+
+**Not checked.** Performance with many cursors, touch, and a second game.
+
 ## History
 
 Append dated findings, decisions, scope changes and verification. Do not erase earlier outcomes when a plan is superseded.

@@ -45,7 +45,7 @@ Out of scope: rooms, sign-in, AI keys and budgets (a separate optional package),
 
 | Phase    | State   |
 | -------- | ------- |
-| entries | in_progress |
+| entries | done |
 | second-game | planned |
 | chat | planned |
 | rooms | planned |
