@@ -65,7 +65,7 @@ export function lace() {
   map.wrapS=map.wrapT=T.RepeatWrapping;
   map.minFilter=T.LinearMipmapLinearFilter;
   map.magFilter=T.LinearFilter;
-  map.anisotropy=4;
+  map.anisotropy=2;
   map.generateMipmaps=map.needsUpdate=true;
   return map;
 }
@@ -131,21 +131,23 @@ export function foamMap(shape:Shape,geometry:T.BufferGeometry,side:number,u:T.Sh
         gl_FragColor=vec4(made,made,0.,1.);
       }`}));
   // Lingering lace, and a short-lived channel that marks fresh churn. Sand dries slowly.
-  const fades=[[2.6,.55],[7,7]].map(([slow,fast])=>new T.ShaderMaterial({...blend,blendSrc:T.ZeroFactor,blendDst:T.SrcColorFactor,
+  const fades=[[2.6,.55],[3.5,3.5]].map(([slow,fast])=>new T.ShaderMaterial({...blend,blendSrc:T.ZeroFactor,blendDst:T.SrcColorFactor,
     vertexShader:'void main(){gl_Position=vec4(position.xy,0.,1.);}',
     fragmentShader:`void main(){gl_FragColor=vec4(${Math.exp(-tick/slow)},${Math.exp(-tick/fast)},1.,1.);}`}));
   const full=new T.BufferGeometry();
   full.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,3,-1,0,-1,3,0],3));
   const eraser=new T.Mesh(full,fades[0]), brush=new T.Mesh(coarse,brushes[0]), eye=new T.Camera();
   eraser.frustumCulled=brush.frustumCulled=false;
-  let fresh=true;
+  let ticks=0;
   return {
     step(renderer:T.WebGLRenderer) {
       const auto=renderer.autoClear;
       renderer.autoClear=false;
       [target,damp].forEach((layer,i)=>{
+        // Sand changes slowly. Every other tick is enough.
+        if(i && ticks%2) return;
         renderer.setRenderTarget(layer);
-        if(fresh) {
+        if(!ticks) {
           const colour=renderer.getClearColor(new T.Color()),alpha=renderer.getClearAlpha();
           renderer.setClearColor(0,0);
           renderer.clear(true,false,false);
@@ -156,7 +158,7 @@ export function foamMap(shape:Shape,geometry:T.BufferGeometry,side:number,u:T.Sh
         renderer.render(eraser,eye);
         renderer.render(brush,eye);
       });
-      fresh=false;
+      ticks++;
       renderer.setRenderTarget(null);
       renderer.autoClear=auto;
     },

@@ -198,18 +198,22 @@ export function wavePatch(shape:Shape,radius:number,sea:Surface,pass:T.ShaderMat
             vec2 kept=texture2D(foamMap,place+.5).rg;
             float now=foamAt(breakers);
             kept=mix(vec2(.8*now,.6*now),kept,rim.x*rim.y);
-            // The pattern rides with the water. Slow opposed drift renews it.
-            vec2 q=parcel*foamLook.x;
-            vec4 broad=texture2D(lace,q*.13+time*vec2(.0041,.0023));
-            vec4 fine=texture2D(lace,mat2(.8,.6,-.6,.8)*q*.41-time*vec2(.0052,-.0037));
-            float web=mix(broad.r,fine.r,foamLook.w);
-            float amount=clamp(kept.r*(.3+.75*broad.a)+.5*kept.g*kept.g,0.,mix(.97,.84,stylized));
-            float soft=foamLook.y+fwidth(web)*.7;
-            cover=smoothstep(1.-amount-soft,1.-amount+soft,web+.02)*smoothstep(.015,.12,kept.r);
-            vec2 bump=broad.gb-.5+foamLook.w*mat2(.8,-.6,.6,.8)*(fine.gb-.5);
-            tilt-=bump*foamLook.z*cover;
-            // Bubbles below the surface need water to hang in.
-            air=clamp(.5*kept.r+.6*kept.g,0.,1.)*smoothstep(.02,.5,breakers.y);
+            // Explicit derivatives let open water skip the pattern altogether.
+            vec2 q=parcel*foamLook.x,qx=dFdx(q),qy=dFdy(q);
+            if(kept.r>.015) {
+              // The pattern rides with the water. Slow opposed drift renews it.
+              const mat2 turn=mat2(.8,.6,-.6,.8);
+              vec4 broad=textureGrad(lace,q*.13+time*vec2(.0041,.0023),qx*.13,qy*.13);
+              vec4 fine=textureGrad(lace,turn*q*.41-time*vec2(.0052,-.0037),turn*qx*.41,turn*qy*.41);
+              float web=mix(broad.r,fine.r,foamLook.w);
+              float amount=clamp(kept.r*(.3+.75*broad.a)+.5*kept.g*kept.g,0.,mix(.97,.84,stylized));
+              float soft=foamLook.y+min(.35,1.6*max(length(qx),length(qy)));
+              cover=smoothstep(1.-amount-soft,1.-amount+soft,web+.02)*smoothstep(.015,.12,kept.r);
+              vec2 bump=broad.gb-.5+foamLook.w*mat2(.8,-.6,.6,.8)*(fine.gb-.5);
+              tilt-=bump*foamLook.z*cover;
+              // Bubbles below the surface need water to hang in.
+              air=clamp(.5*kept.r+.6*kept.g,0.,1.)*smoothstep(.02,.5,breakers.y);
+            }
           }
           gl_FragColor=vec4(.5+.42*tilt,cover,air);
         #else

@@ -667,3 +667,11 @@ Plus aerial perspective: past 20 km the water mixes up to 65% toward the page's 
 **[experiment]** [A local beach](../../tools/ocean-crossing/README.md#at-the-shore) adds depth-dependent breakers, dry clipping and foam on each world. Continue the boundary phase onto sand to avoid independent inland crests. The stakes measured 0.6–0.7 m of calm wash and 8.6–9.4 m in storms. No moisture history, overturning, dry interiors or changes to world generation or the published library.
 
 **[verification]** Seven geometry tests, strict types, library build, all three offline demos, 15 shore views, 36 earlier views and phone controls passed. Restored the two-metre spacing on both axes of the tug probe after regression checks caught a mismatch. All 15,444 wet/dry probes matched. Repeated the timing with a dry camera in both variants. At 1080p on integrated Radeon graphics the beach pass cost 1.196–1.517 ms across nine view medians. Foam shading added 0.016–0.120 ms. Keep it for the next experiment.
+
+## 2026-12-24 · Foam that stays
+
+**[finding]** The owner rejected the look of the first beach foam. It came from the wave shape at each instant, so it had no history, slid at a constant speed, used one cell size and took no light.
+
+**[experiment]** [Replace it](../../tools/ocean-crossing/README.md#foam-that-stays) with a small map addressed by water parcel. Breakers deposit foam, the wash carries it without resampling, and it thins into threads. Add damp sand from a second map and a stylized preset that shares the simulation. Written from scratch. No code from the experiments before 2026-12-11.
+
+**[verification]** Seven geometry tests, strict types and the still, tug and beach browser checks passed on all three worlds. The still and tug checks ran before the final optimisation, which touched only the beach path. All 15,444 wet/dry probes still match the sampler. At 1080p on integrated Radeon graphics foam shading cost 0.10–0.35 ms across 15 view medians, up from 0.01–0.13 ms, plus 0.13 ms per 30 Hz update. Both water passes together cost 1.23–1.70 ms, still above the provisional 1 ms open-water goal. The look awaits the owner's review.

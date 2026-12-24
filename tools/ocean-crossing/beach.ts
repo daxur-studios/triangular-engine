@@ -67,7 +67,7 @@ export function beach(shape:Shape,radius:number,swell:number,noise:T.Texture,u:T
         float mirror=sheen*(.04+.75*pow(1.-max(0.,-dot(v,n)),4.));
         vec3 r=reflect(v,n);
         col=mix(col,mix(vec3(.84,.91,.97),vec3(.3,.56,.84),max(0.,r.y)),mirror);
-        col+=sheen*vec3(1.,.9,.7)*.5*pow(max(0.,dot(r,sun)),90.);
+        col+=sheen*vec3(1.,.9,.7)*.2*pow(max(0.,dot(r,sun)),60.);
         gl_FragColor=vec4(col*col,1.);
       }`,
   });

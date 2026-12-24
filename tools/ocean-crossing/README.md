@@ -36,11 +36,38 @@ Across nine 12-second runs sampled at 5 Hz, the largest tilt in each run was 4.4
 
 Run `node tools/ocean-crossing/build.mjs <simulation-root> --shore` with the local sampler under `src/ocean.ts`. This build only imports the ocean sampler. Open the local output `artifacts/ocean-crossing/OceanShore.html`. Choose a shape and sea state, use **Beach**, **Overhead** or **Low angle**, and toggle **Foam** to separate white water from the moving surface. The signed number under **Hold sim** measures horizontal wash at the stakes. Positive means inland. Each gap is one metre.
 
-The three shapes use the same uneven test beach, rotated to face the dominant incoming wave. The sand and the water share triangle boundaries. The habitat curves across the beach. Six time weights drive a shallow-water crest correction in the vertex shader. The last in-water phase continues up each strip of exposed sand, keeping the local bed elevation. Independent inland phases produced false puddles. The shader rejects dry fragments and uses the two spare normal-buffer channels for foam intensity and shallow depth. Fine froth and ripples can continue while the wave clock is held.
+The three shapes use the same uneven test beach, rotated to face the dominant incoming wave. The sand and the water share triangle boundaries. The habitat curves across the beach. Six time weights drive a shallow-water crest correction in the vertex shader. The last in-water phase continues up each strip of exposed sand, keeping the local bed elevation. Independent inland phases produced false puddles. The shader rejects dry fragments and uses the two spare normal-buffer channels for foam cover and bubbles below the surface. Fine ripples can continue while the wave clock is held.
 
-This is a local height field for a dry observer. The crests steepen and break into white water without overturning or generating spray. The dark sand band estimates exposure from height and swell, with no moisture history. Rocks obscure water but do not redirect it. The shore extension assumes one monotonic slope per transect. Deep troughs can expose patches of seabed. This is not a flood solver or a mask for dry interiors.
+This is a local height field for a dry observer. The crests steepen and break into white water without overturning or generating spray. Rocks obscure water but do not redirect it. The shore extension assumes one monotonic slope per transect. Deep troughs can expose patches of seabed. This is not a flood solver or a mask for dry interiors.
+
+### Foam that stays · 2026-12-24
+
+`foam.ts` keeps foam in a 512 × 512 map over 64 m of beach. Each texel belongs to a parcel of water, not a place on the sand. The map is drawn by placing every patch vertex at its parcel's resting position, so the wash carries foam without resampling or blur. Breakers and the rising front deposit foam, then it fades over a few seconds. Holding the sim also holds the foam. A second 256 × 256 map stays with the ground and remembers where the sand is wet.
+
+Amount becomes appearance through one tileable texture whose values are ranked, so a threshold covers a known share of the area. Foam opens into holes and then threads as it fades. It is lit as a matt surface with relief from the same texture. **Stylized** changes shading only, with larger shapes, flat tones and calmer ripples over the same map.
+
+The travel is approximate. It follows the local rise of the wash and is capped at 3.6 m, so foam lags the longest storm run-up. Rocks do not collect or divert foam. The map covers one fixed beach. Moving it with a camera, wakes and foam from flowing water are untested.
+
+GPU milliseconds at 1920 × 1080 on integrated AMD Radeon Graphics, headless Chromium, D3D11. Lower medians from the check below. The earlier foam and the new foam ran back to back except for a later rerun of the new foam after optimisation, shown here. Compare small differences with care.
+
+| Beach view | Earlier, both passes | New, both passes | New, foam shading |
+| --- | ---: | ---: | ---: |
+| Planet calm | 1.437 | 1.603 | 0.204 |
+| Planet swell | 1.478 | 1.611 | 0.206 |
+| Planet storm | 1.523 | 1.676 | 0.294 |
+| Cylinder calm | 1.409 | 1.471 | 0.136 |
+| Cylinder swell | 1.542 | 1.662 | 0.293 |
+| Cylinder storm | 1.547 | 1.654 | 0.318 |
+| Plane calm | 1.473 | 1.521 | 0.102 |
+| Plane swell | 1.540 | 1.688 | 0.286 |
+| Plane storm | 1.524 | 1.629 | 0.197 |
+
+Low and overhead storm medians were 1.228–1.704 ms. The slowest batch averaged 2.525 ms. Updating the maps adds 0.129–0.132 ms per tick at 30 Hz, outside the table. The sand shader's extra cost was not measured, and neither was the stylized look. Skipping the pattern where there is no foam cut foam shading from 0.282–0.501 ms to 0.102–0.347 ms across the 15 views. Use `foam.video.mjs` for the narrated comparison, with a build from before this change saved as `OceanShoreBefore.html`.
 
 ### Beach measurements · 2026-12-24
+
+These are the original measurements, taken with the earlier foam.
+
 
 Append `--shore` to the browser check and timing commands below. Use `shore.video.mjs` with output under `artifacts/videos/ocean-shore/`. Results are local in `artifacts/ocean-crossing/shore-surf.json` and `shore-times.json`.
 

@@ -202,7 +202,7 @@ export function oceanPass(displaced=false,shore=false) {
             colour = mix(sea,background,through*(1.-fresnel));
           #endif
           #ifdef SHORE
-            if(foamEnabled) colour=whitewater(colour,n,up,foam);
+            if(foamEnabled && foam.x+foam.y>0.) colour=whitewater(colour,n,up,foam);
           #endif
         }
         float edge = 1.-smoothstep(fringe,fringe*2.+.011,abs(line));
