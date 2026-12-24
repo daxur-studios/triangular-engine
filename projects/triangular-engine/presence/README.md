@@ -63,7 +63,7 @@ const presence: IPresence = {
 
 ## On a planet
 
-Give the hand a `roundSurface` anchored near where it works. `locate` turns a world position into a spot for `moveTo`. Set `[globe]` so people on the far side become faint dots, and `[presenceFollowAround]` so the camera flies around the planet instead of through it.
+Give the hand a `roundSurface` anchored near where it works. `locate` turns a world position into a spot for `moveTo`. Set `[globe]` so people on the far side become dots, and `[presenceFollowAround]` so the camera flies around the planet instead of through it.
 
 ```ts
 const surface = roundSurface({ center: [0, 0, 0], radius: 300, anchor: villagePosition });

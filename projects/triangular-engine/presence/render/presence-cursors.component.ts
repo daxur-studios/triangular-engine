@@ -28,7 +28,7 @@ export interface ICursorView {
 export class PresenceCursorsComponent {
   readonly cursors = input.required<readonly ICursorView[]>();
   readonly distances = input(CURSOR_DISTANCES);
-  /** Set this on a planet, so cursors on its far side turn into faint dots. */
+  /** Set this on a planet, so cursors on its far side turn into dots. */
   readonly globe = input<IPresenceGlobe | null>(null);
   /** The id of the participant whose cursor was clicked. */
   readonly follow = output<string>();

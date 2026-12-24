@@ -22,8 +22,8 @@ export interface ICursorLook {
   readonly opacity: number;
 }
 
-/** A cursor on the far side of a planet. */
-export const BEHIND_LOOK: ICursorLook = { mode: 'dot', scale: 1, opacity: FAINTEST };
+/** A cursor on the far side of a planet: a dot, but clear enough to tell whose it is. */
+export const BEHIND_LOOK: ICursorLook = { mode: 'dot', scale: 1, opacity: 0.8 };
 
 /** How a cursor is drawn at a distance from the viewer's camera. */
 export function cursorLook(distance: number, { near, dot, faint }: ICursorDistances = CURSOR_DISTANCES): ICursorLook {

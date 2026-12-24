@@ -48,7 +48,7 @@ function fakeEngine() {
 }
 
 describe('presenceCursors', () => {
-  it('shows someone behind the planet as a faint dot, and hides someone with no place', () => {
+  it('shows someone behind the planet as a dot, and hides someone with no place', () => {
     const engine = fakeEngine();
     TestBed.configureTestingModule({ providers: [{ provide: EngineService, useValue: engine }] });
     const fixture = TestBed.createComponent(PresenceCursorsComponent);
