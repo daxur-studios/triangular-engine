@@ -12,5 +12,5 @@ await writeFile('artifacts/lod-water/page.html', `<!doctype html><meta charset="
 await writeFile('artifacts/lod-water/tsconfig.json', JSON.stringify({
   extends: '../../tsconfig.json',
   compilerOptions: { noEmit: true, skipLibCheck: true, types: [] },
-  files: ['../../projects/triangular-engine/lod-water/public-api.ts', '../../tools/lod-water/main.ts'],
+  files: ['../../projects/triangular-engine/lod-water/public-api.ts', '../../projects/demo-app/src/app/pages/lod-water/lod-water-page.component.ts', '../../tools/lod-water/main.ts'],
 }));

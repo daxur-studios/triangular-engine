@@ -46,6 +46,8 @@ async function check(page) {
       lab.things.clear();
       const { water } = lab;
       const target = new T.RenderTarget(64, 64, { type: T.FloatType, minFilter: T.NearestFilter, magFilter: T.NearestFilter });
+      // Without this, WebGL 2 gives a target a 24-bit depth buffer even when depth is reversed.
+      if (renderer.reversedDepthBuffer) target.depthTexture = new T.DepthTexture(64, 64, T.FloatType);
       const read = async () => {
         renderer.setRenderTarget(target);
         lab.draw();

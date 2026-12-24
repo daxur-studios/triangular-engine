@@ -220,6 +220,19 @@ export const DEMOS: readonly DemoItem[] = [
       'Compare standard single-box shadows against multi-cascade depth partitioning (1-4 cascades) with razor-sharp contact shadows, frustum debug visualizer, and planetary altitude scaling.',
   },
   {
+    id: 'lod-water',
+    number: '01a',
+    title: 'Open water',
+    route: '/lod-water',
+    categoryId: 'water',
+    tier: 'gem',
+    createdAt: '2026-12-24',
+    entryPoints: ['lod-water'],
+    package: 'triangular-engine/lod-water',
+    description:
+      'One ocean on a flat world, a planet and inside a habitat, from under the waves to orbit. Switch between a realistic and a stylized look.',
+  },
+  {
     id: 'water',
     number: '01',
     title: 'Water Library',

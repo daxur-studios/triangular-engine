@@ -1,5 +1,6 @@
 # Changelog
 
+- `triangular-engine/lod-water` adds open water for flat worlds, planets and the inside of habitats, from orbit to under the surface, with realistic and stylized looks. Use `<lodWater>` or `LodWater`. `heightAt` gives physics the same waves. It needs `WebGPURenderer`. See [open water](lod-water/README.md).
 - `triangular-engine/worldgen` adds seeded Moon geology with basins, lava plains, craters, channels, faults and rays that cross map cells. Use `buildPlanetGeology`, or pass `geology` to `buildCellPlanetWorld`. It is opt-in and the existing `moon` profile is unchanged. The cell-planet render pipeline does not draw geology worlds yet. See [body geology](worldgen/README.md#body-geology).
 - `triangular-engine/presence` and `triangular-engine/presence/render` add live cursors, quick signals and click-to-follow for people and AI partners, on flat ground and round planets. See [presence](presence/README.md).
 

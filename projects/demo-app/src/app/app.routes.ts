@@ -566,6 +566,13 @@ export const routes: Routes = [
       ),
   },
   {
+    path: 'lod-water',
+    loadComponent: () =>
+      import('./pages/lod-water/lod-water-page.component').then(
+        ({ LodWaterPageComponent }) => LodWaterPageComponent,
+      ),
+  },
+  {
     path: 'plane-atmosphere',
     loadComponent: () =>
       import('./pages/atmosphere-lab/plane-atmosphere.component').then(

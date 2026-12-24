@@ -68,6 +68,9 @@
       "triangular-engine/atmosphere": [
         "projects/triangular-engine/atmosphere/public-api"
       ],
+      "triangular-engine/lod-water": [
+        "projects/triangular-engine/lod-water/public-api"
+      ],
       "triangular-engine/cloud-volumes": [
         "projects/triangular-engine/cloud-volumes/public-api"
       ],

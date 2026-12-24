@@ -150,6 +150,16 @@
             "include": ["../crowd-navigation/**/*.spec.ts"]
           }
         },
+        "test-lod-water": {
+          "builder": "@angular/build:karma",
+          "options": {
+            "watch": false,
+            "tsConfig": "projects/triangular-engine/tsconfig.spec.json",
+            "polyfills": ["zone.js", "zone.js/testing"],
+            "browsers": "ChromeHeadless",
+            "include": ["../lod-water/**/*.spec.ts"]
+          }
+        },
         "test-presence": {
           "builder": "@angular/build:karma",
           "options": {
