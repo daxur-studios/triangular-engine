@@ -173,6 +173,39 @@ try {
       console.log(JSON.stringify({type:'progress',unit:'views',done:++done,total:states.length*3,message:shape+' '+name}));
     }
   }
+  if (timed && shore) {
+    // The foam and damp sand maps advance at 30 Hz, whatever the frame rate.
+    for(const shape of ['planet','cylinder','plane']) {
+      const ms=await page.evaluate(async shape=>{
+        const lab=window.crossingLab,{gl}=lab;
+        if(!lab.churn) return null;
+        lab.world(shape);
+        lab.weather(2.75);
+        const ext=gl.getExtension('EXT_disjoint_timer_query_webgl2'),samples=[],count=32;
+        const pixel=new Uint8Array(4),sync=()=>gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel);
+        if(!ext) return null;
+        for(let batch=-2;batch<12;batch++) {
+          lab.simulate(37);
+          sync();
+          const query=gl.createQuery();
+          gl.beginQuery(ext.TIME_ELAPSED_EXT,query);
+          for(let i=0;i<count;i++) lab.churn();
+          gl.endQuery(ext.TIME_ELAPSED_EXT);
+          sync();
+          for(let i=0;i<100 && !gl.getQueryParameter(query,gl.QUERY_RESULT_AVAILABLE);i++)
+            await new Promise(resolve=>setTimeout(resolve,2));
+          if(gl.getParameter(ext.GPU_DISJOINT_EXT) || !gl.getQueryParameter(query,gl.QUERY_RESULT_AVAILABLE))
+            throw Error('GPU timer invalid');
+          if(batch>=0) samples.push(gl.getQueryParameter(query,gl.QUERY_RESULT)/1e6/count);
+          gl.deleteQuery(query);
+        }
+        samples.sort((a,b)=>a-b);
+        return [samples[5],samples[11]].map(n=>Number(n.toFixed(3)));
+      },shape);
+      console.log(shape,'foam tick',JSON.stringify(ms));
+      if(ms) measurements.push({shape,name:'foam tick',tick:ms});
+    }
+  }
   if (timed) {
     await writeFile(out+'times.json',JSON.stringify({adapter,measurements:shore?measurements.filter(m=>m.name):measurements},null,2));
   } else {

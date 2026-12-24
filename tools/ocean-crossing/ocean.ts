@@ -1,6 +1,7 @@
 import { DataTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping,
-  ShaderMaterial, Vector2, Vector3, Matrix3 } from 'three';
+  ShaderMaterial, Vector2, Vector3, Vector4, Matrix3 } from 'three';
 import { fieldShader } from './patch';
+import { lace } from './foam';
 
 // Periodic height gradients. Mips average slopes instead of aliasing narrow glints.
 function ripples(shore:boolean) {
@@ -18,18 +19,7 @@ function ripples(shore:boolean) {
     pixels[i*4] = Math.max(0, Math.min(255, 128 + dx));
     pixels[i*4+1] = Math.max(0, Math.min(255, 128 + dz));
     if(shore) {
-      // Tileable, broken cell edges for pockets of air in the white water.
-      const x=i%size/16,y=Math.floor(i/size)/16;
-      let nearest=4,second=4;
-      for(let j=Math.floor(y)-1;j<=Math.floor(y)+1;j++) for(let k=Math.floor(x)-1;k<=Math.floor(x)+1;k++) {
-        const id=(j&15)*16+(k&15);
-        const u=k+.5+.46*Math.sin(341.31*id+1)-x,v=j+.5+.46*Math.sin(73.17*id)-y;
-        const d=u*u+v*v;
-        if(d<nearest){second=nearest;nearest=d;}
-        else if(d<second) second=d;
-      }
       pixels[i*4+2]=Math.round(127+126*Math.sin(17.735*i+Math.sin(i)*35));
-      pixels[i*4+3]=255*Math.exp(-6*(second-nearest));
     }
   }
   const map = new DataTexture(pixels, size, size);
@@ -45,7 +35,7 @@ function ripples(shore:boolean) {
  * The caller owns the input textures and updates the camera uniforms per view.
  */
 export function oceanPass(displaced=false,shore=false) {
-  const slopes = ripples(shore);
+  const slopes = ripples(shore), threads = shore ? lace() : null;
   const material = new ShaderMaterial({
     defines:shore ? {WAVE_PATCH:1,SHORE:1} : displaced ? { WAVE_PATCH:1 } : {},
     depthWrite: false, depthTest: false,
@@ -53,6 +43,8 @@ export function oceanPass(displaced=false,shore=false) {
       image: {value: null}, depthMap: {value: null}, slopes: {value: slopes},
       surfaceDepth:{value:null}, surfaceNormal:{value:null}, phaseMap:{value:null},
       swell:{value:1}, amplitudes:{value:new Vector3()}, foamEnabled:{value:true},
+      foamMap:{value:null}, dampMap:{value:null}, foamCentre:{value:new Vector2()}, inland:{value:new Vector2()}, lace:{value:threads},
+      foamLook:{value:new Vector4(1,.13,.55,.42)}, stylized:{value:0},
       cosTime:{value:new Vector3()}, sinTime:{value:new Vector3()}, localSea:{value:false},
       basis: {value: new Matrix3()}, extent: {value: new Vector2()},
       clip: {value: new Vector2()}, sun: {value: new Vector3()},
@@ -84,20 +76,18 @@ export function oceanPass(displaced=false,shore=false) {
       #endif
       #ifdef SHORE
         uniform bool foamEnabled;
-        vec3 whitewater(vec3 colour,vec2 p,vec2 foam,float dist) {
-          vec4 drift=texture2D(slopes,p*.048+time*vec2(.008,-.027));
-          vec2 uv=p*.125+drift.rg*.082-time*(axial>.5?vec2(.012,.075):vec2(.075,.012));
-          vec4 bubbles=texture2D(slopes,uv);
-          vec4 froth=texture2D(slopes,uv*2.73+time*.036);
-          float streak=.39*drift.r+.36*bubbles.g+.19*froth.r+.06*froth.b;
-          float fringe=1.-smoothstep(.01,.065+.13*drift.r,foam.y);
-          float cap=smoothstep(.60,.90,.26*foam.x+streak);
-          float lacing=smoothstep(.14,.76,.72*bubbles.a+.45*froth.a+.31*streak);
-          float coverage=max(fringe,.94*mix(.66*lacing,1.,cap));
-          coverage*=smoothstep(0.,.17,foam.x)*(1.-smoothstep(29.,58.,dist));
-          vec3 milk=mix(vec3(.69,.89,.89),vec3(1.,1.,.98),clamp(.15+.4*cap+.45*froth.b+fringe,0.,1.));
-          vec3 aerated=mix(colour,vec3(.18,.66,.67),.32*foam.x);
-          return mix(aerated,milk,coverage);
+        uniform float stylized;
+        // Bubbles scatter light in every direction, so foam is matt, lit from
+        // most of the sky and never fully dark on the side away from the sun.
+        vec3 whitewater(vec3 colour,vec3 n,vec3 up,vec2 foam) {
+          float sunlit=max(0.,(dot(n,sun)+.45)/1.45);
+          float open=.5+.5*dot(n,up);
+          vec3 lit=vec3(.31,.39,.44)*open*open+vec3(1.02,.93,.79)*sunlit;
+          vec3 natural=sqrt(min(lit*.9,vec3(1.)));
+          // Two flat tones: fresh churn is white, older foam and thread edges are tinted.
+          vec3 graphic=mix(vec3(.63,.90,.94),vec3(1.),smoothstep(.46,.54,foam.x)*smoothstep(.27,.31,foam.y));
+          vec3 aerated=mix(colour,vec3(.24,.62,.62),.55*foam.y*(1.-.6*stylized));
+          return mix(aerated,mix(natural,graphic,stylized),foam.x*mix(.96,1.,stylized));
         }
       #endif
 
@@ -114,7 +104,7 @@ export function oceanPass(displaced=false,shore=false) {
         float t = disc < 0. ? INF : t0 > lens ? t0 : t1 > lens ? t1 : INF;
         float side = (a*lens+2.*b)*lens+c;
         vec2 gradient=vec2(0.);
-        vec2 foam=vec2(0.,1.);
+        vec2 foam=vec2(0.);
         #ifdef WAVE_PATCH
           if(localSea) {
             #if !defined(SHORE) && !defined(DRY_VIEW)
@@ -145,6 +135,9 @@ export function oceanPass(displaced=false,shore=false) {
         p.y += h;
         vec3 up = vec3(k*p.x, 1.+k*p.y, k*p.z*axial);
         float detail = 1.-smoothstep(40., 1350., t);
+        #ifdef SHORE
+          detail *= 1.-.7*stylized;
+        #endif
         vec2 slope = vec2(0.);
         if (detail > 0.) {
           vec2 st = p.xz;
@@ -177,6 +170,11 @@ export function oceanPass(displaced=false,shore=false) {
           variation += texture2D(slopes,uv*.00015).r-.5;
           float mixDepth = .28+.21*n.z+.25*n.x+variation*.61;
           vec3 body = mix(deep,shallows,clamp(mixDepth,.02,.89));
+          #ifdef SHORE
+            float tone = clamp(mixDepth+.55*gradient.y,0.,1.);
+            vec3 paint = mix(vec3(.02,.36,.62),vec3(.16,.78,.82),(floor(tone*4.)+smoothstep(.42,.58,fract(tone*4.)))/4.);
+            body = mix(body,paint,stylized);
+          #endif
           float fresnel = .045 + .92*pow(1.-nv,4.);
           vec3 reflection = mix(haze,vec3(.22,.58,.91),clamp(reflect(v,n).y,0.,1.));
           float air = k>0. ? exp(-max(0.,h)*.000027) : 1.;
@@ -204,7 +202,7 @@ export function oceanPass(displaced=false,shore=false) {
             colour = mix(sea,background,through*(1.-fresnel));
           #endif
           #ifdef SHORE
-            if(foamEnabled && foam.x>0.) colour=whitewater(colour,p.xz,foam,t);
+            if(foamEnabled) colour=whitewater(colour,n,up,foam);
           #endif
         }
         float edge = 1.-smoothstep(fringe,fringe*2.+.011,abs(line));
@@ -220,6 +218,6 @@ export function oceanPass(displaced=false,shore=false) {
         gl_FragColor = vec4(enabled ? water(original,v,distanceToObject) : original,1.);
       }`,
   });
-  material.addEventListener('dispose', () => slopes.dispose());
+  material.addEventListener('dispose', () => { slopes.dispose(); threads?.dispose(); });
   return material;
 }

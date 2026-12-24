@@ -21,7 +21,7 @@ export function bed(shape:Shape,x:number,z:number) {
 }
 
 /** Local test fixture only. Triangle edges exactly match the displaced grid. */
-export function beach(shape:Shape,radius:number,swell:number,noise:T.Texture) {
+export function beach(shape:Shape,radius:number,swell:number,noise:T.Texture,u:T.ShaderMaterial['uniforms']) {
   const {vertices,index}=grid(shape,radius);
   const height=new Float32Array(vertices.length/3);
   for(let i=0;i<height.length;i++){
@@ -34,26 +34,40 @@ export function beach(shape:Shape,radius:number,swell:number,noise:T.Texture) {
   geometry.setAttribute('elevation',new T.BufferAttribute(height,1));
   geometry.computeVertexNormals();
   const sand=new T.ShaderMaterial({
-    uniforms:{noiseMap:{value:noise},swell:{value:swell}},
+    uniforms:{noiseMap:{value:noise},swell:{value:swell},
+      dampMap:u.dampMap,foamCentre:u.foamCentre,sun:u.sun},
     vertexShader:`
       attribute float elevation;
-      varying vec3 site,up;
+      varying vec3 site,up,away;
       void main(){
         site=vec3(position.x,elevation,position.z);
         up=normal;
+        away=position-cameraPosition;
         gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
       }`,
     fragmentShader:`
-      varying vec3 site,up;
+      varying vec3 site,up,away;
+      uniform sampler2D dampMap;
+      uniform vec2 foamCentre;
+      uniform vec3 sun;
       uniform sampler2D noiseMap;
       uniform float swell;
       void main(){
         float grain=texture2D(noiseMap,site.xz*.41).b-.5;
         float dune=texture2D(noiseMap,site.xz*.039).g-.5;
-        float wet=1.-smoothstep(.04,.14+swell*.62,site.y+.07*dune);
+        vec2 place=(site.xz-foamCentre)/64.+.5;
+        // Water drains out of the surface sheen first. The dark stain stays longer.
+        float damp=max(texture2D(dampMap,place).r,1.-smoothstep(.0,.05,site.y));
+        float wet=max(.55*(1.-smoothstep(.04,.14+swell*.62,site.y+.07*dune)),smoothstep(.12,.62,damp+.45*dune+.12*grain));
+        float sheen=smoothstep(.45,.95,damp+.15*dune);
         vec3 col=mix(vec3(1.,.84,.61),vec3(.67,.48,.32),wet);
         col+=.13*grain+.17*dune+.013*sin(41.*site.y+5.*dune);
         col*=.92+.28*dot(up,normalize(vec3(.5,.2,-.8)));
+        vec3 v=normalize(away),n=normalize(up+vec3(grain,0.,dune)*.05);
+        float mirror=sheen*(.04+.75*pow(1.-max(0.,-dot(v,n)),4.));
+        vec3 r=reflect(v,n);
+        col=mix(col,mix(vec3(.84,.91,.97),vec3(.3,.56,.84),max(0.,r.y)),mirror);
+        col+=sheen*vec3(1.,.9,.7)*.5*pow(max(0.,dot(r,sun)),90.);
         gl_FragColor=vec4(col*col,1.);
       }`,
   });

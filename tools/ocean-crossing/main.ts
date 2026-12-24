@@ -5,6 +5,7 @@ import { markers, sky } from './scene';
 import { wavePatch, sample, type Factory, type Sea } from './patch';
 import { tug, mooringPose } from './boat';
 import { beach, chart } from './beach';
+import { foamMap } from './foam';
 import type { surf, Surf } from './surf';
 
 const factory=(window as Window & {waveFactory?:Factory}).waveFactory;
@@ -31,6 +32,7 @@ if(control) {
   element('surface').textContent='Beach';
   element('high').textContent='Overhead';
   element('below').textContent='Low angle';
+  element('look').hidden=false;
   element('play').hidden=true;
   element('lens').parentElement!.hidden=true;
   element('path').setAttribute('aria-label','Beach camera height');
@@ -61,6 +63,7 @@ let shape: Shape = 'planet', progress = 0, clock = 0, running = false, frozen = 
 let pitch = 0, yaw = 0;
 let sea:Sea|undefined, patch:ReturnType<typeof wavePatch>|undefined;
 let surfSea:Surf|undefined,sand:ReturnType<typeof beach>|undefined,deepPatch:typeof patch;
+let foamTicks=0;
 let swell=.24, carry=0, tiltDegrees=0, held=false, rippleTime=0;
 const radiusOf=()=>shape==='cylinder'?1200:6371000;
 function startSea() {
@@ -71,9 +74,10 @@ function startSea() {
     if(sand) { scene.remove(sand.group); sand.dispose(); }
     deepPatch?.dispose();
     surfSea=shore(shape,radiusOf(),swell);
-    patch=wavePatch(shape,radiusOf(),surfSea,pass,true);
+    patch=wavePatch(shape,radiusOf(),surfSea,pass,true,foamMap);
+    simulate(360); // Arrive on a beach that already has foam.
     deepPatch=undefined;
-    sand=beach(shape,radiusOf(),swell,u.slopes.value);
+    sand=beach(shape,radiusOf(),swell,u.slopes.value,u);
     scene.add(sand.group);
   } else if(factory) {
     sea=factory(shape,radiusOf(),swell);
@@ -170,7 +174,10 @@ function draw(enabled = true, waves=true, deep=false) {
 }
 function simulate(steps:number) {
   const active=surfSea??sea;
-  for(let i=0;i<steps;i++) active?.step();
+  for(let i=0;i<steps;i++) {
+    active?.step();
+    if(surfSea && ++foamTicks%2===0) patch?.churn(renderer);
+  }
 }
 let cameraRoll = 0;
 function frame(dt = 0) {
@@ -271,6 +278,13 @@ if(factory || shore) {
     element('boat').setAttribute('aria-pressed',String(u.foamEnabled.value));
     frame();
   }:boat;
+  element('look').onclick=()=>{
+    const on=u.stylized.value=1-u.stylized.value;
+    // Pattern scale, edge softness, relief, fine detail.
+    u.foamLook.value.set(...(on?[.5,.05,0,.12]:[1,.13,.55,.42]) as [number,number,number,number]);
+    element('look').setAttribute('aria-pressed',String(!!on));
+    frame();
+  };
   document.querySelector('[data-world=planet]')!.setAttribute('aria-pressed','true');
   weather(swell);
   if(shore) seek(.53);
@@ -287,7 +301,7 @@ function probe() {
   });
 }
 Object.assign(window,{crossingLab:{frame,seek,world,prepare,draw,weather,boat,simulate,errors,
-  probe,edge:()=>surfSea?.edge(),
+  probe,churn:()=>patch?.churn(renderer),edge:()=>surfSea?.edge(),
   state:()=>({tilt:tiltDegrees,points:Array.from(sea?.points()??[])}),gl:renderer.getContext()}});
 if (!location.search.includes('stepped')) {
   let previous=performance.now();

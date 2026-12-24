@@ -1,5 +1,6 @@
 import * as T from 'three';
 import { domain, type Shape } from './domain.ts';
+import type { foamMap } from './foam';
 
 // The host supplies spatial phase once per patch, then six time weights per tick.
 // These are the three deep-water harmonics in this experiment.
@@ -69,6 +70,7 @@ export const fieldShader=`
   #ifdef SHORE
     uniform float swell;
     uniform vec3 amplitudes;
+    uniform vec2 inland;
     // Height, breaking intensity, signed water column. Match the host's
     // angle addition and depth response, verified against its sample sites.
     vec3 surfSample(ivec2 at) {
@@ -82,6 +84,17 @@ export const fieldShader=`
       float wave=dot(amplitudes,c+.23*shallow*crest);
       float y=wave*(1.+.35*shallow)*(1.-.56*surf);
       return vec3(a.w+y,surf*clamp((wave/swell-.05)*2.2,0.,1.),y-b.w);
+    }
+    // Metres this parcel has been carried inland, and how fast the wash climbs.
+    // Near land a rise of y moves the edge by y / slope. Bounded so that
+    // neighbouring parcels rarely swap places in a storm.
+    vec2 swash(ivec2 at,vec3 data) {
+      ivec2 uv=ivec2(at.x*2,at.y);
+      vec4 a=texelFetch(phaseMap,uv,0),b=texelFetch(phaseMap,uv+ivec2(1,0),0);
+      float surf=clamp(2.+b.w/(1.6*swell+.01),0.,1.);
+      float reach=(data.x-a.w)*mix(1.,4.9,surf);
+      float rise=-dot(b.xyz*cosTime-a.xyz*sinTime,vec3(1.))/dot(amplitudes,vec3(1.));
+      return vec2(3.6*tanh(reach/3.6),smoothstep(-.1,.45,rise));
     }
     float foamAt(vec2 sampleData) {
       return sampleData.y<=0.?0.:min(1.,4.*swell)*max(sampleData.x,1.-sampleData.y/(.35*swell+.001));
@@ -106,7 +119,8 @@ export const fieldShader=`
 `;
 
 /** Nearest displaced surface beyond the dry lens, including waves above the horizon. */
-export function wavePatch(shape:Shape,radius:number,sea:Surface,pass:T.ShaderMaterial,shore=false) {
+export function wavePatch(shape:Shape,radius:number,sea:Surface,pass:T.ShaderMaterial,shore=false,
+                          memory?:typeof foamMap) {
   const {vertices,index,field}=grid(shape,radius,sea.phase);
   const map=new T.DataTexture(field,n*2,n,T.RGBAFormat,T.FloatType);
   map.needsUpdate=true;
@@ -127,11 +141,14 @@ export function wavePatch(shape:Shape,radius:number,sea:Surface,pass:T.ShaderMat
   const mat=new T.ShaderMaterial({
     defines:shore?{SHORE:1}:{},
     uniforms:{phaseMap:u.phaseMap,cosTime:u.cosTime,sinTime:u.sinTime,lens:u.lens,
-      swell:u.swell,amplitudes:u.amplitudes},
+      swell:u.swell,amplitudes:u.amplitudes,
+      ...(shore?{inland:u.inland,foamMap:u.foamMap,foamCentre:u.foamCentre,lace:u.lace,
+        time:u.time,foamLook:u.foamLook,stylized:u.stylized,foamEnabled:u.foamEnabled}:{})},
     side:T.DoubleSide,
     vertexShader:fieldShader+`
       varying vec2 slope;
       varying vec2 breakers;
+      varying vec2 parcel;
       varying vec3 offset;
       float axis(int i) {
         float d=float(i-${half});
@@ -143,6 +160,7 @@ export function wavePatch(shape:Shape,radius:number,sea:Surface,pass:T.ShaderMat
         #ifdef SHORE
           vec3 data=surfSample(at);
           breakers=data.yz;
+          parcel=position.xz-inland*swash(at,data).x;
           float y=data.x;
         #else
           float y=level(at);
@@ -158,18 +176,48 @@ export function wavePatch(shape:Shape,radius:number,sea:Surface,pass:T.ShaderMat
     fragmentShader:(shore?fieldShader:'')+`
       varying vec2 slope;
       varying vec2 breakers;
+      varying vec2 parcel;
       varying vec3 offset;
       uniform float lens;
+      #ifdef SHORE
+        uniform sampler2D foamMap,lace;
+        uniform vec2 foamCentre;
+        uniform vec4 foamLook; // Pattern scale, edge softness, relief, fine detail.
+        uniform float time,stylized;
+        uniform bool foamEnabled;
+      #endif
       void main(){
         if(dot(offset,offset)<lens*lens) discard;
         #ifdef SHORE
           if(breakers.y<=0.) discard;
-          gl_FragColor=vec4(.5+.42*slope,foamAt(breakers),breakers.y/(.45*swell+.02));
+          vec2 tilt=slope;
+          float cover=0.,air=0.;
+          if(foamEnabled) {
+            vec2 place=(parcel-foamCentre)/64.;
+            vec2 rim=smoothstep(.5,.44,abs(place));
+            vec2 kept=texture2D(foamMap,place+.5).rg;
+            float now=foamAt(breakers);
+            kept=mix(vec2(.8*now,.6*now),kept,rim.x*rim.y);
+            // The pattern rides with the water. Slow opposed drift renews it.
+            vec2 q=parcel*foamLook.x;
+            vec4 broad=texture2D(lace,q*.13+time*vec2(.0041,.0023));
+            vec4 fine=texture2D(lace,mat2(.8,.6,-.6,.8)*q*.41-time*vec2(.0052,-.0037));
+            float web=mix(broad.r,fine.r,foamLook.w);
+            float amount=clamp(kept.r*(.3+.75*broad.a)+.5*kept.g*kept.g,0.,mix(.97,.84,stylized));
+            float soft=foamLook.y+fwidth(web)*.7;
+            cover=smoothstep(1.-amount-soft,1.-amount+soft,web+.02)*smoothstep(.015,.12,kept.r);
+            vec2 bump=broad.gb-.5+foamLook.w*mat2(.8,-.6,.6,.8)*(fine.gb-.5);
+            tilt-=bump*foamLook.z*cover;
+            // Bubbles below the surface need water to hang in.
+            air=clamp(.5*kept.r+.6*kept.g,0.,1.)*smoothstep(.02,.5,breakers.y);
+          }
+          gl_FragColor=vec4(.5+.42*tilt,cover,air);
         #else
           gl_FragColor=vec4(.5+.42*slope,0.,1.);
         #endif
       }`,
   });
+  const foam=shore?memory?.(shape,geo,n,u):undefined;
   const mesh=new T.Mesh(geo,mat);
   mesh.frustumCulled=false;
   // Top-down diagnostic. Sample eight mooring stations or eleven by
@@ -201,6 +249,13 @@ export function wavePatch(shape:Shape,radius:number,sea:Surface,pass:T.ShaderMat
   const pixels=new Uint8Array(tiny.width*tiny.height*4);
   return {
     field,
+    /** One 30 Hz foam tick at the current wave phase. */
+    churn(renderer:T.WebGLRenderer) {
+      const w=sea.weights();
+      u.cosTime.value.fromArray(w);
+      u.sinTime.value.fromArray(w,3);
+      foam?.step(renderer);
+    },
     probe(renderer:T.WebGLRenderer) {
       mesh.material=probe;
       renderer.setRenderTarget(tiny);
@@ -225,6 +280,6 @@ export function wavePatch(shape:Shape,radius:number,sea:Surface,pass:T.ShaderMat
       renderer.render(mesh,camera);
       renderer.setRenderTarget(null);
     },
-    dispose(){map.dispose();mat.dispose();geo.dispose();target.dispose();tiny.dispose();probe.dispose();}
+    dispose(){foam?.dispose();map.dispose();mat.dispose();geo.dispose();target.dispose();tiny.dispose();probe.dispose();}
   };
 }
