@@ -1,5 +1,7 @@
 # Changelog
 
+- `triangular-engine/presence` and `triangular-engine/presence/render` add live cursors, quick signals and click-to-follow for people and AI partners, on flat ground and round planets. See [presence](presence/README.md).
+
 - `NeutralLook` draws any scene in matte grey, without lines, glow or sky, as a layout pass for video-to-video tools. Colour and grey frames can come from the same frozen instant. See [grey layout pass](docs/offline-export.md#grey-layout-pass).
 
 - `triangular-engine/demo-kit` adds `DemoCameraFrame` for local-up orbits, follow offsets, sight lines and glides. DemoKit can follow a live surface frame and reports screen up with camera views. See [following curved ground](demo-kit/README.md#following-curved-ground).

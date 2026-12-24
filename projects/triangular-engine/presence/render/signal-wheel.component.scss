@@ -1,0 +1,42 @@
+:host {
+  position: absolute;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+
+  &::before {
+    position: absolute;
+    top: -8.5rem;
+    left: -8.5rem;
+    width: 17rem;
+    height: 17rem;
+    border-radius: 50%;
+    background: radial-gradient(rgb(11 17 32 / 0.75) 55%, rgb(11 17 32 / 0));
+    content: '';
+  }
+}
+
+.choice {
+  position: absolute;
+  display: grid;
+  justify-items: center;
+  width: max-content;
+  padding: 0.3rem 0.6rem;
+  border: 1px solid #475569;
+  border-radius: 0.6rem;
+  background: #1e293b;
+  color: #e2e8f0;
+  font-size: 1.1rem;
+  line-height: 1.25;
+  transform: translate(-50%, -50%);
+
+  b {
+    font-size: 0.78rem;
+  }
+
+  &.on {
+    border-color: #ffd166;
+    background: #ffd166;
+    color: #0b1120;
+  }
+}
