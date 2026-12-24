@@ -86,15 +86,18 @@ export const fieldShader=`
       return vec3(a.w+y,surf*clamp((wave/swell-.05)*2.2,0.,1.),y-b.w);
     }
     // Metres this parcel has been carried inland, and how fast the wash climbs.
-    // Near land a rise of y moves the edge by y / slope. Bounded so that
-    // neighbouring parcels rarely swap places in a storm.
-    vec2 swash(ivec2 at,vec3 data) {
+    // Only the long swell carries foam. Following every ripple's height would
+    // stretch the pattern into streaks. Travel lags the crest offshore, as in
+    // water, joins it at the shore and grows up the beach where phase is shared.
+    vec2 swash(ivec2 at) {
       ivec2 uv=ivec2(at.x*2,at.y);
       vec4 a=texelFetch(phaseMap,uv,0),b=texelFetch(phaseMap,uv+ivec2(1,0),0);
       float surf=clamp(2.+b.w/(1.6*swell+.01),0.,1.);
-      float reach=(data.x-a.w)*mix(1.,4.9,surf);
+      float lag=1.2*(1.-surf);
+      float c=a.x*cosTime.x+b.x*sinTime.x,s=b.x*cosTime.x-a.x*sinTime.x;
+      float reach=1.2*tanh(1.75*swell)+clamp(b.w,0.,1.6);
       float rise=-dot(b.xyz*cosTime-a.xyz*sinTime,vec3(1.))/dot(amplitudes,vec3(1.));
-      return vec2(3.6*tanh(reach/3.6),smoothstep(-.1,.45,rise));
+      return vec2(reach*(c*cos(lag)+s*sin(lag))/amplitudes.x,smoothstep(-.1,.45,rise));
     }
     float foamAt(vec2 sampleData) {
       return sampleData.y<=0.?0.:min(1.,4.*swell)*max(sampleData.x,1.-sampleData.y/(.35*swell+.001));
@@ -160,7 +163,7 @@ export function wavePatch(shape:Shape,radius:number,sea:Surface,pass:T.ShaderMat
         #ifdef SHORE
           vec3 data=surfSample(at);
           breakers=data.yz;
-          parcel=position.xz-inland*swash(at,data).x;
+          parcel=position.xz-inland*swash(at).x;
           float y=data.x;
         #else
           float y=level(at);

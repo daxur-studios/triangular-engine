@@ -104,7 +104,7 @@ export function foamMap(shape:Shape,geometry:T.BufferGeometry,side:number,u:T.Sh
       void main(){
         ivec2 at=ivec2(gl_VertexID%${side},gl_VertexID/${side});
         vec3 data=surfSample(at);
-        vec2 wash=swash(at,data);
+        vec2 wash=swash(at);
         parcel=position.xz-inland*wash.x;
         source=vec3(data.y,wash.y,data.z);
         #ifdef GROUND

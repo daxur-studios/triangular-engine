@@ -46,7 +46,7 @@ This is a local height field for a dry observer. The crests steepen and break in
 
 Amount becomes appearance through one tileable texture whose values are ranked, so a threshold covers a known share of the area. Foam opens into holes and then threads as it fades. It is lit as a matt surface with relief from the same texture. **Stylized** changes shading only, with larger shapes, flat tones and calmer ripples over the same map.
 
-The travel is approximate. It follows the local rise of the wash and is capped at 3.6 m, so foam lags the longest storm run-up. Rocks do not collect or divert foam. The map covers one fixed beach. Moving it with a camera, wakes and foam from flowing water are untested.
+The travel is approximate. Only the 24 m swell carries foam, by up to 1.2 m offshore and 2.8 m on the beach, so foam lags the longest run-up. The first version followed the full local height. Neighbouring parcels then moved by very different amounts, which pulled the pattern into straight streaks. In a 1.1 m swell its 99th percentile stretch was 6.4 times, and in the 2.75 m storm a tenth of the sampled water folded over. The new motion stays below 1.6 times with no folds in the same samples. Rocks do not collect or divert foam. The map covers one fixed beach. Moving it with a camera, wakes and foam from flowing water are untested.
 
 GPU milliseconds at 1920 × 1080 on integrated AMD Radeon Graphics, headless Chromium, D3D11. Lower medians from the check below. The earlier foam and the new foam ran back to back except for a later rerun of the new foam after optimisation, shown here. Compare small differences with care.
 
@@ -62,7 +62,7 @@ GPU milliseconds at 1920 × 1080 on integrated AMD Radeon Graphics, headless Chr
 | Plane swell | 1.540 | 1.688 | 0.286 |
 | Plane storm | 1.524 | 1.629 | 0.197 |
 
-Low and overhead storm medians were 1.228–1.704 ms. The slowest batch averaged 2.525 ms. Updating the maps adds 0.129–0.132 ms per tick at 30 Hz, outside the table. The sand shader's extra cost was not measured, and neither was the stylized look. Skipping the pattern where there is no foam cut foam shading from 0.282–0.501 ms to 0.102–0.347 ms across the 15 views. Use `foam.video.mjs` for the narrated comparison, with a build from before this change saved as `OceanShoreBefore.html`.
+Low and overhead storm medians were 1.228–1.704 ms. The slowest batch averaged 2.525 ms. Updating the maps adds 0.129–0.132 ms per tick at 30 Hz, outside the table. The sand shader's extra cost was not measured, and neither was the stylized look. Skipping the pattern where there is no foam cut foam shading from 0.282–0.501 ms to 0.102–0.347 ms across the 15 views. Use `foam.video.mjs` for the narrated comparison, with a build of commit `c5a6b04f` saved as `OceanShoreStretched.html`.
 
 ### Beach measurements · 2026-12-24
 
