@@ -293,6 +293,8 @@ export class CellPlanetWorldCache {
     seed: number = 1,
     worldParams?: ICellPlanetWorldParams,
   ): ICellPlanetWorld {
+    // This pipeline builds its own worlds. Drawing the plain profile instead would disagree with the ground query.
+    if (worldParams?.geology) throw new Error('This render pipeline does not support `geology` worlds yet');
     const cellCount = worldParams?.cellCount ?? this.options.defaultCellCount ?? 1500;
     const relaxationIterations = worldParams?.relaxationIterations ?? this.options.defaultRelaxationIterations ?? 2;
     const jitter = worldParams?.jitter ?? this.options.defaultJitter ?? 0.35;

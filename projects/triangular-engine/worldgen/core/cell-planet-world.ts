@@ -6,6 +6,9 @@ import { createPlanetSurfaceSampler, IPlanetSurfaceSampler } from './planet-surf
 import { deriveIsLand } from './elevation';
 import { buildPlanetTectonics, IPlanetTectonics } from './tectonics';
 import { IVec3 } from './vec3';
+import { summarizeGeologyCells } from './geology/geology-cells';
+import { GEOLOGY_PROFILES, IGeologyConfig } from './geology/geology-profile';
+import { buildPlanetGeology, IPlanetGeology } from './geology/planet-geology';
 import { IIllustrativeTerrainConfig } from './illustrative-terrain';
 import { IWorldProfile, WORLD_PROFILES, WorldProfileKind } from './world-profile';
 
@@ -17,6 +20,16 @@ export interface ICellPlanetWorldParams {
   readonly plateCount?: number;
   readonly worldProfileKind?: WorldProfileKind;
   readonly terrain?: IIllustrativeTerrainConfig;
+  /**
+   * Replaces the per-cell craters and landforms with continuous geology. Uses this world's `seed`. The profile must
+   * match `geology.body`. The map graph then only summarises the ground, it no longer shapes it.
+   */
+  readonly geology?: IWorldGeologyConfig;
+}
+
+export interface IWorldGeologyConfig extends Omit<IGeologyConfig, 'seed'> {
+  /** Metres per elevation unit. Use the value the consumer multiplies sampler heights by, to get true metres back. */
+  readonly heightScaleM: number;
 }
 
 /**
@@ -30,6 +43,8 @@ export interface ICellPlanetWorld {
   readonly features: IPlanetFeatures;
   readonly sampler: IPlanetSurfaceSampler;
   readonly impactCraters?: IImpactCraterResult;
+  /** Present when the world was built with `geology`. Heights in metres above the datum, features and materials. */
+  readonly geology?: IPlanetGeology;
   readonly profile: IWorldProfile;
   readonly eMin: number;
   readonly eMax: number;
@@ -37,6 +52,22 @@ export interface ICellPlanetWorld {
   /** Canonical elevation relative to sea level (unitless, pre height-scale). */
   readonly relativeElevation: (direction: IVec3) => number;
   readonly isLand: (direction: IVec3) => boolean;
+}
+
+/** Adapts continuous geology to the unitless elevations and sea level that world consumers read. */
+function buildWorldGeology(config: IWorldGeologyConfig, seed: number, profileKind: WorldProfileKind) {
+  const { heightScaleM, ...rest } = config;
+  if (!Number.isFinite(heightScaleM) || heightScaleM <= 0) throw new Error(`Geology heightScaleM must be positive: ${heightScaleM}`);
+  if (profileKind !== config.body) throw new Error(`Geology for "${config.body}" needs that world profile, not "${profileKind}"`);
+  const surface = buildPlanetGeology({ ...rest, seed });
+  const { radiusM, reliefScale } = surface.config, { floorKm, referenceRadiusKm } = GEOLOGY_PROFILES[config.body];
+  const floor = ((floorKm / referenceRadiusKm) * radiusM * reliefScale) / heightScaleM;
+  const sample = (direction: IVec3) => {
+    const elevation = surface.elevationM(direction) / heightScaleM;
+    return { baseElevation: elevation, ridgeRelief: 0, riverCarve: 0, elevation, seaLevel: floor, isLand: true };
+  };
+  const sampler: IPlanetSurfaceSampler = { sample, sampleNear: sample };
+  return { surface, sampler, floor, heightScaleM };
 }
 
 export function buildCellPlanetWorld(
@@ -59,8 +90,16 @@ export function buildCellPlanetWorld(
     ...profile.tectonics,
   });
 
+  if (params.geology && params.terrain) throw new Error('A world takes either `terrain` or `geology`, not both');
+  const geology = params.geology && buildWorldGeology(params.geology, seed, profileKind);
+  const cells = geology && summarizeGeologyCells(graph, geology.surface);
+
   let impactCraters: IImpactCraterResult | undefined;
-  if (profile.impactCraters) {
+  if (geology && cells) {
+    tectonics.seaLevelElevation = geology.floor;
+    tectonics.elevation = cells.elevationM.map((metres) => metres / geology.heightScaleM);
+    tectonics.ridgeCellIds = [];
+  } else if (profile.impactCraters) {
     impactCraters = generateImpactCraters(graph, tectonics.elevation, {
       seed,
       ...profile.impactCraters,
@@ -75,14 +114,18 @@ export function buildCellPlanetWorld(
     profile.tectonics?.minRegionCellFraction,
   );
 
-  const ecology = buildPlanetEcology(graph, tectonics, {
+  const generated = buildPlanetEcology(graph, tectonics, {
     climate: profile.climate,
     biomes: {
       archetype: profile.archetype,
       ...profile.biomes,
-      craterLandform: impactCraters?.craterLandform,
+      craterLandform: cells?.landform ?? impactCraters?.craterLandform,
     },
   });
+  // Ridge and river paths come from plate and rainfall rules that do not apply here.
+  const ecology: IPlanetEcology = geology
+    ? { ...generated, ridgePaths: [], ridgePathStrength: [], ridgePeaks: [], ridgePeakCellIds: [], riverPaths: [], riverFlow: [] }
+    : generated;
 
   const features = computeFeatures(
     graph,
@@ -91,7 +134,7 @@ export function buildCellPlanetWorld(
     profile.features,
   );
 
-  const sampler = createPlanetSurfaceSampler(graph, tectonics, ecology, {
+  const sampler = geology ? geology.sampler : createPlanetSurfaceSampler(graph, tectonics, ecology, {
     features,
     featureComposition: 'cell',
     illustrativeTerrain: params.terrain,
@@ -118,6 +161,7 @@ export function buildCellPlanetWorld(
     features,
     sampler,
     impactCraters,
+    ...(geology ? { geology: geology.surface } : {}),
     profile,
     eMin,
     eMax,
