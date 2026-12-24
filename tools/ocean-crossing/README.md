@@ -62,7 +62,7 @@ GPU milliseconds at 1920 × 1080 on integrated AMD Radeon Graphics, headless Chr
 | Plane swell | 1.540 | 1.688 | 0.286 |
 | Plane storm | 1.524 | 1.629 | 0.197 |
 
-Low and overhead storm medians were 1.228–1.704 ms. The slowest batch averaged 2.525 ms. Updating the maps adds 0.129–0.132 ms per tick at 30 Hz, outside the table. The sand shader's extra cost was not measured, and neither was the stylized look. Skipping the pattern where there is no foam cut foam shading from 0.282–0.501 ms to 0.102–0.347 ms across the 15 views. Use `foam.video.mjs` for the narrated comparison, with a build of commit `c5a6b04f` saved as `OceanShoreStretched.html`.
+Low and overhead storm medians were 1.228–1.704 ms. The slowest batch averaged 2.525 ms. Updating the maps adds 0.129–0.132 ms per tick at 30 Hz, outside the table. The sand shader's extra cost was not measured, and neither was the stylized look. Skipping the pattern where there is no foam cut foam shading from 0.282–0.501 ms to 0.102–0.347 ms across the 15 views. These rows predate the streak fix. A rerun with it gave foam shading of 0.108–0.391 ms, both passes at 1.327–1.775 ms and 0.123–0.127 ms per tick, as medians across the same views in a separate run. Use `foam.video.mjs` for the narrated comparison, with a build of commit `c5a6b04f` saved as `OceanShoreStretched.html`.
 
 ### Beach measurements · 2026-12-24
 
