@@ -71,5 +71,6 @@ tags: [plans, index]
 | [Centripetal Catmull-Rom splines](/docs/plans/103_catmull-rom-splines.md) | planned | [ER 103](/docs/engineering-records/103_catmull-rom-splines.md) |
 | [Cylindrical coastline and planning view](/docs/plans/104_cylinder-coast.md) | planned | [ER 104](/docs/engineering-records/104_cylinder-coast.md) |
 | [Engine code reduction](/docs/plans/105_engine-code-reduction.md) | planned | [ER 105](/docs/engineering-records/105_engine-code-reduction.md) |
+| [Body-specific planetary geology](/docs/plans/107_body-geology.md) | in progress | [ER 107](/docs/engineering-records/107_body-geology.md) |
 
 Convention: [Plans and Engineering Records](/docs/plans-and-runbooks.md).

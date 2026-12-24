@@ -17,6 +17,28 @@ Two entry points:
 
 ## Generation pipeline (three calls, each layered on the last)
 
+### Body geology
+
+`geology` replaces the per-cell craters of the `moon` profile with continuous ground built from an ordered history:
+
+```ts
+const world = buildCellPlanetWorld({
+  cellCount: 3000, seed: 42, worldProfileKind: 'moon',
+  geology: { version: 1, body: 'moon', radiusM: 200_000, heightScaleM: 4_000 },
+});
+const heightM = world.geology!.elevationM({ x: 1, y: 0, z: 0 }, 30);
+```
+
+- `elevationM(direction, footprintM)` returns metres above the datum sphere. `footprintM` is the sample spacing. Use one
+  fixed value wherever heights must agree, such as collision and the ground drawn beneath it.
+- `sample()` adds the surface unit, albedo and exposure. Pass `out` to avoid allocating.
+- `features` lists the placed features with ID, kind, centre and radius in metres. Smaller craters are not listed.
+- `world.sampler` returns the same ground in elevation units of `heightScaleM`. Cells only summarise it.
+- `buildPlanetGeology` gives the surface alone, without a cell graph. Include `geologyKey(config)` in cache keys.
+
+The cell-planet render pipeline rejects geology worlds for now. Measurements and limits are in
+[ER 107](../../../docs/engineering-records/107_body-geology.md).
+
 ### Experimental illustrative terrain
 
 `buildCellPlanetWorld` accepts an additional, opt-in surface composition:

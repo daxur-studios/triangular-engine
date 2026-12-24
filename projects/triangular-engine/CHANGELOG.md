@@ -1,5 +1,7 @@
 # Changelog
 
+- `triangular-engine/worldgen` adds seeded Moon geology with basins, lava plains, craters, channels, faults and rays that cross map cells. Use `buildPlanetGeology`, or pass `geology` to `buildCellPlanetWorld`. It is opt-in and the existing `moon` profile is unchanged. The cell-planet render pipeline does not draw geology worlds yet. See [body geology](worldgen/README.md#body-geology).
+
 - `NeutralLook` draws any scene in matte grey, without lines, glow or sky, as a layout pass for video-to-video tools. Colour and grey frames can come from the same frozen instant. See [grey layout pass](docs/offline-export.md#grey-layout-pass).
 
 - `triangular-engine/demo-kit` adds `DemoCameraFrame` for local-up orbits, follow offsets, sight lines and glides. DemoKit can follow a live surface frame and reports screen up with camera views. See [following curved ground](demo-kit/README.md#following-curved-ground).

@@ -26,7 +26,8 @@ const tone = (v, exposure) => Math.round(255 * Math.min(1, Math.max(0, 1 - Math.
 
 /**
  * @param ground  (direction, footprintM, out) => writes out.elevationM and out.albedo
- * @param camera  { at, altitudeM, bearing, pitch (down is negative), fov (vertical, radians) }
+ * @param camera  { at, altitudeM, bearing, pitch (down is negative), fov (vertical, radians) }, optionally
+ *   baseM (ground height below the camera), far (draw as a distant globe) and rows (detail with distance)
  */
 export function renderView(ground, radiusM, camera, sun, width, height, exposure = 4.2) {
   const pixels = Buffer.alloc(width * height);
@@ -35,7 +36,7 @@ export function renderView(ground, radiusM, camera, sun, width, height, exposure
   const { at, altitudeM, bearing, pitch, fov } = camera;
   let samples = 0;
   const heightAt = (d, f) => { samples++; ground(d, f, out); return out.elevationM; };
-  const base = heightAt(at, Math.max(0.2, altitudeM * 0.002));
+  const base = camera.baseM ?? heightAt(at, Math.max(0.2, altitudeM * 0.002));
   const eye = { x: at.x * (radiusM + base + altitudeM), y: at.y * (radiusM + base + altitudeM), z: at.z * (radiusM + base + altitudeM) };
   const { east, north } = tangents(at);
   const ahead = unit(add({ x: east.x * Math.sin(bearing), y: east.y * Math.sin(bearing), z: east.z * Math.sin(bearing) }, north, Math.cos(bearing)));
@@ -44,7 +45,7 @@ export function renderView(ground, radiusM, camera, sun, width, height, exposure
   const up = cross(right, forward);
   const focal = height / 2 / Math.tan(fov / 2);
 
-  if (altitudeM > radiusM * 0.25) {
+  if (camera.far ?? altitudeM > radiusM * 0.25) {
     // From far away relief barely shifts the outline, so shade the datum sphere per pixel with true surface normals.
     const c = dot(eye, eye) - radiusM * radiusM;
     for (let j = 0; j < height; j++) for (let i = 0; i < width; i++) {
@@ -65,8 +66,8 @@ export function renderView(ground, radiusM, camera, sun, width, height, exposure
   const halfWidth = Math.atan((width / 2 / focal) / Math.max(0.2, Math.cos(Math.min(0, pitch) - fov / 2)));
   const full = -pitch - fov / 2 > 1.0 || -pitch + fov / 2 > 1.5;
   const spread = full ? Math.PI : Math.min(Math.PI, halfWidth * 1.15 + 0.5);
-  const columns = Math.min(1500, Math.round((2 * spread) * focal * 0.75)), rows = 760;
-  const nearest = Math.max(0.3, altitudeM * (full ? 0.01 : 0.5 / Math.tan(Math.min(1.45, -pitch + fov / 2)))) / radiusM;
+  const columns = Math.min(1500, Math.round((2 * spread) * focal * 0.75)), rows = camera.rows ?? 760;
+  const nearest = Math.max(0.3, altitudeM * (camera.baseM === undefined ? 1 : 0.5) * (full ? 0.01 : 0.5 / Math.tan(Math.min(1.45, -pitch + fov / 2)))) / radiusM;
   const growth = Math.log(horizon / nearest) / (rows - 1);
   const count = (columns + 1) * rows;
   const px = new Float64Array(count), py = new Float64Array(count), pz = new Float64Array(count);
