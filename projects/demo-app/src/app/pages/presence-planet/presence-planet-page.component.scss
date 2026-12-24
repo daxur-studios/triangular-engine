@@ -1,0 +1,64 @@
+:host {
+  position: relative;
+  background: #0b1120;
+}
+
+.frame {
+  position: absolute;
+  inset: 0;
+  border: 4px solid;
+  pointer-events: none;
+}
+
+.panel {
+  display: grid;
+  gap: 0.4rem;
+  width: 15rem;
+  padding: 0.8rem;
+  border-radius: 0.6rem;
+  background: rgb(11 17 32 / 0.85);
+  color: #e2e8f0;
+  font: 0.9rem/1.35 system-ui, sans-serif;
+}
+
+h2,
+p {
+  margin: 0;
+  font-size: 1rem;
+}
+
+p {
+  color: #94a3b8;
+  font-size: 0.82rem;
+}
+
+button {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0 0.5rem;
+  align-items: center;
+  padding: 0.45rem 0.6rem;
+  border: 1px solid #334155;
+  border-radius: 0.5rem;
+  background: #1e293b;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+
+  &[aria-pressed='true'] {
+    border-color: var(--color);
+  }
+}
+
+i {
+  width: 0.8rem;
+  height: 0.8rem;
+  border-radius: 50%;
+  background: var(--color);
+}
+
+small {
+  grid-column: 2;
+  color: #94a3b8;
+}

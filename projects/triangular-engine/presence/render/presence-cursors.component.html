@@ -1,0 +1,18 @@
+@for (cursor of cursors(); track cursor.participant.id) {
+  <button
+    #cursor
+    type="button"
+    hidden
+    [style.--color]="cursor.participant.color"
+    [attr.aria-label]="'Follow ' + cursor.participant.name"
+    (click)="follow.emit(cursor.participant.id)"
+  >
+    <svg class="pointer" viewBox="0 0 20 24" aria-hidden="true"><path d="M1 1 L18 13 L10 14.5 L6 22 Z" /></svg>
+    <i class="dot"></i>
+    <i class="arrow">➤</i>
+    <span class="name">{{ cursor.participant.name }}</span>
+    @if (cursor.say) {
+      <span class="say">{{ cursor.say }}</span>
+    }
+  </button>
+}

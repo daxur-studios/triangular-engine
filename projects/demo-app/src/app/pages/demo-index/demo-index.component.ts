@@ -934,6 +934,19 @@ export const DEMOS: readonly DemoItem[] = [
       'Instanced, flat-shaded low-poly cloud puffs (runbook 023): crisp sun-lit silhouettes plus dynamic point lights for a rocket engine or storm lightning glowing a cloud from inside.',
   },
   {
+    id: 'presence-planet',
+    number: '106',
+    title: 'Presence Planet',
+    route: '/presence-planet',
+    categoryId: 'core',
+    tier: 'lab',
+    createdAt: '2026-12-24',
+    entryPoints: ['presence', 'presence/render'],
+    package: 'triangular-engine/presence',
+    description:
+      'Live cursors, quick signals and click-to-follow on a round planet, with partners on opposite sides and one aboard a moving ship.',
+  },
+  {
     id: 'planet-physics-lab',
     number: '41',
     title: 'Planet Physics Lab',

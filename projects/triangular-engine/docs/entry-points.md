@@ -10,6 +10,8 @@ Import optional features from their secondary entry point so applications only s
 | `triangular-engine/development-map` | Data-driven development view for example branches, plan readiness, scope history, Mermaid relationship cards and saved evidence. Host apps supply their own normalized model. See [development-map](../development-map/README.md). | Angular Common/Core; optional `@daxur-studios/mermaid-runtime` |
 | `triangular-engine/scene-tree` | Opt-in Material Scene Tree inspection UI; provides its panel to core engine UI. | `@angular/material` |
 | `triangular-engine/demo-kit` | Camera moves, preferred live views, occlusion checks, shot forecasts, bounds, trails and telemetry. See [demo-kit](../demo-kit/README.md). | Three.js |
+| `triangular-engine/presence` | People, coded AI and model-driven AI as one kind of participant: points fixed to things, quick signals, natural AI cursor movement on flat or round ground, and a two-player link. Framework-free. See [presence](../presence/README.md). | — |
+| `triangular-engine/presence/render` | Live 3D cursors, signal pins, the signal wheel and click-to-follow. | `three`, core entry |
 | `triangular-engine/testing` | Standalone repeatable-test panel, versioned launch/result DTOs and application-neutral adapter executor. See [testing](../testing/README.md). | Angular Core/Common/Forms |
 | `triangular-engine/rapier` | Rapier rigid bodies, colliders, joints, and physics components. | `@dimforge/rapier3d-compat` |
 | `triangular-engine/jolt` | Jolt physics, rigid bodies, constraints, debug rendering, terrain/scatter adapters, and single-precision positions with a floating-origin helper. | `jolt-physics` |

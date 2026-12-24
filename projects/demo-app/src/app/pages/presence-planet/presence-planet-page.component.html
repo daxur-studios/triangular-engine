@@ -1,0 +1,61 @@
+<scene [showFps]="true" [logarithmicDepthBuffer]="true">
+  <directionalLight [position]="[500, 600, 700]" [intensity]="2.6" />
+  <ambientLight [intensity]="1.8" />
+  <orbitControls
+    [cameraPosition]="start"
+    [target]="origin"
+    [presenceFollow]="followedView()"
+    [presenceFollowAround]="origin"
+    (presenceFollowEnd)="followingId.set(null)"
+  />
+
+  <mesh name="planet">
+    <sphereGeometry [params]="{ radius, widthSegments: 96, heightSegments: 64 }" />
+    <meshStandardMaterial [params]="{ color: '#5f8f5b', roughness: 1 }" />
+  </mesh>
+  @for (house of houses; track $index) {
+    <group [position]="house.position" [quaternion]="house.turn">
+      <mesh [position]="[0, 5, 0]">
+        <boxGeometry [params]="[12, 10, 12]" />
+        <meshStandardMaterial [params]="{ color: '#f1ead8', roughness: 0.9 }" />
+      </mesh>
+      <mesh [position]="[0, 14, 0]" [rotation]="[0, 0.7854, 0]">
+        <coneGeometry [params]="[11, 9, 4]" />
+        <meshStandardMaterial [params]="{ color: house.color, roughness: 0.8 }" />
+      </mesh>
+    </group>
+  }
+  <group name="ship" [position]="ship().position" [quaternion]="ship().turn">
+    <mesh>
+      <boxGeometry [params]="[12, 7, 30]" />
+      <meshStandardMaterial [params]="{ color: '#dfe6ee', roughness: 0.5 }" />
+    </mesh>
+    <mesh [position]="[0, 0, 5]">
+      <boxGeometry [params]="[44, 1.5, 10]" />
+      <meshStandardMaterial [params]="{ color: '#95d86b', roughness: 0.6 }" />
+    </mesh>
+  </group>
+</scene>
+
+<signalMarks [marks]="marks()" [globe]="globe" />
+<presenceCursors [cursors]="cursors()" [distances]="distances" [globe]="globe" (follow)="toggleFollow($event)" />
+@if (wheel(); as open) {
+  <signalWheel [wheel]="open" />
+}
+@if (following(); as person) {
+  <div class="frame" [style.border-color]="person.color"></div>
+}
+
+<ng-template portalTarget="overlay" lane="topStart">
+  <section class="panel" aria-label="People">
+    <h2>People</h2>
+    @for (person of people; track person.id) {
+      <button type="button" [style.--color]="person.color" [attr.aria-pressed]="followingId() === person.id" (click)="toggleFollow(person.id)">
+        <i></i><strong>{{ person.name }}</strong><small>{{ presence().get(person.id)?.activity }}</small>
+      </button>
+    }
+    <button type="button" (click)="followingId.set('overview')">Whole planet</button>
+    <p>Click someone to follow them. Drag to look around on your own.</p>
+    <p>Point at the ground and tap <kbd>Q</kbd> to call someone over. Hold it for more.</p>
+  </section>
+</ng-template>
