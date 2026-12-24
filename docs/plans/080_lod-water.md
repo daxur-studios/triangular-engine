@@ -19,7 +19,18 @@ performance:
 
 # Plan 080: LOD Water
 
-Status: **planned** (phases fixed; packets for a phase are defined when that phase starts). Evidence and decisions: [ER 080](/docs/engineering-records/080_lod-water.md).
+Status: **fresh prototype in progress**. Evidence and decisions: [ER 080](/docs/engineering-records/080_lod-water.md).
+
+### Ocean crossing · 2026-12-24
+
+Treat the earlier spikes and implementation sequence below as historical references. Preserve their routes and evidence. Evaluate the following in order before choosing the production API. Measure water separately at each step.
+
+- [x] Descend through a continuous horizon into water on a sphere, inside a spinning cylinder and over an infinite plane. Check a partially submerged object and an adjustable viewing radius. [Try the prototype](../../tools/ocean-crossing/README.md).
+- [ ] Match physical heights and a floating vessel from calm to storm. Keep visual detail independent of sleeping and simulation time.
+- [ ] Add shoreline depth, breaking waves and foam. Respect dry interiors and covered channels.
+- [ ] Connect flowing rivers, falls and floods to the sea using the simulation's low-resolution fields.
+- [ ] Evaluate optional underwater light shafts and caustics separately.
+- [ ] Stress large coordinates, moving origins, cylinder wrap and multiple views.
 
 <!-- tri:scope -->
 

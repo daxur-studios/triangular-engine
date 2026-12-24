@@ -140,3 +140,7 @@ in ER 069. Not compared: the ported page's look against the old one.
 <!-- tri:scope-baseline state="unconfirmed" -->
 <!-- /tri:scope-baseline -->
 <!-- /tri:scope-history -->
+
+## 2026-12-24 · Water follow-up
+
+**[decision]** The proposed promotion of the old water spike above is historical. [ER 080](/docs/engineering-records/080_lod-water.md) starts a new implementation. Retain the old routes and dependencies until their consumers migrate.

@@ -1,0 +1,152 @@
+import * as T from 'three';
+import { domain, elevation, type Shape } from './domain';
+import { oceanPass } from './ocean';
+import { markers, sky } from './scene';
+
+const element = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
+const renderer = new T.WebGLRenderer({canvas:document.querySelector('canvas')!, powerPreference:'high-performance'});
+const target = new T.WebGLRenderTarget(1,1,{depthTexture:new T.DepthTexture(1,1)});
+const scene = new T.Scene(), camera = new T.PerspectiveCamera(60,1,.04,500);
+const line = markers(), key = new T.DirectionalLight(0xfff5df,2.7);
+scene.add(line, key, new T.HemisphereLight(0xe6f7ff,0x508ca8,1.6));
+const pass = oceanPass(), u = pass.uniforms;
+const skyMaterial = sky();
+const triangle = new T.BufferGeometry();
+triangle.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,3,-1,0,-1,3,0],3));
+const background = new T.Mesh(triangle,skyMaterial), water = new T.Mesh(triangle,pass);
+water.frustumCulled = background.frustumCulled = false;
+background.renderOrder = -10;
+scene.add(background);
+u.image.value = target.texture;
+u.depthMap.value = target.depthTexture;
+u.clip.value.set(camera.near,camera.far);
+for (const name of ['basis','extent','sun']) skyMaterial.uniforms[name].value = u[name].value;
+
+const path = element<HTMLInputElement>('path'), lens = element<HTMLInputElement>('lens');
+let shape: Shape = 'planet', progress = 0, clock = 0, running = false, frozen = false;
+let pitch = 0, yaw = 0;
+function resize() {
+  const width = innerWidth, height = innerHeight;
+  renderer.setSize(width,height,false);
+  target.setSize(width,height);
+  camera.aspect = width/height;
+  camera.fov = Math.max(60,2*Math.atan(.42/camera.aspect)*180/Math.PI);
+  camera.updateProjectionMatrix();
+  const tan = Math.tan(camera.fov*Math.PI/360);
+  u.extent.value.set(camera.aspect*tan,tan);
+}
+function prepare() {
+  const radius = shape === 'cylinder' ? 1200 : 6371000;
+  const body = domain(shape,radius);
+  const h = elevation(progress,body.top);
+  const cylinder = shape === 'cylinder';
+  const rotation = cylinder ? Math.sqrt(9.81/radius)*clock : 0;
+  // At the axis the camera is inertial. It rolls with the habitat near the wall.
+  const roll = cylinder ? cameraRoll : 0;
+  const dip = Math.acos(1/(1+Math.max(0,body.curvature*h)));
+  const approach = .045 + .13*T.MathUtils.smoothstep(h,1,28);
+  const angle = cylinder ? .015 : T.MathUtils.lerp(dip+approach, Math.PI/2,
+    shape==='planet' ? T.MathUtils.smoothstep(h/radius,.25,2) : 0);
+  const tilt = angle + Math.min(h,0)*.141;
+  camera.position.set(0,h,0);
+  camera.rotation.set(pitch-tilt,yaw+.10*(1-T.MathUtils.smoothstep(camera.aspect,.6,1)),roll,'YXZ');
+  camera.updateMatrixWorld();
+  u.basis.value.setFromMatrix4(camera.matrixWorld);
+  u.h.value = h;
+  u.k.value = body.curvature;
+  u.axial.value = body.axial;
+  u.time.value = clock;
+  u.lens.value = Number(lens.value)/100;
+  u.sun.value.set(.38,.26,-1).normalize();
+  if(cylinder) u.sun.value.applyAxisAngle(new T.Vector3(0,0,1),rotation);
+  key.position.copy(u.sun.value);
+  skyMaterial.uniforms.altitude.value = shape==='planet' ? h : 0;
+  skyMaterial.uniforms.planet.value = body.curvature;
+  line.visible = h < 150;
+  renderer.setRenderTarget(target);
+  renderer.render(scene,camera);
+  renderer.setRenderTarget(null);
+  return h;
+}
+function draw(enabled = true) {
+  u.enabled.value = enabled;
+  renderer.render(water,camera);
+}
+let cameraRoll = 0;
+function frame(dt = 0) {
+  if (!frozen) {
+    clock += dt;
+    // Settle into the rotating frame without multiplying the accumulated
+    // angle by altitude (which would spin a late descent many times).
+    if (shape === 'cylinder') {
+      const rate = Math.sqrt(9.81/1200);
+      const follow = T.MathUtils.smoothstep(progress,0,.27);
+      cameraRoll += dt*(rate*(1-follow) - 1.8*follow*cameraRoll);
+    }
+  }
+  if (running) {
+    progress = Math.min(1,progress + dt * (progress < .56 ? .068 : .038));
+    if (progress === 1) play(false);
+  }
+  const h = prepare();
+  draw();
+  path.value = String(Math.round(progress*10000));
+  element('height').textContent = h>=1000 ? (h/1000).toLocaleString('en',{maximumFractionDigits:1})+' km' : h.toFixed(2)+' m';
+  element('info').textContent = shape==='planet' ? '6,371 km radius' : shape==='plane' ? 'Flat horizon' : '1.2 km radius · 0.86 rpm';
+  element('lensValue').textContent = lens.value+' cm';
+}
+function play(on:boolean) {
+  running=on;
+  element('play').textContent = on ? 'Stop' : progress===1 ? 'Replay' : 'Dive';
+}
+function seek(p:number) {
+  progress=p;
+  cameraRoll = 0;
+  yaw=pitch=0;
+  play(false);
+  frame();
+}
+function world(value:Shape) {
+  shape=value;
+  document.querySelectorAll<HTMLButtonElement>('[data-world]').forEach(b => {
+    b.setAttribute('aria-pressed',String(b.dataset['world']===shape));
+  });
+  seek(progress);
+}
+document.querySelectorAll<HTMLButtonElement>('[data-world]').forEach(b => {
+  b.onclick=()=>world(b.dataset['world'] as Shape);
+});
+element('high').onclick=()=>seek(0);
+element('surface').onclick=()=>seek(.72);
+element('below').onclick=()=>seek(.87);
+element('play').onclick=()=>{
+  if(progress===1) seek(0);
+  play(!running);
+};
+element('pause').onclick=()=>{
+  frozen=!frozen;
+  play(false);
+  element('pause').textContent=frozen?'Thaw':'Freeze';
+};
+path.oninput=()=>seek(Number(path.value)/10000);
+lens.oninput=()=>frame();
+const canvas = renderer.domElement;
+canvas.onwheel=e=>seek(T.MathUtils.clamp(progress+e.deltaY*.00017,0,1));
+canvas.onpointerdown=e=>canvas.setPointerCapture(e.pointerId);
+canvas.onpointermove=e=>{
+  if(!canvas.hasPointerCapture(e.pointerId)) return;
+  yaw+=e.movementX*.005;
+  pitch=T.MathUtils.clamp(pitch+e.movementY*.005,-1.5,1.5);
+  frame();
+};
+window.onresize=()=>{resize();frame();};
+resize();
+world('planet');
+Object.assign(window,{crossingLab:{frame,seek,world,prepare,draw,gl:renderer.getContext()}});
+if (!location.search.includes('stepped')) {
+  let previous=performance.now();
+  renderer.setAnimationLoop(now=>{
+    if(!frozen || running) frame(Math.min(.1,(now-previous)/1000));
+    previous=now;
+  });
+}

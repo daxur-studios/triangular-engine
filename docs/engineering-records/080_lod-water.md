@@ -647,3 +647,11 @@ Plus aerial perspective: past 20 km the water mixes up to 65% toward the page's 
 **Honest finding.** In the reference's own demo at 22 m/s the whitecaps are thin grey laces on a flat-shaded teal sea; here the same mask is in place but reads faintly, because our surface has a sun glint that saturates to white exactly on the crests the foam belongs to. A debug render (crest in red, whitecaps in green) confirms the mask is dense and laced; it is the shading that hides it. Their surface has no specular at all. Whether to soften the glint is a look decision, not a port decision.
 
 **Verified.** Build green, no console errors. Screenshots at 2 m eye, 200 m and 20 km with foam on and off; cost sampled with and without. The remaining gaps are buoyancy, shoreline depth weighting, the sphere domain, and the compute dispatches.
+
+## 2026-12-24 · Ocean crossing
+
+**[decision]** Start a separate rendering experiment from scratch for an infinite plane, a planet and the inside of a spinning cylinder. Treat water experiments before 2026-12-11 UTC as historical references only. Keep routes, consumers and old evidence intact.
+
+**[action]** [Ocean crossing](../../tools/ocean-crossing/README.md) uses a single signed curvature and a dry viewing sphere with opaque scene depth. Fixed markers test both sides. The cylinder changes the camera and light frame. Ripples affect shading only. No published API or solver change.
+
+**[verification]** Four geometry tests, strict prototype type check, 18 headless views, split-view pixels, mobile controls and the library build passed. At 1080p on integrated Radeon graphics the GPU pass cost 0.35–0.63 ms on the sphere, 0.62–0.90 ms inside the cylinder and 0.41–0.63 ms on the plane across view medians. A 1.53 ms batch on approach was the slowest. This diagnostic does not establish the historic hardware gates. Adjusted the separate sky and marker geometry after timing and reran the browser checks. Unrelated records checks still flag plans 081, 087, 088 and 104.

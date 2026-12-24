@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ocean crossing · Triangular</title>
+<style>
+*{box-sizing:border-box}
+body{background:#08172b;color:#f4fcff;margin:0;font:14px system-ui;overflow:hidden;user-select:none}
+canvas{width:100vw;height:100dvh;display:block;touch-action:none;cursor:grab}
+canvas:active{cursor:grabbing}
+header,footer,nav,.group,label{display:flex;align-items:center;gap:10px}
+header,footer{position:fixed;left:50%;transform:translateX(-50%);width:min(96%,1024px);padding:12px 16px;justify-content:space-between;background:#041928db;border:1px solid #afebff38;border-radius:16px;box-shadow:0 4px 25px #001b3426}
+header{top:14px}
+footer{bottom:14px;flex-wrap:wrap}
+b{letter-spacing:.16em;font-size:11px;color:#87efea}
+strong{font-size:20px;font-weight:550;letter-spacing:-.04em;display:block}
+nav{gap:3px}
+button{font:inherit;border:0;color:inherit;background:#9cdeff12;border-radius:8px;padding:9px 13px;cursor:pointer}
+button:hover{background:#79d6f335}
+button[aria-pressed=true],#play{background:#a7f2e4;color:#012a36}
+output{font:16px ui-monospace,monospace;font-variant-numeric:tabular-nums}
+label{color:#d0e9f4;font-size:13px}
+input{accent-color:#97edda;cursor:pointer;width:95px;min-width:0;margin:0}
+#path{flex:1;min-width:140px;width:100%}
+#read{min-width:132px;text-align:right}
+#info{color:#99bbce;font-size:11px;margin-top:4px}
+#lensValue{font-size:12px;min-width:42px}
+@media(max-width:780px){
+ header,footer{padding:9px;gap:7px;flex-wrap:wrap}strong{font-size:16px}
+ button{padding:8px;font-size:12px}
+ nav{order:3;width:100%}nav button{flex:1}
+ label{font-size:11px;gap:4px}#path{min-width:98px}footer .group{width:100%;justify-content:space-between}
+}
+</style>
+<canvas aria-label="Ocean view. Drag to look around and scroll to change height."></canvas>
+<header>
+  <div><b>TRIANGULAR &nbsp;/&nbsp; 01</b><strong>Ocean crossing</strong></div>
+  <nav aria-label="World shape"><button data-world="planet">Planet</button><button data-world="cylinder">Inside cylinder</button><button data-world="plane">Infinite plane</button></nav>
+  <div id="read"><output id="height"></output><div id="info"></div></div>
+</header>
+<footer>
+  <button id="play">Dive</button>
+  <input aria-label="Descent" type="range" id="path" min="0" max="10000" value="0">
+  <button id="surface">Waterline</button>
+  <div class="group">
+    <button id="high">High view</button>
+    <button id="below">Below</button>
+    <label>Lens <input aria-label="Lens radius" type="range" id="lens" min="5" max="180" value="75"><output id="lensValue"></output></label>
+    <button id="pause">Freeze</button>
+  </div>
+</footer>
+<script>/*BUNDLE*/</script>
+</html>
