@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
 import { crossing, domain, elevation } from './domain.ts';
+import { grid, sample } from './patch.ts';
 
 for (const shape of ['planet', 'cylinder', 'plane'] as const) {
   const body = domain(shape, 6371000);
@@ -23,4 +24,25 @@ test('grazing rays and distant cylinder wall', () => {
   assert.equal(crossing(domain('planet', 400), 4, 0.4, [1,0,0]).hit, Infinity);
   assert.equal(crossing(domain('plane', 1), 4, 0.4, [1,0,0]).hit, Infinity);
   assert.throws(() => domain('planet', 0), RangeError);
+});
+
+test('phase weights use both triangles, then fade to the reference surface',()=>{
+  const weights=[1,2,3,4,5,6];
+  const {field}=grid('plane',1, (x,z)=>[x,0,z,0,0,x*z]);
+  // The common diagonal joins (.2,0) to (0,.2). Only the upper
+  // triangle uses the nonzero product at (.2,.2).
+  assert.ok(Math.abs(sample(field,weights,.05,.1)-.35)<1e-6);
+  assert.ok(Math.abs(sample(field,weights,.15,.15)-.72)<1e-6);
+  assert.equal(sample(field,weights,70,0),0);
+  assert.throws(()=>sample(field,weights,-120,0));
+});
+test('the floor curves only across the habitat and the planet falls away',()=>{
+  const empty=()=>Array(6).fill(0);
+  for(const shape of ['planet','cylinder'] as const) {
+    const {field}=grid(shape,1200,empty);
+    const sign=shape==='planet'?-1:1;
+    const y=sign*(1200-Math.sqrt(1200**2-10**2));
+    assert.ok(Math.abs(sample(field,empty(),10,0)-y)<1e-7);
+    assert.ok(Math.abs(sample(field,empty(),0,-10)-(sign===1?0:y))<1e-7);
+  }
 });

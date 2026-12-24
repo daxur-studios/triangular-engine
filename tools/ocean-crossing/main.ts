@@ -2,6 +2,10 @@ import * as T from 'three';
 import { domain, elevation, type Shape } from './domain';
 import { oceanPass } from './ocean';
 import { markers, sky } from './scene';
+import { wavePatch, sample, type Factory, type Sea } from './patch';
+import { tug, mooringPose } from './boat';
+
+const factory=(window as Window & {waveFactory?:Factory}).waveFactory;
 
 const element = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
 const renderer = new T.WebGLRenderer({canvas:document.querySelector('canvas')!, powerPreference:'high-performance'});
@@ -9,7 +13,16 @@ const target = new T.WebGLRenderTarget(1,1,{depthTexture:new T.DepthTexture(1,1)
 const scene = new T.Scene(), camera = new T.PerspectiveCamera(60,1,.04,500);
 const line = markers(), key = new T.DirectionalLight(0xfff5df,2.7);
 scene.add(line, key, new T.HemisphereLight(0xe6f7ff,0x508ca8,1.6));
-const pass = oceanPass(), u = pass.uniforms;
+const pass = oceanPass(!!factory), u = pass.uniforms;
+const hull=factory?tug():null;
+if(hull) {
+  scene.add(hull);
+  line.position.x=-10;
+  line.children[0].visible=false;
+  element('number').textContent='TRIANGULAR  /  02';
+  element('title').textContent='Riding the swell';
+  element('weather').hidden=false;
+}
 const skyMaterial = sky();
 const triangle = new T.BufferGeometry();
 triangle.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,3,-1,0,-1,3,0],3));
@@ -25,6 +38,40 @@ for (const name of ['basis','extent','sun']) skyMaterial.uniforms[name].value = 
 const path = element<HTMLInputElement>('path'), lens = element<HTMLInputElement>('lens');
 let shape: Shape = 'planet', progress = 0, clock = 0, running = false, frozen = false;
 let pitch = 0, yaw = 0;
+let sea:Sea|undefined, patch:ReturnType<typeof wavePatch>|undefined;
+let swell=.24, carry=0, tiltDegrees=0, held=false, rippleTime=0;
+const radiusOf=()=>shape==='cylinder'?1200:6371000;
+function startSea() {
+  if(!factory) return;
+  patch?.dispose();
+  sea?.dispose();
+  sea=factory(shape,radiusOf(),swell);
+  patch=wavePatch(shape,radiusOf(),sea,pass);
+  carry=0;
+  rippleTime=0;
+  clock=0;
+}
+function weather(metres:number) {
+  swell=metres;
+  document.querySelectorAll<HTMLButtonElement>('[data-sea]').forEach(b=>{
+    b.setAttribute('aria-pressed',String(Number(b.dataset['sea'])===swell));
+  });
+  startSea();
+  frame();
+}
+function errors() {
+  if(!sea || !patch) return [];
+  const p=sea.points(), w=sea.weights(), deviations=[];
+  for(let i=0;i<p.length;i+=3) {
+    deviations.push(Math.abs(sample(patch.field,w,p[i],p[i+2])-sea.level(p[i],p[i+2])));
+  }
+  return deviations;
+}
+function boat() {
+  seek(.72*(1-Math.log1p(4.8)/Math.log1p(domain(shape,radiusOf()).top)));
+  pitch=shape==='cylinder'?-.205:-.165;
+  frame();
+}
 function resize() {
   const width = innerWidth, height = innerHeight;
   renderer.setSize(width,height,false);
@@ -36,9 +83,10 @@ function resize() {
   u.extent.value.set(camera.aspect*tan,tan);
 }
 function prepare() {
-  const radius = shape === 'cylinder' ? 1200 : 6371000;
+  const radius = radiusOf();
   const body = domain(shape,radius);
-  const h = elevation(progress,body.top);
+  const altitude=elevation(progress,body.top);
+  const h = altitude+(sea?.level(0,0)??0)*(1-T.MathUtils.smoothstep(Math.abs(altitude),.1,3.6));
   const cylinder = shape === 'cylinder';
   const rotation = cylinder ? Math.sqrt(9.81/radius)*clock : 0;
   // At the axis the camera is inertial. It rolls with the habitat near the wall.
@@ -47,15 +95,20 @@ function prepare() {
   const approach = .045 + .13*T.MathUtils.smoothstep(h,1,28);
   const angle = cylinder ? .015 : T.MathUtils.lerp(dip+approach, Math.PI/2,
     shape==='planet' ? T.MathUtils.smoothstep(h/radius,.25,2) : 0);
-  const tilt = angle + Math.min(h,0)*.141;
+  const tilt = angle + Math.min(altitude,0)*.141;
   camera.position.set(0,h,0);
-  camera.rotation.set(pitch-tilt,yaw+.10*(1-T.MathUtils.smoothstep(camera.aspect,.6,1)),roll,'YXZ');
+  camera.rotation.set(pitch-tilt,yaw+(sea?0:.10)*(1-T.MathUtils.smoothstep(camera.aspect,.6,1)),roll,'YXZ');
   camera.updateMatrixWorld();
   u.basis.value.setFromMatrix4(camera.matrixWorld);
   u.h.value = h;
   u.k.value = body.curvature;
   u.axial.value = body.axial;
-  u.time.value = clock;
+  u.time.value = rippleTime;
+  u.strength.value=sea ? .24+.29*swell : 1;
+  if(hull && sea) {
+    hull.visible=h<150;
+    tiltDegrees=mooringPose(hull,sea.points());
+  }
   u.lens.value = Number(lens.value)/100;
   u.sun.value.set(.38,.26,-1).normalize();
   if(cylinder) u.sun.value.applyAxisAngle(new T.Vector3(0,0,1),rotation);
@@ -68,17 +121,29 @@ function prepare() {
   renderer.setRenderTarget(null);
   return h;
 }
-function draw(enabled = true) {
+function draw(enabled = true, waves=true) {
   u.enabled.value = enabled;
+  u.localSea.value=!!(enabled && waves && patch && u.h.value<150);
+  if(u.localSea.value) patch!.draw(renderer,camera,target.width,target.height);
   renderer.render(water,camera);
+}
+function simulate(steps:number) {
+  for(let i=0;i<steps;i++) sea?.step();
 }
 let cameraRoll = 0;
 function frame(dt = 0) {
   if (!frozen) {
-    clock += dt;
+    rippleTime+=dt;
+    if(!held) clock += dt;
+    if(sea && !held) {
+      carry+=dt*60;
+      const steps=Math.floor(carry+1e-9);
+      carry-=steps;
+      simulate(steps);
+    }
     // Settle into the rotating frame without multiplying the accumulated
     // angle by altitude (which would spin a late descent many times).
-    if (shape === 'cylinder') {
+    if (shape === 'cylinder' && !held) {
       const rate = Math.sqrt(9.81/1200);
       const follow = T.MathUtils.smoothstep(progress,0,.27);
       cameraRoll += dt*(rate*(1-follow) - 1.8*follow*cameraRoll);
@@ -94,6 +159,7 @@ function frame(dt = 0) {
   element('height').textContent = h>=1000 ? (h/1000).toLocaleString('en',{maximumFractionDigits:1})+' km' : h.toFixed(2)+' m';
   element('info').textContent = shape==='planet' ? '6,371 km radius' : shape==='plane' ? 'Flat horizon' : '1.2 km radius · 0.86 rpm';
   element('lensValue').textContent = lens.value+' cm';
+  if(sea) element('tilt').textContent='Tilt '+tiltDegrees.toFixed(1)+'°';
 }
 function play(on:boolean) {
   running=on;
@@ -107,11 +173,14 @@ function seek(p:number) {
   frame();
 }
 function world(value:Shape) {
+  const follow=!!sea && Math.abs(elevation(progress,domain(shape,radiusOf()).top)-4.8)<.001;
   shape=value;
+  startSea();
   document.querySelectorAll<HTMLButtonElement>('[data-world]').forEach(b => {
     b.setAttribute('aria-pressed',String(b.dataset['world']===shape));
   });
-  seek(progress);
+  if(follow) boat();
+  else seek(progress);
 }
 document.querySelectorAll<HTMLButtonElement>('[data-world]').forEach(b => {
   b.onclick=()=>world(b.dataset['world'] as Shape);
@@ -119,6 +188,11 @@ document.querySelectorAll<HTMLButtonElement>('[data-world]').forEach(b => {
 element('high').onclick=()=>seek(0);
 element('surface').onclick=()=>seek(.72);
 element('below').onclick=()=>seek(.87);
+element('hold').onclick=()=>{
+  held=!held;
+  element('hold').setAttribute('aria-pressed',String(held));
+  element('hold').textContent=held?'Resume':'Hold sim';
+};
 element('play').onclick=()=>{
   if(progress===1) seek(0);
   play(!running);
@@ -141,8 +215,18 @@ canvas.onpointermove=e=>{
 };
 window.onresize=()=>{resize();frame();};
 resize();
-world('planet');
-Object.assign(window,{crossingLab:{frame,seek,world,prepare,draw,gl:renderer.getContext()}});
+if(factory) {
+  document.querySelectorAll<HTMLButtonElement>('[data-sea]').forEach(b=>{
+    b.onclick=()=>weather(Number(b.dataset['sea']));
+  });
+  element('boat').onclick=boat;
+  document.querySelector('[data-world=planet]')!.setAttribute('aria-pressed','true');
+  weather(swell);
+  boat();
+} else world('planet');
+Object.assign(window,{crossingLab:{frame,seek,world,prepare,draw,weather,boat,simulate,errors,
+  probe:()=>patch?.probe(renderer),
+  state:()=>({tilt:tiltDegrees,points:Array.from(sea?.points()??[])}),gl:renderer.getContext()}});
 if (!location.search.includes('stepped')) {
   let previous=performance.now();
   renderer.setAnimationLoop(now=>{

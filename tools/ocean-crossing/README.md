@@ -6,7 +6,31 @@ Choose a world, press **Dive** or scrub the slider. **Waterline** centres the ca
 
 The WebGL prototype is isolated from the published water entry. The pass receives linear scene colour, standard perspective depth, a camera basis, a sun direction and a tangent-frame height in metres. The cylinder axis is local Z. Shape, colours, ripple intensity, viewing radius and time are inputs. There is no horizon mesh swap. Shading ripples do not move the mean surface or the markers. The viewing sphere changes the image only.
 
-Open work includes integration with moving world origins, actual wave heights, rough-water occlusion, dry interiors, shoreline depth, terrain and a production renderer backend. No underwater refraction or physical rotation forces are modelled. The depth path assumes opaque objects.
+The first demo uses a still surface. Both demos assume opaque object depth. Moving origins, dry interiors, shoreline depth, refraction and a production backend remain open.
+
+## Riding the swell
+
+The second demo adds a 4.16 tonne tug on soft moorings. Choose **Calm**, **Swell** or **Storm** to restart the test with a 0.24, 1.10 or 2.75 m swell scale. **Tug** returns to the boat. **Waterline** follows the local surface. **Hold sim** stops wave and vessel steps while fine ripples continue. **Freeze** stops both clocks. Changing worlds restarts the same test. The marker posts are fixed.
+
+The optional adapter expects a compatible local simulation checkout with the four modules imported by `physics.ts` under `src`, plus an existing release `target/wasm32-unknown-unknown/release/beam_core.wasm`. The normal build does not require it. From the workspace run `node tools/ocean-crossing/build.mjs <simulation-root>` and open the local-only `artifacts/ocean-crossing/OceanWaves.html`. Use the installed TypeScript compiler with `-p artifacts/ocean-crossing/waves-tsconfig.json`. Run the checks below with `--waves` appended to the browser commands, and use `waves.video.mjs` for capture with output under `artifacts/videos/ocean-waves/`. Results have a `waves-` prefix.
+
+Eight rigidly connected points sample local immersion and vertical water speed at 60 Hz. The plane uses uniform gravity, the planet radial gravity and the habitat a rotating frame about Z. The adapter maps that axis onto the sampler's X axis. Buoyancy acts along the local patch Y axis. This is one-way coupling. The tug generates no wake.
+
+The renderer caches spatial phase once for a 205 × 205 grid. Six coefficients per tick reproduce the sampler's three linear deep-water components. The centre has 20 cm spacing. Displacement fades between 34 and 66 m horizontally and between 80 and 150 m altitude. A depth pass finds the first displaced surface beyond the viewing sphere. The analytic far ocean continues to the horizon. The patch stays at this berth. Nonlinear shoaling and breaking waves need a different input. Automatic sleep and moving patch transitions still need tests.
+
+### Tug measurements · 2026-12-24
+
+1920 × 1080, headless Chromium, integrated AMD Radeon Graphics, D3D11. GPU milliseconds for both water passes together. The timing control uses the same scene and mean ocean with displacement disabled. Fixed high views skip the local pass. Split and submerged views use storm waves.
+
+| Shape | High | Calm | Swell | Storm | Waterline | Below |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Planet | 0.382 | 1.227 | 1.202 | 1.383 | 1.263 | 1.376 |
+| Cylinder | 0.910 | 1.501 | 1.510 | 1.592 | 1.780 | 1.651 |
+| Plane | 0.565 | 1.112 | 1.220 | 1.308 | 1.415 | 1.494 |
+
+In the three tug presets, paired median increments were 0.514–0.738 ms. The slowest full batch averaged 2.556 ms in calm cylinder water. The provisional 1 ms open-water goal remains unmet. Separate CPU medians were 0.011–0.027 ms per vessel step over 14 batches of 120 steps after two warmups. These timings exclude scene setup, opaque drawing and presentation.
+
+Across nine 12-second runs sampled at 5 Hz, the largest tilt in each run was 4.47–4.53° calm, 20.23–20.41° in swell and 48.98–49.83° in storms. At 4,320 moving hull points the CPU reconstruction of the actual triangles differed from the independent sampler by at most 3.32 mm. Separately, 864 GPU depth checks from above at fixed grid vertices agreed within 0.16 mm including depth quantisation. Neither test measures perceived alignment at arbitrary viewing angles.
 
 ## Reproduce
 

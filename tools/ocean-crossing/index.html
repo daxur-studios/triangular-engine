@@ -25,19 +25,32 @@ input{accent-color:#97edda;cursor:pointer;width:95px;min-width:0;margin:0}
 #read{min-width:132px;text-align:right}
 #info{color:#99bbce;font-size:11px;margin-top:4px}
 #lensValue{font-size:12px;min-width:42px}
+#weather{position:fixed;top:94px;left:50%;transform:translateX(-50%);background:#041928db;border:1px solid #afebff38;padding:4px;border-radius:12px}
+#weather[hidden]{display:none}
+#tilt{font-size:12px;padding:0 8px;min-width:91px;color:#a7f2e4;white-space:nowrap}
+@media(min-width:781px){
+ #weather{left:max(2%,calc(50% - 512px));transform:none;top:104px;flex-direction:column;padding:6px}
+ #weather button{width:100%}#tilt{text-align:center;padding:8px 3px}
+}
 @media(max-width:780px){
  header,footer{padding:9px;gap:7px;flex-wrap:wrap}strong{font-size:16px}
  button{padding:8px;font-size:12px}
  nav{order:3;width:100%}nav button{flex:1}
+ #weather{top:124px;width:min(96%,440px);flex-wrap:wrap;justify-content:center}#weather button{white-space:nowrap;padding:7px 5px}
+ #tilt{min-width:70px;padding:0;font-size:11px;text-align:center}
  label{font-size:11px;gap:4px}#path{min-width:98px}footer .group{width:100%;justify-content:space-between}
 }
 </style>
 <canvas aria-label="Ocean view. Drag to look around and scroll to change height."></canvas>
 <header>
-  <div><b>TRIANGULAR &nbsp;/&nbsp; 01</b><strong>Ocean crossing</strong></div>
+  <div><b id="number">TRIANGULAR &nbsp;/&nbsp; 01</b><strong id="title">Ocean crossing</strong></div>
   <nav aria-label="World shape"><button data-world="planet">Planet</button><button data-world="cylinder">Inside cylinder</button><button data-world="plane">Infinite plane</button></nav>
   <div id="read"><output id="height"></output><div id="info"></div></div>
 </header>
+<nav id="weather" hidden aria-label="Sea state">
+  <button data-sea="0.24">Calm</button><button data-sea="1.1">Swell</button><button data-sea="2.75">Storm</button>
+  <button id="boat">Tug</button><button id="hold" aria-pressed="false">Hold sim</button><output id="tilt"></output>
+</nav>
 <footer>
   <button id="play">Dive</button>
   <input aria-label="Descent" type="range" id="path" min="0" max="10000" value="0">

@@ -1,5 +1,6 @@
 import { DataTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping,
   ShaderMaterial, Vector2, Vector3, Matrix3 } from 'three';
+import { fieldShader } from './patch';
 
 // Periodic height gradients. Mips average slopes instead of aliasing narrow glints.
 function ripples() {
@@ -29,12 +30,15 @@ function ripples() {
  * Local Y points into air and the ocean is tangent to the origin. Metres, seconds.
  * The caller owns the input textures and updates the camera uniforms per view.
  */
-export function oceanPass() {
+export function oceanPass(displaced=false) {
   const slopes = ripples();
   const material = new ShaderMaterial({
+    defines:displaced ? { WAVE_PATCH:1 } : {},
     depthWrite: false, depthTest: false,
     uniforms: {
       image: {value: null}, depthMap: {value: null}, slopes: {value: slopes},
+      surfaceDepth:{value:null}, surfaceNormal:{value:null}, phaseMap:{value:null},
+      cosTime:{value:new Vector3()}, sinTime:{value:new Vector3()}, localSea:{value:false},
       basis: {value: new Matrix3()}, extent: {value: new Vector2()},
       clip: {value: new Vector2()}, sun: {value: new Vector3()},
       h: {value: 0}, k: {value: 0}, axial: {value: 1}, time: {value: 0},
@@ -58,6 +62,11 @@ export function oceanPass() {
       uniform bool enabled;
       const float INF = 1.e15;
       const vec3 haze = vec3(.79,.91,.96);
+      #ifdef WAVE_PATCH
+        ${fieldShader}
+        uniform sampler2D surfaceDepth, surfaceNormal;
+        uniform bool localSea;
+      #endif
 
       vec3 water(vec3 background, vec3 v, float object) {
         // Solve a*t*t + 2*b*t + c. The product of the roots gives
@@ -71,6 +80,24 @@ export function oceanPass() {
         float t1 = a == 0. ? INF : q/a;
         float t = disc < 0. ? INF : t0 > lens ? t0 : t1 > lens ? t1 : INF;
         float side = (a*lens+2.*b)*lens+c;
+        vec2 gradient=vec2(0.);
+        #ifdef WAVE_PATCH
+          if(localSea) {
+            side=2.*(h+v.y*lens-lensHeight(v.xz*lens));
+            float depth=texture2D(surfaceDepth,screen).r;
+            // Remove the analytic surface beneath the patch. A ray through
+            // a trough may still meet the opposite wall of a habitat.
+            float reach=length(v.xz);
+            if(t*reach<66. && t<300.) t=(t1>t && t1*reach>=66.)?t1:INF;
+            if(depth<1.) {
+              float hit=length(vec3((screen*2.-1.)*extent,-1.))*clip.x/(1.-depth*(1.-clip.x/clip.y));
+              if(hit<t) {
+                t=hit;
+                gradient=(texture2D(surfaceNormal,screen).rg-.5)/.42-k*hit*v.xz*vec2(1.,axial);
+              }
+            }
+          }
+        #endif
         float line = side / (2.*lens);
         float fringe = max(fwidth(line), .0015);
         bool wet = side < 0.;
@@ -89,7 +116,7 @@ export function oceanPass() {
           slope += .35*(texture2D(slopes, st*.41 + time*vec2(.019,.078)).rg - .5);
           slope *= detail * strength;
         }
-        vec3 n = normalize(up + vec3(slope.x,0.,slope.y)*.73);
+        vec3 n = normalize(up + vec3(slope.x,0.,slope.y)*.73 + vec3(gradient.x,0.,gradient.y));
         float nv = clamp(abs(dot(n,v)),0.,1.);
         vec3 colour;
         if (wet) {
@@ -133,7 +160,11 @@ export function oceanPass() {
             sea = mix(sea,vec3(.33,.78,1.), (1.-air)*rim*.72);
           }
           vec3 through = exp(-vec3(.92,.41,.29)*max(0.,object-t));
-          colour = mix(sea,background,through*(1.-fresnel));
+          #ifdef WAVE_PATCH
+            colour = mix(sea,background,through*(1.-fresnel*smoothstep(0.,.3,object-t)));
+          #else
+            colour = mix(sea,background,through*(1.-fresnel));
+          #endif
         }
         float edge = 1.-smoothstep(fringe,fringe*2.+.011,abs(line));
         return mix(colour,vec3(.49,.92,.93),.67*edge);

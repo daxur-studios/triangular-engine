@@ -3,7 +3,8 @@ import { pathToFileURL } from 'node:url';
 import { strict as assert } from 'node:assert';
 import { writeFile } from 'node:fs/promises';
 
-const out = 'artifacts/ocean-crossing/';
+const waves=process.argv.includes('--waves');
+const out = 'artifacts/ocean-crossing/'+(waves?'waves-':'');
 const timed = process.argv.includes('--time');
 const browser = await chromium.launch({channel:'chromium',args:['--use-angle=d3d11','--enable-webgl','--enable-webgl-draft-extensions']});
 try {
@@ -11,7 +12,8 @@ try {
   const errors = [];
   page.on('pageerror',e=>errors.push(e.message));
   page.on('console',m=>{if(m.type()==='error') errors.push(m.text());});
-  await page.goto(pathToFileURL(out+'Ocean.html').href+'?stepped');
+  await page.goto(pathToFileURL('artifacts/ocean-crossing/'+(waves?'OceanWaves':'Ocean')+'.html').href+'?stepped');
+  await page.waitForFunction(()=>!!window.crossingLab,undefined,{timeout:8000}).catch(e=>{throw Error(errors.join('\n')||e.message);});
   assert.deepEqual(errors,[]);
   const adapter = await page.evaluate(()=>{
     const {gl} = window.crossingLab;
@@ -20,14 +22,47 @@ try {
   });
   console.log(adapter);
   const measurements = [];
-  const states = [['high',0],['approach',.24],['low',.51],['near',.67],['split',.72],['under',.87]];
+  const states = waves ? [['high',0],['calm',null],['swell',null],['storm',null],['split',.72],['under',.87]]
+    : [['high',0],['approach',.24],['low',.51],['near',.67],['split',.72],['under',.87]];
   let done = 0;
   for (const shape of ['planet','cylinder','plane']) {
     await page.evaluate(s=>window.crossingLab.world(s),shape);
     for (const [name,p] of states) {
-      await page.evaluate(value=>window.crossingLab.seek(value),p);
+      if(waves && p===null) {
+        const report=await page.evaluate(({swell,timed})=>{
+          const lab=window.crossingLab;
+          lab.weather(swell);
+          lab.boat();
+          const errors=[], probes=[], tilts=[], cost=[];
+          if(timed) {
+            for(let batch=-2;batch<14;batch++) {
+              const t=performance.now();
+              lab.simulate(120);
+              if(batch>=0) cost.push((performance.now()-t)/120);
+            }
+            lab.weather(swell);
+          }
+          for(let i=0;i<60;i++) {
+            lab.simulate(12);
+            lab.prepare();
+            tilts.push(lab.state().tilt);
+            errors.push(...lab.errors());
+            if(i%5===0) {
+              lab.draw();
+              probes.push(...lab.probe());
+            }
+          }
+          lab.frame();
+          errors.sort((a,b)=>a-b);
+          return {p95:errors[Math.floor(errors.length*.95)],max:errors.at(-1),
+            gpuMax:Math.max(...probes),tilt:Math.max(...tilts),cpuMs:cost.sort((a,b)=>a-b)[6]};
+        },{swell:({calm:.24,swell:1.1,storm:2.75})[name],timed});
+        console.log(shape,name,report);
+        measurements.push({shape,state:name,...report});
+        assert.ok(report.max<.018 && report.gpuMax<.0002 && report.tilt<80 && report.tilt>.05);
+      } else await page.evaluate(value=>window.crossingLab.seek(value),p);
       if (timed) {
-        const result = await page.evaluate(async()=>{
+        const result = await page.evaluate(async waves=>{
           const {gl,prepare,draw} = window.crossingLab;
           const ext = gl.getExtension('EXT_disjoint_timer_query_webgl2');
           const samples = [[],[]];
@@ -37,12 +72,12 @@ try {
           for(let pair=-2;pair<12;pair++) {
             for(const index of [pair&1,1-(pair&1)]) {
               prepare();
-              draw(!!index);
+              draw(waves||!!index,!!index);
               sync();
               const query = ext && gl.createQuery();
               if(ext) gl.beginQuery(ext.TIME_ELAPSED_EXT,query);
               const start = performance.now();
-              for(let n=0;n<count;n++) draw(!!index);
+              for(let n=0;n<count;n++) draw(waves||!!index,!!index);
               if(ext) gl.endQuery(ext.TIME_ELAPSED_EXT);
               sync();
               let ms = performance.now()-start;
@@ -61,13 +96,13 @@ try {
             const sorted = values.toSorted((a,b)=>a-b);
             return [sorted[5], sorted[11]].map(n=>Number(n.toFixed(3)));
           };
-          return {timer:ext?'GPU':'synchronized wall',copy:stats(samples[0]),water:stats(samples[1]),
+          return {timer:ext?'GPU':'synchronized wall',[waves?'meanSea':'copy']:stats(samples[0]),water:stats(samples[1]),
             extra:stats(samples[1].map((v,i)=>v-samples[0][i]))};
-        });
+        },waves);
         console.log(shape,name,JSON.stringify(result));
         measurements.push({shape,name,...result});
       } else {
-        if(name==='split') {
+        if(name==='split' && !waves) {
           const [below,above] = await page.evaluate(()=>{
             const {gl,draw} = window.crossingLab;
             function sample(y,on) {
@@ -85,7 +120,8 @@ try {
           assert.ok(below>40,shape+' should absorb light below the line');
           if(shape!=='cylinder') assert.equal(above,0,shape+' should leave the sky alone');
         }
-        await page.screenshot({path:out+shape+'-'+name+'.jpg',quality:88});
+        await page.evaluate(()=>window.crossingLab.frame());
+        await page.screenshot({path:out+shape+'-'+name+'.jpg',quality:92});
         assert.equal(await page.evaluate(()=>window.crossingLab.gl.getError()),0);
       }
       console.log(JSON.stringify({type:'progress',unit:'views',done:++done,total:18,message:shape+' '+name}));
@@ -94,10 +130,35 @@ try {
   if (timed) {
     await writeFile(out+'times.json',JSON.stringify({adapter,measurements},null,2));
   } else {
+    if(waves) {
+      await writeFile(out+'hull.json',JSON.stringify(measurements,null,2));
+      await page.click('#boat');
+      await page.click('#pause');
+      const before=await page.evaluate(()=>window.crossingLab.state());
+      const after=await page.evaluate(()=>{window.crossingLab.frame(.5);return window.crossingLab.state();});
+      assert.deepEqual(after,before);
+      await page.click('#pause');
+      await page.click('#hold');
+      const held=await page.evaluate(()=>{
+        const lab=window.crossingLab,{gl}=lab;
+        function pixels(dt) {
+          lab.frame(dt);
+          const p=new Uint8Array(128*32*4);
+          gl.readPixels(320,97,128,32,gl.RGBA,gl.UNSIGNED_BYTE,p);
+          return p;
+        }
+        const a=pixels(0),b=pixels(.5);
+        return {state:lab.state(),changed:a.some((v,i)=>Math.abs(v-b[i])>3)};
+      });
+      assert.deepEqual(held.state,before);
+      assert.ok(held.changed);
+      await page.click('#hold');
+    }
     await page.setViewportSize({width:390,height:844});
     await page.click('#surface');
     await page.click('[data-world=planet]');
-    assert.equal(await page.textContent('#height'),'0.00 m');
+    if(!waves) assert.equal(await page.textContent('#height'),'0.00 m');
+    else await page.click('#boat');
     await page.screenshot({path:out+'mobile.jpg'});
     await page.click('#high');
     await page.click('#play');
