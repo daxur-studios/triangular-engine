@@ -155,7 +155,7 @@ async function check(page) {
 
 async function time(page) {
   const rows = [];
-  const views = { over: [62, 62, 60, 0.7, -0.6], mouth: [52, 30, 5, 0.9, -0.25], rapid: [-20, 14, 11, 0.5, -0.35], lake: [8, 16, 6, 0.9, -0.2] };
+  const views = { over: [62, 62, 60, 0.7, -0.6], mouth: [52, 30, 5, 0.9, -0.25], rapid: [-20, 14, 11, 0.5, -0.35], lake: [2, 12, 6.5, 0.8, -0.2] };
   await page.evaluate(() => {
     window.lab.world('plane');
     window.lab.addRiver();
@@ -171,6 +171,7 @@ async function time(page) {
         lab.view(...view);
         const batch = async (mode) => {
           const update = water.update.bind(water);
+          for (let i = 0; i < 6; i++) water.splash(lab.river.flow.toBody(-14 + 4 * i, 0, 4), 7, 0.8); // Keep spray in the air.
           const start = performance.now();
           for (let i = 0; i < 24; i++) {
             water.time += 1 / 60;
