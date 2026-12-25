@@ -50,11 +50,11 @@ export default defineVideo({
   },
   segments: [
     { id: 'over', caption: 'One body of water, spring to sea',
-      narration: 'This river runs from a spring, over a fall, through a lake, and out to sea. Ribcage moves the water, and the new renderer draws it.' },
+      narration: 'This river runs from a spring, over a fall, through a lake, and out to sea. A physics simulation moves the water, and the new renderer draws it.' },
     { id: 'mouth', caption: 'Where the river meets the sea',
       narration: 'Here the two meet. The sea\'s waves fade as they come in, and the river\'s colour drifts out. There is no line between them.' },
     { id: 'drop', caption: 'Splashes',
-      narration: 'Now some Ribcage crates. They hit the lake, throw up water, and float on the same surface you see.' },
+      narration: 'Now some physics crates. They hit the lake, throw up water, and float on the same surface you see.' },
     { id: 'ride', caption: 'Carried by the current',
       narration: 'Drop them in the rapids, and the current carries them over the fall.' },
     { id: 'storm', caption: 'A storm at the river mouth',
