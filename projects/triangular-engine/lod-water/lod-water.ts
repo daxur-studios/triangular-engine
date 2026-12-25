@@ -10,6 +10,7 @@ import {
   Matrix4,
   Mesh,
   NoBlending,
+  NormalBlending,
   UnsignedIntType,
   Vector2,
   Vector3,
@@ -24,7 +25,9 @@ import { NodeMaterial, NodeUpdateType } from 'three/webgpu';
 import * as TSL from 'three/tsl';
 import { SEA_STATES, Swell, WAVE_COUNT, type SeaState } from './swell';
 import { foamTexture, rippleTexture } from './water-textures';
-import { dot, shapeCurvature, WaterChart, type Vec3, type WaterShape } from './water-shape';
+import { WaterFlow, type WaterFlowOptions, type WaterSample } from './water-flow';
+import { WaterSpray } from './water-spray';
+import { dot, shapeCurvature, WaterChart, waterFrame, type Vec3, type WaterShape } from './water-shape';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Node = any;
@@ -72,14 +75,16 @@ export interface WaterLook {
   zenith: ColorRepresentation;
   horizon: ColorRepresentation;
   foam: ColorRepresentation;
+  /** Water a river brings with it, until the sea has thinned it out. */
+  river: ColorRepresentation;
   /** 0 is realistic. 1 has flat tones, larger shapes and graphic foam. Values between blend the two. */
   stylized: number;
 }
 export type WaterLookId = 'realistic' | 'stylized';
 
 export const WATER_LOOKS: Readonly<Record<WaterLookId, Readonly<WaterLook>>> = {
-  realistic: { deep: '#0b3049', shallow: '#2c86a0', zenith: '#3d74b8', horizon: '#c3d8e6', foam: '#f4f8f7', stylized: 0 },
-  stylized: { deep: '#0a5fa8', shallow: '#35cfd0', zenith: '#4f9fe6', horizon: '#bfeaf6', foam: '#ffffff', stylized: 1 },
+  realistic: { deep: '#0b3049', shallow: '#2c86a0', zenith: '#3d74b8', horizon: '#c3d8e6', foam: '#f4f8f7', river: '#4b6a55', stylized: 0 },
+  stylized: { deep: '#0a5fa8', shallow: '#35cfd0', zenith: '#4f9fe6', horizon: '#bfeaf6', foam: '#ffffff', river: '#28b7b4', stylized: 1 },
 };
 
 export interface LodWaterOptions {
@@ -94,7 +99,7 @@ export interface LodWaterOptions {
 const SECTORS = 320;
 const NEAR_SPACING = 0.2;
 const REACH = 1200;
-/** Repeats per metre, drift in repeats per second, and whether it is turned: three ripple layers, two foam, broad ripples. */
+/** Repeats per metre, drift in repeats per second, and whether it is turned: three ripple layers, two foam, broad ripples, gusts. */
 const LAYERS: readonly (readonly [number, number, number, boolean])[] = [
   [0.026, 0.009, 0.014, false],
   [0.11, -0.021, 0.024, true],
@@ -102,8 +107,15 @@ const LAYERS: readonly (readonly [number, number, number, boolean])[] = [
   [0.1, 0.0022, 0.0013, false],
   [0.31, -0.0029, 0.0021, true],
   [0.0063, 0.003, 0.0041, true],
+  [0.00083, 0.0004, 0.0002, false],
 ];
 const FAR = 1e15;
+/** Most squares of flowing water on one body. */
+const MAX_FLOWS = 4;
+/** Seconds a flowing pattern travels before it fades into a fresh one. Short, so uneven currents cannot stretch it. */
+const FLOW_CYCLE = 1.1;
+/** Repeats per metre of the ripples and foam that a current carries. */
+const FLOW_LAYERS = [0.13, 0.37, 1.05] as const;
 const ripples: { map?: DataTexture; users: number } = { users: 0 };
 const lace: { map?: DataTexture; users: number } = { users: 0 };
 
@@ -144,12 +156,21 @@ export class LodWater {
   /** Share of light the air takes per metre, faded to {@link WaterLook.horizon}. 0 leaves haze to your atmosphere. */
   haze = 0.00006;
 
+  /** Most drops per second thrown up by rough flowing water. 0 turns them off. Splashes are separate. */
+  sprayRate = 260;
+
   private readonly look: WaterLook = { ...WATER_LOOKS.realistic };
   private readonly chart: WaterChart;
   private readonly far: Mesh;
   private readonly near: Mesh;
   private readonly waveK: Vector4[];
   private readonly waveA: Vector4[];
+  private readonly streams: Stream[] = [];
+  private readonly spray = new WaterSpray();
+  private readonly drops: Mesh;
+  private sprayedAt?: number;
+  private sprayDue = 0;
+  private randomState = 0x2f6e2b1;
   private readonly offsets = LAYERS.map(() => uniform(new Vector2()));
   private readonly u = {
     toView: uniform(new Matrix3()),
@@ -163,6 +184,7 @@ export class LodWater {
     zenith: uniform(new Color()),
     horizon: uniform(new Color()),
     foam: uniform(new Color()),
+    river: uniform(new Color()),
     stylized: uniform(0),
     h: uniform(0),
     lens: uniform(0.35),
@@ -173,6 +195,18 @@ export class LodWater {
     reach: uniform(REACH),
     straddling: uniform(0),
     submerged: uniform(0),
+    /** Half the length of a cylinder with ends. */
+    half: uniform(1e9),
+    /** Flowing water under the viewer: slope along X, height, slope along Z. Used while `local` is 1. */
+    level: uniform(new Vector3()),
+    local: uniform(0),
+    cycle: uniform(0),
+    flows: uniform(0, 'int'),
+    flowFrame: uniformArray(Array.from({ length: MAX_FLOWS }, () => new Matrix4())),
+    flowSize: uniformArray(Array.from({ length: MAX_FLOWS }, () => new Vector4())),
+    sprayTime: uniform(0),
+    sprayView: uniform(new Matrix3()),
+    sprayFrom: uniform(new Vector3()),
   };
   private readonly sceneColour: Node = viewportSharedTexture();
   private readonly sceneDepth: Node;
@@ -206,11 +240,15 @@ export class LodWater {
     this.near = new Mesh(sectorGrid(), this.nearMaterial());
     this.far.name = 'LodWater far';
     this.near.name = 'LodWater near';
+    this.drops = new Mesh(this.spray.geometry, this.sprayMaterial());
+    this.drops.name = 'LodWater spray';
+    this.drops.visible = false;
     // First of the transparent objects: spray, smoke and glass then draw over the water.
     this.far.renderOrder = -20;
     this.near.renderOrder = -19;
+    this.drops.renderOrder = -10;
     this.object.name = 'LodWater';
-    for (const mesh of [this.far, this.near]) {
+    for (const mesh of [this.far, this.near, this.drops]) {
       mesh.frustumCulled = false;
       mesh.raycast = () => undefined;
       this.object.add(mesh);
@@ -221,12 +259,13 @@ export class LodWater {
   /** Start from a named look, then change any part of it. Parts left out keep their value. */
   setLook(look: WaterLookId | Partial<WaterLook>): void {
     Object.assign(this.look, typeof look === 'string' ? WATER_LOOKS[look] : look);
-    const { deep, shallow, zenith, horizon, foam, stylized } = this.look;
+    const { deep, shallow, zenith, horizon, foam, river, stylized } = this.look;
     this.u.deep.value.set(deep);
     this.u.shallow.value.set(shallow);
     this.u.zenith.value.set(zenith);
     this.u.horizon.value.set(horizon);
     this.u.foam.value.set(foam);
+    this.u.river.value.set(river);
     this.u.stylized.value = stylized;
   }
 
@@ -234,9 +273,69 @@ export class LodWater {
     this.waveHeightM = SEA_STATES[state];
   }
 
-  /** Height of the drawn water above sea level at a point of the body frame, in metres, at {@link time}. */
+  /**
+   * Height of the drawn water above sea level at a point of the body frame, in metres, at {@link time}. Flowing water
+   * is included. Where that has run dry the answer lies below the ground.
+   */
   heightAt(point: Vec3): number {
-    return this.swell.heightAt(point, this.time, this.waveHeightM);
+    const flow = this.flowAt(point);
+    if (!flow) return this.swell.heightAt(point, this.time, this.waveHeightM);
+    return flow.share > 0 ? flow.height + flow.share * this.swell.heightAt(point, this.time, this.waveHeightM) : flow.height;
+  }
+
+  /** Height, depth and current at a point of the body frame: what a floating thing needs from sea and river alike. */
+  sample(point: Vec3): WaterSample {
+    const flow = this.flowAt(point);
+    return { height: this.heightAt(point), depth: flow ? flow.depth : Infinity, velocity: flow ? flow.velocity : [0, 0, 0] };
+  }
+
+  /**
+   * Add a square of flowing water, fed by your simulation. Squares may not overlap, and there may be four.
+   * See {@link WaterFlow}.
+   */
+  addFlow(options: WaterFlowOptions): WaterFlow {
+    if (this.streams.length >= MAX_FLOWS) throw new RangeError(`Expected at most ${MAX_FLOWS} flows on one body of water`);
+    const flow = new WaterFlow(this.shape, options);
+    const stream: Stream = {
+      flow,
+      mesh: undefined as unknown as Mesh,
+      waveK: this.swell.waves.map(() => new Vector4()),
+      toLocal: uniform(new Matrix3()),
+      origin: uniform(new Vector3()),
+      turn: uniform(new Vector4()),
+      bodyZ: uniform(new Vector3()),
+      blend: uniform(1),
+    };
+    stream.mesh = new Mesh(flow.geometry, this.flowMaterial(stream));
+    stream.mesh.name = 'LodWater flow';
+    stream.mesh.renderOrder = -18;
+    stream.mesh.frustumCulled = false;
+    stream.mesh.raycast = () => undefined;
+    this.object.add(stream.mesh);
+    this.streams.push(stream);
+    return flow;
+  }
+
+  removeFlow(flow: WaterFlow): void {
+    const at = this.streams.findIndex((stream) => stream.flow === flow);
+    if (at < 0) return;
+    const [{ mesh }] = this.streams.splice(at, 1);
+    mesh.removeFromParent();
+    (mesh.material as NodeMaterial).dispose();
+    flow.dispose();
+  }
+
+  /**
+   * Something hit the water at a point of the body frame. Throws up drops and mist, and leaves foam on flowing water.
+   *
+   * @param speed Metres per second into the water.
+   * @param radius Size of the thing, in metres.
+   */
+  splash(point: Vec3, speed: number, radius = 0.5): void {
+    const { up } = waterFrame(this.shape, point);
+    const [across, along] = tangents(up);
+    this.spray.splash(point, up, across, along, speed, radius, this.time, this.random);
+    for (const { flow } of this.streams) flow.addFoam(point, radius * 2.2 + 0.12 * speed, Math.min(1, speed / 6));
   }
 
   /** Prepare for one view. Call after the camera has settled and before rendering. */
@@ -278,6 +377,11 @@ export class LodWater {
     });
 
     // Waves shrink to nothing as they fall below a pixel, then the grid is skipped.
+    const cylinder = this.shape.kind === 'cylinder' ? this.shape : undefined;
+    const half = (cylinder?.lengthM ?? 2e9) / 2;
+    /** Metres past the end of a cylinder. */
+    const past = cylinder ? Math.max(0, Math.abs(point[2]) - half) : 0;
+    u.half.value = half;
     const fade = 1 - smooth(250, 900, Math.abs(h) / (0.4 + 0.3 * this.waveHeightM));
     const amplitudes = Swell.amplitudes(this.waveHeightM);
     this.swell.waves.forEach((wave, i) => {
@@ -287,21 +391,29 @@ export class LodWater {
     });
     // From higher up the same grid stretches: coarser triangles over a wider sea.
     u.gridScale.value = Math.max(1, Math.abs(h) / 12);
-    this.near.visible = fade > 0 && this.outer > 4;
+    this.near.visible = fade > 0 && this.outer > 4 && past < this.outer * u.gridScale.value && !(past > 0 && h < 0);
     u.reach.value = this.near.visible ? Math.min(this.outer, REACH * u.gridScale.value) : 0;
+    // Under the viewer: the open sea, or the flowing water it stands in or above.
+    const flow = this.flowAt(point);
+    const waves = flow && flow.share > 0 ? flow.share * this.swell.heightAt(point, this.time, this.waveHeightM) * fade : 0;
+    const level = flow ? (flow.depth > 0.02 ? flow.height + waves : -1e6) : 0;
     const band = this.viewingRadius + 2 * this.waveHeightM + 0.3;
-    u.straddling.value = Math.abs(h) < band ? 1 : 0;
-    u.submerged.value = h <= -band ? 1 : 0;
-    // The habitat's hull is opaque: nothing to draw from space outside it.
-    this.object.visible = !(this.shape.kind === 'cylinder' && h < -0.25 * this.shape.radiusM);
+    u.local.value = flow ? 1 : 0;
+    u.straddling.value = past === 0 && Math.abs(h - level) < band ? 1 : 0;
+    u.submerged.value = past === 0 && h - level <= -band ? 1 : 0;
+    // The habitat's hull is opaque: nothing to draw from space outside it, except through an open end.
+    this.object.visible = !(cylinder && past === 0 && h < -0.25 * cylinder.radiusM);
+    this.placeStreams(point, half, flow, level);
+    this.updateSpray(point, camera);
     if (this.near.visible) this.faceSectors(camera as PerspectiveCamera);
   }
 
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    for (const { flow } of [...this.streams]) this.removeFlow(flow);
     this.object.removeFromParent();
-    for (const mesh of [this.far, this.near]) {
+    for (const mesh of [this.far, this.near, this.drops]) {
       mesh.geometry.dispose();
       (mesh.material as NodeMaterial).dispose();
     }
@@ -311,6 +423,90 @@ export class LodWater {
         shared.map = undefined;
       }
     }
+  }
+
+  /** Seeded, so a replay throws the same drops. */
+  private readonly random = (): number => {
+    this.randomState = (this.randomState + 0x6d2b79f5) | 0;
+    let t = Math.imul(this.randomState ^ (this.randomState >>> 15), 1 | this.randomState);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+
+  private flowAt(point: Vec3): ReturnType<WaterFlow['read']> {
+    for (const { flow } of this.streams) {
+      const found = flow.read(point);
+      if (found) return found;
+    }
+    return undefined;
+  }
+
+  /** Place each square of flowing water in the viewer's tangent frame, and cut the open sea out of it. */
+  private placeStreams(point: Vec3, half: number, flow: ReturnType<WaterFlow['read']>, level: number): void {
+    const { chart, u } = this;
+    const { x, up, z } = chart;
+    const toTangent = new Matrix4().set(x[0], x[1], x[2], 0, up[0], up[1], up[2], 0, z[0], z[1], z[2], 0, 0, 0, 0, 1);
+    const surface = u.place.value;
+    const fromTangent = toTangent.clone().transpose().setPosition(surface.x, surface.y, surface.z);
+    u.cycle.value = ((this.detailTime ?? this.time) / FLOW_CYCLE) % 1;
+    let shown = 0;
+    for (const stream of this.streams) {
+      const { frame, halfX, halfZ, cellM, blend } = stream.flow;
+      const e = frame.elements;
+      const centre: Vec3 = [e[12], e[13], e[14]];
+      const away: Vec3 = [centre[0] - point[0], centre[1] - point[1], centre[2] - point[2]];
+      const size = Math.max(halfX, halfZ);
+      const visible = Math.hypot(...away) < size * 600 && Math.abs(centre[2]) < half + size;
+      stream.mesh.visible = visible;
+      if (!visible) continue;
+      const turn = toTangent.clone().multiply(frame);
+      stream.toLocal.value.setFromMatrix4(turn);
+      stream.origin.value.set(dot(away, x), dot(away, up), dot(away, z));
+      const t = turn.elements;
+      // The axes of a cylinder's tangent frame follow the wall, so there only their direction can differ.
+      if (this.shape.kind === 'cylinder') stream.turn.value.set(1, 0, 0, Math.sign(e[10]));
+      else stream.turn.value.set(t[0], t[8], t[2], t[10]);
+      stream.bodyZ.value.set(e[2], e[6], e[10]);
+      stream.blend.value = blend;
+      const [fx, fy, fz] = [0, 4, 8].map((o): Vec3 => [e[o], e[o + 1], e[o + 2]]);
+      this.swell.waves.forEach((wave, i) => {
+        const phase = this.swell.phase(wave, centre, this.time);
+        if (this.shape.kind === 'cylinder') stream.waveK[i].set(wave.k[0], 0, wave.k[2] * Math.sign(e[10]), phase);
+        else stream.waveK[i].set(dot(wave.k, fx), dot(wave.k, fy), dot(wave.k, fz), phase);
+      });
+      (u.flowFrame.array[shown] as Matrix4).copy(frame).invert().multiply(fromTangent);
+      // The sea stops just inside the outermost cells, so the two overlap by a hair.
+      const reach = this.shape.kind === 'plane' ? 1e6 : 0.5 * this.shape.radiusM;
+      (u.flowSize.array[shown] as Vector4).set(halfX - 0.35 * cellM, halfZ - 0.35 * cellM, reach, 0);
+      shown++;
+    }
+    u.flows.value = shown;
+    if (flow) {
+      const at = this.streams.find((stream) => stream.flow.read(point))!.turn.value;
+      u.level.value.set(at.x * flow.slopeX + at.y * flow.slopeZ, level, at.z * flow.slopeX + at.w * flow.slopeZ);
+    }
+  }
+
+  private updateSpray(point: Vec3, camera: Camera): void {
+    const { spray, time } = this;
+    const passed = Math.min(0.1, Math.max(0, time - (this.sprayedAt ?? time)));
+    this.sprayedAt = time;
+    for (const { flow } of this.streams) {
+      if (passed === 0 || this.sprayRate <= 0) break;
+      const middle = flow.toBody(0, 0, 0);
+      const size = Math.max(flow.halfX, flow.halfZ);
+      const near = 1 - smooth(size + 120, size + 420, Math.hypot(middle[0] - point[0], middle[1] - point[1], middle[2] - point[2]));
+      this.sprayDue += this.sprayRate * passed * near * Math.min(1, flow.roughness / 60);
+      for (; this.sprayDue >= 1; this.sprayDue--) flow.throwDrop(this.random, (drop) => spray.add(drop, time));
+    }
+    const alive = spray.alive(time);
+    this.drops.visible = alive;
+    if (!alive) return;
+    const view = this.inverse.copy(camera.matrixWorldInverse).multiply(this.bodyWorld);
+    this.u.sprayView.value.setFromMatrix4(view);
+    const [x, y, z] = spray.anchor;
+    this.u.sprayFrom.value.set(x - point[0], y - point[1], z - point[2]).applyMatrix3(this.u.sprayView.value);
+    this.u.sprayTime.value = time - spray.epoch;
   }
 
   /** Draw only the wedges of the grid the camera can see. */
@@ -366,7 +562,27 @@ export class LodWater {
         const at = v.mul(lens);
         side.assign(h.add(at.y).sub(this.waves(at.xz, float(0.05)).height).mul(2));
       });
-      const wet: Node = side.lessThan(0).toVar();
+      If(u.local.greaterThan(0.5), () => {
+        const at = v.mul(lens);
+        side.assign(h.add(at.y).sub(u.level.y).sub(u.level.xz.dot(at.xz)).mul(2));
+      });
+      const ended = this.shape.kind === 'cylinder' && this.shape.lengthM !== undefined;
+      const between = (along: Node): Node => u.place.z.add(v.z.mul(along)).abs().lessThan(u.half);
+      const wet: Node = (ended ? side.lessThan(0).and(between(lens)) : side.lessThan(0)).toVar();
+      if (ended) {
+        // From outside, past an end: look for the inner wall, not the outer one that hides it.
+        If(wet.not().and(h.lessThan(0)).and(t.lessThan(FAR)), () => {
+          t.assign(select(between(t), FAR, t0.max(t1)));
+        });
+        If(between(t).not(), () => {
+          t.assign(FAR);
+        });
+        t1.assign(select(between(t1), t1, FAR));
+      }
+      // Inside a lake that stands above the sea, the sea's own surface means nothing.
+      If(wet.and(u.local.greaterThan(0.5)).and(h.greaterThan(0)), () => {
+        t.assign(FAR);
+      });
       // The grid draws the surface inside its reach. Past it, a ray may still meet the far wall of a habitat.
       // The two overlap by a hair, where the waves have already faded to nothing.
       const edge: Node = u.reach.mul(0.985);
@@ -382,6 +598,9 @@ export class LodWater {
         Discard();
       });
       const p: Node = v.mul(t.min(4e8)).add(vec3(0, h, 0)).toVar();
+      If(wet.not().and(this.flowed(p)), () => {
+        Discard();
+      });
       const up: Node = vec3(k.mul(p.x), k.mul(p.y).add(1), k.mul(p.z).mul(axial)).normalize().toVar();
       const colour: Node = vec3(0).toVar();
       If(wet, () => {
@@ -427,6 +646,10 @@ export class LodWater {
       t.lessThan(u.lens).discard();
       const v: Node = vOffset.div(t).toVar();
       const p: Node = vOffset.add(vec3(0, u.h, 0)).toVar();
+      if (this.shape.kind === 'cylinder' && this.shape.lengthM !== undefined) {
+        p.z.add(u.place.z).abs().greaterThan(u.half).discard();
+      }
+      this.flowed(p).discard();
       const localUp: Node = vec3(k.mul(p.x), k.mul(p.y).add(1), k.mul(p.z).mul(axial)).normalize().toVar();
       const object: Node = this.sceneDistance(screenUV).toVar();
       const slope: Node = vWave.yz;
@@ -440,6 +663,182 @@ export class LodWater {
         colour.assign(this.above(v, t, localUp, slope, p, foam, crest, object));
       });
       return vec4(colour, 1);
+    })();
+    return material;
+  }
+
+  /** True where a square of flowing water takes the place of the open sea. */
+  private flowed(p: Node): Node {
+    const u = this.u;
+    return Fn(() => {
+      const found = float(0).toVar();
+      Loop({ start: 0, end: u.flows, type: 'int' }, ({ i }: { i: Node }) => {
+        const q = u.flowFrame.element(i).mul(vec4(p, 1)).xyz.toVar();
+        const size = u.flowSize.element(i);
+        const x = this.shape.kind === 'cylinder' ? this.around(q.x, q.y) : q.x;
+        If(x.abs().lessThan(size.x).and(q.z.abs().lessThan(size.y)).and(q.y.abs().lessThan(size.z)), () => {
+          found.assign(1);
+        });
+      });
+      return found;
+    })().greaterThan(0.5);
+  }
+
+  /** Metres around the wall of a cylinder, from its lowest point in a tangent frame. */
+  private around(x: Node, y: Node): Node {
+    const r = (this.shape as { radiusM: number }).radiusM;
+    return x.atan(float(r).sub(y)).mul(r);
+  }
+
+  /** A square of flowing water. Close to the sea it carries the sea's waves and shares every part of its look. */
+  private flowMaterial(stream: Stream): NodeMaterial {
+    const material = waterMaterial('LodWaterFlow');
+    material.side = DoubleSide;
+    material.depthTest = material.depthWrite = true;
+    const u = this.u;
+    const { curvature, axial } = shapeCurvature(this.shape);
+    const k = float(curvature);
+    const cylinder = this.shape.kind === 'cylinder';
+
+    const rest: Node = positionGeometry;
+    const up: Node = attribute('flowUp', 'vec3');
+    const chart: Node = attribute('flowChart', 'vec2');
+    const state: Node = attribute('flowState', 'vec4');
+    const motion: Node = attribute('flowMotion', 'vec4');
+    const past: Node = attribute('flowPast', 'vec2');
+    const flat: Node = stream.origin.add(stream.toLocal.mul(rest));
+    const wave: Node = Fn(() => {
+      // Drop the same short waves as the open sea does at this distance.
+      const distance = flat.xz.length().toVar();
+      const spacing = distance.mul((2 * Math.PI) / SECTORS).max(u.gridScale.mul(NEAR_SPACING)).max(0.9 * stream.flow.cellM);
+      const w = this.waves(chart, spacing, rest, stream);
+      const edge = smoothstep(u.reach.mul(0.6), u.reach.mul(0.97).max(1), distance).oneMinus();
+      return vec4(w.height, w.slope, w.breaking).mul(edge).mul(state.y);
+    })().toVar('flowWave');
+    const height: Node = mix(past.x, state.x, stream.blend).add(wave.x);
+    const offset: Node = flat.add(stream.toLocal.mul(up).mul(height));
+    material.vertexNode = cameraProjectionMatrix.mul(vec4(u.toView.mul(offset), 1));
+    const vOffset: Node = varying(offset, 'vFlowOffset');
+    const vSlope: Node = varying(vec4(motion.xy.add(wave.yz), wave.x, wave.w), 'vFlowSlope');
+    const vState: Node = varying(vec4(state.yzw, past.y), 'vFlowState');
+    const vMotion: Node = varying(vec4(chart, motion.zw), 'vFlowMotion');
+    const turned = (slope: Node): Node => vec2(slope.dot(stream.turn.xy), slope.dot(stream.turn.zw));
+
+    material.fragmentNode = Fn(() => {
+      vState.w.lessThan(0.5).discard();
+      const t: Node = vOffset.length().toVar();
+      t.lessThan(u.lens).discard();
+      const v: Node = vOffset.div(t).toVar();
+      const p: Node = vOffset.add(vec3(0, u.h, 0)).toVar();
+      if (cylinder) p.z.add(u.place.z).abs().greaterThan(u.half).discard();
+      const localUp: Node = vec3(k.mul(p.x), k.mul(p.y).add(1), k.mul(p.z).mul(axial)).normalize().toVar();
+      const object: Node = this.sceneDistance(screenUV).toVar();
+      const slope: Node = turned(vSlope.xy).toVar();
+      const colour: Node = vec3(0).toVar();
+      const share: Node = vState.x.clamp(0, 1).toVar();
+      const speed: Node = vMotion.zw.length().toVar();
+      If(u.submerged.greaterThan(0.5).or(u.straddling.greaterThan(0.5).and(frontFacing)), () => {
+        colour.assign(this.below(v, t, localUp, slope, p, object));
+      }).Else(() => {
+        const at = cylinder ? vec2(this.around(p.x, p.y), p.z) : p.xz;
+        const caps = this.foam(at, vSlope.w);
+        const carried = this.current(vMotion.xy, vMotion.zw, speed, vState.y, t).toVar();
+        const foam: Node = vec4(caps.x.max(carried.x), caps.y.max(carried.y), caps.zw).toVar();
+        // Still water keeps the sea's ripples. A current replaces them with its own.
+        const calm = smoothstep(0.15, 1.6, speed).mul(share.oneMinus()).mul(0.75).oneMinus();
+        const small = this.ripple(p, t).mul(calm).add(turned(carried.zw));
+        const crest = vSlope.z.div(u.waveHeight.add(0.05));
+        colour.assign(this.above(v, t, localUp, slope, p, foam, crest, object, { small, river: vState.z }));
+        // A film of water has no edge: it thins out over the ground.
+        const thick = object.sub(t);
+        colour.assign(mix(reuse(this.sceneColour, screenUV).rgb, colour, smoothstep(0, 0.14, thick)));
+      });
+      return vec4(colour, 1);
+    })();
+    return material;
+  }
+
+  /**
+   * What a current carries past: foam cover in x, bubbles in y, slope of its ripples in zw, along the grid.
+   *
+   * Two copies of each pattern travel with the water, half a cycle apart. Each starts again while it is invisible, so
+   * the pattern moves at the true speed and never stretches far.
+   */
+  private current(at: Node, velocity: Node, speed: Node, amount: Node, t: Node): Node {
+    const u = this.u;
+    const uv = at.toVar();
+    const dx = dFdx(uv).toVar();
+    const dy = dFdy(uv).toVar();
+    const out: Node = vec4(0).toVar();
+    // Neighbouring places start again at different moments, so the surface never pulses as one.
+    const start = texture(ripples.map!, uv.mul(0.017)).b;
+    const phase = fract(u.cycle.add(start.mul(3))).toVar();
+    const rough = smoothstep(0.12, 2.6, speed).mul(mix(1, 0.4, u.stylized)).toVar();
+    const [wide, mid, fine] = FLOW_LAYERS;
+    for (const lag of [0, 0.5]) {
+      const now = fract(phase.add(lag)).toVar();
+      const weight = now.mul(2).sub(1).abs().oneMinus().toVar();
+      const q = uv.sub(velocity.mul(now.sub(0.5)).mul(FLOW_CYCLE)).add(lag * 37).toVar();
+      If(rough.greaterThan(0.01), () => {
+        const read = (scale: number, from: number, to: number) =>
+          texture(ripples.map!, q.mul(scale)).grad(dx.mul(scale), dy.mul(scale)).rg.sub(0.5).mul(smoothstep(from, to, t).oneMinus());
+        const slope = read(wide, 200, 900).mul(0.9).add(read(mid, 60, 400).mul(0.8)).add(read(fine, 15, 120).mul(0.5));
+        out.zw.addAssign(slope.mul(rough).mul(weight));
+      });
+      If(amount.greaterThan(0.012), () => {
+        const cover = this.lace(q.mul(1.5), dx.mul(1.5), dy.mul(1.5), amount);
+        out.xy.addAssign(cover.xy.mul(weight));
+      });
+    }
+    return out;
+  }
+
+  private sprayMaterial(): NodeMaterial {
+    const u = this.u;
+    const material = waterMaterial('LodWaterSpray');
+    material.blending = NormalBlending;
+    material.depthTest = true;
+    material.depthWrite = false;
+    const corner: Node = positionGeometry.xy;
+    const from: Node = attribute('sprayFrom', 'vec4');
+    const speed: Node = attribute('spraySpeed', 'vec4');
+    const rise: Node = attribute('sprayRise', 'vec4');
+    const age: Node = u.sprayTime.sub(from.w);
+    const life: Node = rise.w.abs();
+    const mist: Node = select(rise.w.lessThan(0), 1, 0);
+    const left: Node = age.div(life.max(0.01));
+    const placed: Node = Fn(() => {
+      const a = age.max(0).toVar();
+      const flown = speed.xyz.mul(a).sub(rise.xyz.mul(a.mul(a).mul(4.905)));
+      const drag = 2.4;
+      const drifted = speed.xyz.mul(a.mul(-drag).exp().oneMinus().div(drag)).sub(rise.xyz.mul(a.mul(a).mul(0.4)));
+      const centre = u.sprayFrom.add(u.sprayView.mul(from.xyz.add(select(mist.greaterThan(0.5), drifted, flown)))).toVar();
+      // Never thinner than about a pixel. The shader makes up for it by fading.
+      const real = speed.w.mul(mist.mul(a).mul(2).add(1)).toVar();
+      const size = real.max(centre.length().mul(0.0009)).toVar();
+      const going = u.sprayView.mul(speed.xyz.sub(rise.xyz.mul(a.mul(9.81)))).xy.toVar();
+      const fast = going.length().toVar();
+      const along = select(fast.greaterThan(0.01), going.div(fast.max(0.01)), vec2(0, 1)).toVar();
+      const long = size.add(fast.mul(0.014).mul(mist.oneMinus()));
+      const spread = along.mul(corner.y.mul(long)).add(vec2(along.y, along.x.negate()).mul(corner.x.mul(size)));
+      const there = cameraProjectionMatrix.mul(vec4(centre.add(vec3(spread, 0)), 1));
+      const flying = age.greaterThanEqual(0).and(age.lessThan(life)).and(centre.z.lessThan(u.lens.negate()));
+      return select(flying, there, vec4(2, 2, 2, 1));
+    })();
+    material.vertexNode = placed;
+    const vCorner: Node = varying(vec4(corner, mist, left), 'vSpray');
+    const vFade: Node = varying(
+      speed.w.div(speed.w.max(u.sprayFrom.add(u.sprayView.mul(from.xyz)).length().mul(0.0009))),
+      'vSprayFade',
+    );
+    material.fragmentNode = Fn(() => {
+      const r = vCorner.xy.length().toVar();
+      r.greaterThan(1).discard();
+      const drop = smoothstep(0.5, 1, r).oneMinus().mul(0.85);
+      const puff = r.oneMinus().pow(1.6).mul(0.2).mul(vCorner.w.oneMinus()).mul(smoothstep(0, 0.12, vCorner.w));
+      const alpha = mix(drop, puff, vCorner.z).mul(vFade);
+      const lit = u.sunColor.mul(0.62).add(u.zenith.mul(0.25)).add(u.horizon.mul(0.2));
+      return vec4(u.foam.mul(lit).mul(this.daylight(vec3(0, 1, 0))), alpha);
     })();
     return material;
   }
@@ -468,18 +867,18 @@ export class LodWater {
   }
 
   /** The same sum as `Swell.heightAt`, with its slope. Waves the local grid spacing cannot carry fade out. */
-  private waves(at: Node, spacing: Node, rest: Node = this.rest(at)): { height: Node; slope: Node; breaking: Node } {
+  private waves(at: Node, spacing: Node, rest: Node = this.rest(at), from: Pick<Stream, 'waveK' | 'bodyZ'> = { waveK: this.waveK, bodyZ: this.u.bodyZ }): { height: Node; slope: Node; breaking: Node } {
     const height = float(0).toVar();
     const slope = vec2(0).toVar();
     // Crest sharpness now and at two earlier moments: foam stays behind as the crest moves on.
     const sharp = vec3(0).toVar();
-    const waveK: Node = uniformArray(this.waveK);
+    const waveK: Node = uniformArray(from.waveK);
     const waveA: Node = uniformArray(this.waveA);
     const sphere = this.shape.kind === 'sphere';
     const share = vec2(1, 0).toVar();
     if (sphere) {
       const { curvature } = shapeCurvature(this.shape);
-      const z = rest.mul(curvature).add(vec3(0, 1, 0)).dot(this.u.bodyZ);
+      const z = rest.mul(curvature).add(vec3(0, 1, 0)).dot(from.bodyZ);
       const first = smoothstep(0.2, 0.7, z.mul(z).oneMinus());
       share.assign(vec2(first, sqrt(first.mul(first).oneMinus().max(0))));
     }
@@ -503,43 +902,51 @@ export class LodWater {
     return { height, slope, breaking: breaking.x.max(breaking.y).max(breaking.z) };
   }
 
-  /** Coverage in x, bubbles beneath the surface in y, and the foam's own relief in zw. */
+  /** Whitecaps: coverage in x, bubbles beneath the surface in y, and the foam's own relief in zw. */
   private foam(at: Node, amount: Node): Node {
-    const u = this.u;
     const out: Node = vec4(0).toVar();
-    const [, , , broadLayer, fineLayer] = this.offsets;
-    const wide: Node = mix(1, 0.6, u.stylized);
     const uv = at.toVar();
-    const dx = dFdx(uv).mul(wide).toVar();
-    const dy = dFdy(uv).mul(wide).toVar();
+    const dx = dFdx(uv).toVar();
+    const dy = dFdy(uv).toVar();
     If(amount.greaterThan(0.012), () => {
-      const s0 = LAYERS[3][0];
-      const s1 = LAYERS[4][0];
-      const q = uv.mul(wide);
-      const broad = texture(lace.map!, q.mul(s0).add(broadLayer.mul(wide))).grad(dx.mul(s0), dy.mul(s0)).toVar();
-      const fine = texture(lace.map!, turn(q).mul(s1).add(fineLayer.mul(wide))).grad(turn(dx).mul(s1), turn(dy).mul(s1)).toVar();
-      const web = mix(broad.r, fine.r, mix(0.42, 0.16, u.stylized));
-      const kept = amount.mul(broad.a.mul(0.9).add(0.35)).min(mix(0.93, 0.66, u.stylized));
-      const blur = dx.length().max(dy.length()).mul(1.3).min(0.4);
-      const soft = mix(0.13, 0.03, u.stylized).add(blur);
-      const edge = kept.oneMinus();
-      out.x = smoothstep(edge.sub(soft), edge.add(soft), web).mul(smoothstep(0.012, 0.12, amount));
-      out.y = amount.mul(0.75);
-      out.zw = broad.gb.sub(0.5).add(fine.gb.sub(0.5).mul(0.42)).mul(out.x);
+      out.assign(this.lace(uv, dx, dy, amount, this.offsets[3], this.offsets[4]));
     });
     return out;
   }
 
+  /** The foam pattern at a place, opening from solid cover into holes and threads as `amount` falls. */
+  private lace(at: Node, dx: Node, dy: Node, amount: Node, broadLayer: Node = vec2(0), fineLayer: Node = vec2(0)): Node {
+    const u = this.u;
+    const wide: Node = mix(1, 0.6, u.stylized);
+    const s0 = wide.mul(LAYERS[3][0]);
+    const s1 = wide.mul(LAYERS[4][0]);
+    const broad = texture(lace.map!, at.mul(s0).add(broadLayer.mul(wide))).grad(dx.mul(s0), dy.mul(s0)).toVar();
+    const fine = texture(lace.map!, turn(at).mul(s1).add(fineLayer.mul(wide))).grad(turn(dx).mul(s1), turn(dy).mul(s1)).toVar();
+    const web = mix(broad.r, fine.r, mix(0.42, 0.16, u.stylized));
+    const kept = amount.mul(broad.a.mul(0.9).add(0.35)).min(mix(0.93, 0.66, u.stylized));
+    const blur = dx.length().max(dy.length()).mul(wide).mul(1.3).min(0.4);
+    const soft = mix(0.13, 0.03, u.stylized).add(blur);
+    const edge = kept.oneMinus();
+    const cover = smoothstep(edge.sub(soft), edge.add(soft), web).mul(smoothstep(0.012, 0.12, amount));
+    return vec4(cover, amount.mul(0.75), broad.gb.sub(0.5).add(fine.gb.sub(0.5).mul(0.42)).mul(cover));
+  }
+
   /** Fine ripples, fading out where they fall below a pixel. */
   private ripple(p: Node, t: Node): Node {
-    const [a, b, c, , , d] = this.offsets;
+    const [a, b, c, , , d, e] = this.offsets;
     const at = p.xz;
     const map = ripples.map!;
     const strength = this.u.ripple.mul(mix(1, 0.35, this.u.stylized));
-    const slope: Node = texture(map, at.mul(LAYERS[0][0]).add(a)).rg.sub(0.5).mul(smoothstep(200, 1300, t).oneMinus());
-    const wide: Node = texture(map, turn(at).mul(LAYERS[5][0]).add(d)).rg.sub(0.5).mul(0.55).mul(smoothstep(1500, 9000, t).oneMinus());
-    const mid: Node = texture(map, turn(at).mul(LAYERS[1][0]).add(b)).gr.sub(0.5).mul(0.63).mul(smoothstep(80, 700, t).oneMinus());
-    const fine: Node = texture(map, at.mul(LAYERS[2][0]).add(c)).rg.sub(0.5).mul(0.35).mul(smoothstep(20, 180, t).oneMinus());
+    const base: Node = texture(map, at.mul(LAYERS[0][0]).add(a)).toVar();
+    const vast: Node = texture(map, turn(at).mul(LAYERS[5][0]).add(d)).toVar();
+    // Every tile is the same, and calm water shows it. Patches of stronger and weaker ripples, each set by a layer
+    // several times wider, hide the grid without bending the pattern.
+    const patchy = (b: Node) => smoothstep(0.32, 0.68, b).mul(1.5).add(0.25);
+    const gusts: Node = patchy(texture(map, at.mul(LAYERS[6][0]).add(e)).b).toVar();
+    const slope: Node = base.rg.sub(0.5).mul(patchy(vast.b)).mul(smoothstep(150, 900, t).oneMinus());
+    const wide: Node = vast.rg.sub(0.5).mul(0.55).mul(gusts).mul(smoothstep(900, 4500, t).oneMinus());
+    const mid: Node = texture(map, turn(at).mul(LAYERS[1][0]).add(b)).gr.sub(0.5).mul(0.63).mul(patchy(base.b)).mul(smoothstep(40, 320, t).oneMinus());
+    const fine: Node = texture(map, at.mul(LAYERS[2][0]).add(c)).rg.sub(0.5).mul(0.35).mul(patchy(base.b)).mul(smoothstep(8, 60, t).oneMinus());
     return slope.add(wide).add(mid).add(fine).mul(strength).mul(0.62);
   }
 
@@ -561,10 +968,10 @@ export class LodWater {
     return mix(dark, 1, smoothstep(-0.14, 0.3, up.dot(this.u.sun)));
   }
 
-  private above(v: Node, t: Node, up: Node, slope: Node, p: Node, foam: Node, crest: Node, object: Node): Node {
+  private above(v: Node, t: Node, up: Node, slope: Node, p: Node, foam: Node, crest: Node, object: Node, flow?: { small: Node; river: Node }): Node {
     const u = this.u;
     const cylinder = this.shape.kind === 'cylinder';
-    const small: Node = this.ripple(p, t).toVar();
+    const small: Node = (flow?.small ?? this.ripple(p, t)).toVar();
     const n: Node = tilt(up, slope.add(small), cylinder).toVar();
     const nv: Node = n.dot(v).negate().clamp(0.02, 1).toVar();
     const rough: Node = smoothstep(60, 2500, t).toVar();
@@ -589,7 +996,8 @@ export class LodWater {
     const steps = tone.mul(2.6).add(0.12).toVar();
     const band = floor(steps).add(smoothstep(0.44, 0.56, fract(steps))).mul(0.34).clamp(0, 1);
     const sunlit = n.dot(u.sun).max(0).mul(0.55).add(0.45);
-    const body: Node = mix(u.deep, u.shallow, mix(tone, band, u.stylized)).mul(mix(sunlit, 1, u.stylized)).mul(day).mul(u.sunColor);
+    const deep: Node = flow ? mix(u.deep, u.river, flow.river.mul(0.75)) : u.deep;
+    const body: Node = mix(deep, u.shallow, mix(tone, band, u.stylized)).mul(mix(sunlit, 1, u.stylized)).mul(day).mul(u.sunColor);
 
     // Bend the view of what lies below, unless that would pick up something in front of the water.
     const depth: Node = object.sub(t).max(0);
@@ -598,7 +1006,8 @@ export class LodWater {
     const clear = behind.greaterThan(t);
     const seen: Node = reuse(this.sceneColour, select(clear, bent, screenUV)).rgb;
     const water: Node = select(clear, behind, object).sub(t).max(0);
-    const light = ABSORPTION.mul(water.negate()).exp();
+    const thick = flow ? ABSORPTION.add(vec3(0.16, 0.13, 0.17).mul(flow.river)) : ABSORPTION;
+    const light = thick.mul(water.negate()).exp();
     const colour: Node = mix(body, seen, light).toVar();
 
     // Whiter where bubbles hang below the surface.
@@ -650,6 +1059,20 @@ export class LodWater {
   }
 }
 
+/** One square of flowing water and where it is in the viewer's tangent frame. */
+interface Stream {
+  readonly flow: WaterFlow;
+  mesh: Mesh;
+  /** The sea's waves in the square's own frame. */
+  readonly waveK: Vector4[];
+  readonly toLocal: Node;
+  readonly origin: Node;
+  /** Turns a slope from the grid's axes to the viewer's. */
+  readonly turn: Node;
+  readonly bodyZ: Node;
+  readonly blend: Node;
+}
+
 /** Per metre, red first. Clear open ocean, slightly strengthened so depth reads at game distances. */
 const ABSORPTION: Node = vec3(0.3, 0.098, 0.052);
 
@@ -691,6 +1114,13 @@ function waterMaterial(name: string): NodeMaterial {
 
 function turn(at: Node): Node {
   return vec2(at.x.mul(0.8).sub(at.y.mul(0.6)), at.x.mul(0.6).add(at.y.mul(0.8)));
+}
+
+/** Any two directions along the surface under a vertical. */
+function tangents(up: Vec3): [Vec3, Vec3] {
+  const x = new Vector3(...up).cross(new Vector3(...(Math.abs(up[2]) < 0.9 ? [0, 0, 1] : [0, 1, 0]) as [number, number, number])).normalize();
+  const z = x.clone().cross(new Vector3(...up));
+  return [[x.x, x.y, x.z], [z.x, z.y, z.z]];
 }
 
 /** Tip the vertical `up` by a slope measured along the tangent axes at that place. */

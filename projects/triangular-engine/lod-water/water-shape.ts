@@ -3,12 +3,14 @@
  *
  * - `plane`: sea level is y = 0, with air above.
  * - `sphere`: centred on the origin, with air outside.
- * - `cylinder`: the inner wall around the Z axis, with air towards the axis.
+ * - `cylinder`: the inner wall around the Z axis, with air towards the axis. It runs `lengthM` metres along Z, half to each
+ *   side of the origin, or without end if you leave that out. Close the ends with walls of your own, at least up to the
+ *   waves.
  */
 export type WaterShape =
   | { readonly kind: 'plane' }
   | { readonly kind: 'sphere'; readonly radiusM: number }
-  | { readonly kind: 'cylinder'; readonly radiusM: number };
+  | { readonly kind: 'cylinder'; readonly radiusM: number; readonly lengthM?: number };
 
 export type Vec3 = readonly [number, number, number];
 
@@ -16,6 +18,9 @@ export type Vec3 = readonly [number, number, number];
 export function shapeCurvature(shape: WaterShape): { curvature: number; axial: 0 | 1 } {
   if (shape.kind === 'plane') return { curvature: 0, axial: 1 };
   if (!(shape.radiusM > 0 && Number.isFinite(shape.radiusM))) throw new RangeError('Expected a positive radius');
+  if (shape.kind === 'cylinder' && shape.lengthM !== undefined && !(shape.lengthM > 0)) {
+    throw new RangeError('Expected a positive length');
+  }
   return shape.kind === 'sphere'
     ? { curvature: 1 / shape.radiusM, axial: 1 }
     : { curvature: -1 / shape.radiusM, axial: 0 };
