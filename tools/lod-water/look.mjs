@@ -22,7 +22,8 @@ try {
   const page = await browser.newPage({ viewport: { width: 960, height: 540 } });
   const errors = new Set();
   page.on('pageerror', (e) => errors.add(e.message));
-  page.on('console', (m) => ['error', 'warning'].includes(m.type()) && errors.add(m.text().slice(0, 900)));
+  // Chrome on Windows always warns that it ignores powerPreference; that is not a fault.
+  page.on('console', (m) => ['error', 'warning'].includes(m.type()) && !m.text().includes('powerPreference') && errors.add(m.text().slice(0, 900)));
   await page.goto(pathToFileURL('artifacts/lod-water/page.html').href + '#' + hash);
   await page.waitForFunction(() => window.lab, undefined, { timeout: 20000 }).catch(() => errors.add('The page did not start'));
   const look = hash.includes('stylized') ? 'stylized' : 'realistic';

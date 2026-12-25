@@ -78,7 +78,7 @@ export interface WaterLook {
 export type WaterLookId = 'realistic' | 'stylized';
 
 export const WATER_LOOKS: Readonly<Record<WaterLookId, Readonly<WaterLook>>> = {
-  realistic: { deep: '#0b3247', shallow: '#2f8f8c', zenith: '#3d74b8', horizon: '#c3d8e6', foam: '#f4f8f7', stylized: 0 },
+  realistic: { deep: '#0b3049', shallow: '#2c86a0', zenith: '#3d74b8', horizon: '#c3d8e6', foam: '#f4f8f7', stylized: 0 },
   stylized: { deep: '#0a5fa8', shallow: '#35cfd0', zenith: '#4f9fe6', horizon: '#bfeaf6', foam: '#ffffff', stylized: 1 },
 };
 
@@ -175,8 +175,7 @@ export class LodWater {
     submerged: uniform(0),
   };
   private readonly sceneColour: Node = viewportSharedTexture();
-  private readonly depthCopy = new DepthTexture(1, 1);
-  private readonly sceneDepth: Node = viewportDepthTexture(screenUV, null, this.depthCopy);
+  private readonly sceneDepth: Node;
   private readonly bodyWorld = new Matrix4();
   private readonly inverse = new Matrix4();
   private readonly basis = new Matrix4();
@@ -195,8 +194,7 @@ export class LodWater {
     this.waveK = this.swell.waves.map(() => new Vector4());
     this.waveA = this.swell.waves.map((w) => new Vector4(0, w.lengthM, w.omega, w.set));
     this.outer = shape.kind === 'plane' ? REACH : Math.min(REACH, 0.5 * shape.radiusM);
-    // A copy must have the format of the depth buffer it comes from.
-    this.depthCopy.type = options.reversedDepth ? FloatType : UnsignedIntType;
+    this.sceneDepth = depthCopy(options.reversedDepth === true);
     ripples.map ??= rippleTexture();
     lace.map ??= foamTexture();
     ripples.users++;
@@ -303,7 +301,6 @@ export class LodWater {
     if (this.disposed) return;
     this.disposed = true;
     this.object.removeFromParent();
-    this.depthCopy.dispose();
     for (const mesh of [this.far, this.near]) {
       mesh.geometry.dispose();
       (mesh.material as NodeMaterial).dispose();
@@ -502,7 +499,7 @@ export class LodWater {
       const ago = wa.z.mul(vec2(0.9, 2.1)).toVar();
       sharp.addAssign(steep.mul(vec3(c, c.mul(ago.cos()).sub(s.mul(ago.sin())))));
     });
-    const breaking = smoothstep(vec3(0.24, 0.26, 0.29), vec3(0.46, 0.55, 0.66), sharp).mul(vec3(1, 0.74, 0.5));
+    const breaking = smoothstep(vec3(0.185, 0.2, 0.225), vec3(0.4, 0.47, 0.57), sharp).mul(vec3(1, 0.74, 0.5));
     return { height, slope, breaking: breaking.x.max(breaking.y).max(breaking.z) };
   }
 
@@ -522,7 +519,7 @@ export class LodWater {
       const broad = texture(lace.map!, q.mul(s0).add(broadLayer.mul(wide))).grad(dx.mul(s0), dy.mul(s0)).toVar();
       const fine = texture(lace.map!, turn(q).mul(s1).add(fineLayer.mul(wide))).grad(turn(dx).mul(s1), turn(dy).mul(s1)).toVar();
       const web = mix(broad.r, fine.r, mix(0.42, 0.16, u.stylized));
-      const kept = amount.mul(broad.a.mul(0.9).add(0.35)).min(mix(0.93, 0.8, u.stylized));
+      const kept = amount.mul(broad.a.mul(0.9).add(0.35)).min(mix(0.93, 0.66, u.stylized));
       const blur = dx.length().max(dy.length()).mul(1.3).min(0.4);
       const soft = mix(0.13, 0.03, u.stylized).add(blur);
       const edge = kept.oneMinus();
@@ -654,7 +651,22 @@ export class LodWater {
 }
 
 /** Per metre, red first. Clear open ocean, slightly strengthened so depth reads at game distances. */
-const ABSORPTION: Node = vec3(0.31, 0.092, 0.066);
+const ABSORPTION: Node = vec3(0.3, 0.098, 0.052);
+
+const depthCopies = new Map<boolean, Node>();
+
+/** One depth copy per format, shared by all water like three.js's own colour copy. */
+function depthCopy(reversed: boolean): Node {
+  let copy = depthCopies.get(reversed);
+  if (!copy) {
+    const map = new DepthTexture(1, 1);
+    // It must have the format of the depth buffer it comes from.
+    map.type = reversed ? FloatType : UnsignedIntType;
+    copy = viewportDepthTexture(screenUV, null, map);
+    depthCopies.set(reversed, copy);
+  }
+  return copy;
+}
 
 /**
  * Read an existing copy of the scene. By default every read in a shader makes its own full-screen copy. Here only the

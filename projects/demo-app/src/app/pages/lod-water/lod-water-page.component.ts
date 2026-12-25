@@ -5,6 +5,7 @@ import {
   LodWaterComponent,
   SEA_STATES,
   WATER_LOOKS,
+  type LodWater,
   type SeaState,
   type WaterLookId,
   type WaterShape,
@@ -129,7 +130,7 @@ const RAFT = [3, -13] as const;
 })
 export class LodWaterPageComponent {
   private readonly engine = inject(EngineService);
-  private readonly ocean = viewChild.required(LodWaterComponent);
+  private readonly ocean = viewChild(LodWaterComponent);
 
   readonly kinds = ['plane', 'sphere', 'cylinder'] as const;
   readonly names = { plane: 'Flat', sphere: 'Planet', cylinder: 'Habitat' } as const;
@@ -150,6 +151,7 @@ export class LodWaterPageComponent {
 
   readonly world = new WaterScene(this.engine.scene);
   private readonly camera = { u: 0, v: 0, h: 3.2, yaw: 0, pitch: -0.1 };
+  private ride = 0;
   private aim?: { h: number; pitch: number };
 
   constructor() {
@@ -221,7 +223,7 @@ export class LodWaterPageComponent {
     }
 
     world.paintSky(WATER_LOOKS[this.look()]);
-    const water = this.ocean().water();
+    const water = this.ocean()?.water();
     if (water) {
       water.time = this.time();
       water.waveHeightM = this.sea();
@@ -236,7 +238,16 @@ export class LodWaterPageComponent {
       view.fov = 60;
       view.updateProjectionMatrix();
     }
-    world.view(view, camera.u, camera.v, camera.h, camera.yaw, camera.pitch);
+    world.view(view, camera.u, camera.v, camera.h + this.lift(delta, water), camera.yaw, camera.pitch);
+  }
+
+  /** Near the surface the camera rides the larger waves, so a storm crest does not swallow it. */
+  private lift(delta: number, water: LodWater | undefined): number {
+    const { u, v, h } = this.camera;
+    const at = this.world.frameAt(u, v, 0).elements;
+    const wave = water && h > 0 ? water.heightAt([at[12], at[13], at[14]]) * Math.exp(-h / 25) : 0;
+    this.ride += (wave - this.ride) * (1 - Math.exp(-delta * 4));
+    return this.ride;
   }
 
   private within(h: number): number {

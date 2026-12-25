@@ -63,5 +63,5 @@ The water is two ordinary meshes at the start of the transparent queue. One is a
 - Shorelines, breaking waves on beaches, wakes and splashes aren't included yet.
 - Reflections show the sky colours only, not scene objects.
 - The surface beyond the wave grid doesn't write depth, so transparent objects behind it still draw over it.
-- With reversed depth on the WebGL 2 fallback, a render target of your own needs a `depthTexture` of type `FloatType`.
+- On the WebGL 2 fallback, `readRenderTargetPixelsAsync` in three.js 0.187 leaves the wrong buffer bound, and later scene copies fail. `tools/lod-water/check.mjs` shows a reset.
 - `body` can't be scaled.

@@ -38,7 +38,7 @@ export default defineVideo({
   async run({ page, video }) {
     const click = (name) => video.click(page.getByRole('button', { name, exact: true }));
     await video.segment('planet', async () => { await video.hold(6800); });
-    await video.segment('storm', async () => { await click('Storm'); await video.hold(6500); });
+    await video.segment('storm', async () => { await click('Storm'); await video.hold(3600); await click('Drone'); await video.hold(3600); });
     await video.segment('under', async () => { await click('Swell'); await video.hold(1200); await click('Under'); await video.hold(5000); });
     await video.segment('orbit', async () => { await click('Orbit'); await video.hold(6500); });
     await video.segment('habitat', async () => { await click('Habitat'); await video.hold(2600); await click('Drone'); await video.hold(3600); });

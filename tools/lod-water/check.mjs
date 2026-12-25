@@ -8,9 +8,7 @@ import { pathToFileURL } from 'node:url';
 const timed = process.argv.includes('--time');
 const hash = process.argv.slice(2).find((a) => !a.startsWith('--')) ?? '';
 const browser = await chromium.launch({
-  channel: 'chrome', args: ['--enable-unsafe-webgpu', '--enable-webgpu-developer-features', '--ignore-gpu-blocklist',
-    // Laptops with two GPUs: measure the slower one too.
-    ...(process.argv.includes('--low-power') ? ['--use-webgpu-power-preference=force-low-power'] : [])],
+  channel: 'chrome', args: ['--enable-unsafe-webgpu', '--enable-webgpu-developer-features', '--ignore-gpu-blocklist'],
 });
 const median = (list) => [...list].sort((a, b) => a - b)[(list.length - 1) >> 1];
 
@@ -46,13 +44,15 @@ async function check(page) {
       lab.things.clear();
       const { water } = lab;
       const target = new T.RenderTarget(64, 64, { type: T.FloatType, minFilter: T.NearestFilter, magFilter: T.NearestFilter });
-      // Without this, WebGL 2 gives a target a 24-bit depth buffer even when depth is reversed.
-      if (renderer.reversedDepthBuffer) target.depthTexture = new T.DepthTexture(64, 64, T.FloatType);
       const read = async () => {
         renderer.setRenderTarget(target);
         lab.draw();
         renderer.setRenderTarget(null);
-        return renderer.readRenderTargetPixelsAsync(target, 0, 0, 64, 64);
+        const pixels = await renderer.readRenderTargetPixelsAsync(target, 0, 0, 64, 64);
+        // On WebGL 2 the readback leaves the read buffer unbound while three.js believes it is still bound.
+        const { gl, state } = renderer.backend;
+        if (gl) state.bindFramebuffer(gl.FRAMEBUFFER, null);
+        return pixels;
       };
       const lens = water.viewingRadius;
       // Find the drawn surface with the camera: the pixel straight ahead turns from water to air as the eye rises past
@@ -182,5 +182,5 @@ async function time(page, adapter) {
   }
   console.table(rows);
   await mkdir('artifacts/lod-water', { recursive: true });
-  await writeFile(`artifacts/lod-water/times${hash ? '-' + hash : ''}${process.argv.includes('--low-power') ? '-low-power' : ''}.json`, JSON.stringify({ adapter, rows }, null, 2));
+  await writeFile(`artifacts/lod-water/times${hash ? '-' + hash : ''}.json`, JSON.stringify({ adapter, rows }, null, 2));
 }
