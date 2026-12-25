@@ -29,7 +29,7 @@ Treat the earlier spikes and implementation sequence below as historical referen
 - [x] Match physical heights and a floating vessel from calm to storm. Keep visual detail independent of sleeping and simulation time. [Tug experiment](../../tools/ocean-crossing/README.md#riding-the-swell) checks a held simulation clock. Automatic sleep remains unverified.
 - [x] Add shoreline depth, breaking waves and foam. [Beach experiment](../../tools/ocean-crossing/README.md#at-the-shore) checks three shapes and sea states.
 - [x] Make shoreline foam convincing in a realistic and a stylized look. The owner preferred [the corrected foam](../../tools/ocean-crossing/README.md#foam-that-stays) on 2026-12-24.
-- [ ] Ship the open ocean as [`triangular-engine/lod-water`](../../projects/triangular-engine/lod-water/README.md) for `WebGPURenderer`, with realistic and stylized looks on all three worlds. Built on its task branch. It awaits the owner's review of the demo.
+- [x] Ship the open ocean as [`triangular-engine/lod-water`](../../projects/triangular-engine/lod-water/README.md) for `WebGPURenderer`, with realistic and stylized looks on all three worlds. The owner accepted the demo video on 2026-12-25.
 - [ ] Bring the shoreline, its breakers and its foam from the prototype into the library.
 - [ ] Respect dry interiors and covered channels.
 - [ ] Connect flowing rivers, falls and floods to the sea using the simulation's low-resolution fields.
