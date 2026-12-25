@@ -677,3 +677,13 @@ Plus aerial perspective: past 20 km the water mixes up to 65% toward the page's 
 **[verification]** Seven geometry tests, strict types and the still, tug and beach browser checks passed on all three worlds. The still and tug checks ran before the final optimisation, which touched only the beach path. All 15,444 wet/dry probes still match the sampler. At 1080p on integrated Radeon graphics foam shading cost 0.10–0.35 ms across 15 view medians, up from 0.01–0.13 ms, plus 0.13 ms per 30 Hz update. Both water passes together cost 1.23–1.70 ms, still above the provisional 1 ms open-water goal. The look awaits the owner's review.
 
 **[finding]** The owner preferred the new foam but saw straight lines sweep through it with each wave. Foam travel followed the full local wave height, so neighbouring parcels separated and the pattern stretched, over six times at the 99th percentile in a 1.1 m swell. Carry foam with the long swell only, lagging the crest offshore. The largest stretch in the same samples is now 1.59 times, with no folds. The look still awaits the owner's review.
+
+## 2026-12-25 · Open ocean in the library
+
+**[decision]** Ship the open ocean as [`triangular-engine/lod-water`](../../projects/triangular-engine/lod-water/README.md) for `WebGPURenderer`: one `LodWater` object and a `<lodWater>` component for a plane, a planet and the inside of a cylinder, with realistic and stylized looks. Written from scratch after the ocean crossing prototype. Shoreline and lasting foam stay in the prototype for now.
+
+**[finding]** three.js refreshed the screen colour and depth copies eleven times a frame, once per sample. Sharing the first copy leaves two.
+
+**[finding]** Storm crests first showed almost no foam. Whitecaps now start at a lower crest steepness. A 1.6 m swell keeps a few flecks and a 5 m storm breaks clearly, in both looks.
+
+**[verification]** 17 unit tests, strict types and the library build passed. Browser checks passed with reversed depth, standard depth, multisampling and the WebGL 2 fallback: drawn water stayed within 13.3 mm of the physics height on all three worlds, with no holes. At 1080p on an RTX 3080 Laptop GPU the water added 0.09–0.54 ms per frame across 18 realistic view medians and 0.10–0.40 ms across 18 stylized ones. The slowest single batch was 0.89 ms, within the 1 ms goal. Integrated graphics were not measured, because Chrome would not select that adapter. The look awaits the owner's review.
