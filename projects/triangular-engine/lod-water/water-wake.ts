@@ -18,6 +18,8 @@ const BORDER = Float32Array.from({ length: N * N }, (_, c) => {
   return 1 - 0.02 * Math.max(0, 12 - Math.min(i, j, N - 1 - i, N - 1 - j));
 });
 
+type Box = [number, number, number, number];
+
 /** Something moving through the water, along the chart's axes in metres and metres per second. */
 export interface Push {
   x: number;
@@ -54,6 +56,9 @@ export class WaterWake {
   private foam = new Float32Array(N * N);
   private spare = new Float32Array(N * N);
   private pushes: Push[] = [];
+  /** The cells in motion: first and last column, first and last row. Everything outside is exactly zero. */
+  private box: Box = [N, 0, N, 0];
+  private written: Box = [N, 0, N, 0];
 
   constructor() {
     this.map.minFilter = this.map.magFilter = NearestFilter;
@@ -90,6 +95,9 @@ export class WaterWake {
     this.height = move(this.height) as Float32Array<ArrayBuffer>;
     this.speed = move(this.speed) as Float32Array<ArrayBuffer>;
     this.foam = move(this.foam) as Float32Array<ArrayBuffer>;
+    const inside = (cell: number) => Math.min(N - 1, Math.max(0, cell));
+    const [a, b, c, d] = this.box;
+    this.box = [inside(a - dx), inside(b - dx), inside(c - dz), inside(d - dz)];
   }
 
   step(seconds: number): void {
@@ -120,6 +128,7 @@ export class WaterWake {
     this.height.fill(0);
     this.speed.fill(0);
     this.foam.fill(0);
+    this.box = [N, 0, N, 0];
     this.awake = false;
   }
 
@@ -131,8 +140,12 @@ export class WaterWake {
     this.awake = true;
     const churn = (smooth(1.2, 6, speed) + smooth(1.5, 6, -vy)) * Math.min(1, seconds * 9);
     const reach = 2.6 * r;
-    for (let j = Math.max(1, Math.ceil(cz - reach)); j <= Math.min(N - 2, cz + reach); j++) {
-      for (let i = Math.max(1, Math.ceil(cx - reach)); i <= Math.min(N - 2, cx + reach); i++) {
+    const [left, right] = [Math.max(1, Math.ceil(cx - reach)), Math.min(N - 2, Math.floor(cx + reach))];
+    const [near, far] = [Math.max(1, Math.ceil(cz - reach)), Math.min(N - 2, Math.floor(cz + reach))];
+    const { box } = this;
+    this.box = [Math.min(box[0], left), Math.max(box[1], right), Math.min(box[2], near), Math.max(box[3], far)];
+    for (let j = near; j <= far; j++) {
+      for (let i = left; i <= right; i++) {
         const [dx, dz] = [(i - cx) / r, (j - cz) / r];
         const q = dx * dx + dz * dz;
         const under = Math.exp(-q);
@@ -152,36 +165,58 @@ export class WaterWake {
     const keep = Math.exp(-dt / RIPPLE_LIFE);
     const kept = Math.exp(-dt / FOAM_LIFE);
     const spread = 0.12 * dt;
-    for (let j = 1; j < N - 1; j++) {
-      const row = j * N;
-      for (let c = row + 1; c < row + N - 1; c++) {
+    // Everything can spread by one cell.
+    const [left, right] = [Math.max(1, this.box[0] - 1), Math.min(N - 2, this.box[1] + 1)];
+    const [near, far] = [Math.max(1, this.box[2] - 1), Math.min(N - 2, this.box[3] + 1)];
+    for (let j = near; j <= far; j++) {
+      for (let c = j * N + left; c <= j * N + right; c++) {
         v[c] = (v[c] + pull * (h[c - 1] + h[c + 1] + h[c - N] + h[c + N] - 4 * h[c])) * keep * BORDER[c];
         foam[c] = kept * (foam[c] + spread * (foam[c - 1] + foam[c + 1] + foam[c - N] + foam[c + N] - 4 * foam[c]));
       }
     }
     let most = 0;
-    for (let c = 0; c < h.length; c++) {
-      let next = h[c] + v[c] * dt;
-      if (next > 1) next = 1;
-      else if (next < -1) next = -1;
-      // Numbers too small to see are also very slow to add.
-      if (next < 1e-6 && next > -1e-6) next = 0;
-      if (v[c] < 1e-6 && v[c] > -1e-6) v[c] = 0;
-      // The steepest crests of a wake froth a little.
-      if (next > 0.3) foam[c] = Math.max(foam[c], Math.min(0.45, foam[c] + (next - 0.3) * 6 * dt));
-      else if (foam[c] < 1e-4) foam[c] = 0;
-      h[c] = next;
-      const size = Math.abs(next) + Math.abs(v[c]) + 0.05 * foam[c];
-      if (size > most) most = size;
+    const box: Box = [N, 0, N, 0];
+    for (let j = near; j <= far; j++) {
+      const row = j * N;
+      let [first, last] = [N, -1];
+      for (let i = left; i <= right; i++) {
+        const c = row + i;
+        let next = h[c] + v[c] * dt;
+        if (next > 1) next = 1;
+        else if (next < -1) next = -1;
+        // Too small to see. Zero keeps the box small.
+        if (next < 2e-5 && next > -2e-5 && v[c] < 2e-5 && v[c] > -2e-5) next = v[c] = 0;
+        // The steepest crests of a wake froth a little.
+        if (next > 0.3) foam[c] = Math.max(foam[c], Math.min(0.45, foam[c] + (next - 0.3) * 6 * dt));
+        else if (foam[c] < 1e-4) foam[c] = 0;
+        h[c] = next;
+        const size = Math.abs(next) + Math.abs(v[c]) + 0.05 * foam[c];
+        if (size > most) most = size;
+        if (size > 0) {
+          if (first === N) first = i;
+          last = i;
+        }
+      }
+      if (last < 0) continue;
+      box[0] = Math.min(box[0], first);
+      box[1] = Math.max(box[1], last);
+      box[2] = Math.min(box[2], j);
+      box[3] = j;
     }
+    this.box = box;
     if (most < 0.0015) this.still();
   }
 
   private write(): void {
     const { data, height: h, foam } = this;
     const k = 1 / (2 * WAKE_CELL);
-    for (let j = 1; j < N - 1; j++) {
-      for (let c = j * N + 1; c < j * N + N - 1; c++) {
+    const { box, written } = this;
+    this.written = [...box];
+    // One cell more for the slopes, and whatever the last picture covered.
+    const [left, right] = [Math.max(1, Math.min(box[0], written[0]) - 1), Math.min(N - 2, Math.max(box[1], written[1]) + 1)];
+    const [near, far] = [Math.max(1, Math.min(box[2], written[2]) - 1), Math.min(N - 2, Math.max(box[3], written[3]) + 1)];
+    for (let j = near; j <= far; j++) {
+      for (let c = j * N + left; c <= j * N + right; c++) {
         data[4 * c] = h[c];
         data[4 * c + 1] = (h[c + 1] - h[c - 1]) * k;
         data[4 * c + 2] = (h[c + N] - h[c - N]) * k;

@@ -241,6 +241,8 @@ export class LodWater {
     /** From the viewer to the first cell of the wake, in cells. */
     wakeFrom: uniform(new Vector2()),
     dry: uniform(0, 'int'),
+    /** 1 while the viewer is in a dry space. */
+    indoors: uniform(0),
     dryFrame: uniformArray(Array.from({ length: MAX_DRY }, () => new Matrix4())),
     dryKind: uniformArray(Array.from({ length: MAX_DRY }, () => new Vector4())),
   };
@@ -593,6 +595,13 @@ export class LodWater {
       toUnit(volume, u.dryFrame.array[i] as Matrix4).multiply(toWorld);
       (u.dryKind.array[i] as Vector4).x = DRY_KINDS[volume.kind];
     });
+    // A little larger than the space, so that the shader decides at the walls.
+    u.indoors.value = dry.some(({ kind, size }, i) => {
+      const eye = this.ray.setFromMatrixPosition(u.dryFrame.array[i] as Matrix4);
+      return insideUnit(kind, eye.multiplyScalar(1 / (1 + 0.1 / Math.min(...size))));
+    })
+      ? 1
+      : 0;
   }
 
   private updateWake(): void {
@@ -1313,7 +1322,9 @@ export class LodWater {
       If(u.shore.greaterThan(0.5).and(object.lessThan(4000)), () => {
         const p = v.mul(object).add(vec3(0, u.h, 0)).toVar();
         const height = this.altitude(p).toVar();
-        If(height.lessThan(u.waveHeight.mul(1.5).add(0.3)).and(this.insideDry(v.mul(object)).not()), () => {
+        // Deeper than any trough there is always water in front.
+        const possible = height.lessThan(u.waveHeight.mul(1.5).add(0.3)).and(height.greaterThan(u.waveHeight.mul(-0.6).sub(0.2)));
+        If(possible.and(this.insideDry(v.mul(object)).not()), () => {
           const spot = this.shoreSpot(p).toVar();
           If(spot.z.greaterThan(0), () => {
             const { ground } = this.shoreGround(spot);
@@ -1358,7 +1369,7 @@ export class LodWater {
     return Fn(() => {
       const out = float(0).toVar();
       // Spaces may be in any order, so go round often enough to follow a chain of them.
-      Loop({ start: 0, end: u.dry.mul(u.dry.min(4)), type: 'int', name: 'n' }, ({ n }: { n: Node }) => {
+      Loop({ start: 0, end: select(u.indoors.greaterThan(0.5), u.dry.mul(u.dry.min(4)), 0), type: 'int', name: 'n' }, ({ n }: { n: Node }) => {
         const i = n.mod(u.dry).toVar();
         const m = u.dryFrame.element(i).toVar();
         const o = m.mul(vec4(0, 0, 0, 1)).xyz.toVar();
