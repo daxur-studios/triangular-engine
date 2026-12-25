@@ -168,7 +168,7 @@ export class WaterWake {
       if (next < 1e-6 && next > -1e-6) next = 0;
       if (v[c] < 1e-6 && v[c] > -1e-6) v[c] = 0;
       // The steepest crests of a wake froth a little.
-      if (next > 0.16) foam[c] = Math.max(foam[c], Math.min(0.7, foam[c] + (next - 0.16) * 14 * dt));
+      if (next > 0.3) foam[c] = Math.max(foam[c], Math.min(0.45, foam[c] + (next - 0.3) * 6 * dt));
       else if (foam[c] < 1e-4) foam[c] = 0;
       h[c] = next;
       const size = Math.abs(next) + Math.abs(v[c]) + 0.05 * foam[c];

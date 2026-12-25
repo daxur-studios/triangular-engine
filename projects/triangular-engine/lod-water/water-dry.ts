@@ -30,4 +30,3 @@ export function insideUnit(kind: DryVolume['kind'], { x, y, z }: Vector3): boole
   if (kind === 'cylinder') return x * x + y * y < 1 && Math.abs(z) < 1;
   return Math.max(Math.abs(x), Math.abs(y), Math.abs(z)) < 1;
 }
-
