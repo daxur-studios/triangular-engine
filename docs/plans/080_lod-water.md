@@ -30,8 +30,9 @@ Treat the earlier spikes and implementation sequence below as historical referen
 - [x] Add shoreline depth, breaking waves and foam. [Beach experiment](../../tools/ocean-crossing/README.md#at-the-shore) checks three shapes and sea states.
 - [x] Make shoreline foam convincing in a realistic and a stylized look. The owner preferred [the corrected foam](../../tools/ocean-crossing/README.md#foam-that-stays) on 2026-12-24.
 - [x] Ship the open ocean as [`triangular-engine/lod-water`](../../projects/triangular-engine/lod-water/README.md) for `WebGPURenderer`, with realistic and stylized looks on all three worlds. The owner accepted the demo video on 2026-12-25.
-- [ ] Bring the shoreline, its breakers and its foam from the prototype into the library.
-- [ ] Respect dry interiors and covered channels.
+- [x] Bring the shoreline, its breakers and its foam from the prototype into the library, as [`setShore`](../../projects/triangular-engine/lod-water/README.md#beaches). The owner accepted the demo video on 2026-12-25.
+- [x] Respect dry interiors such as boats and tunnels, with [`addDry`](../../projects/triangular-engine/lod-water/README.md#boats-tunnels-and-other-dry-spaces). The owner accepted the demo video on 2026-12-25.
+- [ ] Check flowing water inside a covered channel, with dry space around it.
 - [x] Connect flowing rivers, falls and floods to the sea using the simulation's low-resolution fields. [`addFlow`](../../projects/triangular-engine/lod-water/README.md#rivers-lakes-and-floods) joins them, with spray and cylinder ends. The owner accepted the demo video on 2026-12-25.
 - [ ] Evaluate optional underwater light shafts and caustics separately.
 - [ ] Stress large coordinates, moving origins, cylinder wrap and multiple views.
