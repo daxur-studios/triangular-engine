@@ -687,3 +687,13 @@ Plus aerial perspective: past 20 km the water mixes up to 65% toward the page's 
 **[finding]** Storm crests first showed almost no foam. Whitecaps now start at a lower crest steepness. A 1.6 m swell keeps a few flecks and a 5 m storm breaks clearly, in both looks.
 
 **[verification]** 17 unit tests, strict types and the library build passed. Browser checks passed with reversed depth, standard depth, multisampling and the WebGL 2 fallback: drawn water stayed within 13.3 mm of the physics height on all three worlds, with no holes. At 1080p on an RTX 3080 Laptop GPU the water added 0.09–0.54 ms per frame across 18 realistic view medians and 0.10–0.40 ms across 18 stylized ones. The slowest single batch was 0.89 ms, within the 1 ms goal. Integrated graphics were not measured, because Chrome would not select that adapter. The owner accepted the look on 2026-12-25 and asked for cylinders with ends and for flowing water that joins still water next.
+
+## 2026-12-25 · Rivers, splashes and cylinders with ends
+
+**[decision]** Flowing water is a square grid inside `LodWater`, not a second renderer. Any height-field simulation can fill it, so the library depends on none. The sea leaves the square and its waves fade into the flow with depth and height above sea level, which removes the seam. Foam and river colour are carried on the CPU at the simulation's rate.
+
+**[decision]** A cylinder takes an optional `lengthM`. The water stops there and the app supplies the end walls.
+
+**[finding]** Dotted lines on calm water had two causes. The turned ripple layers kept their slopes in the unturned axes, so ripples leaned along their crests. The ripple texture also gave its shortest wave only six texels. Slopes now turn with their pattern and the texture is 512 texels wide.
+
+**[verification]** 27 unit tests, strict types and the library build passed. With an external solver feeding the flow, drawn water stayed within 23 mm of the physics height on all three worlds, with no holes at the joins and no water lost, in WebGPU and the WebGL 2 fallback. The cylinder ends passed from inside, outside and below the hull. At 1080p on an RTX 3080 Laptop GPU, sea and river together cost 0.62–1.06 ms per frame across eight view medians, of which the river was 0.44–0.78 ms. The worst batch was 1.29 ms, just over the 1 ms goal set for open water. Taking in one simulation state cost 1.5 ms of CPU. After the ripple change, open water alone costs 0.13–0.40 ms across 18 realistic view medians. Integrated graphics were not measured. The look awaits the owner's review.
