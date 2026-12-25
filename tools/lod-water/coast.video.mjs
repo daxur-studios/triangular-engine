@@ -9,8 +9,8 @@ const shots = {
   wash: [[40, 26, 3.4, 0.45, -0.2], [37, 20, 2.8, 0.35, -0.18]],
   storm: [[48, 24, 7, 1.25, -0.2], [46, 20, 6, 1.2, -0.18]],
   tunnel: [[-72, 12, -3.4, 0, 0], [-72, 0, -3.4, 0.5, 0.12]],
-  gate: [[34, 26, 9, 0.75, -0.35], [38, 24, 8, 0.8, -0.33]],
-  crates: [[4, 10, 7, 0.75, -0.45], [6, 11, 6, 0.75, -0.42]],
+  gate: [[28, 20, 8.6, 0.75, -0.42], [30, 20, 8.2, 0.8, -0.4]],
+  crates: [[-3, 5, 7.6, 0.8, -0.5], [-5, 3, 7, 0.8, -0.5]],
   stylized: [[60, 74, 40, 0.85, -0.52], [44, 34, 9, 0.6, -0.28]],
   // These follow the boat: metres behind it, to its side and above the sea, then pitch.
   board: [[1.5, 0, 2.9, -0.72], [2.2, 0, 3.2, -0.5]],
@@ -102,7 +102,7 @@ export default defineVideo({
       await page.evaluate(() => { window.lab.river.gateDown = false; });
       await video.hold(4500);
     });
-    await play(page, 'crates', 5.5, `for (let i = 0; i < 4; i++) lab.river.sim.drop(48 + 3 * i, 8 + i, 58 + 2 * i);`);
+    await play(page, 'crates', 5.5, `for (let i = 0; i < 4; i++) lab.river.sim.drop(48 + 3 * i, 8 + 0.8 * i, 58 + 2 * i);`);
     await video.segment('crates', () => video.hold(5500));
     await play(page, 'stylized', 7, `lab.world('plane'); lab.addCoast(); lab.water.setLook('stylized'); lab.water.waveHeightM = window.sea = 1.6;`);
     await video.segment('stylized', () => video.hold(7000));
