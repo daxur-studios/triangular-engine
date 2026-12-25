@@ -1,0 +1,58 @@
+{
+  "id": "moon-rim-arch",
+  "version": 1,
+  "geology": {
+    "version": 1,
+    "body": "moon",
+    "seed": 2071829295,
+    "radiusM": 200000
+  },
+  "footprintM": 4,
+  "crater": {
+    "featureId": 7969,
+    "radiusM": 3694.1,
+    "centre": [
+      -0.828014945838261,
+      -0.13346020923927426,
+      -0.5445912430605829
+    ]
+  },
+  "anchor": {
+    "direction": [
+      -0.8191848530902488,
+      -0.14843747494564755,
+      -0.5539878089807284
+    ],
+    "elevationM": 476.41,
+    "latitudeDeg": -8.536,
+    "outwardBearingDeg": 220.1
+  },
+  "axes": [
+    "along rim",
+    "up",
+    "outward"
+  ],
+  "arch": {
+    "spanM": 140,
+    "clearM": 110,
+    "halfWidthM": 150,
+    "heightM": 150,
+    "offsetM": 20,
+    "halfThicknessM": [
+      36,
+      20
+    ],
+    "rootM": 80,
+    "roughM": 5
+  },
+  "ground": {
+    "feetM": [
+      -0.7,
+      -3.3
+    ],
+    "highestInOpeningM": 2.2,
+    "dropToFloorM": 526,
+    "dropOutsideM": 162,
+    "flightLineClearanceM": 54
+  }
+}
