@@ -41,6 +41,8 @@ renderer.render(scene, camera);
 | `sphere` | Centred on the origin | Outside |
 | `cylinder` | Inner wall around the Z axis | Towards the axis |
 
+A cylinder runs on without end unless you give it a `lengthM`. With one, the water stops half that length either side of the origin, and a viewer outside can look in through an open end. Build a wall at each end, reaching at least above the waves: the cut water has no side of its own.
+
 `body` places that frame in the scene by position and rotation. Everything is drawn relative to the camera, so an Earth-sized planet and a floating origin both work.
 
 ## Waves and physics
@@ -48,6 +50,27 @@ renderer.render(scene, camera);
 `water.heightAt(point)` gives the height above sea level at a point of the body frame. It is the surface you see near the camera, so buoyancy and boats can use it. `Swell` is the same function without a renderer, for a server or a worker. Height depends only on place, time and wave height, so there is nothing to synchronise except those.
 
 `waveHeightM` is the significant wave height. `SEA_STATES` names three: calm (0.35 m), swell (1.6 m) and storm (5 m). Change it gradually for weather. Whitecaps follow from how steep the crests are.
+
+## Rivers, lakes and floods
+
+`water.addFlow` puts a square of flowing water into the sea. Your own grid simulation moves the water. This draws it, and joins it to the open sea with no line between the two.
+
+```ts
+const flow = water.addFlow({ cellsX: 128, cellsZ: 128, cellM: 1, frame }); // frame: grid middle at sea level, Y up
+// After each tick of the simulation:
+flow.set({ bed, depth, velocityX, velocityZ }, tickSeconds);
+// Between ticks, 0 to 1:
+flow.blend = sinceTick / tickSeconds;
+```
+
+- Heights are metres above sea level. Water at the border of the square must be at sea level, or absent.
+- The sea's waves run in where the water is deep and at sea level. They fade in shallows and stop where a river stands higher.
+- Rough water makes foam by itself. The current carries foam and the river's colour away, and both fade. `flow.addFoam` adds more.
+- `water.sample(point)` gives height, depth and current for buoyancy and drag, in sea and river alike.
+- `flow.toBody(x, z, height)` bends terrain to match the water on a planet or in a habitat.
+- One body of water takes up to four squares. They can't overlap.
+
+`water.splash(point, speed, radius)` throws up drops and mist where something hits the water. Rough flowing water throws its own, limited by `sprayRate`. Drops are for show and follow `time`, so they pause with it.
 
 ## Looks
 
@@ -60,7 +83,9 @@ The water is two ordinary meshes at the start of the transparent queue. One is a
 ## Limits
 
 - `logarithmicDepthBuffer` isn't supported. Use `reversedDepthBuffer`.
-- Shorelines, breaking waves on beaches, wakes and splashes aren't included yet.
+- Breaking waves on beaches, lasting foam on the open sea, and wakes aren't included yet.
+- Flowing water is one height per cell. It can't overhang, so a waterfall is a steep slope.
+- Drops fall back to the height they left from, and don't collide with anything.
 - Reflections show the sky colours only, not scene objects.
 - The surface beyond the wave grid doesn't write depth, so transparent objects behind it still draw over it.
 - On the WebGL 2 fallback, `readRenderTargetPixelsAsync` in three.js 0.187 leaves the wrong buffer bound, and later scene copies fail. `tools/lod-water/check.mjs` shows a reset.

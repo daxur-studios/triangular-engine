@@ -12,7 +12,8 @@ function tile(pixels: Uint8Array, size: number, anisotropy: number): DataTexture
 
 /** Tileable slopes of small waves in RG. Mips average slopes, which avoids aliased glints. B holds broad variation. */
 export function rippleTexture(): DataTexture {
-  const size = 256;
+  // At least twelve texels to the shortest wave. With six, their grid shows in calm reflections. A power of two.
+  const size = 512;
   const pixels = new Uint8Array(size * size * 4);
   // Every direction and size, equally steep. Few or regular waves show up as a woven pattern.
   const waves = Array.from({ length: 56 }, (_, i) => {
@@ -24,24 +25,26 @@ export function rippleTexture(): DataTexture {
   const sines = waves.map(([x, z]) =>
     Float32Array.from({ length: size }, (_, i) => Math.sin((i * 2 * Math.PI) / size + 7.3 * x + 3.1 * z)),
   );
-  for (let j = 0; j < size; j++) {
-    for (let i = 0; i < size; i++) {
-      let dx = 0;
-      let dz = 0;
-      let broad = 0;
-      waves.forEach(([x, z], w) => {
-        const a = sines[w][(((i * x + j * z) % size) + size) % size];
-        const steep = 9 / Math.hypot(x, z);
-        dx += x * a * steep;
-        dz += z * a * steep;
-        if (w < 14) broad += a;
-      });
-      const p = 4 * (j * size + i);
-      pixels[p] = clampByte(128 + dx);
-      pixels[p + 1] = clampByte(128 + dz);
-      pixels[p + 2] = clampByte(128 + 22 * broad);
-      pixels[p + 3] = 255;
+  const sums = new Float32Array(size * size * 3);
+  waves.forEach(([x, z], w) => {
+    const sine = sines[w];
+    const steep = 9 / Math.hypot(x, z);
+    const [alongX, alongZ, broad] = [x * steep, z * steep, w < 14 ? 1 : 0];
+    let o = 0;
+    for (let j = 0; j < size; j++) {
+      for (let i = 0; i < size; i++) {
+        const a = sine[(i * x + j * z) & (size - 1)];
+        sums[o++] += a * alongX;
+        sums[o++] += a * alongZ;
+        sums[o++] += a * broad;
+      }
     }
+  });
+  for (let p = 0; p < size * size; p++) {
+    pixels[4 * p] = clampByte(128 + sums[3 * p]);
+    pixels[4 * p + 1] = clampByte(128 + sums[3 * p + 1]);
+    pixels[4 * p + 2] = clampByte(128 + 22 * sums[3 * p + 2]);
+    pixels[4 * p + 3] = 255;
   }
   return tile(pixels, size, 4);
 }

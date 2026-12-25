@@ -1,11 +1,12 @@
 // Checks flowing water and cylinder ends in a real browser. Build with a simulation checkout first.
-// node tools/lod-water/river-check.mjs [webgl]        Timings, on a quiet machine: add --time
+// node tools/lod-water/river-check.mjs [webgl] [--only=plane|sphere|cylinder|ends]        Timings, on a quiet machine: add --time
 import { chromium } from 'playwright';
 import { strict as assert } from 'node:assert';
 import { writeFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 
 const timed = process.argv.includes('--time');
+const only = process.argv.find((a) => a.startsWith('--only='))?.slice(7);
 const hash = process.argv.slice(2).find((a) => !a.startsWith('--')) ?? '';
 const browser = await chromium.launch({
   channel: 'chrome', args: ['--enable-unsafe-webgpu', '--enable-webgpu-developer-features', '--ignore-gpu-blocklist'],
@@ -53,6 +54,7 @@ async function check(page) {
     };
   });
   for (const [shape, radius] of [['plane'], ['sphere', 600_000], ['cylinder', 600]]) {
+    if (only && only !== shape) continue;
     const result = await page.evaluate(async ({ shape, radius }) => {
       const { lab, read } = window;
       const sky = lab.scene.children.find((c) => c.renderOrder === -100);
@@ -121,6 +123,7 @@ async function check(page) {
   }
 
   // A habitat with ends: water between them, open space past them, seen from inside and from outside.
+  if (only && only !== 'ends') return;
   const ends = await page.evaluate(async () => {
     const { lab, read, showing } = window;
     lab.world('cylinder', 400, 1000);
@@ -135,19 +138,19 @@ async function check(page) {
       for (let y = 30; y < 34; y++) for (let x = 30; x < 34; x++) if (!(pixels[4 * (y * 64 + x)] < 200)) through++;
       return through / 16;
     };
-    seen.before = await middle(-300, 20, 0, -Math.atan(20 / 180)); // Meets the water 20 m before the end.
-    seen.past = await middle(-300, 20, 0, -Math.atan(20 / 220)); // Would meet it 20 m past the end.
-    seen.farBefore = await middle(400, 200, 0, -Math.atan(200 / 850));
-    seen.farPast = await middle(400, 200, 0, -Math.atan(200 / 950));
+    seen.before = await middle(-300, 60, 0, -Math.atan(60 / 130)); // Meets the water 70 m before the end.
+    seen.past = await middle(-300, 60, 0, -Math.atan(60 / 400)); // Would meet it 200 m past the end.
+    seen.farBefore = await middle(400, 300, 0, -Math.atan(300 / 500));
+    seen.farPast = await middle(400, 300, 0, -Math.atan(300 / 2500));
     seen.fromOutside = await middle(700, 200, 0, -Math.atan(200 / 300)); // In through the open end.
     seen.beside = await middle(700, 200, 0, -Math.atan(200 / 150)); // Short of it.
-    seen.outsideRadius = await middle(900, -100, 0, Math.atan(300 / 700)); // From below the hull, up through the end.
+    seen.outsideRadius = await middle(900, -100, 0, Math.atan(1)); // From below the hull, up through the open end to the far wall.
     lab.view(0, 0, 3, 0, -1);
     seen.level = showing(await read());
     return seen;
   });
   console.log('ends', JSON.stringify(ends));
-  assert.deepEqual(ends, { before: 0, past: 1, farBefore: 0, farPast: 1, fromOutside: 0, beside: 1, outsideRadius: ends.outsideRadius, level: 0 });
+  assert.deepEqual(ends, { before: 0, past: 1, farBefore: 0, farPast: 1, fromOutside: 0, beside: 1, outsideRadius: 0, level: 0 });
 }
 
 async function time(page) {

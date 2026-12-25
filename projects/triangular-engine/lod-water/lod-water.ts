@@ -928,7 +928,7 @@ export class LodWater {
     const soft = mix(0.13, 0.03, u.stylized).add(blur);
     const edge = kept.oneMinus();
     const cover = smoothstep(edge.sub(soft), edge.add(soft), web).mul(smoothstep(0.012, 0.12, amount));
-    return vec4(cover, amount.mul(0.75), broad.gb.sub(0.5).add(fine.gb.sub(0.5).mul(0.42)).mul(cover));
+    return vec4(cover, amount.mul(0.75), broad.gb.sub(0.5).add(turnBack(fine.gb.sub(0.5)).mul(0.42)).mul(cover));
   }
 
   /** Fine ripples, fading out where they fall below a pixel. */
@@ -937,16 +937,12 @@ export class LodWater {
     const at = p.xz;
     const map = ripples.map!;
     const strength = this.u.ripple.mul(mix(1, 0.35, this.u.stylized));
-    const base: Node = texture(map, at.mul(LAYERS[0][0]).add(a)).toVar();
-    const vast: Node = texture(map, turn(at).mul(LAYERS[5][0]).add(d)).toVar();
-    // Every tile is the same, and calm water shows it. Patches of stronger and weaker ripples, each set by a layer
-    // several times wider, hide the grid without bending the pattern.
-    const patchy = (b: Node) => smoothstep(0.32, 0.68, b).mul(1.5).add(0.25);
-    const gusts: Node = patchy(texture(map, at.mul(LAYERS[6][0]).add(e)).b).toVar();
-    const slope: Node = base.rg.sub(0.5).mul(patchy(vast.b)).mul(smoothstep(150, 900, t).oneMinus());
-    const wide: Node = vast.rg.sub(0.5).mul(0.55).mul(gusts).mul(smoothstep(900, 4500, t).oneMinus());
-    const mid: Node = texture(map, turn(at).mul(LAYERS[1][0]).add(b)).gr.sub(0.5).mul(0.63).mul(patchy(base.b)).mul(smoothstep(40, 320, t).oneMinus());
-    const fine: Node = texture(map, at.mul(LAYERS[2][0]).add(c)).rg.sub(0.5).mul(0.35).mul(patchy(base.b)).mul(smoothstep(8, 60, t).oneMinus());
+    // Gusts: from high up the widest layer repeats many times in one view.
+    const gusts: Node = texture(map, at.mul(LAYERS[6][0]).add(e)).b.sub(0.5).mul(1.2).add(1);
+    const slope: Node = texture(map, at.mul(LAYERS[0][0]).add(a)).rg.sub(0.5).mul(smoothstep(200, 1300, t).oneMinus());
+    const wide: Node = turnBack(texture(map, turn(at).mul(LAYERS[5][0]).add(d)).rg.sub(0.5)).mul(0.55).mul(gusts).mul(smoothstep(1500, 7000, t).oneMinus());
+    const mid: Node = turnBack(texture(map, turn(at).mul(LAYERS[1][0]).add(b)).rg.sub(0.5)).mul(0.63).mul(smoothstep(80, 700, t).oneMinus());
+    const fine: Node = texture(map, at.mul(LAYERS[2][0]).add(c)).rg.sub(0.5).mul(0.35).mul(smoothstep(20, 180, t).oneMinus());
     return slope.add(wide).add(mid).add(fine).mul(strength).mul(0.62);
   }
 
@@ -1114,6 +1110,11 @@ function waterMaterial(name: string): NodeMaterial {
 
 function turn(at: Node): Node {
   return vec2(at.x.mul(0.8).sub(at.y.mul(0.6)), at.x.mul(0.6).add(at.y.mul(0.8)));
+}
+
+/** A slope read from a turned pattern, in the axes from before the turn. Without this, ripples lean along their crests. */
+function turnBack(slope: Node): Node {
+  return vec2(slope.x.mul(0.8).add(slope.y.mul(0.6)), slope.y.mul(0.8).sub(slope.x.mul(0.6)));
 }
 
 /** Any two directions along the surface under a vertical. */

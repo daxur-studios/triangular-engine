@@ -111,7 +111,7 @@ export class WaterScene {
       return m.makeBasis(x, up, new Vector3(0, 0, 1)).setPosition(up.clone().multiplyScalar(h - r).setZ(v));
     }
     const b = v / r + 0.5; // Away from every special place.
-    const a = u / r + 0.3;
+    const a = u / (r * Math.cos(b)) + 0.3; // Metres stay metres away from the equator.
     const up = new Vector3(Math.sin(a) * Math.cos(b), Math.cos(a) * Math.cos(b), Math.sin(b));
     const x = new Vector3(Math.cos(a), -Math.sin(a), 0);
     return m.makeBasis(x, up, x.clone().cross(up)).setPosition(up.clone().multiplyScalar(r + h));
