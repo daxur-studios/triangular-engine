@@ -72,6 +72,33 @@ flow.blend = sinceTick / tickSeconds;
 
 `water.splash(point, speed, radius)` throws up drops and mist where something hits the water. Rough flowing water throws its own, limited by `sprayRate`. Drops are for show and follow `time`, so they pause with it.
 
+## Beaches
+
+Give the sea the ground near a coast, and waves break on it.
+
+```ts
+water.setShore({ cellsX: 300, cellsZ: 300, cellM: 1, frame, bed }); // bed: ground in metres above sea level
+```
+
+- Breakers slow down in the shallows and turn to face the beach. They wrap round islands and are smaller in the lee.
+- Each one leaves foam that thins out behind it, runs up the sand and leaves it wet. Their size follows `waveHeightM`.
+- `heightAt` and `sample` include them, and `sample().depth` uses this ground.
+- They depend only on place, time and wave height, like the open sea. Nothing is stored or stepped.
+- The square is worked out once, in the call. Move it by calling `setShore` again. Breakers fade out at its border and close to flowing water.
+- One body of water has one shore. `setShore(undefined)` removes it.
+
+## Boats, tunnels and other dry spaces
+
+`water.addDry({ kind, object, size })` keeps water out of a box, an ellipsoid or a cylinder that moves with `object`. It returns a function that lets the water back in. A camera inside sees the sea through the walls, starting where the space ends. Use up to eight, overlapping where a hull needs more than one. `water.isDry(point)` tells physics the same thing.
+
+## Wakes
+
+`water.disturb(point, velocity, radius, seconds, draft)` pushes water aside. Call it each step for each thing that moves through the surface, with its speed relative to the water. Waves spread behind it, with foam. They cover a square of about 96 m that follows the viewer, over sea and river alike.
+
+Wakes are for show. `heightAt` leaves them out, so a boat never rides its own wake, and players with different views agree on the physics. `water.wakeAt(point)` reads them.
+
+An object that should hold a river back belongs in your simulation, for example by raising its bed there. The drawn water follows.
+
 ## Looks
 
 `setLook('realistic' | 'stylized')` starts from a named look. Pass an object to change parts of it, such as `{ deep: '#1b2a49', stylized: 0.4 }`. Set `horizon` and `zenith` to your own sky's colours, because the water reflects those two and not the scene.
@@ -83,7 +110,7 @@ The water is two ordinary meshes at the start of the transparent queue. One is a
 ## Limits
 
 - `logarithmicDepthBuffer` isn't supported. Use `reversedDepthBuffer`.
-- Breaking waves on beaches, lasting foam on the open sea, and wakes aren't included yet.
+- Breakers don't curl over, and whitecaps on the open sea leave no lasting foam.
 - Flowing water is one height per cell. It can't overhang, so a waterfall is a steep slope.
 - Drops fall back to the height they left from, and don't collide with anything.
 - Reflections show the sky colours only, not scene objects.

@@ -53,6 +53,7 @@
               "../atmosphere/**/*.spec.ts",
               "../cloud-volumes/**/*.spec.ts",
               "../lod-surface/**/*.spec.ts",
+              "../lod-water/**/*.spec.ts",
               "../gpu-data-flow/**/*.spec.ts",
               "../development-map/**/*.spec.ts",
               "../force-graph/**/*.spec.ts",

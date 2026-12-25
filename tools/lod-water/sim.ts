@@ -2,7 +2,7 @@
 import { Core } from '@sim/core.ts';
 import { World } from '@sim/world.ts';
 import { CommandBatch, NO_SEGMENT, SEG_NEVER_LIVE } from '@sim/commands.ts';
-import { FLOW_CELLS as N, FLOW_HZ, FlowWater } from '@sim/flow-water.ts';
+import { FLOW_CELLS as N, FLOW_HZ, FlowObstacles, FlowWater, type FlowObstacle } from '@sim/flow-water.ts';
 import type { RiverSim, RiverSimFactory } from './river';
 
 const HALF = 0.45;
@@ -17,6 +17,8 @@ export async function connect(core: Uint8Array<ArrayBuffer>, flowing: Uint8Array
     // The sea starts full. Hollows inland start dry.
     for (let c = 0; c < N * N; c++) if (bed[c] < 0 && c % N > 80) river.depth[c] = -bed[c];
     river.addSource(spring, rate);
+    const obstacles = new FlowObstacles(river);
+    let posts: FlowObstacle[] = [];
     const velocityX = new Float32Array(N * N);
     const velocityZ = new Float32Array(N * N);
     const currents = () => {
@@ -59,6 +61,7 @@ export async function connect(core: Uint8Array<ArrayBuffer>, flowing: Uint8Array
       get flowed() { return flowed; },
       crates: () => p,
       balance: () => ({ supplied: river.supplied, toSea: -river.fromSea, volume: river.volume() }),
+      block(list) { posts = list.map(([x, z, radius, top]) => ({ x, z, radius, top })); },
       settle(seconds, onTick) {
         const ticks = seconds * FLOW_HZ;
         for (let t = 0; t < ticks; t++) {
@@ -143,6 +146,7 @@ export async function connect(core: Uint8Array<ArrayBuffer>, flowing: Uint8Array
           p = Float64Array.from(world.positions());
         }
         if (flowed) {
+          obstacles.update(posts);
           river.tick();
           currents();
         }

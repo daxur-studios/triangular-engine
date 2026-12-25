@@ -4,6 +4,7 @@ import { WebGPURenderer } from 'three/webgpu';
 import { LodWater } from '../../projects/triangular-engine/lod-water/lod-water';
 import type { WaterShape } from '../../projects/triangular-engine/lod-water/water-shape';
 import { River, type RiverSimFactory } from './river';
+import { Coast } from '../../projects/demo-app/src/app/pages/lod-water/coast';
 import { WaterScene } from '../../projects/demo-app/src/app/pages/lod-water/water-scene';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -25,6 +26,7 @@ const camera = new T.PerspectiveCamera(60, innerWidth / innerHeight, reversed ? 
 const world = new WaterScene(scene);
 let water: LodWater;
 let river: River | undefined;
+let coast: Coast | undefined;
 let walls: T.Group | undefined;
 
 const lab = {
@@ -32,9 +34,12 @@ const lab = {
   frameAt: (u: number, v: number, h: number) => world.frameAt(u, v, h),
   get water() { return water; },
   get river() { return river; },
+  get coast() { return coast; },
   world(kind: WaterShape['kind'], radiusM = kind === 'cylinder' ? 1200 : 6_371_000, lengthM?: number) {
     river?.dispose();
     river = undefined;
+    coast?.dispose();
+    coast = undefined;
     walls?.removeFromParent();
     walls = undefined;
     water?.dispose();
@@ -50,7 +55,18 @@ const lab = {
     const { riverSim } = window as unknown as { riverSim?: RiverSimFactory };
     if (!riverSim) throw Error('Build with a simulation checkout: node tools/lod-water/build.mjs <root>');
     world.things.clear();
-    river = new River(water, world.body, world.frameAt(0, 0, 0), riverSim);
+    river = new River(water, world.body, world.frameAt(0, 0, 0), riverSim, world.frameAt(-41, -2, 0));
+  },
+  /** A bay with breakers, a boat and a tunnel. */
+  addCoast() {
+    world.things.clear();
+    coast = new Coast(water, world.body, world.frameAt(0, 0, 0));
+  },
+  /** Run the clock and whatever moves in the scene. */
+  advance(seconds: number) {
+    if (river) river.advance(seconds);
+    else water.time += seconds;
+    coast?.advance(seconds);
   },
   /** A hull around a habitat with ends: a glass disc and a ring of beach at each. */
   addHull() {

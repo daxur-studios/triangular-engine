@@ -13,6 +13,8 @@ export interface RiverSim extends FlowFields {
   /** Splashes in the last step: x, y, z, speed. */
   readonly splashes: readonly (readonly [number, number, number, number])[];
   drop(x: number, y: number, z: number): void;
+  /** Stand something in the river: upright posts of x, z, radius and height of the top. None clears it. */
+  block(posts: readonly (readonly [number, number, number, number])[]): void;
   settle(seconds: number, onTick: () => void): void;
   /** Cubic metres added, held and given to the sea. */
   balance(): { supplied: number; toSea: number; volume: number };
@@ -20,6 +22,8 @@ export interface RiverSim extends FlowFields {
 export type RiverSimFactory = (bed: Float32Array, spring: readonly number[], rate: number) => RiverSim;
 
 const HALF = LAND_SIZE / 2;
+/** Where the gate stands along the river. */
+const GATE_X = 78;
 
 /** The island, its flowing water and its crates, on any of the three worlds. */
 export class River {
@@ -31,8 +35,12 @@ export class River {
   private owed = 0;
   private sinceTick = 0;
   clock = 0;
+  readonly gate: T.Mesh;
+  private lowered = 0;
+  gateDown = false;
+  private before = new Float64Array(0);
 
-  constructor(readonly water: LodWater, body: T.Object3D, frame: T.Matrix4, factory: RiverSimFactory) {
+  constructor(readonly water: LodWater, body: T.Object3D, frame: T.Matrix4, factory: RiverSimFactory, shoreFrame: T.Matrix4) {
     const n = LAND_SIZE;
     this.flow = water.addFlow({ cellsX: n, cellsZ: n, frame });
     const bed = new Float32Array(n * n);
@@ -52,6 +60,26 @@ export class River {
     body.add(this.land, this.crates, this.rocks);
     this.sim.settle(260, () => this.flow.set(this.sim, 1 / 30));
     this.plant();
+    // The rest of the island's coast, and the bed under its surf.
+    const [cellsX, cellsZ] = [326, 424];
+    const coast = Float32Array.from({ length: cellsX * cellsZ }, (_, c) => landHeight(-139.5 + (c % cellsX), -149.5 + Math.floor(c / cellsX)));
+    water.setShore({ cellsX, cellsZ, frame: shoreFrame, bed: coast });
+    this.gate = new T.Mesh(new T.BoxGeometry(1.4, 5, 21), new T.MeshStandardMaterial({ color: 0x9a8f7f, roughness: 0.9 }));
+    this.rocks.add(this.gate);
+    this.moveGate(1);
+  }
+
+  /** A stone gate across the river. The water it holds back is the simulation's, not a picture of it. */
+  private moveGate(seconds: number): void {
+    this.lowered = T.MathUtils.clamp(this.lowered + (this.gateDown ? seconds : -seconds) / 1.6, 0, 1);
+    const [x, z] = [GATE_X, riverZ(GATE_X)];
+    const foot = new T.Vector3(...this.at(x, z, 0));
+    const up = new T.Vector3(...this.at(x, z, 1)).sub(foot).normalize();
+    const along = new T.Vector3(...this.at(x + 1, z, 0)).sub(foot).normalize();
+    this.gate.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(along, up, along.clone().cross(up)));
+    this.gate.position.copy(foot).addScaledVector(up, 7.4 - 5.2 * this.lowered);
+    this.gate.visible = this.lowered > 0;
+    this.sim.block(this.lowered < 0.9 ? [] : Array.from({ length: 21 }, (_, i) => [x, z - 10 + i, 0.9, 4.6] as const));
   }
 
   at(x: number, z: number, h: number) {
@@ -64,6 +92,7 @@ export class River {
       this.owed -= 1 / 60;
       this.clock += 1 / 60;
       this.water.time = this.clock;
+      this.moveGate(1 / 60);
       this.sim.step((x, z) => {
         const { height, velocity } = this.water.sample(this.at(x, z, 0));
         // Back from the body to the grid. The grid's axes are the first and third columns of its frame.
@@ -74,6 +103,7 @@ export class River {
           vz: velocity[0] * e[8] + velocity[1] * e[9] + velocity[2] * e[10],
         };
       });
+      this.ripple();
       for (const [x, y, z, speed] of this.sim.splashes) this.water.splash(this.at(x, z, y), speed, 0.6);
       if (this.sim.flowed) {
         this.flow.set(this.sim, 1 / 30);
@@ -83,6 +113,27 @@ export class River {
     // Two steps to a tick: show the state half-way, then the whole of it.
     this.flow.blend = Math.min(1, (this.sinceTick + 1 + this.owed * 60) / 2);
     this.pose();
+  }
+
+  /** Each floating crate pushes the water it moves through. */
+  private ripple(): void {
+    const p = this.sim.crates();
+    const e = this.flow.frame.elements;
+    for (let c = 0; c < p.length / 24; c++) {
+      const middle = (from: Float64Array, axis: number) => {
+        let sum = 0;
+        for (let k = 0; k < 8; k++) sum += from[24 * c + 3 * k + axis] / 8;
+        return sum;
+      };
+      if (this.before.length < 24 * (c + 1)) continue;
+      const [x, y, z] = [0, 1, 2].map((a) => middle(p, a));
+      const { height, velocity, depth } = this.water.sample(this.at(x, z, 0));
+      if (depth < 0.1 || Math.abs(y - height) > 0.6) continue;
+      const [vx, vz] = [(x - middle(this.before, 0)) * 60, (z - middle(this.before, 2)) * 60];
+      const drift = [0, 1, 2].map((a) => e[a] * vx + e[8 + a] * vz - velocity[a]) as [number, number, number];
+      this.water.disturb(this.at(x, z, height), drift, 0.55, 1 / 60, 0.3);
+    }
+    this.before = Float64Array.from(p);
   }
 
   private pose(): void {
@@ -200,6 +251,7 @@ export class River {
 
   dispose(): void {
     this.water.removeFlow(this.flow);
+    this.water.setShore(undefined);
     this.rocks.removeFromParent();
     for (const mesh of [this.land, this.crates, ...(this.rocks.children as T.Mesh[])]) {
       mesh.removeFromParent();

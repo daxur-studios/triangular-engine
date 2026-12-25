@@ -1,4 +1,5 @@
-import { BufferAttribute, BufferGeometry, DynamicDrawUsage, Matrix4, Vector3 } from 'three';
+import { BufferAttribute, BufferGeometry, DynamicDrawUsage } from 'three';
+import { WaterPatch, type WaterPatchOptions } from './water-patch';
 import type { SprayDrop } from './water-spray';
 import type { Vec3, WaterShape } from './water-shape';
 
@@ -13,17 +14,7 @@ export interface FlowFields {
   readonly velocityZ: ArrayLike<number>;
 }
 
-export interface WaterFlowOptions {
-  readonly cellsX: number;
-  readonly cellsZ: number;
-  /** Side of a cell in metres. Default 1. */
-  readonly cellM?: number;
-  /**
-   * Places the middle of the grid in the body frame: a point at sea level, with Y up, and X and Z along the grid. On a
-   * cylinder X must run around the wall and Z along the axis.
-   */
-  readonly frame: Matrix4;
-}
+export type WaterFlowOptions = WaterPatchOptions;
 
 /** Water at one place, for buoyancy and drag. */
 export interface WaterSample {
@@ -54,11 +45,7 @@ const smooth = (lo: number, hi: number, x: number) => {
  * It replaces the open sea inside its square. Where its water stands deep at sea level the sea's own waves run in, so
  * there is no line between the two. Keep the water at its border at sea level, or dry.
  */
-export class WaterFlow {
-  readonly cellsX: number;
-  readonly cellsZ: number;
-  readonly cellM: number;
-  readonly frame: Matrix4;
+export class WaterFlow extends WaterPatch {
   /** How far the drawn surface has moved from the state before to the latest one, 0 to 1. Lower it between ticks. */
   blend = 1;
 
@@ -76,9 +63,7 @@ export class WaterFlow {
   private readonly past: BufferAttribute;
   private readonly foamNext: Float32Array;
   private readonly riverNext: Float32Array;
-  private readonly inverse: Matrix4;
   private readonly depth: Float32Array;
-  private readonly at = new Vector3();
   private started = false;
   /** Cells where the water breaks up, how hard, and the sum of that. */
   private readonly roughCells: number[] = [];
@@ -86,22 +71,9 @@ export class WaterFlow {
   /** @internal */
   roughness = 0;
 
-  constructor(
-    readonly shape: WaterShape,
-    options: WaterFlowOptions,
-  ) {
-    const { cellsX, cellsZ, cellM = 1, frame } = options;
-    if (!(Number.isInteger(cellsX) && Number.isInteger(cellsZ) && cellsX > 2 && cellsZ > 2 && cellM > 0)) {
-      throw new RangeError('Expected at least 3 by 3 cells of a positive size');
-    }
-    if (shape.kind === 'cylinder' && Math.abs(frame.elements[2]) > 1e-3) {
-      throw new RangeError('On a cylinder the X axis of a flow must run around the wall');
-    }
-    this.cellsX = cellsX;
-    this.cellsZ = cellsZ;
-    this.cellM = cellM;
-    this.frame = frame.clone();
-    this.inverse = frame.clone().invert();
+  constructor(shape: WaterShape, options: WaterFlowOptions) {
+    super(shape, options);
+    const { cellsX, cellsZ, cellM } = this;
     const count = cellsX * cellsZ;
     this.foam = new Float32Array(count);
     this.river = new Float32Array(count);
@@ -145,24 +117,6 @@ export class WaterFlow {
     this.geometry.setAttribute('flowMotion', (this.motion = live(4)));
     this.geometry.setAttribute('flowPast', (this.past = live(2)));
     this.geometry.setIndex(new BufferAttribute(index, 1));
-  }
-
-  /** Half the size of the drawn square, in metres: from the middle to the outermost cell centres. */
-  get halfX(): number {
-    return ((this.cellsX - 1) * this.cellM) / 2;
-  }
-  get halfZ(): number {
-    return ((this.cellsZ - 1) * this.cellM) / 2;
-  }
-
-  /**
-   * Body-frame position of a point `height` metres above sea level, `x` and `z` metres over the surface from the
-   * middle. Build terrain with it and the ground bends with the water.
-   */
-  toBody(x: number, z: number, height: number): Vec3 {
-    const { rest, up } = this.bend(x, z);
-    this.at.set(rest[0] + up[0] * height, rest[1] + up[1] * height, rest[2] + up[2] * height).applyMatrix4(this.frame);
-    return [this.at.x, this.at.y, this.at.z];
   }
 
   /**
@@ -288,6 +242,14 @@ export class WaterFlow {
     });
   }
 
+  /** @internal Metres from a body-frame point to the square, below zero inside it. */
+  distance(point: Vec3): number {
+    const { x, z, above } = this.toGrid(point);
+    if (!above) return Infinity;
+    const past = (at: number, cells: number) => Math.max(-at, at - (cells - 1));
+    return Math.max(past(x, this.cellsX), past(z, this.cellsZ)) * this.cellM;
+  }
+
   /** @internal The flow at a body-frame point, or undefined outside the square. `share` is that of the sea's waves. */
   read(point: Vec3): (WaterSample & { share: number; slopeX: number; slopeZ: number }) | undefined {
     const { cellsX: nx, cellsZ: nz } = this;
@@ -320,40 +282,6 @@ export class WaterFlow {
       slopeZ: mix((o) => motion[4 * o + 1]),
       velocity: [e[0] * vx + e[8] * vz, e[1] * vx + e[9] * vz, e[2] * vx + e[10] * vz],
     };
-  }
-
-  /** Cells from the first cell's centre, for a body-frame point. */
-  private toGrid(point: Vec3): { x: number; z: number; above: boolean } {
-    const shape = this.shape;
-    const at = this.at.set(point[0], point[1], point[2]).applyMatrix4(this.inverse);
-    let { x, z } = at;
-    let above = true;
-    if (shape.kind === 'cylinder') {
-      above = shape.radiusM - at.y > 0;
-      x = Math.atan2(at.x, shape.radiusM - at.y) * shape.radiusM;
-    } else if (shape.kind === 'sphere') {
-      // Follow the vertical down to the still surface.
-      const scale = shape.radiusM / Math.hypot(at.x, at.y + shape.radiusM, at.z);
-      above = at.y > -shape.radiusM;
-      x *= scale;
-      z *= scale;
-    }
-    return { x: x / this.cellM + (this.cellsX - 1) / 2, z: z / this.cellM + (this.cellsZ - 1) / 2, above };
-  }
-
-  /** The still surface and its vertical, in the grid's frame. */
-  private bend(x: number, z: number): { rest: Vec3; up: Vec3 } {
-    const shape = this.shape;
-    if (shape.kind === 'plane') return { rest: [x, 0, z], up: [0, 1, 0] };
-    const r = shape.radiusM;
-    if (shape.kind === 'cylinder') {
-      const s = Math.sin(x / r);
-      const half = Math.sin(x / (2 * r));
-      return { rest: [s * r, 2 * r * half * half, z], up: [-s, Math.cos(x / r), 0] };
-    }
-    const q = (x * x + z * z) / (r * r);
-    const drop = (q * r) / (Math.sqrt(1 - q) + 1);
-    return { rest: [x, -drop, z], up: [x / r, 1 - drop / r, z / r] };
   }
 
   /** Move foam and river water with the current, make new foam where the water is rough, and let both fade. */
