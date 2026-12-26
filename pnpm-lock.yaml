@@ -39,14 +39,14 @@ importers:
         specifier: ^20.3.23
         version: 20.3.23(@angular/common@20.3.23(@angular/core@20.3.23(@angular/compiler@20.3.23)(rxjs@7.8.2)(zone.js@0.15.1))(rxjs@7.8.2))(@angular/core@20.3.23(@angular/compiler@20.3.23)(rxjs@7.8.2)(zone.js@0.15.1))(@angular/platform-browser@20.3.23(@angular/animations@20.3.23(@angular/core@20.3.23(@angular/compiler@20.3.23)(rxjs@7.8.2)(zone.js@0.15.1)))(@angular/common@20.3.23(@angular/core@20.3.23(@angular/compiler@20.3.23)(rxjs@7.8.2)(zone.js@0.15.1))(rxjs@7.8.2))(@angular/core@20.3.23(@angular/compiler@20.3.23)(rxjs@7.8.2)(zone.js@0.15.1)))(rxjs@7.8.2)
       '@daxur-studios/mermaid-runtime':
-        specifier: file:ignore/packages/daxur-studios-mermaid-runtime-0.1.0.tgz
-        version: file:ignore/packages/daxur-studios-mermaid-runtime-0.1.0.tgz(@angular/cdk@20.2.14(@angular/common@20.3.23(@angular/core@20.3.23(@angular/compiler@20.3.23)(rxjs@7.8.2)(zone.js@0.15.1))(rxjs@7.8.2))(@angular/core@20.3.23(@angular/compiler@20.3.23)(rxjs@7.8.2)(zone.js@0.15.1))(rxjs@7.8.2))(@angular/common@20.3.23(@angular/core@20.3.23(@angular/compiler@20.3.23)(rxjs@7.8.2)(zone.js@0.15.1))(rxjs@7.8.2))(@angular/core@20.3.23(@angular/compiler@20.3.23)(rxjs@7.8.2)(zone.js@0.15.1))(@angular/material@20.2.14(893fe1256837e17e251609b2ecee1087))(mermaid@11.17.2)(rxjs@7.8.2)
+        specifier: file:ignore/packages/daxur-studios-mermaid-runtime-0.3.0.tgz
+        version: file:ignore/packages/daxur-studios-mermaid-runtime-0.3.0.tgz(@angular/cdk@20.2.14(@angular/common@20.3.23(@angular/core@20.3.23(@angular/compiler@20.3.23)(rxjs@7.8.2)(zone.js@0.15.1))(rxjs@7.8.2))(@angular/core@20.3.23(@angular/compiler@20.3.23)(rxjs@7.8.2)(zone.js@0.15.1))(rxjs@7.8.2))(@angular/common@20.3.23(@angular/core@20.3.23(@angular/compiler@20.3.23)(rxjs@7.8.2)(zone.js@0.15.1))(rxjs@7.8.2))(@angular/core@20.3.23(@angular/compiler@20.3.23)(rxjs@7.8.2)(zone.js@0.15.1))(@angular/material@20.2.14(893fe1256837e17e251609b2ecee1087))(mermaid@11.17.2)(rxjs@7.8.2)
       '@daxur-studios/portal-layout':
-        specifier: file:ignore/packages/daxur-studios-portal-layout-0.0.1.tgz
-        version: file:ignore/packages/daxur-studios-portal-layout-0.0.1.tgz(@angular/cdk@20.2.14(@angular/common@20.3.23(@angular/core@20.3.23(@angular/compiler@20.3.23)(rxjs@7.8.2)(zone.js@0.15.1))(rxjs@7.8.2))(@angular/core@20.3.23(@angular/compiler@20.3.23)(rxjs@7.8.2)(zone.js@0.15.1))(rxjs@7.8.2))(@angular/common@20.3.23(@angular/core@20.3.23(@angular/compiler@20.3.23)(rxjs@7.8.2)(zone.js@0.15.1))(rxjs@7.8.2))(@angular/core@20.3.23(@angular/compiler@20.3.23)(rxjs@7.8.2)(zone.js@0.15.1))
+        specifier: file:ignore/packages/daxur-studios-portal-layout-0.1.0.tgz
+        version: file:ignore/packages/daxur-studios-portal-layout-0.1.0.tgz(@angular/cdk@20.2.14(@angular/common@20.3.23(@angular/core@20.3.23(@angular/compiler@20.3.23)(rxjs@7.8.2)(zone.js@0.15.1))(rxjs@7.8.2))(@angular/core@20.3.23(@angular/compiler@20.3.23)(rxjs@7.8.2)(zone.js@0.15.1))(rxjs@7.8.2))(@angular/common@20.3.23(@angular/core@20.3.23(@angular/compiler@20.3.23)(rxjs@7.8.2)(zone.js@0.15.1))(rxjs@7.8.2))(@angular/core@20.3.23(@angular/compiler@20.3.23)(rxjs@7.8.2)(zone.js@0.15.1))
       '@daxur-studios/ui':
-        specifier: file:ignore/packages/daxur-studios-ui-0.0.1-41ceb06e0f3e.tgz
-        version: file:ignore/packages/daxur-studios-ui-0.0.1-41ceb06e0f3e.tgz(@angular/cdk@20.2.14(@angular/common@20.3.23(@angular/core@20.3.23(@angular/compiler@20.3.23)(rxjs@7.8.2)(zone.js@0.15.1))(rxjs@7.8.2))(@angular/core@20.3.23(@angular/compiler@20.3.23)(rxjs@7.8.2)(zone.js@0.15.1))(rxjs@7.8.2))(@angular/common@20.3.23(@angular/core@20.3.23(@angular/compiler@20.3.23)(rxjs@7.8.2)(zone.js@0.15.1))(rxjs@7.8.2))(@angular/core@20.3.23(@angular/compiler@20.3.23)(rxjs@7.8.2)(zone.js@0.15.1))(@angular/forms@20.3.23(@angular/common@20.3.23(@angular/core@20.3.23(@angular/compiler@20.3.23)(rxjs@7.8.2)(zone.js@0.15.1))(rxjs@7.8.2))(@angular/core@20.3.23(@angular/compiler@20.3.23)(rxjs@7.8.2)(zone.js@0.15.1))(@angular/platform-browser@20.3.23(@angular/animations@20.3.23(@angular/core@20.3.23(@angular/compiler@20.3.23)(rxjs@7.8.2)(zone.js@0.15.1)))(@angular/common@20.3.23(@angular/core@20.3.23(@angular/compiler@20.3.23)(rxjs@7.8.2)(zone.js@0.15.1))(rxjs@7.8.2))(@angular/core@20.3.23(@angular/compiler@20.3.23)(rxjs@7.8.2)(zone.js@0.15.1)))(rxjs@7.8.2))
+        specifier: file:ignore/packages/daxur-studios-ui-0.0.1-97cda80f0c02.tgz
+        version: file:ignore/packages/daxur-studios-ui-0.0.1-97cda80f0c02.tgz(0f1920ac7bc8ea78d56313834034e782)
       brepjs:
         specifier: ^20.28.3
         version: 20.28.3(occt-wasm@5.18.0)
@@ -133,8 +133,8 @@ importers:
         specifier: ^20.3.2
         version: 20.3.2(@angular/compiler-cli@20.3.23(@angular/compiler@20.3.23)(typescript@5.9.3))(tslib@2.8.1)(typescript@5.9.3)
       postprocessing:
-        specifier: 6.39.5
-        version: 6.39.5(three@0.187.0)
+        specifier: 6.39.6
+        version: 6.39.6(three@0.187.0)
       prettier:
         specifier: ^3.3.3
         version: 3.8.1
@@ -461,28 +461,28 @@ packages:
     resolution: {integrity: sha512-ooWCrlZP11i8GImSjTHYHLkvFDP48nS4+204nGb1RiX/WXYHmJA2III9/e2DWVabCESdW7hBAEzHRqUn9OUVvQ==}
     engines: {node: '>=0.1.90'}
 
-  '@daxur-studios/mermaid-runtime@file:ignore/packages/daxur-studios-mermaid-runtime-0.1.0.tgz':
-    resolution: {integrity: sha512-bStfUKliXovXCDlXk2FMvN5aLpB2EmoQe82ImB0mBgdKYfKkn19/C5+Hu8KHzcecmyXUusnTehQUbk/FmoIRQA==, tarball: file:ignore/packages/daxur-studios-mermaid-runtime-0.1.0.tgz}
-    version: 0.1.0
+  '@daxur-studios/mermaid-runtime@file:ignore/packages/daxur-studios-mermaid-runtime-0.3.0.tgz':
+    resolution: {integrity: sha512-mOt9mXtw0KnFSsHSqwO0xCfWKq3utWeFruNXah5EJoefQWOEJoSj6vELCvdkxIIHCtAMGkZgYEknRYTH/kH2sQ==, tarball: file:ignore/packages/daxur-studios-mermaid-runtime-0.3.0.tgz}
+    version: 0.3.0
     peerDependencies:
-      '@angular/cdk': ^20.0.0
-      '@angular/common': ^20.3.0
-      '@angular/core': ^20.3.0
-      '@angular/material': ^20.0.0
+      '@angular/cdk': ^20.0.0 || ^21.0.0 || ^22.0.0
+      '@angular/common': ^20.3.0 || ^21.0.0 || ^22.0.0
+      '@angular/core': ^20.3.0 || ^21.0.0 || ^22.0.0
+      '@angular/material': ^20.0.0 || ^21.0.0 || ^22.0.0
       mermaid: ^11.16.0
-      ngx-markdown: ^20.1.0
+      ngx-markdown: ^20.1.0 || ^21.0.0 || ^22.0.0
       rxjs: ~7.8.0
     peerDependenciesMeta:
       ngx-markdown:
         optional: true
 
-  '@daxur-studios/portal-layout@file:ignore/packages/daxur-studios-portal-layout-0.0.1.tgz':
-    resolution: {integrity: sha512-G4PLiyjwVE5ahmxxBT+sHVyfYzlqFC27sYNlRjRFBf2isOTv3/LO2Ua8YyE0AjrWcgpaXGesGK2Ng1HeQ3CUFQ==, tarball: file:ignore/packages/daxur-studios-portal-layout-0.0.1.tgz}
-    version: 0.0.1
+  '@daxur-studios/portal-layout@file:ignore/packages/daxur-studios-portal-layout-0.1.0.tgz':
+    resolution: {integrity: sha512-Nhk0BkGox8DBejXkc7TCqiQOpUg0HMBAbigremK5tx5ZQxtBFGH3zCotxeXq0b7cIBZQCuH1LIbfjTxphjm42w==, tarball: file:ignore/packages/daxur-studios-portal-layout-0.1.0.tgz}
+    version: 0.1.0
     peerDependencies:
-      '@angular/cdk': ^20.0.0
-      '@angular/common': ^20.3.0
-      '@angular/core': ^20.3.0
+      '@angular/cdk': ^20.0.0 || ^21.0.0 || ^22.0.0
+      '@angular/common': ^20.3.0 || ^21.0.0 || ^22.0.0
+      '@angular/core': ^20.3.0 || ^21.0.0 || ^22.0.0
 
   '@daxur-studios/ribcage@file:ignore/packages/daxur-studios-ribcage-0.29.0-b5a312bb.tgz':
     resolution: {integrity: sha512-nodPErv2uuEszEAMaVt1NGvhhrNXVa0zBuyNZ0jqz7QN0mPxdyLAfKCoCGP8CC5/R8XIWRos1GCI4j/acnJi9A==, tarball: file:ignore/packages/daxur-studios-ribcage-0.29.0-b5a312bb.tgz}
@@ -494,14 +494,18 @@ packages:
       three:
         optional: true
 
-  '@daxur-studios/ui@file:ignore/packages/daxur-studios-ui-0.0.1-41ceb06e0f3e.tgz':
-    resolution: {integrity: sha512-czwaEfX3znjV1jYurHVS4REt/jXpaMjpS1QD00MAcpRoY3GicTRdv2ucm8LGgWYxO6VKN0gbK/gFJY0Nch2OUg==, tarball: file:ignore/packages/daxur-studios-ui-0.0.1-41ceb06e0f3e.tgz}
+  '@daxur-studios/ui@file:ignore/packages/daxur-studios-ui-0.0.1-97cda80f0c02.tgz':
+    resolution: {integrity: sha512-ZO0eaFibnOMI8fQ9Ra4dZ+WQFodc2+3YbeBWdNZaWv4+zN/7mTAwzEwy7568DOWDqn80r4ABy3VnZYI0c0fBrw==, tarball: file:ignore/packages/daxur-studios-ui-0.0.1-97cda80f0c02.tgz}
     version: 0.0.1
     peerDependencies:
-      '@angular/cdk': ^20.0.0
-      '@angular/common': ^20.3.0
-      '@angular/core': ^20.3.0
-      '@angular/forms': ^20.3.0
+      '@angular/cdk': ^20.0.0 || ^21.0.0 || ^22.0.0
+      '@angular/common': ^20.3.0 || ^21.0.0 || ^22.0.0
+      '@angular/core': ^20.3.0 || ^21.0.0 || ^22.0.0
+      '@angular/forms': ^20.3.0 || ^21.0.0 || ^22.0.0
+      '@daxur-studios/portal-layout': 0.0.1 || 0.1.0
+    peerDependenciesMeta:
+      '@daxur-studios/portal-layout':
+        optional: true
 
   '@dimforge/rapier3d-compat@0.12.0':
     resolution: {integrity: sha512-uekIGetywIgopfD97oDL5PfeezkFpNhwlzlaEYNOA0N6ghdsOvh/HYjSMek5Q2O1PYvRSDFcqFVJl4r4ZBwOow==}
@@ -3345,10 +3349,10 @@ packages:
     resolution: {integrity: sha512-OW/rX8O/jXnm82Ey1k44pObPtdblfiuWnrd8X7GJ7emImCOstunGbXUpp7HdBrFQX6rJzn3sPT397Wp5aCwCHg==}
     engines: {node: ^10 || ^12 || >=14}
 
-  postprocessing@6.39.5:
-    resolution: {integrity: sha512-YmH+t74J2X1lwYjKzK/tgs9C9kqWWPB9JwZiDF5mEf4BdCEAmEFbO8lXBA7NM0/j4g+x6FgD/Tt5/kT7ogbEDA==}
+  postprocessing@6.39.6:
+    resolution: {integrity: sha512-HIVhnU8R9tF2YBMXOF2x+TKt3ia+caSHGsycSqrfkd426vH/jwm7w19YQCWsA8jMQJXvAsniLYMiJaNugxUFtA==}
     peerDependencies:
-      three: '>= 0.168.0 < 0.187.0'
+      three: '>= 0.168.0 < 0.188.0'
 
   prettier@3.8.1:
     resolution: {integrity: sha512-UOnG6LftzbdaHZcKoPFtOcCKztrQ57WkHDeRD9t/PTQtmT0NHSeWWepj6pS0z/N7+08BHFDQVUrfmfMRcZwbMg==}
@@ -4353,7 +4357,7 @@ snapshots:
 
   '@colors/colors@1.5.0': {}
 
-  '@daxur-studios/mermaid-runtime@file:ignore/packages/daxur-studios-mermaid-runtime-0.1.0.tgz(@angular/cdk@20.2.14(@angular/common@20.3.23(@angular/core@20.3.23(@angular/compiler@20.3.23)(rxjs@7.8.2)(zone.js@0.15.1))(rxjs@7.8.2))(@angular/core@20.3.23(@angular/compiler@20.3.23)(rxjs@7.8.2)(zone.js@0.15.1))(rxjs@7.8.2))(@angular/common@20.3.23(@angular/core@20.3.23(@angular/compiler@20.3.23)(rxjs@7.8.2)(zone.js@0.15.1))(rxjs@7.8.2))(@angular/core@20.3.23(@angular/compiler@20.3.23)(rxjs@7.8.2)(zone.js@0.15.1))(@angular/material@20.2.14(893fe1256837e17e251609b2ecee1087))(mermaid@11.17.2)(rxjs@7.8.2)':
+  '@daxur-studios/mermaid-runtime@file:ignore/packages/daxur-studios-mermaid-runtime-0.3.0.tgz(@angular/cdk@20.2.14(@angular/common@20.3.23(@angular/core@20.3.23(@angular/compiler@20.3.23)(rxjs@7.8.2)(zone.js@0.15.1))(rxjs@7.8.2))(@angular/core@20.3.23(@angular/compiler@20.3.23)(rxjs@7.8.2)(zone.js@0.15.1))(rxjs@7.8.2))(@angular/common@20.3.23(@angular/core@20.3.23(@angular/compiler@20.3.23)(rxjs@7.8.2)(zone.js@0.15.1))(rxjs@7.8.2))(@angular/core@20.3.23(@angular/compiler@20.3.23)(rxjs@7.8.2)(zone.js@0.15.1))(@angular/material@20.2.14(893fe1256837e17e251609b2ecee1087))(mermaid@11.17.2)(rxjs@7.8.2)':
     dependencies:
       '@angular/cdk': 20.2.14(@angular/common@20.3.23(@angular/core@20.3.23(@angular/compiler@20.3.23)(rxjs@7.8.2)(zone.js@0.15.1))(rxjs@7.8.2))(@angular/core@20.3.23(@angular/compiler@20.3.23)(rxjs@7.8.2)(zone.js@0.15.1))(rxjs@7.8.2)
       '@angular/common': 20.3.23(@angular/core@20.3.23(@angular/compiler@20.3.23)(rxjs@7.8.2)(zone.js@0.15.1))(rxjs@7.8.2)
@@ -4363,7 +4367,7 @@ snapshots:
       rxjs: 7.8.2
       tslib: 2.8.1
 
-  '@daxur-studios/portal-layout@file:ignore/packages/daxur-studios-portal-layout-0.0.1.tgz(@angular/cdk@20.2.14(@angular/common@20.3.23(@angular/core@20.3.23(@angular/compiler@20.3.23)(rxjs@7.8.2)(zone.js@0.15.1))(rxjs@7.8.2))(@angular/core@20.3.23(@angular/compiler@20.3.23)(rxjs@7.8.2)(zone.js@0.15.1))(rxjs@7.8.2))(@angular/common@20.3.23(@angular/core@20.3.23(@angular/compiler@20.3.23)(rxjs@7.8.2)(zone.js@0.15.1))(rxjs@7.8.2))(@angular/core@20.3.23(@angular/compiler@20.3.23)(rxjs@7.8.2)(zone.js@0.15.1))':
+  '@daxur-studios/portal-layout@file:ignore/packages/daxur-studios-portal-layout-0.1.0.tgz(@angular/cdk@20.2.14(@angular/common@20.3.23(@angular/core@20.3.23(@angular/compiler@20.3.23)(rxjs@7.8.2)(zone.js@0.15.1))(rxjs@7.8.2))(@angular/core@20.3.23(@angular/compiler@20.3.23)(rxjs@7.8.2)(zone.js@0.15.1))(rxjs@7.8.2))(@angular/common@20.3.23(@angular/core@20.3.23(@angular/compiler@20.3.23)(rxjs@7.8.2)(zone.js@0.15.1))(rxjs@7.8.2))(@angular/core@20.3.23(@angular/compiler@20.3.23)(rxjs@7.8.2)(zone.js@0.15.1))':
     dependencies:
       '@angular/cdk': 20.2.14(@angular/common@20.3.23(@angular/core@20.3.23(@angular/compiler@20.3.23)(rxjs@7.8.2)(zone.js@0.15.1))(rxjs@7.8.2))(@angular/core@20.3.23(@angular/compiler@20.3.23)(rxjs@7.8.2)(zone.js@0.15.1))(rxjs@7.8.2)
       '@angular/common': 20.3.23(@angular/core@20.3.23(@angular/compiler@20.3.23)(rxjs@7.8.2)(zone.js@0.15.1))(rxjs@7.8.2)
@@ -4374,13 +4378,15 @@ snapshots:
     optionalDependencies:
       three: 0.187.0
 
-  ? '@daxur-studios/ui@file:ignore/packages/daxur-studios-ui-0.0.1-41ceb06e0f3e.tgz(@angular/cdk@20.2.14(@angular/common@20.3.23(@angular/core@20.3.23(@angular/compiler@20.3.23)(rxjs@7.8.2)(zone.js@0.15.1))(rxjs@7.8.2))(@angular/core@20.3.23(@angular/compiler@20.3.23)(rxjs@7.8.2)(zone.js@0.15.1))(rxjs@7.8.2))(@angular/common@20.3.23(@angular/core@20.3.23(@angular/compiler@20.3.23)(rxjs@7.8.2)(zone.js@0.15.1))(rxjs@7.8.2))(@angular/core@20.3.23(@angular/compiler@20.3.23)(rxjs@7.8.2)(zone.js@0.15.1))(@angular/forms@20.3.23(@angular/common@20.3.23(@angular/core@20.3.23(@angular/compiler@20.3.23)(rxjs@7.8.2)(zone.js@0.15.1))(rxjs@7.8.2))(@angular/core@20.3.23(@angular/compiler@20.3.23)(rxjs@7.8.2)(zone.js@0.15.1))(@angular/platform-browser@20.3.23(@angular/animations@20.3.23(@angular/core@20.3.23(@angular/compiler@20.3.23)(rxjs@7.8.2)(zone.js@0.15.1)))(@angular/common@20.3.23(@angular/core@20.3.23(@angular/compiler@20.3.23)(rxjs@7.8.2)(zone.js@0.15.1))(rxjs@7.8.2))(@angular/core@20.3.23(@angular/compiler@20.3.23)(rxjs@7.8.2)(zone.js@0.15.1)))(rxjs@7.8.2))'
-  : dependencies:
+  '@daxur-studios/ui@file:ignore/packages/daxur-studios-ui-0.0.1-97cda80f0c02.tgz(0f1920ac7bc8ea78d56313834034e782)':
+    dependencies:
       '@angular/cdk': 20.2.14(@angular/common@20.3.23(@angular/core@20.3.23(@angular/compiler@20.3.23)(rxjs@7.8.2)(zone.js@0.15.1))(rxjs@7.8.2))(@angular/core@20.3.23(@angular/compiler@20.3.23)(rxjs@7.8.2)(zone.js@0.15.1))(rxjs@7.8.2)
       '@angular/common': 20.3.23(@angular/core@20.3.23(@angular/compiler@20.3.23)(rxjs@7.8.2)(zone.js@0.15.1))(rxjs@7.8.2)
       '@angular/core': 20.3.23(@angular/compiler@20.3.23)(rxjs@7.8.2)(zone.js@0.15.1)
       '@angular/forms': 20.3.23(@angular/common@20.3.23(@angular/core@20.3.23(@angular/compiler@20.3.23)(rxjs@7.8.2)(zone.js@0.15.1))(rxjs@7.8.2))(@angular/core@20.3.23(@angular/compiler@20.3.23)(rxjs@7.8.2)(zone.js@0.15.1))(@angular/platform-browser@20.3.23(@angular/animations@20.3.23(@angular/core@20.3.23(@angular/compiler@20.3.23)(rxjs@7.8.2)(zone.js@0.15.1)))(@angular/common@20.3.23(@angular/core@20.3.23(@angular/compiler@20.3.23)(rxjs@7.8.2)(zone.js@0.15.1))(rxjs@7.8.2))(@angular/core@20.3.23(@angular/compiler@20.3.23)(rxjs@7.8.2)(zone.js@0.15.1)))(rxjs@7.8.2)
       tslib: 2.8.1
+    optionalDependencies:
+      '@daxur-studios/portal-layout': file:ignore/packages/daxur-studios-portal-layout-0.1.0.tgz(@angular/cdk@20.2.14(@angular/common@20.3.23(@angular/core@20.3.23(@angular/compiler@20.3.23)(rxjs@7.8.2)(zone.js@0.15.1))(rxjs@7.8.2))(@angular/core@20.3.23(@angular/compiler@20.3.23)(rxjs@7.8.2)(zone.js@0.15.1))(rxjs@7.8.2))(@angular/common@20.3.23(@angular/core@20.3.23(@angular/compiler@20.3.23)(rxjs@7.8.2)(zone.js@0.15.1))(rxjs@7.8.2))(@angular/core@20.3.23(@angular/compiler@20.3.23)(rxjs@7.8.2)(zone.js@0.15.1))
 
   '@dimforge/rapier3d-compat@0.12.0': {}
 
@@ -7121,7 +7127,7 @@ snapshots:
       picocolors: 1.1.1
       source-map-js: 1.2.1
 
-  postprocessing@6.39.5(three@0.187.0):
+  postprocessing@6.39.6(three@0.187.0):
     dependencies:
       three: 0.187.0
 
