@@ -23,13 +23,10 @@ import {
   MeshBasicMaterial,
   MeshStandardMaterial,
   PerspectiveCamera,
-  QuaternionTuple,
   SphereGeometry,
   Vector3,
-  Vector3Tuple,
 } from 'three';
 import { EngineModule, EngineService } from 'triangular-engine';
-import { JoltPhysicsModule } from 'triangular-engine/jolt';
 import {
   buildStructureMesh,
   COLONY_COMM_TOWER_ARCHETYPE,
@@ -65,22 +62,6 @@ interface IStructureDisplayItem {
   footprintGroup: Group;
 }
 
-interface IActiveColliderItem {
-  readonly key: string;
-  readonly position: Vector3Tuple;
-  readonly quaternion: QuaternionTuple;
-  readonly isSphere: boolean;
-  readonly radius: number;
-  readonly boxSize: [number, number, number];
-}
-
-interface IDroppedBall {
-  readonly id: number;
-  readonly position: Vector3Tuple;
-  readonly color: string;
-  readonly radius: number;
-}
-
 const SOCKET_GIZMO_COLOR_BY_KIND: Record<StructureSocketKind, string> = {
   'spawn-point': '#4caf50', // green
   'touchdown-zone': '#2196f3', // blue
@@ -95,7 +76,7 @@ const SOCKET_GIZMO_COLOR_BY_KIND: Record<StructureSocketKind, string> = {
 
 @Component({
   selector: 'app-structures-lab-page',
-  imports: [RouterLink, EngineModule, JoltPhysicsModule],
+  imports: [RouterLink, EngineModule],
   templateUrl: './structures-lab-page.component.html',
   styleUrl: './structures-lab-page.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -142,13 +123,9 @@ export class StructuresLabPageComponent {
   readonly maxTowerCarriageElevationM = computed(() => Math.max(10, this.towerHeightM() - 15));
   readonly towerChopstickAngleRad = signal<number>(0);
 
-  readonly activeStaticColliders = signal<readonly IActiveColliderItem[]>([]);
-  readonly droppedBalls = signal<readonly IDroppedBall[]>([]);
-
   private readonly rootGroup = new Group();
   private readonly batchManager = new StructureBatchManager();
   private displayItems: IStructureDisplayItem[] = [];
-  private ballCounter = 0;
   private lastCameraPosition = new Vector3(Infinity, Infinity, Infinity);
 
   // Frozen frustum debug state
@@ -360,22 +337,6 @@ export class StructuresLabPageComponent {
     this.applyJointPoses();
   }
 
-  dropBall(x: number, y: number, z: number): void {
-    this.ballCounter++;
-    const colors = ['#f43f5e', '#8b5cf6', '#06b6d4', '#10b981', '#f59e0b'];
-    const newBall: IDroppedBall = {
-      id: this.ballCounter,
-      position: [x, y, z],
-      color: colors[this.ballCounter % colors.length],
-      radius: 1.5,
-    };
-    this.droppedBalls.update((b) => [...b.slice(-15), newBall]);
-  }
-
-  clearBalls(): void {
-    this.droppedBalls.set([]);
-  }
-
   private rebuildAllStructures(): void {
     // 1. Clear previous items
     for (const item of this.displayItems) {
@@ -541,7 +502,6 @@ export class StructuresLabPageComponent {
 
     this.rootGroup.add(batchGroup);
     this.activeDrawCalls.set(this.batchManager.drawCallCount);
-    this.activeStaticColliders.set([]);
 
     const counts = this.batchManager.getLodCounts();
     if (mode === 'auto') {
@@ -624,8 +584,6 @@ export class StructuresLabPageComponent {
   private applyJointPoses(): void {
     if (this.benchmarkMode()) return;
 
-    const collidersList: IActiveColliderItem[] = [];
-
     for (const item of this.displayItems) {
       if (item.archetype.id.includes('tower') || item.archetype.id.includes('chopstick')) {
         item.posedVariant = poseStructureVariant(item.baseVariant, {
@@ -639,33 +597,7 @@ export class StructuresLabPageComponent {
 
       this.rebuildDisplayMeshes(item);
       this.rebuildDisplaySockets(item);
-
-      // Collect Jolt static colliders
-      for (let i = 0; i < item.posedVariant.colliders.length; i++) {
-        const col = item.posedVariant.colliders[i];
-        const [ox, oy, oz] = item.baseOffsetM;
-        const [px, py, pz] = col.anchorRelativePositionM;
-        const worldPos: Vector3Tuple = [ox + px, oy + py, oz + pz];
-
-        const isSphere = col.shape === 'sphere';
-        const radius = col.shape === 'sphere' ? col.params[0] : col.shape === 'cylinder' || col.shape === 'capsule' ? col.params[1] : 1;
-        const boxSize: [number, number, number] =
-          col.shape === 'box'
-            ? [col.params[0], col.params[1], col.params[2]]
-            : [radius * 2, (col.params[0] ?? 1) * 2, radius * 2];
-
-        collidersList.push({
-          key: `${item.archetype.id}-col-${i}`,
-          position: worldPos,
-          quaternion: col.rotation as QuaternionTuple,
-          isSphere,
-          radius,
-          boxSize,
-        });
-      }
     }
-
-    this.activeStaticColliders.set(collidersList);
   }
 
   private rebuildDisplayMeshes(item: IStructureDisplayItem): void {

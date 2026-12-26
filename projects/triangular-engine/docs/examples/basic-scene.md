@@ -1,8 +1,8 @@
-# Example: Basic Scene with Physics
+# Example: Basic Scene
 
 ```ts
 import { Component } from "@angular/core";
-import { EngineModule, EngineService, provideEngineOptions } from "triangular-engine";
+import { EngineModule, EngineService } from "triangular-engine";
 
 @Component({
   selector: "app-basic",
@@ -12,27 +12,13 @@ import { EngineModule, EngineService, provideEngineOptions } from "triangular-en
     <scene>
       <camera [position]="[4, 3, 6]" [lookAt]="[0, 0, 0]" />
       <directionalLight [position]="[3, 5, 2]" />
-
-      <physics [gravity]="[0, -9.81, 0]" [debug]="false">
-        <rigidBody [rigidBodyType]="1">
-          <cuboidCollider [halfExtents]="[50, 0.5, 50]" />
-          <mesh [position]="[0, -0.5, 0]">
-            <boxGeometry [params]="[100, 1, 100]" />
-            <meshStandardMaterial [params]="{ color: '#666' }" />
-          </mesh>
-        </rigidBody>
-
-        <rigidBody [rigidBodyType]="0" [position]="[0, 4, 0]">
-          <ballCollider [radius]="0.5" />
-          <mesh>
-            <sphereGeometry [params]="{ radius: 0.5, widthSegments: 32, heightSegments: 16 }" />
-            <meshNormalMaterial />
-          </mesh>
-        </rigidBody>
-      </physics>
+      <mesh>
+        <boxGeometry [params]="[2, 2, 2]" />
+        <meshStandardMaterial [params]="{ color: '#88c' }" />
+      </mesh>
     </scene>
   `,
-  providers: [EngineService, provideEngineOptions({ showFPS: true })],
+  providers: EngineService.provide({ showFPS: true }),
 })
 export class BasicComponent {}
 ```

@@ -1,6 +1,6 @@
 # Triangular Engine
 
-Angular-first 3D engine powered by Three.js, with optional physics and UI integrations. Build interactive 3D scenes using ergonomic standalone Angular components for scenes, cameras, meshes, lights, materials, GLTF loading, physics, and more.
+Angular-first 3D engine powered by Three.js, with optional UI integrations. Build interactive 3D scenes using ergonomic standalone Angular components for scenes, cameras, meshes, lights, materials, GLTF loading, post-processing, and more.
 
 This page is the index. Each secondary entry point documents itself in its own `README.md`, which ships in the package beside the entry's code (`node_modules/triangular-engine/<entry>/README.md`). Cross-cutting guides live in [`docs/`](docs/README.md), which also ships.
 
@@ -30,7 +30,7 @@ The package also provides the `triangular` command for project documents and tes
 
 ## Features
 
-- Standalone Angular components: `scene`, `camera`, `mesh`, `materials`, `lights`, `gltf`, `physics`, `particleEmitter`, `audioListener`, `positionalAudio`, `ambientAudio`, `css2d/css3d`, post-processing, and more
+- Standalone Angular components: `scene`, `camera`, `mesh`, `materials`, `lights`, `gltf`, `particleEmitter`, `audioListener`, `positionalAudio`, `ambientAudio`, `css2d/css3d`, post-processing, and more
 - Declarative Object3D graph with inputs for `position`, `rotation`, `scale`, `visible`, and common options
 - High-performance GPU-instanced Particle & VFX System (`<particleEmitter>`, `VfxService`) with presets (fire, smoke, sparks, explosion, magic, snow, rain)
 - 3D Spatial Audio & Multi-Bus Mixer (`<audioListener>`, `<positionalAudio>`, `<ambientAudio>`, `AudioService`)
@@ -52,7 +52,6 @@ Import optional features from their secondary entry point so applications only s
 | `triangular-engine/scene-tree` | [scene-tree/README.md](scene-tree/README.md) | Material Scene Tree inspection panel | `@angular/material` |
 | `triangular-engine/demo-kit` | [demo-kit/README.md](demo-kit/README.md) | Camera direction, preferred live views, occlusion checks, shot forecasts, tracked bounds, trails and telemetry | Three.js |
 | `triangular-engine/testing` | [testing/README.md](testing/README.md) | Browser test runner, launch and result contracts, adapter executor | — |
-| `triangular-engine/jolt` | [jolt/README.md](jolt/README.md) | Jolt physics, constraints, debug rendering, single-precision positions with a floating-origin helper | `jolt-physics` |
 | `triangular-engine/pmndrs` | [pmndrs/README.md](pmndrs/README.md) | Billboard and sparkles wrappers | `@pmndrs/vanilla` |
 | `triangular-engine/postprocessing` | [postprocessing/README.md](postprocessing/README.md) | Declarative effect composer and passes | `postprocessing` |
 | `triangular-engine/lod-water` | [lod-water/README.md](lod-water/README.md) | Open water on planes, planets and habitats for `WebGPURenderer` | — |
@@ -82,8 +81,8 @@ Import optional features from their secondary entry point so applications only s
 | `triangular-engine/impostor` | [impostor/README.md](impostor/README.md) | Octahedral impostor baking and rendering | — |
 | `triangular-engine/trail` | [entry points](docs/entry-points.md) | Ribbon trails, stamp decals, surface-track geometry | — |
 
-The full matrix, including sub-entries such as `triangular-engine/water/jolt`, `triangular-engine/terrain/core` and `triangular-engine/worldgen/render/core`, is in [entry points](docs/entry-points.md).
+The full matrix, including sub-entries such as `triangular-engine/terrain/core` and `triangular-engine/worldgen/render/core`, is in [entry points](docs/entry-points.md).
 
 ## Compatibility
 
-Angular ^20.3.3, Three.js ^0.187.0, Dexie ^4.2.1, RxJS ^7.8.0, three-mesh-bvh ^0.9.9, `@daxur-studios/portal-layout` ^0.0.1. Optional: Jolt `jolt-physics` ^1.0.1, `@pmndrs/vanilla` ^1.24.0, and `@angular/material` ^20.2.14 for the Scene Tree. The full peer list is in [getting started](docs/getting-started.md).
+Angular ^20.3.3, Three.js ^0.187.0, Dexie ^4.2.1, RxJS ^7.8.0, three-mesh-bvh ^0.9.9, `@daxur-studios/portal-layout` ^0.0.1. Optional: `@pmndrs/vanilla` ^1.24.0, and `@angular/material` ^20.2.14 for the Scene Tree. The full peer list is in [getting started](docs/getting-started.md).

@@ -232,7 +232,7 @@ a {
   flex-wrap: wrap;
 }
 
-.kinematics-section, .physics-actions {
+.kinematics-section {
   display: flex;
   flex-direction: column;
   gap: 0.4rem;
@@ -307,9 +307,9 @@ a {
         border: 1px solid var(--app-color-lab-border);
       }
       &.catch {
-        background: var(--app-color-jolt-bg);
-        color: var(--app-color-jolt);
-        border: 1px solid var(--app-color-jolt-border);
+        background: var(--app-color-violet-bg);
+        color: var(--app-color-violet);
+        border: 1px solid var(--app-color-violet-border);
       }
       &.refuel {
         background: var(--app-color-gem-bg);

@@ -22,7 +22,6 @@
       "triangular-engine/postprocessing": [
         "projects/triangular-engine/postprocessing/public-api"
       ],
-      "triangular-engine/jolt": ["projects/triangular-engine/jolt/public-api"],
       "triangular-engine/terrain": [
         "projects/triangular-engine/terrain/public-api"
       ],
@@ -37,9 +36,6 @@
       ],
       "triangular-engine/water/postprocessing": [
         "projects/triangular-engine/water/postprocessing/public-api"
-      ],
-      "triangular-engine/water/jolt": [
-        "projects/triangular-engine/water/jolt/public-api"
       ],
       "triangular-engine/scatter": [
         "projects/triangular-engine/scatter/public-api"

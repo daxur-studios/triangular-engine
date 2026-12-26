@@ -33,7 +33,6 @@ export interface DemoItem {
   readonly entryPoints: readonly string[];
   readonly package: string;
   readonly description: string;
-  readonly requiresJolt?: boolean;
   /** Set when the demo depends on code removed from the engine. */
 }
 
@@ -66,7 +65,7 @@ export const CATEGORIES: readonly DemoCategory[] = [
   {
     id: 'physics',
     label: 'Physics & FX',
-    description: 'Ribbon trails, vehicle physics and soft-bodies.',
+    description: 'Ribcage physics, ribbon trails, and procedural parts and structures.',
   },
   {
     id: 'core',
@@ -253,11 +252,10 @@ export const DEMOS: readonly DemoItem[] = [
     categoryId: 'terrain',
     tier: 'gem',
     createdAt: '2026-07-22',
-    entryPoints: ['terrain', 'jolt'],
+    entryPoints: ['terrain'],
     package: 'triangular-engine/terrain',
-    requiresJolt: true,
     description:
-      'Multi-surface terrain (plane, sphere, cylinder), streaming worker, screen-space BSP error selector, and Jolt physics integration.',
+      'Multi-surface terrain (plane, sphere, cylinder), streaming worker, and screen-space BSP error selector.',
   },
   {
     id: 'terrain-chunk-optimizer-lab',
@@ -474,11 +472,10 @@ export const DEMOS: readonly DemoItem[] = [
     categoryId: 'vegetation',
     tier: 'gem',
     createdAt: '2026-08-14',
-    entryPoints: ['procedural', 'scatter', 'jolt'],
+    entryPoints: ['procedural', 'scatter'],
     package: 'triangular-engine/procedural',
-    requiresJolt: true,
     description:
-      'Flora variants registered as scatter species — instancing, wind-weight sway, trunk colliders, and socket queries.',
+      'Flora variants registered as scatter species - instancing, wind-weight sway, trunk colliders, and socket queries.',
   },
   {
     id: 'animals-worlds-lab',
@@ -532,21 +529,6 @@ export const DEMOS: readonly DemoItem[] = [
     description:
       'Bakes procedural tree skeletons into hemispherical octahedral atlases and renders lit camera-facing impostors across thousands-strong fields.',
   },
-  {
-    id: 'vehicle-trail-lab',
-    number: '10',
-    title: 'Vehicle Trail Lab',
-    route: '/vehicle-trail-lab',
-    categoryId: 'physics',
-    tier: 'gem',
-    createdAt: '2026-07-28',
-    entryPoints: ['trail', 'jolt', 'terrain'],
-    package: 'triangular-engine/trail',
-    requiresJolt: true,
-    description:
-      'Driven box vehicle leaves live fading ribbon trails with radial gravity following ground curvature on plane, sphere, and cylinder.',
-  },
-
   // --- Feature Labs ---
   {
     id: 'engine-demo',
@@ -712,9 +694,8 @@ export const DEMOS: readonly DemoItem[] = [
     categoryId: 'physics',
     tier: 'lab',
     createdAt: '2026-08-17',
-    entryPoints: ['procedural', 'jolt'],
+    entryPoints: ['procedural'],
     package: 'triangular-engine/procedural',
-    requiresJolt: true,
     description:
       'Deterministic vehicle parts (wings, landing legs, rocket engines), load-bearing sockets, kinematic articulation, and mass properties.',
   },
@@ -726,11 +707,10 @@ export const DEMOS: readonly DemoItem[] = [
     categoryId: 'physics',
     tier: 'lab',
     createdAt: '2026-08-22',
-    entryPoints: ['procedural', 'jolt'],
+    entryPoints: ['procedural'],
     package: 'triangular-engine/procedural',
-    requiresJolt: true,
     description:
-      'Deterministic spaceport structures (runways, launchpads, Mechazilla chopstick catch towers), 2D grading footprints, sockets, and Jolt compound physics.',
+      'Deterministic spaceport structures (runways, launchpads, Mechazilla chopstick catch towers), 2D grading footprints, sockets, and kinematic joints.',
   },
   {
     id: 'scatter-lab',
@@ -745,47 +725,6 @@ export const DEMOS: readonly DemoItem[] = [
     package: 'triangular-engine/scatter',
     description:
       'Deterministic placement, spatial hashing, instancing, and LOD rendering across plane, sphere, and cylinder.',
-  },
-  {
-    id: 'scatter-physics-lab',
-    number: '22',
-    title: 'Scatter Physics Lab',
-    route: '/scatter-physics-lab',
-    categoryId: 'vegetation',
-    tier: 'lab',
-    createdAt: '2026-07-25',
-    entryPoints: ['scatter', 'jolt'],
-    package: 'triangular-engine/scatter',
-    requiresJolt: true,
-    description:
-      'Jolt collider ring around camera, tree felling from collision impact momentum, and driveable rover.',
-  },
-  {
-    id: 'trail-lab',
-    number: '23',
-    title: 'Trail Lab',
-    route: '/trail-lab',
-    categoryId: 'physics',
-    tier: 'lab',
-    createdAt: '2026-07-28',
-    entryPoints: ['trail'],
-    package: 'triangular-engine/trail',
-    description:
-      'Ribbon-trail dynamic geometry and point-stamp decals for ground scorch and vehicle tracks.',
-  },
-  {
-    id: 'water-buoyancy-poc',
-    number: '24',
-    title: 'Water Buoyancy Lab',
-    route: '/water-buoyancy-poc',
-    categoryId: 'water',
-    tier: 'lab',
-    createdAt: '2026-07-26',
-    entryPoints: ['water', 'jolt'],
-    package: 'triangular-engine/water',
-    requiresJolt: true,
-    description:
-      'Water surface sampling and Jolt rigid-body buoyancy simulation with wave response.',
   },
   {
     id: 'spline-lab',
@@ -881,20 +820,6 @@ export const DEMOS: readonly DemoItem[] = [
       'Phase 0: flock of birds avoiding a moving player influence and tree canopies.',
   },
   {
-    id: 'soft-body-lab',
-    number: '36',
-    title: 'Soft Body Lab',
-    route: '/soft-body-lab',
-    categoryId: 'physics',
-    tier: 'lab',
-    createdAt: '2026-10-31',
-    entryPoints: ['jolt', 'testing'],
-    package: 'triangular-engine/jolt + testing',
-    requiresJolt: true,
-    description:
-      'The two official Jolt.js soft-body pages rebuilt with <joltSoftBody>: pinned cloth with heavy spheres, and pressure-inflated spheres, with shape and penetration measurements.',
-  },
-  {
     id: 'cell-planet-lab',
     number: '39',
     title: 'Cell Planet Lab',
@@ -958,19 +883,6 @@ export const DEMOS: readonly DemoItem[] = [
     package: 'triangular-engine/presence',
     description:
       'Live cursors, quick signals and click-to-follow on a round planet, with partners on opposite sides and one aboard a moving ship.',
-  },
-  {
-    id: 'planet-physics-lab',
-    number: '41',
-    title: 'Planet Physics Lab',
-    route: '/planet-physics-lab',
-    categoryId: 'physics',
-    tier: 'lab',
-    createdAt: '2026-08-30',
-    entryPoints: ['worldgen', 'jolt'],
-    package: 'triangular-engine/jolt',
-    description:
-      'Real-scale Jolt physics on a Voronoi-cell planet (runbook 022 M4d, split out of Cell Planet Lab): a collider patch and dropped ball positioned in true meters via RVec3 double precision, across the same world-size tiers as Cell Planet Lab.',
   },
 ];
 

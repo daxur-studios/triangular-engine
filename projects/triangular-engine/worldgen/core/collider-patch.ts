@@ -21,8 +21,7 @@ export interface IColliderPatch {
   /** Orthonormal tangent-plane basis at `center`: `tangentU x tangentV == center`. The local
    * axes a consuming mesh/heightfield builder needs to place this patch in its own frame — same
    * role `IPlanetPatchHeightField.rotation` plays for existing planet heightfield colliders, just not
-   * packaged as a quaternion (that's a Jolt-adapter concern, not this sublibrary's — see runbook
-   * 024). */
+   * packaged as a quaternion (that's a consumer/adapter concern, not this sublibrary's). */
   tangentU: IVec3;
   tangentV: IVec3;
   sampleCount: number;

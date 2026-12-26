@@ -111,9 +111,6 @@ importers:
       jasmine-core:
         specifier: ~5.2.0
         version: 5.2.0
-      jolt-physics:
-        specifier: 1.0.1
-        version: 1.0.1
       karma:
         specifier: ~6.4.0
         version: 6.4.4
@@ -2849,9 +2846,6 @@ packages:
 
   jasmine-core@5.2.0:
     resolution: {integrity: sha512-tSAtdrvWybZkQmmaIoDgnvHG8ORUNw5kEVlO5CvrXj02Jjr9TZrmjFq7FUiOUzJiOP2wLGYT6PgrQgQF4R1xiw==}
-
-  jolt-physics@1.0.1:
-    resolution: {integrity: sha512-guJAWeamqWVM2n6yy87vG4RXtvA3R8+578/tege3THoC+ply2x9rRxIdfLJO69YarHBVXqGuMjq53v48u2V1cQ==}
 
   jose@6.2.0:
     resolution: {integrity: sha512-xsfE1TcSCbUdo6U07tR0mvhg0flGxU8tPLbF03mirl2ukGQENhUg4ubGYQnhVH0b5stLlPM+WOqDkEl1R1y5sQ==}
@@ -6521,8 +6515,6 @@ snapshots:
   jasmine-core@4.6.1: {}
 
   jasmine-core@5.2.0: {}
-
-  jolt-physics@1.0.1: {}
 
   jose@6.2.0: {}
 

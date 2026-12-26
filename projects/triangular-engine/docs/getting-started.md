@@ -15,7 +15,6 @@ This page shows how to add Triangular Engine to an Angular app and render your f
 | three-mesh-bvh  | ^0.9.9   | Required                                                       |
 | RxJS            | ^7.8.0   | Required                                                       |
 | Angular Material | ^20.2.14 | Optional - Scene Tree inspection (`triangular-engine/scene-tree`) |
-| Jolt Physics    | ^1.0.1   | Optional - use the Jolt capability's browser setup               |
 | @pmndrs/vanilla | ^1.24.0  | Optional - Billboard and Sparkles (`triangular-engine/pmndrs`) |
 
 ## Install
@@ -28,8 +27,6 @@ ng add triangular-engine
 
 The schematic installs the engine, creates `src/app/triangular-engine/engine-scene.component.*`, and adds a lazy `/triangular-engine` route. It configures packaged textures under `/triangular-engine/` and Three.js Draco decoders under `/draco/`. In a workspace with multiple app projects, select one with `--project <name>`. Use `--route=false` to generate the scene without editing routes.
 
-Physics is off by default. Use `ng add triangular-engine --physics=jolt` to install the optional Jolt peer and configure its Node-only imports as external for an Angular application/esbuild browser build. This configures the backend; import `triangular-engine/jolt` and initialize it through its route guard or app initializer when adding a physics scene. The sample remains a core scene.
-
 Choose the generated location and route with `ng add triangular-engine --path=pages/game --route-path=game`. Component paths are relative to the application's `src/app`; routes are inserted before a wildcard fallback, and collisions with another component are reported. These paths are configurable examples. In a game scaffold, routed pages compose reusable components and domain features; `features/` holds game-specific systems.
 
 Generate additional standalone scene pages without rerunning package setup:
@@ -38,7 +35,7 @@ Generate additional standalone scene pages without rerunning package setup:
 ng generate triangular-engine:scene-page pages/world
 ```
 
-This creates `world.component.ts`, `.html`, and `.scss` under the selected application's `src/app`, with a camera, lights, sample mesh, `EngineService` provider, and `flex-page` host class. Route generation is opt-in: add `--route --route-path=world` to register a lazy route. Use `--project <name>` in a multi-application workspace. The generator does not install packages or select a physics backend; `ng add triangular-engine` handles initial package and asset setup.
+This creates `world.component.ts`, `.html`, and `.scss` under the selected application's `src/app`, with a camera, lights, sample mesh, `EngineService` provider, and `flex-page` host class. Route generation is opt-in: add `--route --route-path=world` to register a lazy route. Use `--project <name>` in a multi-application workspace. The generator does not install packages; `ng add triangular-engine` handles initial package and asset setup.
 
 The generated SCSS only makes the scene host relative for overlay positioning; it adds no viewport or scene sizing rules. Canvas sizing depends on the application's existing flex chain and global `.flex-page` utility, which routed scene hosts receive from the generated component. Keep the engine `SceneComponent` flex styles intact.
 
@@ -50,7 +47,7 @@ Manual installation remains available:
 npm i triangular-engine @daxur-studios/portal-layout @angular/cdk @angular/forms three three-mesh-bvh dexie rxjs
 ```
 
-(optionally add jolt-physics for physics, or @pmndrs/vanilla for billboard/sparkles)
+(optionally add @pmndrs/vanilla for billboard/sparkles)
 
 ### Required Peer Dependencies
 
@@ -75,7 +72,6 @@ Optional integrations are installed only when used:
 | Import | Additional peers |
 | --- | --- |
 | `triangular-engine/scene-tree` | `@angular/material` |
-| `triangular-engine/jolt` | `jolt-physics` |
 | `triangular-engine/pmndrs` | `@pmndrs/vanilla` |
 | `triangular-engine/postprocessing` | `postprocessing` |
 | `triangular-engine/meshoptimizer` | `meshoptimizer` |
@@ -170,22 +166,6 @@ Ensure you have the following in your `angular.json` assets:
   "output": "triangular-engine"
 }
 ```
-
-## Add Physics
-
-```html
-<physics [gravity]="[0,-9.81,0]">
-  <rigidBody [rigidBodyType]="0" [position]="[0,4,0]">
-    <cuboidCollider [halfExtents]="[1,1,1]" />
-    <mesh>
-      <boxGeometry [params]="[2,2,2]" />
-      <meshNormalMaterial />
-    </mesh>
-  </rigidBody>
-</physics>
-```
-
-- rigidBodyType: 0 Dynamic, 1 Fixed, 2 KinematicPositionBased, 3 KinematicVelocityBased
 
 ## Next Steps
 

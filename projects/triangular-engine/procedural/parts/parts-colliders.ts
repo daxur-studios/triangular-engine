@@ -4,14 +4,14 @@ import type { IPartSolid } from './parts-solid';
 export type PartColliderShape = 'box' | 'sphere' | 'cylinder' | 'capsule';
 
 /**
- * Scatter- and Jolt-compatible primitive collider descriptor.
+ * Primitive collider descriptor for a procedural part.
  */
 export interface IPartColliderDescriptor {
   readonly solidId: string;
   readonly linkId: number;
   readonly shape: PartColliderShape;
   /**
-   * Params matching ScatterJoltColliderAdapter order:
+   * Shape parameters:
    * - box: [width, height, depth]
    * - sphere: [radius]
    * - cylinder: [halfHeight, radius]
@@ -23,8 +23,8 @@ export interface IPartColliderDescriptor {
 }
 
 /**
- * Converts collidable solids in a skeleton into scatter/Jolt-compatible
- * primitive collider descriptors.
+ * Converts collidable solids in a skeleton into primitive collider
+ * descriptors.
  */
 export function derivePartColliders(
   skeleton: readonly IPartSolid[],
@@ -52,7 +52,7 @@ export function derivePartColliders(
         params = [d1 * 0.5, d0];
         break;
       case 'cone':
-        // Jolt has no cone primitive; approximate as cylinder using max bottom radius
+        // Approximate a cone as a cylinder using the bottom radius.
         // dimensionsM: [radiusBottom, radiusTop, height] -> cylinder collider: [halfHeight, radiusBottom]
         shape = 'cylinder';
         params = [d2 * 0.5, d0];

@@ -2,7 +2,7 @@
 
 ## EngineModule and Standalone Components
 
-Import `EngineModule` in any standalone Angular component to gain access to engine components (scene, mesh, geometry, materials, lights, physics, gltf, etc.). Most engine pieces are standalone components/directives with `selector`s (see API Selectors).
+Import `EngineModule` in any standalone Angular component to gain access to engine components (scene, mesh, geometry, materials, lights, gltf, etc.). Most engine pieces are standalone components/directives with `selector`s (see API Selectors).
 
 ## EngineService and Options
 
@@ -60,7 +60,7 @@ Children auto-attach to parent via dependency injection (`provideObject3DCompone
 Angular template bindings and direct Three.js mutations are different update
 paths. A signal change such as `[position]="renderPosition()"` first updates
 the Angular component input; the component's effect then writes that value to
-its `Object3D`. Code running in a physics or engine tick must not assume that
+its `Object3D`. Code running in a simulation or engine tick must not assume that
 the Object3D already contains a position signal written earlier in that tick.
 
 Do not mix a direct `object3D.position` mutation for one object with a
@@ -70,7 +70,7 @@ object is still showing the previous Angular frame, which appears as jitter.
 Use one synchronized transform path for the whole visual assembly.
 
 Ordinary `<orbitControls [follow]="object3D">` tracking works when the followed
-Object3D is current by `postTick$`. Physics, time-warp, and floating-origin apps
+Object3D is current by `postTick$`. Simulation, time-warp, and floating-origin apps
 often already know the authoritative local render position before Angular has
 committed it. Those apps should push that same position in the simulation step:
 

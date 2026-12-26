@@ -552,13 +552,10 @@
         resolution"/"patch width" ask for, centered on wherever the camera is
         currently looking. It has no relationship to chunk boundaries, chunk
         LOD, or <code>cellCount</code> at all — that independence is the point
-        (runbook 022 Layer 2/3's camera/physics decoupling): the patch stays
+        (runbook 022 Layer 2/3's camera/simulation decoupling): the patch stays
         uniformly fine underneath the probe point even where the chunk mesh
-        beneath it has dropped to LOD1's merged polygons. This is a rendering
-        proof only so far, not a physics one — no Jolt body yet — that (plus its
-        ball-drop physics test) moved to <code>/planet-physics-lab</code>, a
-        dedicated lab for real-scale Jolt physics. See runbook 022 M4d's
-        follow-up note.
+        beneath it has dropped to LOD1's merged polygons. This page shows the
+        collider-patch geometry only; physics integration is outside this lab.
       </p>
     </section>
   </ng-template>

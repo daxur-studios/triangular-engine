@@ -771,7 +771,7 @@ export class MeadowLabPageComponent {
     this.viewForwardM = [dx / lengthM, dy / lengthM, dz / lengthM];
   }
 
-  /** Raycasts a click against the ground meshes and drops a no-grass zone there — only while `placingZone()` is on, same NDC-from-offsetX/Y pattern flora-affordance-lab/scatter-physics-lab use for instance picking. */
+  /** Raycasts a click against the ground meshes and drops a no-grass zone there — only while `placingZone()` is on, same NDC-from-offsetX/Y pattern flora-affordance-lab uses for instance picking. */
   private onGroundClick(event: MouseEvent | null): void {
     if (!event || !this.placingZone() || this.groundMeshes.length === 0) return;
     const resolution = this.engine.resolution$.value;

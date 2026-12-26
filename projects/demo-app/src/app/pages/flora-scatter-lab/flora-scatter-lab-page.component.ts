@@ -4,7 +4,6 @@ import {
   DestroyRef,
   inject,
   signal,
-  viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
@@ -26,13 +25,6 @@ import {
   type Vector3Tuple,
 } from 'three';
 import { EngineModule, EngineService } from 'triangular-engine';
-import {
-  JoltPhysicsComponent,
-  JoltPhysicsModule,
-  ScatterJoltColliderAdapter,
-  TerrainJoltColliderAdapter,
-  type IContactAddedEvent,
-} from 'triangular-engine/jolt';
 import {
   buildFloraMesh,
   deriveFloraSockets,
@@ -57,7 +49,6 @@ import {
   type TerrainVector3,
 } from 'triangular-engine/terrain';
 import {
-  buildScatterColliderDescriptors,
   buildScatterInstancedMesh,
   computeScatterInstanceMatrix,
   enableScatterWindSway,
@@ -69,7 +60,6 @@ import {
   type ScatterInstanceId,
   type ScatterPlacementRules,
   type ScatterScaleRange,
-  type ScatterSpeciesDefinition,
   type ScatterWindDefinition,
 } from 'triangular-engine/scatter';
 
@@ -111,10 +101,6 @@ const SOCKET_GIZMO_COLOR_BY_KIND: Record<FloraSocketKind, string> = {
   'root-base': '#9fb3c8',
 };
 
-const BALL_RADIUS_M = 0.35;
-const BALL_SPAWN_HEIGHT_M = 9;
-const MAX_CONCURRENT_BALLS = 6;
-
 function gentleUndulationM(x: number, z: number): number {
   return Math.sin(x / 24) * 1.6 + Math.cos(z / 30) * 1.2;
 }
@@ -144,25 +130,15 @@ interface IFloraVariant {
   readonly collider?: IFloraColliderDescriptor;
 }
 
-interface IDroppedBall {
-  readonly id: number;
-  readonly spawnPositionM: Vector3Tuple;
-}
-
-interface ILastPhysicsContact {
-  readonly instanceId: ScatterInstanceId;
-  readonly variantIndex: number;
-}
-
 /**
  * M4 (scatter integration) slice: registers a flora-generated species with
- * scatter's existing placement/instancing/physics pipeline instead of
- * inventing a parallel one. See docs/runbook/014_procedural_sublibrary.md,
+ * scatter's existing placement/instancing pipeline instead of inventing a
+ * parallel one. See docs/runbook/014_procedural_sublibrary.md,
  * "Milestone 4: scatter integration".
  */
 @Component({
   selector: 'app-flora-scatter-lab-page',
-  imports: [RouterLink, EngineModule, JoltPhysicsModule],
+  imports: [RouterLink, EngineModule],
   templateUrl: './flora-scatter-lab-page.component.html',
   styleUrl: './flora-scatter-lab-page.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -170,25 +146,20 @@ interface ILastPhysicsContact {
   host: { class: 'flex-page' },
 })
 export class FloraScatterLabPageComponent {
-  readonly physicsDebug = signal(false);
-  readonly balls = signal<readonly IDroppedBall[]>([]);
   readonly treeInstanceCount = signal(0);
   readonly cellCount = signal(0);
   readonly pickedInstanceId = signal<ScatterInstanceId | undefined>(undefined);
   readonly pickedVariantIndex = signal<number | undefined>(undefined);
   readonly pickedSocketCount = signal(0);
-  readonly lastPhysicsContact = signal<ILastPhysicsContact | undefined>(undefined);
 
   readonly socketKinds = Object.keys(SOCKET_GIZMO_COLOR_BY_KIND) as FloraSocketKind[];
   readonly socketGizmoColorByKind = SOCKET_GIZMO_COLOR_BY_KIND;
   readonly variantCount = VARIANT_COUNT;
-  readonly ballRadiusM = BALL_RADIUS_M;
 
   readonly initialCameraPosition = signal<Vector3Tuple>([0, 16, -34]);
   readonly initialTarget = signal<Vector3Tuple>([0, 2, 0]);
 
   private readonly engine = inject(EngineService);
-  private readonly physicsComponent = viewChild(JoltPhysicsComponent);
 
   private readonly domain = new PlaneTerrainDomain(PLANE_PATCH_SIZE_M);
   private readonly field = new FloraScatterLabTerrainField();
@@ -213,16 +184,9 @@ export class FloraScatterLabPageComponent {
   private readonly variants: IFloraVariant[] = this.buildVariants();
   private readonly instanceById = new Map<ScatterInstanceId, ITerrainScatterInstance>();
   private readonly variantIndexByInstanceId = new Map<ScatterInstanceId, number>();
-  private readonly groundPatches: ITerrainPatchMesh<IPlaneTerrainPatchAddress>[] = [];
 
   private treeWindHandle!: IScatterWindHandle;
   private pickableMeshes: InstancedMesh[] = [];
-  private groundAdapter?: TerrainJoltColliderAdapter;
-  private colliderAdapter?: ScatterJoltColliderAdapter;
-  private worldBuilt = false;
-  private nextBallId = 1;
-  /** Set by buildWorld(), consumed once Jolt's world metadata is available — see ensurePhysicsBuilt. */
-  private pendingColliderInstancesByVariant?: ITerrainScatterInstance[][];
 
   private readonly scratchPosition = new Vector3();
   private readonly scratchQuaternion = new Quaternion();
@@ -248,13 +212,7 @@ export class FloraScatterLabPageComponent {
       .pipe(takeUntilDestroyed(destroyRef))
       .subscribe((event) => this.pickInstanceAt(event));
 
-    this.engine.tick$
-      .pipe(takeUntilDestroyed(destroyRef))
-      .subscribe(() => this.ensurePhysicsBuilt());
-
     destroyRef.onDestroy(() => {
-      this.groundAdapter?.dispose();
-      this.colliderAdapter?.dispose();
       this.disposeScenery();
       this.groundMaterial.dispose();
       this.treeMaterial.dispose();
@@ -263,44 +221,6 @@ export class FloraScatterLabPageComponent {
       for (const variant of this.variants) variant.geometry.dispose();
       this.engine.scene.background = previousBackground;
     });
-  }
-
-  togglePhysicsDebug(): void {
-    this.physicsDebug.update((enabled) => !enabled);
-  }
-
-  /** Drops a dynamic sphere from above the view — proves a real Jolt body collides with a flora trunk collider, not just the debug wireframe lining up visually. */
-  dropBall(): void {
-    const camera = this.engine.camera;
-    const forward = new Vector3();
-    camera.getWorldDirection(forward);
-    const spawnPosition = camera.position
-      .clone()
-      .addScaledVector(forward, 10);
-    spawnPosition.y = BALL_SPAWN_HEIGHT_M;
-
-    const ball: IDroppedBall = {
-      id: this.nextBallId++,
-      spawnPositionM: [spawnPosition.x, spawnPosition.y, spawnPosition.z],
-    };
-    this.balls.update((current) => {
-      const next = [...current, ball];
-      return next.length > MAX_CONCURRENT_BALLS
-        ? next.slice(next.length - MAX_CONCURRENT_BALLS)
-        : next;
-    });
-  }
-
-  protected onBallContact(event: IContactAddedEvent): void {
-    if (!this.colliderAdapter) return;
-    const instanceId = this.colliderAdapter.resolveInstanceId(
-      event.otherBody,
-      event.otherSubShapeId,
-    );
-    if (instanceId === undefined) return;
-    const variantIndex = this.variantIndexByInstanceId.get(instanceId);
-    if (variantIndex === undefined) return;
-    this.lastPhysicsContact.set({ instanceId, variantIndex });
   }
 
   /** Generates the species' seeded variants once — mesh + sockets + trunk collider per seed, per docs/runbook/014's "6-10 variants" scope. */
@@ -357,7 +277,6 @@ export class FloraScatterLabPageComponent {
         address,
         resolution: TERRAIN_RESOLUTION,
       });
-      this.groundPatches.push(patch);
       this.sceneryGroup.add(this.buildGroundMesh(patch));
 
       const cellAddresses = selectFixedLevelScatterCells(this.domain, {
@@ -415,49 +334,6 @@ export class FloraScatterLabPageComponent {
     this.pickableMeshes = treeMeshes;
     this.treeInstanceCount.set(this.instanceById.size);
     this.cellCount.set(cellCount);
-
-    // Physics colliders need Jolt's world metadata, only available once
-    // <joltPhysics> has finished loading — built lazily from the tick loop
-    // (see ensurePhysicsBuilt) once, since this field never streams/changes.
-    this.pendingColliderInstancesByVariant = instancesByVariant;
-  }
-
-  private ensurePhysicsBuilt(): void {
-    if (this.worldBuilt) return;
-    const metadata = this.physicsComponent()?.physicsService.metaData$.value;
-    if (!metadata) return;
-
-    this.groundAdapter = new TerrainJoltColliderAdapter(metadata);
-    this.groundPatches.forEach((patch, index) => {
-      this.groundAdapter!.add({ key: `ground:${index}`, mesh: patch });
-    });
-
-    this.colliderAdapter = new ScatterJoltColliderAdapter(metadata);
-    const instancesByVariant = this.pendingColliderInstancesByVariant ?? [];
-    for (let i = 0; i < VARIANT_COUNT; i++) {
-      const variant = this.variants[i];
-      const instances = instancesByVariant[i] ?? [];
-      if (!variant.collider || instances.length === 0) continue;
-
-      const species: ScatterSpeciesDefinition = {
-        id: `${TREE_SPECIES_ID}-v${i}`,
-        assetKey: `${TREE_SPECIES_ID}-v${i}`,
-        placement: TREE_RULES,
-        lods: [{ kind: 'mesh', maxDistanceM: Infinity, castShadow: true }],
-        collider: variant.collider,
-      };
-      const descriptors = buildScatterColliderDescriptors({
-        cellKey: `variant:${i}`,
-        anchorWorldM: [0, 0, 0],
-        instances,
-        species,
-        scale: TREE_SCALE,
-      });
-      this.colliderAdapter.add(descriptors);
-    }
-
-    this.pendingColliderInstancesByVariant = undefined;
-    this.worldBuilt = true;
   }
 
   /** Resolves a click into a stable instance id, then the M4 "instance transform × variant sockets" query — see transformProceduralSocket in triangular-engine/procedural. */

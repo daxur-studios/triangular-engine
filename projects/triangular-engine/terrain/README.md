@@ -6,9 +6,6 @@ plane/sphere terrain primitives.
 Import terrain APIs from `triangular-engine/terrain`; do not reach into the
 package's internal folders.
 
-The entry point is independent from physics. Add the Jolt adapter from
-`triangular-engine/jolt` only when terrain colliders are required.
-
 ## Camera-following terrain
 
 `TerrainSurfaceComponent` is the default Angular integration. Give it a field,

@@ -267,7 +267,6 @@ far-field work scale differently from ordinary opaque geometry.
 
 - The underwater tint/fog/distortion effect is public; the analytic meniscus
   waterline is still outstanding.
-- Jolt buoyancy is not yet shipped.
 - Reflections, crest foam, rivers, river flow, and wakes are not yet shipped.
 - WebGL is the supported renderer. Do not assume WebGPU compatibility.
 - The component must update after camera controllers. Use the component or the

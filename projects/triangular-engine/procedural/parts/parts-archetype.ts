@@ -52,7 +52,7 @@ export interface IPartSolidConfig {
   readonly linkId?: number;
   /** Visual color hint (hex string). */
   readonly materialHex?: string;
-  /** Whether to contribute a Jolt collider (default: true). */
+  /** Whether to contribute a collider descriptor (default: true). */
   readonly collidable?: boolean;
   /** Optional count for repeating this element (e.g. 3 nozzle clusters or multi-segment wings). */
   readonly repeatCount?: number | readonly [number, number];

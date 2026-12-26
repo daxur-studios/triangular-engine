@@ -108,7 +108,7 @@ Origin (0, 0) is **bottom-left** (Three.js convention).
 
 ## Performance Notes
 
-- ✅ **Single scene graph** — physics, lighting, and objects are shared across all viewports
+- ✅ **Single scene graph** — simulation, lighting, and objects are shared across all viewports
 - ✅ **One render call per camera** — efficient (not multiple canvases)
 - ✅ **Aspect ratio auto-correction** — each viewport's camera aspect is updated automatically
 - ✅ **Independent orbit input per viewport** — each `<orbitControls [viewport]>` gets its own scoped DOM overlay, so dragging in one viewport never affects another
@@ -118,7 +118,7 @@ Origin (0, 0) is **bottom-left** (Three.js convention).
 
 | Use Case | Viewport Count | Notes |
 |----------|---|---|
-| Rocket + landing pad | 2 (side-by-side) | Shared physics, dual perspectives |
+| Rocket + landing pad | 2 (side-by-side) | Shared simulation, dual perspectives |
 | Security camera system | 4+ (grid) | Main view + monitor feeds |
 | Editor/viewport split | 2-4 | Different angles of same model |
 | Minimap overlay | 2 (tiny + main) | Use `render-to-texture` instead for efficiency |

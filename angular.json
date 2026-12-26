@@ -31,7 +31,6 @@
             "tsConfig": "projects/triangular-engine/tsconfig.spec.json",
             "polyfills": ["zone.js", "zone.js/testing"],
             "browsers": "ChromeHeadless",
-            "externalDependencies": ["module", "node:module"],
             "include": [
               "**/*.spec.ts",
               "../agent-tools/**/*.spec.ts",
@@ -251,7 +250,6 @@
             "browser": "projects/demo-app/src/main.ts",
             "polyfills": [],
             "tsConfig": "projects/demo-app/tsconfig.app.json",
-            "externalDependencies": ["module", "node:module"],
             "inlineStyleLanguage": "scss",
             "assets": [
               {

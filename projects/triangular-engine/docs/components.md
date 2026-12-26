@@ -115,7 +115,6 @@ All components are standalone and can be nested inside `<scene>`.
 - GLTF: `gltf`
 - Audio: `audioListener`, `positionalAudio`, `ambientAudio`, `audioSource` (see [audio.md](audio.md))
 - CSS: `css2d`, `css3d`
-- Physics: `physics`, `rigidBody`, `collider` family, `fixedJoint`, `sphericalJoint`, `instancedRigidBody`
 - Features & UI: `skyBox`, `ocean`, `performanceMonitor`, `sceneTree`, `engine-ui`, `engine-stats`, `portalOutlet`, `[portalTarget]`, `[raycast]`
 
 Example mesh:

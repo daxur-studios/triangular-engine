@@ -79,7 +79,7 @@ export interface IStructureSolidConfig {
   readonly linkId?: number;
   /** Visual color hint (hex string). */
   readonly materialHex?: string;
-  /** Whether to contribute a Jolt collider (default: true). */
+  /** Whether to contribute a collider descriptor (default: true). */
   readonly collidable?: boolean;
   /** Optional count for repeating this element (e.g. runway slabs, tower truss bays, coil rings). */
   readonly repeatCount?: number | readonly [number, number];

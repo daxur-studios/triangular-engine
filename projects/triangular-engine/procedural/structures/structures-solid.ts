@@ -33,7 +33,7 @@ export interface IStructureSolid {
   readonly embedDepthM?: number;
   /** Visual color hint (hex string, e.g. '#94a3b8'). */
   readonly materialHex?: string;
-  /** Whether this solid contributes a Jolt collider descriptor (default: true). */
+  /** Whether this solid contributes a collider descriptor (default: true). */
   readonly collidable?: boolean;
 }
 

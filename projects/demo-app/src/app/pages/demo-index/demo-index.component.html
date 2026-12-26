@@ -46,7 +46,7 @@
           type="text"
           [value]="searchQuery()"
           (input)="setSearchQuery($any($event.target).value)"
-          placeholder="Search demos, subsystems, entry points (e.g. water, animals, jolt)..."
+          placeholder="Search demos, subsystems, entry points (e.g. water, animals, ribcage)..."
           aria-label="Search demos"
         />
         @if (searchQuery()) {
@@ -273,9 +273,6 @@
             <div class="card-meta">
               <span class="demo-number">{{ demo.number }}</span>
               <span class="tier-pill gem-pill">★ Shining Gem</span>
-              @if (demo.requiresJolt) {
-                <span class="jolt-pill" title="Requires Jolt Physics WASM">⚡ Jolt WASM</span>
-              }
               <span class="date-pill" title="Created date">📅 {{ demo.createdAt }}</span>
             </div>
             <strong class="card-title">{{ demo.title }}</strong>
@@ -333,9 +330,6 @@
                 <span class="tier-pill archived-pill">📦 Spike / POC</span>
               }
               <span class="cat-pill">{{ getCategoryLabel(demo.categoryId) }}</span>
-              @if (demo.requiresJolt) {
-                <span class="jolt-pill" title="Requires Jolt Physics WASM">⚡ Jolt WASM</span>
-              }
               <span class="date-pill" title="Created date">📅 {{ demo.createdAt }}</span>
             </div>
 
@@ -392,9 +386,6 @@
                   <span class="tier-pill lab-pill">🔬 Lab</span>
                 } @else {
                   <span class="tier-pill archived-pill">📦 Spike / POC</span>
-                }
-                @if (demo.requiresJolt) {
-                  <span class="jolt-pill" title="Requires Jolt Physics WASM">⚡ Jolt WASM</span>
                 }
                 <span class="date-pill" title="Created date">📅 {{ demo.createdAt }}</span>
               </div>

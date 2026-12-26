@@ -7,7 +7,7 @@ These guides ship in the npm package at `node_modules/triangular-engine/docs/`. 
 - [Getting started](getting-started.md): install, first scene, Draco and assets
 - [Core concepts](core-concepts.md): `EngineModule`, `EngineService`, `<scene>`, the frame loop
 - [Components](components.md): nodes, geometry, materials, lights, cameras, controls
-- [Services](services.md): engine, physics, loader and settings services
+- [Services](services.md): engine, loader and settings services
 - [Offline frame export](offline-export.md): step the simulation, render panes, encode a video while the machine is busy
 - [Assets and loading](assets-and-loading.md): GLTF, textures, Draco
 - [Shadows](shadows.md): cascaded shadow maps
@@ -22,7 +22,6 @@ These guides ship in the npm package at `node_modules/triangular-engine/docs/`. 
 
 Each secondary entry point has its guide in `<entry>/README.md`, next to its code. Entries with a guide of their own include:
 
-- [Jolt physics](../jolt/README.md)
 - [PMNDRS helpers](../pmndrs/README.md)
 - [Atmosphere](../atmosphere/README.md) and [planet material](../planet-material/README.md)
 - [Cell planets](../worldgen/render/README.md) and [worldgen](../worldgen/README.md)

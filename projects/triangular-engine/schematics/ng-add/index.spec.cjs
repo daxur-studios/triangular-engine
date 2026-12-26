@@ -4,13 +4,12 @@ const path = require('node:path');
 const ts = require('typescript');
 const { Tree } = require('@angular-devkit/schematics');
 const { SchematicTestRunner } = require('@angular-devkit/schematics/testing');
-const enginePackage = require('../../package.json');
 
-function fixture(builder = '@angular/build:application') {
+function fixture() {
   const tree = Tree.empty();
   tree.create('/angular.json', JSON.stringify({ projects: { game: {
     projectType: 'application', root: '', sourceRoot: 'src',
-    architect: { build: { builder, options: {
+    architect: { build: { builder: '@angular/build:application', options: {
       assets: [{ glob: '**/*', input: 'public' }],
       externalDependencies: ['existing-external'],
     } } },
@@ -36,7 +35,7 @@ function assertFlexPageStyles(styles) {
   assert.doesNotMatch(styles, /display\s*:\s*block/i);
 }
 
-test('base setup supplies decoder/texture assets without opting into physics', async () => {
+test('base setup supplies decoder and texture assets without changing external dependencies', async () => {
   const result = await runner().runSchematic('ng-add', {}, fixture());
   const options = buildOptions(result);
   assert.equal(options.assets.length, 3);
@@ -49,43 +48,28 @@ test('base setup supplies decoder/texture assets without opting into physics', a
   assertFlexPageStyles(result.readContent('/src/app/triangular-engine/engine-scene.component.scss'));
 });
 
-test('Jolt setup installs its declared peer and configures only the selected build', async () => {
-  const instance = runner();
-  const result = await instance.runSchematic('ng-add', { physics: 'jolt' }, fixture());
-  assert.equal(JSON.parse(result.readContent('/package.json')).dependencies['jolt-physics'], enginePackage.peerDependencies['jolt-physics']);
-  assert.deepEqual(buildOptions(result).externalDependencies, ['existing-external', 'module', 'node:module']);
-  assert.equal(instance.tasks.length, 1);
-});
-
 test('rerunning preserves edits and does not duplicate routes, assets, externals, or installs', async () => {
-  const initial = await runner().runSchematic('ng-add', { physics: 'jolt' }, fixture());
+  const initial = await runner().runSchematic('ng-add', {}, fixture());
   const template = '/src/app/triangular-engine/engine-scene.component.html';
   initial.overwrite(template, initial.readContent(template) + '<!-- owned edit -->\n');
   const instance = runner();
-  const result = await instance.runSchematic('ng-add', { physics: 'jolt' }, initial);
+  const result = await instance.runSchematic('ng-add', {}, initial);
   assert(result.readContent(template).includes('owned edit'));
   assert.equal((result.readContent('/src/app/app.routes.ts').match(/path: 'triangular-engine'/g) || []).length, 1);
   assert.equal(buildOptions(result).assets.length, 3);
-  assert.deepEqual(buildOptions(result).externalDependencies, ['existing-external', 'module', 'node:module']);
+  assert.deepEqual(buildOptions(result).externalDependencies, ['existing-external']);
   assert.equal(instance.tasks.length, 0);
 });
 
-test('existing decoder mappings and an explicit Jolt package selection are retained', async () => {
+test('existing decoder mappings are retained', async () => {
   const source = fixture();
   const workspace = JSON.parse(source.read('/angular.json').toString());
   workspace.projects.game.architect.build.options.assets.push({ glob: '**/*', input: 'custom-decoders', output: '/draco/' });
   source.overwrite('/angular.json', JSON.stringify(workspace));
-  source.overwrite('/package.json', JSON.stringify({ dependencies: { 'jolt-physics': '1.0.1' } }));
-  const instance = runner();
-  const result = await instance.runSchematic('ng-add', { physics: 'jolt' }, source);
+  const result = await runner().runSchematic('ng-add', {}, source);
   assert.equal(buildOptions(result).assets.filter(asset => (asset.output || '').replace(/^\/+|\/+$/g, '') === 'draco').length, 1);
   assert(buildOptions(result).assets.some(asset => asset.input === 'custom-decoders'));
-  assert.equal(JSON.parse(result.readContent('/package.json')).dependencies['jolt-physics'], '1.0.1');
-  assert.equal(instance.tasks.length, 0);
-});
-
-test('unsupported Jolt builders fail with an actionable setup error', async () => {
-  await assert.rejects(runner().runSchematic('ng-add', { physics: 'jolt' }, fixture('@angular-devkit/build-angular:browser')), /application\/esbuild builder/);
+  assert.deepEqual(JSON.parse(result.readContent('/package.json')).dependencies, {});
 });
 
 test('custom scene paths register before a wildcard route', async () => {

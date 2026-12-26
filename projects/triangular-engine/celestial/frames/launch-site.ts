@@ -35,7 +35,7 @@ const WORLD_UP: Vec3d = [0, 1, 0];
  * position and a rotation whose local +Y is the outward surface normal —
  * preserving the "thrust/gravity along vessel +Y" convention without a
  * special case; here "up" simply stops being literal world-Y. Pure
- * function, unit-testable without Jolt or Three.
+ * function, unit-testable without Three.
  */
 export function launchSitePose(
   site: ILaunchSite,

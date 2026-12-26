@@ -4,14 +4,14 @@ import type { IStructureSolid } from './structures-solid';
 export type StructureColliderShape = 'box' | 'sphere' | 'cylinder' | 'capsule';
 
 /**
- * Scatter- and Jolt-compatible primitive collider descriptor for structures.
+ * Primitive collider descriptor for procedural structures.
  */
 export interface IStructureColliderDescriptor {
   readonly solidId: string;
   readonly linkId: number;
   readonly shape: StructureColliderShape;
   /**
-   * Params matching ScatterJoltColliderAdapter / Jolt order:
+   * Shape parameters:
    * - box: [width, height, depth]
    * - sphere: [radius]
    * - cylinder: [halfHeight, radius]
@@ -23,8 +23,8 @@ export interface IStructureColliderDescriptor {
 }
 
 /**
- * Converts collidable solids in a structural skeleton into scatter/Jolt-compatible
- * primitive compound collider descriptors.
+ * Converts collidable solids in a structural skeleton into primitive compound
+ * collider descriptors.
  */
 export function deriveStructureColliders(
   skeleton: readonly IStructureSolid[],
@@ -51,7 +51,7 @@ export function deriveStructureColliders(
         params = [d1 * 0.5, d0];
         break;
       case 'cone':
-        // Jolt has no cone primitive; approximate as cylinder using max bottom radius
+        // Approximate a cone as a cylinder using the bottom radius.
         shape = 'cylinder';
         params = [d2 * 0.5, d0];
         break;

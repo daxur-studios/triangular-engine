@@ -13,11 +13,9 @@ Import optional features from their secondary entry point so applications only s
 | `triangular-engine/presence` | People, coded AI and model-driven AI as one kind of participant: points fixed to things, quick signals, natural AI cursor movement on flat or round ground, and a two-player link. Framework-free. See [presence](../presence/README.md). | — |
 | `triangular-engine/presence/render` | Live 3D cursors, signal pins, the signal wheel and click-to-follow. | `three`, core entry |
 | `triangular-engine/testing` | Standalone repeatable-test panel, versioned launch/result DTOs and application-neutral adapter executor. See [testing](../testing/README.md). | Angular Core/Common/Forms |
-| `triangular-engine/jolt` | Jolt physics, rigid bodies, constraints, debug rendering, terrain/scatter adapters, and single-precision positions with a floating-origin helper. | `jolt-physics` |
 | `triangular-engine/pmndrs` | Angular components for PMNDRS billboard and sparkles helpers. | `@pmndrs/vanilla` |
 | `triangular-engine/postprocessing` | Declarative effect composer and post-processing effects. | `postprocessing` |
 | `triangular-engine/water` | Plane, sphere, and cylinder water surfaces, LOD, quality/motion presets, underwater effects, and surface sampling. | `three` |
-| `triangular-engine/water/jolt` | Water buoyancy integration with Jolt. | `jolt-physics` |
 | `triangular-engine/water/postprocessing` | Water-specific post-processing effects. | `postprocessing` |
 | `triangular-engine/terrain` | Domain-aware terrain fields, patch meshing, surface sampling, and streamed LOD selection. | — |
 | `triangular-engine/terrain/core` | Framework-free terrain contracts, domains, patch meshing, material evaluation, and worker tile baking. Use this entry from web workers. | — |

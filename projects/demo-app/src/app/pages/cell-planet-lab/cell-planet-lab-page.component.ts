@@ -232,8 +232,8 @@ export class CellPlanetLabPageComponent implements AfterViewInit {
   /** M4d: a small high-res patch built from `buildColliderPatch()` — sampled directly from
    * `sampleElevation()` at whatever `colliderPatchSampleCount()`/`colliderPatchAngularDeg()` ask
    * for, independent of the visual chunk mesh's own resolution and current LOD tier at that
-   * spot (see `updateColliderPatch()`). It's a rendering proof, not a physics one yet — no Jolt
-   * body — but it demonstrates the actual claim runbook 022 M4d cares about: the patch stays
+   * spot (see `updateColliderPatch()`). It shows the collider-patch geometry without creating
+   * a physics body, and demonstrates the actual claim runbook 022 M4d cares about: the patch stays
    * uniformly fine-grained under the camera's look-at point even where the underlying chunk has
    * dropped to LOD1's merged-cell polygons, or where the chunk boundary itself would otherwise
    * show up as a resolution seam. */
@@ -241,9 +241,8 @@ export class CellPlanetLabPageComponent implements AfterViewInit {
   readonly colliderPatchSampleCount = signal(17);
   readonly colliderPatchAngularDeg = signal(6);
   readonly colliderPatchBuildMs = signal('—');
-  /** M4d's actual Jolt/ball-drop physics proof moved out to the dedicated
-   * `/planet-physics-lab` (real-scale Jolt RVec3 positions) — this page keeps only the
-   * rendering-only collider-patch debug overlay above. See runbook 022 M4d's follow-up note. */
+  /** M4d's collider-patch debug overlay above is rendering-only; physics integration is
+   * outside this page. See runbook 022 M4d's follow-up note. */
   /** M4e: sparse player-edit override layer (`cellId -> absolute elevation`) on top of the
    * graph's own generated elevation — see `terrainEdits.ts`. Kept as a plain field, not a
    * signal: it's mutated in place by `applyTerrainEdit()` and read only from inside this
@@ -744,7 +743,7 @@ export class CellPlanetLabPageComponent implements AfterViewInit {
    * sphere (dividing by the hit's own length cancels out `root`'s real-world scale, so this
    * stays a plain unit vector regardless of the current `worldSizeTier()`). Drives
    * `updateColliderPatch()`'s per-tick follow — same "where would a vessel be" stand-in
-   * `raycastFocusResolver` uses for orbit pivoting. `/planet-physics-lab` has its own copy of
+   * `raycastFocusResolver` uses for orbit pivoting. The removed physics lab had its own copy of
    * this same logic for its own physics-test raycasts. */
   private raycastPlanetDirection(): IVec3 | null {
     const camera = this.engine.camera$.value;

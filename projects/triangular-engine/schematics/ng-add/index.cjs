@@ -1,7 +1,6 @@
 // @ts-check
 
 const { SchematicsException } = require('@angular-devkit/schematics');
-const { NodePackageInstallTask } = require('@angular-devkit/schematics/tasks');
 const {
   addLazyRoute,
   componentSource,
@@ -13,7 +12,7 @@ const {
 } = require('../shared/index.cjs');
 
 /** @typedef {import('@angular-devkit/schematics').Tree} Tree */
-/** @typedef {{ project?: string, route?: boolean, physics?: 'none' | 'jolt', path?: string, routePath?: string }} NgAddOptions */
+/** @typedef {{ project?: string, route?: boolean, path?: string, routePath?: string }} NgAddOptions */
 /** @typedef {string | { glob: string, input: string, output?: string }} AssetPattern */
 /** @typedef {{ assets?: AssetPattern[], externalDependencies?: string[] }} BuildOptions */
 /** @typedef {{ builder?: string, options?: BuildOptions }} BuildTarget */
@@ -30,7 +29,7 @@ const COMPONENT_FOLDER = 'triangular-engine';
  */
 /** @param {NgAddOptions} options @returns {import('@angular-devkit/schematics').Rule} */
 function ngAdd(options) {
-  return (/** @type {Tree} */ tree, /** @type {import('@angular-devkit/schematics').SchematicContext} */ context) => {
+  return (/** @type {Tree} */ tree) => {
     const workspacePath = '/angular.json';
     if (!tree.exists(workspacePath)) {
       throw new SchematicsException('Could not find angular.json at the workspace root.');
@@ -48,10 +47,7 @@ function ngAdd(options) {
     }
     const componentFolder = validateRelativePath(options.path ?? COMPONENT_FOLDER, 'component path');
     const routePath = validateRelativePath(options.routePath ?? ROUTE_PATH, 'route path');
-    configureBuild(tree, workspacePath, workspace, project, options.physics === 'jolt');
-    if (options.physics === 'jolt') {
-      installJolt(tree, context);
-    }
+    configureBuild(tree, workspacePath, workspace, project);
     const appRoot = getAppRoot(project);
     const componentRoot = `${appRoot}/${componentFolder}`;
     const componentPath = `${componentRoot}/engine-scene.component.ts`;
@@ -80,20 +76,15 @@ function ngAdd(options) {
 
 /**
  * Makes packaged textures and Draco decoders available at the engine's documented URLs.
- * Jolt's Node-only branches stay external in browser builds when physics is selected.
  *
  * @param {Tree} tree
  * @param {string} workspacePath
  * @param {AngularWorkspace} workspace
  * @param {AngularProject} project
- * @param {boolean} withJolt
  */
-function configureBuild(tree, workspacePath, workspace, project, withJolt) {
+function configureBuild(tree, workspacePath, workspace, project) {
   const build = project.architect?.build ?? project.targets?.build;
   if (!build) throw new SchematicsException('The selected application needs a build target for engine assets.');
-  if (withJolt && !['@angular/build:application', '@angular-devkit/build-angular:application', '@angular-devkit/build-angular:browser-esbuild'].includes(build.builder || '')) {
-    throw new SchematicsException('Jolt setup requires an Angular application/esbuild builder.');
-  }
   const buildOptions = build.options ?? (build.options = {});
   const assets = buildOptions.assets ?? (buildOptions.assets = []);
   const requiredAssets = [
@@ -104,27 +95,7 @@ function configureBuild(tree, workspacePath, workspace, project, withJolt) {
     const destination = asset.output.replace(/^\/+|\/+$/g, '');
     if (!assets.some(entry => typeof entry !== 'string' && (entry.output || '').replace(/^\/+|\/+$/g, '') === destination)) assets.push(asset);
   }
-  if (withJolt) {
-    buildOptions.externalDependencies = [...new Set([...(buildOptions.externalDependencies || []), 'module', 'node:module'])];
-  }
   tree.overwrite(workspacePath, `${JSON.stringify(workspace, null, 2)}\n`);
-}
-
-/**
- * Installs the optional Jolt peer without changing an application's existing selection.
- *
- * @param {Tree} tree
- * @param {import('@angular-devkit/schematics').SchematicContext} context
- */
-function installJolt(tree, context) {
-  const manifest = tree.read('/package.json');
-  if (!manifest) throw new SchematicsException('Could not read package.json for Jolt setup.');
-  const packageJson = /** @type {{ dependencies?: Record<string, string>, devDependencies?: Record<string, string> }} */ (JSON.parse(manifest.toString()));
-  if (packageJson.dependencies?.['jolt-physics'] || packageJson.devDependencies?.['jolt-physics']) return;
-  const enginePackage = /** @type {{ peerDependencies: Record<string, string> }} */ (require('../../package.json'));
-  (packageJson.dependencies ?? (packageJson.dependencies = {}))['jolt-physics'] = enginePackage.peerDependencies['jolt-physics'];
-  tree.overwrite('/package.json', `${JSON.stringify(packageJson, null, 2)}\n`);
-  context.addTask(new NodePackageInstallTask());
 }
 
 exports.ngAdd = ngAdd;

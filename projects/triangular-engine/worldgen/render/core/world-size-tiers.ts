@@ -6,8 +6,8 @@
  * parked world-size-preset tier table (`docs/v3-planning/plans/world-size-presets.md` in the
  * consuming app, medium = that doc's `HOME_PLANET` 600 km) rather than inventing new numbers,
  * so any lab picker here and that future game-facing picker already speak the same units if/
- * when they meet. Shared by every real-scale lab (`cell-planet-lab`, `planet-physics-lab`) so
- * they can't drift apart on what "medium" means. */
+ * when they meet. Shared by real-scale labs (`cell-planet-lab`) so they can't drift apart on
+ * what "medium" means. */
 export type WorldSizeTier = 'mini' | 'small' | 'medium' | 'large' | 'extra-large';
 
 export const WORLD_SIZE_TIER_RADIUS_M: Record<WorldSizeTier, number> = {

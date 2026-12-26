@@ -56,17 +56,20 @@ Guide changes for a removed feature belong to the phase that removes it, not to 
 | merge-pages | planned |
 | parked-experiments | planned |
 | after-migration | planned |
-| jolt | planned |
+| jolt | completed |
 | records | planned |
 
-**unused**: Takram, cities, `character-lab` and `destruction-poc` are removed; the rest awaits approval. **cdlod**: removed from
-the engine and demo; one consumer app still has to drop it.
+**unused**: Takram, cities, `character-lab`, `destruction-poc` and Rapier are removed; the rest awaits approval. **cdlod**: removed from
+the engine and demo; one consumer app still has to drop it. **jolt**: removed on 2026-12-26 (owner approved); the engine, demo
+app, package metadata and active guides carry no Jolt or Rapier entry point or dependency.
 
 <!-- tri:review version="1" scope-hash="0c11f6697192cf1ff45efdea2a43f67b532f350c92a10471b018637990eb15a0" reviewed="2026-12-16" reviewer="agent" -->
 <!-- tri:item id="Q1" kind="intent" applies-to="unused" blocks="unused" state="open" -->
 
 - [ ] May the rest of the **unused** batch be deleted?
   - Progress: on 2026-12-16 the owner approved Takram, cities, `character-lab` and `destruction-poc`, which are done.
+    On 2026-12-26 the owner also approved removing Rapier and Jolt; Rapier is done and the **jolt** phase is complete. The
+    rest of the **unused** batch still awaits approval.
   - Why it matters: it is the first deletion and drops the Rapier dependency.
   - Next action: the owner decides.
     <!-- /tri:item -->

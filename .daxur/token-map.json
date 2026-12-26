@@ -105,18 +105,6 @@
       "exclusionHashAtBaseline": "7cfbbb6c05d74352"
     },
     {
-      "sectionId": "sec_4c6a72dc5409",
-      "scopePath": "projects/triangular-engine/jolt",
-      "docPath": "projects/triangular-engine/jolt/README.md",
-      "excludedScopes": [],
-      "reviewState": "documented",
-      "baselineTokens": 50847,
-      "baselineAt": "2026-09-13T21:13:51.132Z",
-      "dismissReason": null,
-      "tokenizerVersionAtBaseline": "1.0.0",
-      "exclusionHashAtBaseline": "7cfbbb6c05d74352"
-    },
-    {
       "sectionId": "sec_2e04ee384dbd",
       "scopePath": "projects/demo-app/src/app/pages",
       "docPath": "projects/demo-app/src/app/pages/README.md",

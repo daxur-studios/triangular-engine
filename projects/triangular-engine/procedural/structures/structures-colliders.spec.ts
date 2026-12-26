@@ -3,7 +3,7 @@ import { deriveStructureColliders } from './structures-colliders';
 import { generateStructureSkeleton } from './structures-skeleton';
 
 describe('deriveStructureColliders', () => {
-  it('derives scatter/Jolt-compatible primitive descriptors', () => {
+  it('derives primitive collider descriptors', () => {
     const solids = generateStructureSkeleton(DEMO_RUNWAY_ARCHETYPE, 5);
     const colliders = deriveStructureColliders(solids, DEMO_RUNWAY_ARCHETYPE);
 

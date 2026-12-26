@@ -10,8 +10,8 @@
       </header>
 
       <p class="blurb">
-        Deterministic vehicle parts with functional sockets, Jolt physics colliders, and articulation.
-        Inspect individual parts or drop a fully assembled multi-part dynamic spacecraft.
+        Deterministic vehicle parts with functional sockets and articulation.
+        Inspect individual parts and pose their joints.
       </p>
 
       <div class="controls-row">
@@ -41,14 +41,6 @@
           (click)="toggleSockets()"
         >
           Sockets
-        </button>
-        <button
-          type="button"
-          class="btn toggle"
-          [class.active]="showColliders()"
-          (click)="toggleColliders()"
-        >
-          Jolt Colliders
         </button>
       </div>
 
@@ -161,20 +153,6 @@
         </div>
       }
 
-      <div class="physics-box">
-        <button type="button" class="btn primary-action" (click)="dropDynamicVessel()">
-          🚀 Drop Dynamic Test Vessel
-        </button>
-        <button type="button" class="btn" (click)="dropPhysicsBall()">
-          Drop Ball
-        </button>
-        @if (vessels().length > 0) {
-          <button type="button" class="btn clear-btn" (click)="clearVessels()">
-            Clear Vessels ({{ vessels().length }})
-          </button>
-        }
-      </div>
-
       <div class="legend">
         <div class="legend-row"><span class="dot dot-attach"></span> Attach (Radial/Stack)</div>
         <div class="legend-row"><span class="dot dot-thrust"></span> Thrust Vector</div>
@@ -194,87 +172,8 @@
   <directionalLight [position]="[12, 18, 12]" [intensity]="2.2" [castShadow]="true" />
   <directionalLight [position]="[-12, 10, -12]" [intensity]="0.8" />
 
-  <joltPhysics [gravity]="[0, -9.81, 0]" [debug]="showColliders()">
-    <!-- Static ground floor -->
-    <joltRigidBody [motionType]="0" [position]="[0, -0.25, 0]">
-      <joltBoxShape [params]="[50, 0.5, 50]" />
-      <mesh [receiveShadow]="true">
-        <boxGeometry [params]="[50, 0.5, 50]" />
-        <meshStandardMaterial [params]="{ color: '#1a1d24', roughness: 0.9 }" />
-      </mesh>
-    </joltRigidBody>
-
-    <!-- Static inspected part physics colliders -->
-    @for (col of activePartColliders(); track col.key) {
-      <joltRigidBody
-        [motionType]="0"
-        [position]="col.position"
-        [quaternion]="col.quaternion"
-      >
-        @if (col.isSphere) {
-          <joltSphereShape [radius]="col.radius" />
-        } @else {
-          <joltBoxShape [params]="col.boxSize" />
-        }
-      </joltRigidBody>
-    }
-
-    <!-- Dynamic dropped spacecraft vessels (Compound Jolt Rigid Body) -->
-    @for (vessel of vessels(); track vessel.id) {
-      <joltRigidBody
-        [motionType]="2"
-        [position]="vessel.position"
-        [quaternion]="vessel.quaternion"
-        [linearDamping]="0.01"
-        [angularDamping]="0.02"
-      >
-        <!-- Compound sub-shapes with local position and rotation! -->
-        @for (col of vessel.colliders; track col.key) {
-          @if (col.isSphere) {
-            <joltSphereShape
-              [id]="col.key"
-              [position]="col.position"
-              [rotation]="col.rotation"
-              [radius]="col.radius"
-            />
-          } @else {
-            <joltBoxShape
-              [id]="col.key"
-              [position]="col.position"
-              [rotation]="col.rotation"
-              [params]="col.boxSize"
-            />
-          }
-        }
-
-        <!-- Assembled Visual Mesh -->
-        <mesh
-          [geometry]="vessel.geometry"
-          [material]="vesselMaterial"
-          [castShadow]="true"
-        />
-      </joltRigidBody>
-    }
-
-    <!-- Dynamic dropped test balls -->
-    @for (ball of balls(); track ball.id) {
-      <joltRigidBody
-        [motionType]="2"
-        [position]="ball.position"
-        [linearDamping]="0.01"
-      >
-        <joltSphereShape [radius]="ball.radius" />
-        <mesh [castShadow]="true">
-          <sphereGeometry [params]="{ radius: ball.radius, widthSegments: 16, heightSegments: 12 }" />
-          <meshStandardMaterial
-            [params]="{
-              color: ball.color,
-              roughness: 0.25,
-              metalness: 0.35
-            }"
-          />
-        </mesh>
-      </joltRigidBody>
-    }
-  </joltPhysics>
+  <mesh [position]="[0, -0.25, 0]" [receiveShadow]="true">
+    <boxGeometry [params]="[50, 0.5, 50]" />
+    <meshStandardMaterial [params]="{ color: '#1a1d24', roughness: 0.9 }" />
+  </mesh>
 </scene>

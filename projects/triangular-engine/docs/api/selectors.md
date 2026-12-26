@@ -81,6 +81,5 @@ List of selectors available in templates (not exhaustive):
 - GLTF: `gltf`
 - Audio: `audioListener`, `positionalAudio`, `ambientAudio`, `audioSource`
 - CSS Renderers: `css2d`, `css3d`
-- Physics: `physics`, `rigidBody`, `collider` family, `cuboidCollider`, `ballCollider`, `capsuleCollider`, `cylinderCollider`, `coneCollider`, `fixedJoint`, `sphericalJoint`, `instancedRigidBody`
 - Features & UI: `skyBox`, `ocean`, `performanceMonitor`, `sceneTree`, `engine-ui`, `engine-stats`, `portalOutlet`, `[portalTarget]`, `[raycast]`
 

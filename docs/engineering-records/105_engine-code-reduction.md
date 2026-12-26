@@ -154,3 +154,19 @@ The owner also reports that the consumer app has dropped CDLOD.
 ## 2026-12-24 · Water follow-up
 
 **[decision]** The proposed promotion of the old water spike above is historical. [ER 080](/docs/engineering-records/080_lod-water.md) starts a new implementation. Retain the old routes and dependencies until their consumers migrate.
+
+## 2026-12-26 - Rapier and Jolt removed
+
+**Decision (owner).** The main consumer app is Ribcage-only, and the owner asked for all Rapier and Jolt usage to be removed from this workspace. Also remove the remaining `trail-lab` page; keep the `trail` entry point.
+
+**Removed (Rapier).** Finished the Rapier removal started on 2026-12-17: the entry point and dependency are gone, and remaining active guide references to the removed `physics` components are gone from the README, component list, selector list, getting-started snippets and basic-scene example.
+
+**Removed (Jolt).** Deleted `triangular-engine/jolt` and `triangular-engine/water/jolt`, the `triangular-engine-jolt` skill, the `jolt-physics` dependency and peer metadata, Jolt path aliases, Angular external-dependency settings, and `ng add --physics=jolt` support. Removed all Jolt imports, route guards, controls and helpers from the demo app. Active guides, README, skill, selector list, troubleshooting, changelog, and `.daxur/token-map.json` were updated; historical plans, ERs and changelog entries remain unchanged.
+
+**Demo pages removed.** `jolt-perf`, `soft-body-lab`, `water-buoyancy-poc` (Plan 105 Jolt-only pages), `scatter-physics-lab` (only demonstrated the Jolt scatter collider adapter and impact-momentum rover; `scatter-lab` remains), `planet-physics-lab` (only demonstrated Jolt RVec3 planet physics; `cell-planet-lab` keeps the pure collider-patch debug overlay), `vehicle-trail-lab` and `trail-lab` (owner requested removing the trail lab too; the `trail` entry point remains).
+
+**Demo pages kept without Jolt.** `terrain-lab` keeps multi-surface streaming and BSP-parity LOD; `parts-lab` keeps procedural parts, sockets and articulation; `structures-lab` keeps structures, sockets, footprints and the instancing benchmark; `flora-scatter-lab` keeps scatter placement, wind sway, socket picking and trunk collider descriptors. Their Jolt drop tests, character/collider UI, route guards and physics dependencies were removed. Cross-links in `meadow-lab` and `cell-planet-lab` were updated.
+
+**Retained pure data APIs.** `buildColliderPatch`, procedural collider descriptors and scatter collider helpers stay because they have no Jolt dependency; their comments now describe generic physics consumers. `scatter-physics-residency` remains exported but has no demo consumer.
+
+**Checks.** `pnpm install --lockfile-only --offline --ignore-scripts --frozen-lockfile` verified the lockfile; schematics type check and tests 11/11 passed; demo-app TypeScript compile passed; `node --test scripts/engineering-records.spec.mjs` 20/20 and `triangular docs records check` passed. `ng build triangular-engine` passed. The production demo build stopped only at the pre-existing 16 kB budget for `character-studio-page.component.scss` (16.79 kB; file unchanged from `master`); the development demo build (`ng build demo-app --configuration development`) passed. Demo-index Karma specs passed 11/11.

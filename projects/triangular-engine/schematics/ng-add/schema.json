@@ -22,12 +22,6 @@
       "type": "boolean",
       "default": true,
       "description": "Add a lazy route for the generated sample scene."
-    },
-    "physics": {
-      "type": "string",
-      "enum": ["none", "jolt"],
-      "default": "none",
-      "description": "Optionally install Jolt and configure its browser bundling. The sample remains a core scene; import triangular-engine/jolt for physics scenes."
     }
   },
   "additionalProperties": false

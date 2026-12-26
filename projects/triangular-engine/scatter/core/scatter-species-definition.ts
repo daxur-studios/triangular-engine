@@ -59,14 +59,13 @@ export interface ScatterWindDefinition {
 }
 
 export interface ScatterColliderDefinition {
-  /** No 'mesh' shape — Jolt mesh shapes are static-only and scatter colliders may need to go dynamic (falling trees). */
+  /** No 'mesh' shape - scatter colliders may need to represent dynamic instances such as falling trees. */
   readonly shape: 'box' | 'sphere' | 'capsule' | 'cylinder' | 'hull';
   readonly params: readonly number[];
   /**
    * Contact momentum (kg·m/s) above which the instance is reported as
-   * destroyed. Momentum, not force, because Jolt's contact-added callback
-   * has no solved impulse available yet — see estimateScatterImpactMomentumNs
-   * in triangular-engine/jolt.
+   * destroyed. Momentum, not force, is the quantity a physics consumer can
+   * compare when contact events do not expose a solved impulse.
    */
   readonly impactThresholdNs?: number;
 }

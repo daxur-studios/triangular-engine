@@ -258,26 +258,6 @@
           </div>
         </div>
 
-        <div class="physics-actions">
-          <span class="section-label">Jolt Physics Drop Tests:</span>
-          <div class="action-btn-grid">
-            <button type="button" class="btn action-btn" (click)="dropBall(-80, 40, 0)">
-              Drop on Runway
-            </button>
-            <button type="button" class="btn action-btn" (click)="dropBall(0, 40, 0)">
-              Drop on Launchpad
-            </button>
-            <button type="button" class="btn action-btn" (click)="dropBall(78, 80, 0)">
-              Drop in Chopsticks
-            </button>
-          </div>
-          @if (droppedBalls().length > 0) {
-            <button type="button" class="btn danger-btn" (click)="clearBalls()">
-              Clear Balls ({{ droppedBalls().length }})
-            </button>
-          }
-        </div>
-
         <div class="legend-box">
           <span class="legend-title">Socket Kinds</span>
           <div class="legend-items">
@@ -306,51 +286,8 @@
   />
   <directionalLight [position]="[-120, 90, -90]" [intensity]="0.8" />
 
-  <!-- Jolt Physics Simulation -->
-  <joltPhysics [gravity]="[0, -9.81, 0]">
-    <!-- Ground plane collider -->
-    <joltRigidBody [motionType]="0" [position]="[0, -0.25, 0]">
-      <joltBoxShape [params]="[1500, 0.5, 1500]" />
-      <mesh [receiveShadow]="true">
-        <boxGeometry [params]="[1500, 0.5, 1500]" />
-        <meshStandardMaterial [params]="{ color: '#111827', roughness: 0.95 }" />
-      </mesh>
-    </joltRigidBody>
-
-    <!-- Static inspected structure physics colliders -->
-    @for (col of activeStaticColliders(); track col.key) {
-      <joltRigidBody
-        [motionType]="0"
-        [position]="col.position"
-        [quaternion]="col.quaternion"
-      >
-        @if (col.isSphere) {
-          <joltSphereShape [radius]="col.radius" />
-        } @else {
-          <joltBoxShape [params]="col.boxSize" />
-        }
-      </joltRigidBody>
-    }
-
-    <!-- Dynamic dropped test balls -->
-    @for (ball of droppedBalls(); track ball.id) {
-      <joltRigidBody
-        [motionType]="2"
-        [position]="ball.position"
-        [linearDamping]="0.01"
-      >
-        <joltSphereShape [radius]="ball.radius" />
-        <mesh [castShadow]="true">
-          <sphereGeometry [params]="{ radius: ball.radius, widthSegments: 16, heightSegments: 12 }" />
-          <meshStandardMaterial
-            [params]="{
-              color: ball.color,
-              roughness: 0.3,
-              metalness: 0.2
-            }"
-          />
-        </mesh>
-      </joltRigidBody>
-    }
-  </joltPhysics>
+  <mesh [position]="[0, -0.25, 0]" [receiveShadow]="true">
+    <boxGeometry [params]="[1500, 0.5, 1500]" />
+    <meshStandardMaterial [params]="{ color: '#111827', roughness: 0.95 }" />
+  </mesh>
 </scene>

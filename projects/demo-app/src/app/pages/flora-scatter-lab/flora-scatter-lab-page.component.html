@@ -28,20 +28,12 @@
 
       <p class="blurb">
         Each variant's trunk collider (<code>deriveFloraTrunkCollider</code>)
-        feeds <code>buildScatterColliderDescriptors</code> +
-        <code>ScatterJoltColliderAdapter</code> exactly like any other
-        species. Click a tree to resolve its instance, then query its
-        world-space sockets via <code>transformProceduralSocket</code>
-        (variant sockets × <code>computeScatterInstanceMatrix</code>) —
-        colored spheres mark the result.
+        exposes its descriptor for physics consumers. Click a tree to resolve
+        its instance, then query its world-space sockets via
+        <code>transformProceduralSocket</code> (variant sockets ×
+        <code>computeScatterInstanceMatrix</code>) — colored spheres mark the
+        result.
       </p>
-
-      <nav aria-label="Actions">
-        <button [class.active]="physicsDebug()" (click)="togglePhysicsDebug()">
-          Physics debug
-        </button>
-        <button (click)="dropBall()">Drop ball</button>
-      </nav>
 
       <ul class="legend" aria-label="Socket kind legend">
         @for (kind of socketKinds; track kind) {
@@ -63,15 +55,6 @@
           Click a tree to query its sockets.
         }
       </p>
-      <p class="blurb note">
-        @if (lastPhysicsContact(); as contact) {
-          Last ball contact: <code>{{ contact.instanceId }}</code> (variant
-          {{ contact.variantIndex }}) — resolved via
-          <code>ScatterJoltColliderAdapter.resolveInstanceId</code>.
-        } @else {
-          No ball contact yet — drop one onto the trees.
-        }
-      </p>
     </section>
   </ng-template>
 
@@ -82,22 +65,4 @@
   />
   <ambientLight [intensity]="1.3" />
   <directionalLight [position]="[24, 32, 16]" [intensity]="2.1" [castShadow]="true" />
-
-  <joltPhysics [gravity]="[0, -9.81, 0]" [debug]="physicsDebug()">
-    @for (ball of balls(); track ball.id) {
-      <joltRigidBody
-        [motionType]="2"
-        [position]="ball.spawnPositionM"
-        (onContactAdded)="onBallContact($event)"
-      >
-        <joltSphereShape [radius]="ballRadiusM" />
-        <mesh [castShadow]="true">
-          <sphereGeometry
-            [params]="{ radius: ballRadiusM, widthSegments: 16, heightSegments: 12 }"
-          />
-          <meshStandardMaterial [params]="{ color: '#9fb4c7', roughness: 0.6 }" />
-        </mesh>
-      </joltRigidBody>
-    }
-  </joltPhysics>
 </scene>

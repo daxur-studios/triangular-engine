@@ -33,7 +33,7 @@ export interface IPartSolid {
   readonly embedDepthM?: number;
   /** Visual color hint (hex string, e.g. '#99aab5'). Colliders ignore this. */
   readonly materialHex?: string;
-  /** Whether this solid contributes a Jolt collider descriptor (default: true). */
+  /** Whether this solid contributes a collider descriptor (default: true). */
   readonly collidable?: boolean;
 }
 

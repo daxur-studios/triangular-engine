@@ -1,17 +1,16 @@
 ---
 name: triangular-engine
-description: Angular-first 3D engine powered by Three.js. Use this skill when creating, modifying, or debugging 3D scenes, physics simulations, GLTF loading, post-processing effects, or any code that uses the `triangular-engine` library.
+description: Angular-first 3D engine powered by Three.js. Use this skill when creating, modifying, or debugging 3D scenes, GLTF loading, post-processing effects, or any code that uses the `triangular-engine` library.
 ---
 
 # Triangular Engine Skill
 
-This skill provides comprehensive guidance for working with the `triangular-engine` Angular library — an Angular-first 3D engine powered by Three.js with optional Jolt physics.
+This skill provides comprehensive guidance for working with the `triangular-engine` Angular library — an Angular-first 3D engine powered by Three.js.
 
 **Use this skill whenever:**
 
 - Creating or modifying 3D scenes in Angular
 - Adding meshes, lights, cameras, materials, or geometry
-- Setting up physics (Jolt)
 - Configuring post-processing effects
 - Loading GLTF models or textures
 - Debugging engine-related issues
@@ -23,7 +22,6 @@ This skill provides comprehensive guidance for working with the `triangular-engi
 Use public package entry points in consumer apps; do not import internal source paths:
 
 - Core: `triangular-engine`
-- Jolt physics: `triangular-engine/jolt`
 - PMNDRS helpers: `triangular-engine/pmndrs`
 - Post-processing: `triangular-engine/postprocessing`
 - Image compression adapter: `triangular-engine/image-compression`
@@ -49,7 +47,6 @@ in this repository. Each entry's TSDoc also shows in IDE hovers.
 | Services and the frame loop                      | `docs/services.md`, `docs/entry-points.md`                           |
 | Shadows, particles, audio                        | `docs/shadows.md`, `docs/particles.md`, `docs/audio.md`              |
 | Which secondary entry to import                  | `docs/entry-points.md`                                               |
-| Jolt physics                                     | `jolt/README.md`                                                     |
 | PMNDRS billboard and sparkles                    | `pmndrs/README.md`                                                   |
 | Planet atmosphere                                | `atmosphere/README.md`                                               |
 | Planet surface material (`WebGPURenderer`)       | `planet-material/README.md`                                          |
@@ -75,13 +72,9 @@ in this repository. Each entry's TSDoc also shows in IDE hovers.
 npm i triangular-engine three three-mesh-bvh dexie
 ```
 
-Optional physics:
+Optional PMNDRS helpers:
 
 ```bash
-# Jolt
-npm i jolt-physics
-
-# PMNDRS helpers (optional)
 npm i @pmndrs/vanilla
 ```
 
@@ -277,19 +270,6 @@ All components are standalone. Import `EngineModule` for convenience.
 | -------- | -------------------------------------------- |
 | `css2d`  | Overlay HTML in 3D (screen-aligned)          |
 | `css3d`  | Overlay HTML in 3D (perspective-transformed) |
-
-### Physics (Jolt)
-
-| Selector              | Key Inputs                                                                                |
-| --------------------- | ----------------------------------------------------------------------------------------- |
-| `joltPhysics`        | `gravity`, `debug`                                                                        |
-| `joltRigidBody`     | `motionType` (0=Static, 1=Kinematic, 2=Dynamic), `position`, `rotation`, `velocity`, `id` |
-| `joltBoxShape`      | `params` `[w, h, d]`                                                                      |
-| `joltSphereShape`   | `radius`                                                                                  |
-| `joltCapsuleShape`  | `params` `[halfHeight, radius]`                                                           |
-| `joltCylinderShape` | `params` `[halfHeight, radius]`                                                           |
-| `joltHullShape`     | Convex hull from points                                                                   |
-| `joltMeshShape`     | Triangle mesh (static only)                                                               |
 
 ### Features & UI
 
@@ -497,36 +477,6 @@ export class DemoComponent {}
 
 > **Note:** `outputPass` should always be the **last** pass. Post-processing requires `preferredRenderer: 'webgl'`.
 
-### Physics Scene (Jolt)
-
-```html
-<scene [showFps]="true">
-  <camera [position]="[4, 3, 6]" [lookAt]="[0, 0, 0]" />
-  <directionalLight [position]="[3, 5, 2]" />
-
-  <joltPhysics [gravity]="[0, -9.81, 0]" [debug]="false" [paused]="false">
-    <!-- Ground (Static) -->
-    <joltRigidBody [position]="[0, -0.5, 0]" [motionType]="0">
-      <joltBoxShape [params]="[100, 1, 100]" />
-      <mesh>
-        <boxGeometry [params]="[100, 1, 100]" />
-        <meshStandardMaterial [params]="{ color: '#666' }" />
-      </mesh>
-    </joltRigidBody>
-
-    <!-- Falling Ball (Dynamic) -->
-    <joltRigidBody [position]="[0, 4, 0]" [motionType]="2">
-      <joltSphereShape [radius]="0.5" />
-      <mesh>
-        <sphereGeometry [params]="{ radius: 0.5, widthSegments: 32, heightSegments: 16 }" />
-        <meshNormalMaterial />
-      </mesh>
-    </joltRigidBody>
-  </joltPhysics>
-</scene>
-```
-
-
 ### Animation via Tick
 
 ```typescript
@@ -628,7 +578,7 @@ do not match the current selectors.
 
 ## 8. Performance Tips
 
-- Use `instancedRigidBody` or `InstancedMesh` for many similar objects
+- Use `InstancedMesh` for many similar objects
 - Enable `enableBVH` on GLTF for faster raycasting on complex meshes
 - Use `setFPSLimit()` to cap frame rate when full 60fps isn't needed
 - Use `renderOnlyWhenThisIsTriggered` on `<scene>` for on-demand rendering (e.g., configurators)
@@ -641,15 +591,14 @@ do not match the current selectors.
 - All engine components are **standalone** Angular components/directives
 - The object graph uses Angular DI: children auto-attach to their parent `Object3DComponent`
 - `EngineModule` is a convenience NgModule that re-exports all engine components
-- `EngineService` is provided per-component (NOT singleton) — each `<scene>` gets its own engine instance
-- Physics runs on the engine tick — `PhysicsService.update()` is called each frame
+- `EngineService` is provided per-component (NOT singleton) - each `<scene>` gets its own engine instance
 - Camera switching is handled via `EngineService.switchCamera()` or the `isActive` / `switchCameraTrigger` inputs on camera/orbit components
 
 ### Frame order
 
 One animation frame runs, in order:
 
-1. `EngineService.tick$`. Physics steps inside it: for each fixed step, `<joltPhysics>` emits `JoltPhysicsService.tick$` and calls `Step` once per substep, then emits its `postTick$`; after the last fixed step it copies every dynamic body's pose onto its `Object3D`.
+1. `EngineService.tick$`: per-frame simulation updates, delivered to subscribers in registration order.
 2. `EngineService.postTick$`: late simulation work. Subscribers run in subscription order, so a host component's constructor subscription runs before its template children's.
 3. The change-detection sync: with `EngineService.provide({ syncChangeDetection: 'perFrame' })` the engine runs `ApplicationRef.tick()` here, so template bindings and `effect()`s (Object3D `position`/`quaternion` inputs among them) apply in this frame.
 4. `EngineService.lateUpdate$`: `orbitControls` follow and `directionalLight` `shadowFollow` read the followed object's world position here.
@@ -659,7 +608,7 @@ One animation frame runs, in order:
 
 In dev mode with `'perFrame'`, the engine runs one more change-detection pass after each render and logs `[TriangularEngine] "<name>" <input> was written after this frame's change-detection sync` when it moves an Object3D component's `position`, `rotation`, `quaternion`, `scale` or `visible`. That warning means a scene signal was written in `lateUpdate$`, `beforeRender$` or `renderComplete$` and drawn a frame late: move the write into `tick$`/`postTick$`, or set the Object3D directly where the value is computed. Turn it off with `warnLateSceneWrites: false`.
 
-Without `'perFrame'` (the default, `'manual'`), Angular change detection, and with it every template binding and `effect()`, runs after the frame is drawn. An `Object3D` placed through an input or effect is then one frame behind a Jolt body. That is usually invisible, but anything that moves both kinds in one step (a floating-origin rebase, high time warp) must run `ApplicationRef.tick()` in `postTick$` before the follows read positions, or push the position to `OrbitControlsComponent.updateFollowPosition()`. Large worlds with a floating origin or time warp should use `'perFrame'`.
+Without `'perFrame'` (the default, `'manual'`), Angular change detection, and with it every template binding and `effect()`, runs after the frame is drawn. An `Object3D` placed through an input or effect is then one frame behind the simulation that wrote that signal. If followers read moved positions in `lateUpdate$`/`beforeRender$`, run `ApplicationRef.tick()` in `postTick$` before they read, or push the position directly to the follower (for example `OrbitControlsComponent.updateFollowPosition()`). Large worlds with a floating origin or time warp should use `'perFrame'`.
 
 ---
 
@@ -669,7 +618,7 @@ Beyond the Angular component layer above, `triangular-engine` also ships pure, f
 
 | Sublibrary   | Import                        | Purpose                                                                                                                                              |
 | ------------ | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `scatter`    | `triangular-engine/scatter`    | Deterministic ground-scatter placement (trees, grass, rocks, clutter): species/placement rules, distance fade, view-cone/horizon culling, static exclusion zones, dynamic removal overlay, streaming service — plus Three.js instancing and Jolt collider adapters |
+| `scatter`    | `triangular-engine/scatter`    | Deterministic ground-scatter placement (trees, grass, rocks, clutter): species/placement rules, distance fade, view-cone/horizon culling, static exclusion zones, dynamic removal overlay, streaming service — plus Three.js instancing and collider descriptors |
 | `terrain`    | `triangular-engine/terrain`    | Shape-agnostic terrain surface sampling (plane/sphere/cylinder domains)                                                                             |
 | `procedural` | `triangular-engine/procedural` | Procedural mesh/skeleton generation (craft parts, ground-cover clumps, etc.)                                                                        |
 | `spline`     | `triangular-engine/spline`     | Core curve math (early phase; no surface binding yet)                                                                                               |

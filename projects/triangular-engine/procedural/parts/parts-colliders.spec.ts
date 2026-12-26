@@ -2,7 +2,7 @@ import { derivePartColliders } from './parts-colliders';
 import type { IPartSolid } from './parts-solid';
 
 describe('parts-colliders', () => {
-  it('converts box, cylinder, capsule, sphere, and cone to correct Jolt parameter orders', () => {
+  it('converts box, cylinder, capsule, sphere, and cone to the canonical parameter orders', () => {
     const solids: readonly IPartSolid[] = [
       {
         id: 'box-1',

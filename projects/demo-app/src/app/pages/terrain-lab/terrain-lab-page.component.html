@@ -38,12 +38,6 @@
         </button>
       </nav>
       <div class="actions">
-        <button [class.active]="characterEnabled()" (click)="toggleCharacter()">
-          Jolt character
-        </button>
-        <button [class.active]="physicsDebug()" (click)="togglePhysicsDebug()">
-          Physics debug
-        </button>
         <button
           [class.active]="largeCoordinates()"
           [disabled]="shape() !== 'plane'"
@@ -126,7 +120,6 @@
         <span>World origin: {{ coordinateLabel() }}</span>
         <span>Desired patches: {{ desiredPatchCount() }}</span>
         <span>Resident patches: {{ patchCount() }}</span>
-        <span>Physics colliders: {{ colliderCount() }}</span>
         <span>Queued patches: {{ queuedPatchCount() }}</span>
         <span>Terrain draw calls: {{ terrainDrawCallCount() }}</span>
         <span>Debug border calls: {{ debugDrawCallCount() }}</span>
@@ -141,22 +134,14 @@
         <span>Reference grid: 100 m below datum</span>
         <span>Each outlined tile is one mesh</span>
         <span>Rebase owner: example/app</span>
-        <span>Move: WASD · sprint: Shift · thrust/jump: Space</span>
       </div>
     </section>
   </ng-template>
   <orbitControls
     [cameraPosition]="[700, 650, 900]"
     [target]="[0, 0, 0]"
-    [follow]="characterEnabled() ? characterVisual : undefined"
-    [upVector]="orbitUpVector()"
     [near]="1"
   />
   <ambientLight [intensity]="1.5" />
   <directionalLight [position]="[500, 900, 400]" [intensity]="2.4" />
-  <joltPhysics
-    [gravity]="[0, 0, 0]"
-    [debug]="physicsDebug()"
-    [debugSleepingBodyColor]="3801071"
-  />
 </scene>

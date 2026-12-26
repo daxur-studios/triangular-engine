@@ -7,8 +7,7 @@ import type { IFloraSkeletonNode } from './flora-skeleton';
  * than importing scatter's type directly, so procedural doesn't take a
  * hard dependency on a sibling library. Field names/shapes are identical on
  * purpose so M4 scatter integration is a straight assignment. `params` is
- * `[halfHeightM, radiusM]`, matching the jolt scatter collider adapter's
- * capsule/cylinder param order.
+ * `[halfHeightM, radiusM]`, matching scatter's capsule/cylinder param order.
  */
 export interface IFloraColliderDescriptor {
   readonly shape: 'capsule' | 'cylinder';

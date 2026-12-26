@@ -75,9 +75,7 @@ describe('DemoIndexComponent', () => {
     expect(animalsTag).toBeDefined();
     expect(animalsTag!.count).toBeGreaterThanOrEqual(5);
 
-    const joltTag = tags.find((t) => t.tag === 'jolt');
-    expect(joltTag).toBeDefined();
-    expect(joltTag!.count).toBeGreaterThanOrEqual(8);
+    expect(tags.some((t) => t.tag === 'jolt' || t.tag === 'rapier')).toBeFalse();
   });
 
   it('should filter demos by tier', () => {

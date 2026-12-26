@@ -166,12 +166,6 @@ export const routes: Routes = [
   },
   {
     path: 'terrain-lab',
-    canActivate: [
-      () =>
-        import('triangular-engine/jolt').then(({ JoltPhysicsService }) =>
-          JoltPhysicsService.load().then(() => true),
-        ),
-    ],
     loadComponent: () =>
       import('./pages/terrain-lab/terrain-lab-page.component').then(
         ({ TerrainLabPageComponent }) => TerrainLabPageComponent,
@@ -237,19 +231,6 @@ export const routes: Routes = [
       ),
   },
   {
-    path: 'planet-physics-lab',
-    canActivate: [
-      () =>
-        import('triangular-engine/jolt').then(({ JoltPhysicsService }) =>
-          JoltPhysicsService.load().then(() => true),
-        ),
-    ],
-    loadComponent: () =>
-      import('./pages/planet-physics-lab/planet-physics-lab-page.component').then(
-        ({ PlanetPhysicsLabPageComponent }) => PlanetPhysicsLabPageComponent,
-      ),
-  },
-  {
     path: 'navigation-lab',
     loadComponent: () =>
       import('./pages/navigation-lab/navigation-lab-page.component').then(
@@ -306,19 +287,6 @@ export const routes: Routes = [
       ),
   },
   {
-    path: 'water-buoyancy-poc',
-    canActivate: [
-      () =>
-        import('triangular-engine/jolt').then(({ JoltPhysicsService }) =>
-          JoltPhysicsService.load().then(() => true),
-        ),
-    ],
-    loadComponent: () =>
-      import('./pages/water-buoyancy-poc/water-buoyancy-poc-page.component').then(
-        ({ WaterBuoyancyPocPageComponent }) => WaterBuoyancyPocPageComponent,
-      ),
-  },
-  {
     path: 'ribcage-lab',
     loadComponent: () =>
       import('./pages/ribcage-lab/ribcage-lab-page.component').then(
@@ -326,30 +294,10 @@ export const routes: Routes = [
       ),
   },
   {
-    path: 'trail-lab',
-    loadComponent: () =>
-      import('./pages/trail-lab/trail-lab-page.component').then(
-        ({ TrailLabPageComponent }) => TrailLabPageComponent,
-      ),
-  },
-  {
     path: 'scatter-lab',
     loadComponent: () =>
       import('./pages/scatter-lab/scatter-lab-page.component').then(
         ({ ScatterLabPageComponent }) => ScatterLabPageComponent,
-      ),
-  },
-  {
-    path: 'scatter-physics-lab',
-    canActivate: [
-      () =>
-        import('triangular-engine/jolt').then(({ JoltPhysicsService }) =>
-          JoltPhysicsService.load().then(() => true),
-        ),
-    ],
-    loadComponent: () =>
-      import('./pages/scatter-physics-lab/scatter-physics-lab-page.component').then(
-        ({ ScatterPhysicsLabPageComponent }) => ScatterPhysicsLabPageComponent,
       ),
   },
   {
@@ -375,12 +323,6 @@ export const routes: Routes = [
   },
   {
     path: 'flora-scatter-lab',
-    canActivate: [
-      () =>
-        import('triangular-engine/jolt').then(({ JoltPhysicsService }) =>
-          JoltPhysicsService.load().then(() => true),
-        ),
-    ],
     loadComponent: () =>
       import('./pages/flora-scatter-lab/flora-scatter-lab-page.component').then(
         ({ FloraScatterLabPageComponent }) => FloraScatterLabPageComponent,
@@ -450,39 +392,7 @@ export const routes: Routes = [
       ),
   },
   {
-    path: 'vehicle-trail-lab',
-    canActivate: [
-      () =>
-        import('triangular-engine/jolt').then(({ JoltPhysicsService }) =>
-          JoltPhysicsService.load().then(() => true),
-        ),
-    ],
-    loadComponent: () =>
-      import('./pages/vehicle-trail-lab/vehicle-trail-lab-page.component').then(
-        ({ VehicleTrailLabPageComponent }) => VehicleTrailLabPageComponent,
-      ),
-  },
-  {
-    path: 'soft-body-lab',
-    canActivate: [
-      () =>
-        import('triangular-engine/jolt').then(({ JoltPhysicsService }) =>
-          JoltPhysicsService.load().then(() => true),
-        ),
-    ],
-    loadComponent: () =>
-      import('./pages/soft-body-lab/soft-body-lab-page.component').then(
-        ({ SoftBodyLabPageComponent }) => SoftBodyLabPageComponent,
-      ),
-  },
-  {
     path: 'parts-lab',
-    canActivate: [
-      () =>
-        import('triangular-engine/jolt').then(({ JoltPhysicsService }) =>
-          JoltPhysicsService.load().then(() => true),
-        ),
-    ],
     loadComponent: () =>
       import('./pages/parts-lab/parts-lab-page.component').then(
         ({ PartsLabPageComponent }) => PartsLabPageComponent,
@@ -490,12 +400,6 @@ export const routes: Routes = [
   },
   {
     path: 'structures-lab',
-    canActivate: [
-      () =>
-        import('triangular-engine/jolt').then(({ JoltPhysicsService }) =>
-          JoltPhysicsService.load().then(() => true),
-        ),
-    ],
     loadComponent: () =>
       import('./pages/structures-lab/structures-lab-page.component').then(
         ({ StructuresLabPageComponent }) => StructuresLabPageComponent,
@@ -620,19 +524,6 @@ export const routes: Routes = [
     loadComponent: () =>
       import('./pages/planet-scene/planet-scene-page.component').then(
         ({ PlanetScenePageComponent }) => PlanetScenePageComponent,
-      ),
-  },
-  {
-    path: 'jolt-perf',
-    canActivate: [
-      () =>
-        import('triangular-engine/jolt').then(({ JoltPhysicsService }) =>
-          JoltPhysicsService.load().then(() => true),
-        ),
-    ],
-    loadComponent: () =>
-      import('./pages/jolt-perf/jolt-perf-page.component').then(
-        ({ JoltPerfPageComponent }) => JoltPerfPageComponent,
       ),
   },
   {

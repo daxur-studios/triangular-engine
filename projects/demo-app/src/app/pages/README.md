@@ -18,14 +18,14 @@ Houses the interactive feature showcases, proof-of-concept (POC) spikes, and eng
   - `demo-index`: Curated showcase of stable consumer-facing engine capabilities.
   - `spikes-index`: Complete directory of all experimental labs and diagnostic fixtures.
 - **Water & Hydrodynamics**:
-  - `water`, `water-buoyancy-poc`, `water-cylinder-poc`, `water-lod-poc`, `water-surface-spike`: Clipmap LOD validation across planar, spherical, and O'Neill cylindrical domains.
+  - `water`, `water-cylinder-poc`, `water-lod-poc`, `water-surface-spike`: Clipmap LOD validation across planar, spherical, and O'Neill cylindrical domains.
 - **Planetary Terrain & Meshing**:
   - `cell-planet-lab`, `terrain-composer-lab`: Evaluation of Voronoi cell partitioning and GPU heightfield rendering.
   - `cell-subdivision-lod-lab`: Spike 3 (not performant) evaluating region-scoped Voronoi cell subdivision for crack-free LOD boundaries.
 - **Procedural Generation & Ecology**:
   - `animals-lab`, `animals-herd-worlds-lab`, `flora-lab`, `structures-lab`, `life-lab`: Generative ecosystems, flocking behaviours, and procedural asset synthesis.
 - **Atmosphere & Physics**:
-  - `cloud-puffs-lab`, `planet-physics-lab`, `soft-body-lab`: Volumetric cloud shaders, gravity fields, and Jolt soft-body constraint solvers.
+  - `cloud-puffs-lab`: Volumetric cloud shaders and gravity fields.
 
 ### Architectural Rules
 
