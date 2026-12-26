@@ -1,5 +1,7 @@
 # Changelog
 
+- `triangular-engine/terrain/core` adds `generateTerrainVolumeMesh` for local caves, overhangs and ordered cut/fill edits. `createTerrainVolumeGeometry` in `triangular-engine/terrain` wraps the same triangles for Three.js. See [local 3D ground](terrain/README.md#local-3d-ground).
+
 - `triangular-engine/lod-surface/core` adds `CellLandform` and `cellLandformSculpt` for optional volcanoes, canyons and ridges on selected Voronoi cells before drainage and grading.
 
 - **Breaking: `triangular-engine/jolt` and `triangular-engine/water/jolt` removed**, with their `jolt-physics` peer dependency, the `ng add` `--physics=jolt` setup, and the Jolt-driven demo labs (`jolt-perf`, `soft-body-lab`, `water-buoyancy-poc`, `scatter-physics-lab`, `planet-physics-lab`, `vehicle-trail-lab`). The standalone `trail-lab` demo was also removed at the owner's request. Jolt controls are also gone from `terrain-lab`, `parts-lab`, `structures-lab` and `flora-scatter-lab`; their non-physics demos remain. Physics integration is provided by the separate `@daxur-studios/ribcage` library.
