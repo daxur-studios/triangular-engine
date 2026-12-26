@@ -8,6 +8,11 @@ package's internal folders.
 
 ## Local 3D ground
 
+For curved tiles covering a whole body see [editable globe tiles](../lod-surface/README.md#editable-globe-tiles).
+`editedTerrainField(sample, edits)` from `triangular-engine/terrain/core` evaluates the
+same ordered cuts and fills independently of meshing. Keep all arguments in one
+coordinate frame. Apply each edit once, either in the field or in the mesher.
+
 Use a bounded volume where several surfaces share a horizontal position. One indexed
 mesh describes the outside, tunnel floor, walls and ceiling. Generate it in the
 simulation's axes. The sample function receives offsets from the anchor in metres

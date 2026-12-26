@@ -33,6 +33,39 @@ The component needs `EngineService` (so it lives inside a `<tri-engine>` tree), 
 - **Pipeline warm-up.** A new mesh (the first, and every rebuild) is compiled with `renderer.compileAsync` before it is drawn: the terrain stays hidden, still selecting, until that finishes, so a new material (the planet material most of all) does not stall the first frame. Surfaces requested together in one engine frame warm up in a single call. On a morphing planet the batch includes the hidden pole fan, so its pipeline is prepared before the first bend. This lets WebGPU compile independent pipelines together, and the surfaces wait for the slowest in their batch. Consecutive calls on the same renderer stay serialized. A failed or very slow (over 60 s) compile is reported on `engine.error$` (phase `compile`) and the terrain is shown anyway. Scene lights and the environment should be in place before the terrain is created; one added later makes the first draw compile again.
 - **Telemetry** is on the `terrain` signal of each component: `stats` (leaves, drawn leaves, selection time), `triangles`, `selector` and `surface` for anything the wrapper does not cover.
 
+## Editable globe tiles
+
+Experimental. A small world can use curved 3D tiles for its entire surface.
+Every tile samples the same solid in planet-centred metres. A feature or cut
+can cross a tile edge, a cube face or a pole. Keep the same grid on both
+sides of every join. Generate tiles in a worker and render each at its
+camera-relative anchor using `createTerrainVolumeGeometry` from
+`triangular-engine/terrain`. It uses the supplied normals across seams.
+
+```ts
+import { generatePlanetVolumeTile, planetVolumeEditTiles } from 'triangular-engine/lod-surface/core';
+import type { ITerrainVolumeEdit } from 'triangular-engine/terrain/core';
+
+const grid = { radiusM: 410, bottomM: -58, topM: 102, level: 3, cells: 24, layers: 32, warp: 'equal-angle' } as const;
+const field = (x: number, y: number, z: number) => Math.hypot(x, y, z) - grid.radiusM;
+const cut: ITerrainVolumeEdit = { mode: 'cut', fromM: [405, 0, -40], toM: [405, 0, 40], radiusM: 12 };
+const replacements = Array.from(planetVolumeEditTiles(grid, cut), tile => ({
+  tile, mesh: generatePlanetVolumeTile(grid, tile, field, [cut]),
+}));
+```
+
+Initial coverage uses roots 0–5 and both indices from zero through
+`2 ** level - 1`. Save the grid, generator version, seed and ordered edits.
+On a new stroke, regenerate affected tiles with the full relevant history.
+Keep old tiles visible until the entire batch is ready. Reject stale batches.
+Keep the lowest samples solid and highest samples in air. On a range or
+budget error keep the old revision and revise the grid or stroke.
+
+The curved tiles form their own surface. The single-box API below expects
+axis-aligned bounds. Mixed-resolution joins, automatic streaming, map
+projection and collision activation are outside this generator. Never
+enumerate a whole Earth-sized globe at driving resolution.
+
 ## Editable ground
 
 Use `LodTerrainBody.setVolume` with one [local 3D mesh](../terrain/README.md#local-3d-ground).

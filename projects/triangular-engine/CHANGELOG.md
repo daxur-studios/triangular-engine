@@ -1,5 +1,7 @@
 # Changelog
 
+- Experimental [editable globe tiles](lod-surface/README.md#editable-globe-tiles) add `generatePlanetVolumeTile` and `planetVolumeEditTiles` to `triangular-engine/lod-surface/core`. Terrain geometry accepts field normals. `editedTerrainField` in `triangular-engine/terrain/core` replays ordered strokes on a shared field.
+
 - `LodTerrainBody.setVolume` in `triangular-engine/lod-surface/core` draws a local 3D replacement and masks the ordinary surface on flat maps and globes. See [editable ground](lod-surface/README.md#editable-ground).
 
 - **Breaking: `triangular-engine/animals` (with `/terrain` and `/water`), `triangular-engine/life` and `triangular-engine/navigation` removed**, with no replacement. These old flock, life and pathfinding libraries had no live consumer; use `triangular-engine/crowd-navigation` for island navigation. The animal labs, `life-lab` and `navigation-lab` demo pages are gone; `flora-affordance-lab` now marks perch sockets directly without the animal library.
