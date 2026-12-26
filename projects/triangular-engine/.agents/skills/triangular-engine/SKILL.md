@@ -622,7 +622,6 @@ Beyond the Angular component layer above, `triangular-engine` also ships pure, f
 | `terrain`    | `triangular-engine/terrain`    | Shape-agnostic terrain surface sampling (plane/sphere/cylinder domains)                                                                             |
 | `procedural` | `triangular-engine/procedural` | Procedural mesh/skeleton generation (craft parts, ground-cover clumps, etc.)                                                                        |
 | `spline`     | `triangular-engine/spline`     | Core curve math (early phase; no surface binding yet)                                                                                               |
-| `trail`      | `triangular-engine/trail`      | Ground-mark decal geometry (scorch, tire tracks, footprints)                                                                                        |
 
 ### Planet surface material (`triangular-engine/planet-material`)
 

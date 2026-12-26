@@ -61,7 +61,8 @@ Guide changes for a removed feature belong to the phase that removes it, not to 
 
 **unused**: Takram, cities, `character-lab`, `destruction-poc` and Rapier are removed; the rest awaits approval. **cdlod**: removed from
 the engine and demo; one consumer app still has to drop it. **jolt**: removed on 2026-12-26 (owner approved); the engine, demo
-app, package metadata and active guides carry no Jolt or Rapier entry point or dependency.
+app, package metadata and active guides carry no Jolt or Rapier entry point or dependency. The owner also removed the
+`trail-lab`, `vehicle-trail-lab` and `triangular-engine/trail` entry point; no replacement is provided.
 
 <!-- tri:review version="1" scope-hash="0c11f6697192cf1ff45efdea2a43f67b532f350c92a10471b018637990eb15a0" reviewed="2026-12-16" reviewer="agent" -->
 <!-- tri:item id="Q1" kind="intent" applies-to="unused" blocks="unused" state="open" -->

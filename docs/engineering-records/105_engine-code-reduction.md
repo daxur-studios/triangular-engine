@@ -157,16 +157,24 @@ The owner also reports that the consumer app has dropped CDLOD.
 
 ## 2026-12-26 - Rapier and Jolt removed
 
-**Decision (owner).** The main consumer app is Ribcage-only, and the owner asked for all Rapier and Jolt usage to be removed from this workspace. Also remove the remaining `trail-lab` page; keep the `trail` entry point.
+**Decision (owner).** The main consumer app is Ribcage-only, and the owner asked for all Rapier and Jolt usage to be removed from this workspace. Also remove the remaining `trail-lab` page; the `trail` entry point was then kept, and removed in the follow-up below.
 
 **Removed (Rapier).** Finished the Rapier removal started on 2026-12-17: the entry point and dependency are gone, and remaining active guide references to the removed `physics` components are gone from the README, component list, selector list, getting-started snippets and basic-scene example.
 
 **Removed (Jolt).** Deleted `triangular-engine/jolt` and `triangular-engine/water/jolt`, the `triangular-engine-jolt` skill, the `jolt-physics` dependency and peer metadata, Jolt path aliases, Angular external-dependency settings, and `ng add --physics=jolt` support. Removed all Jolt imports, route guards, controls and helpers from the demo app. Active guides, README, skill, selector list, troubleshooting, changelog, and `.daxur/token-map.json` were updated; historical plans, ERs and changelog entries remain unchanged.
 
-**Demo pages removed.** `jolt-perf`, `soft-body-lab`, `water-buoyancy-poc` (Plan 105 Jolt-only pages), `scatter-physics-lab` (only demonstrated the Jolt scatter collider adapter and impact-momentum rover; `scatter-lab` remains), `planet-physics-lab` (only demonstrated Jolt RVec3 planet physics; `cell-planet-lab` keeps the pure collider-patch debug overlay), `vehicle-trail-lab` and `trail-lab` (owner requested removing the trail lab too; the `trail` entry point remains).
+**Demo pages removed.** `jolt-perf`, `soft-body-lab`, `water-buoyancy-poc` (Plan 105 Jolt-only pages), `scatter-physics-lab` (only demonstrated the Jolt scatter collider adapter and impact-momentum rover; `scatter-lab` remains), `planet-physics-lab` (only demonstrated Jolt RVec3 planet physics; `cell-planet-lab` keeps the pure collider-patch debug overlay), `vehicle-trail-lab` and `trail-lab` (owner requested removing the trail lab too; the `trail` entry point was kept at that point and removed below).
 
 **Demo pages kept without Jolt.** `terrain-lab` keeps multi-surface streaming and BSP-parity LOD; `parts-lab` keeps procedural parts, sockets and articulation; `structures-lab` keeps structures, sockets, footprints and the instancing benchmark; `flora-scatter-lab` keeps scatter placement, wind sway, socket picking and trunk collider descriptors. Their Jolt drop tests, character/collider UI, route guards and physics dependencies were removed. Cross-links in `meadow-lab` and `cell-planet-lab` were updated.
 
 **Retained pure data APIs.** `buildColliderPatch`, procedural collider descriptors and scatter collider helpers stay because they have no Jolt dependency; their comments now describe generic physics consumers. `scatter-physics-residency` remains exported but has no demo consumer.
 
 **Checks.** `pnpm install --lockfile-only --offline --ignore-scripts --frozen-lockfile` verified the lockfile; schematics type check and tests 11/11 passed; demo-app TypeScript compile passed; `node --test scripts/engineering-records.spec.mjs` 20/20 and `triangular docs records check` passed. `ng build triangular-engine` passed. The production demo build stopped only at the pre-existing 16 kB budget for `character-studio-page.component.scss` (16.79 kB; file unchanged from `master`); the development demo build (`ng build demo-app --configuration development`) passed. Demo-index Karma specs passed 11/11.
+
+## 2026-12-26 - Trail entry point removed
+
+**Decision (owner).** After `trail-lab` was removed and the physics branch was merged, the owner asked to remove `triangular-engine/trail` too. Its only remaining consumer was BSP's `DamageDecalRenderer`, which was dead code: no BSP component passed `damageDecals`, and its old `damage-decals` example was already gone. Remove both rather than move the stamp helper.
+
+**Removed.** Deleted `projects/triangular-engine/trail`, its path aliases in the root and demo-app tsconfigs, and its rows in the engine README, entry-point guide and engine skill. BSP removed `src/app/shared/effects/damage-decal-renderer.ts` (+ spec) and the unused `damageDecals` input, renderer wiring, part-instance helper and helper spec from `vessel-parts-view`. The `triangular-engine/trail` entry point no longer exists and has no replacement.
+
+**Checks.** `node --test scripts/engineering-records.spec.mjs` and `triangular docs records check` passed; `ng build triangular-engine` passed; demo-app TypeScript compile passed. BSP app/spec TypeScript checks and focused Karma for the vessel-parts view passed. No live browser audit was run; no package files changed.

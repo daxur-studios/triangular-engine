@@ -52,9 +52,6 @@
       "triangular-engine/demo-kit": [
         "projects/triangular-engine/demo-kit/public-api"
       ],
-      "triangular-engine/trail": [
-        "projects/triangular-engine/trail/public-api"
-      ],
       "triangular-engine/planet-material": [
         "projects/triangular-engine/planet-material/public-api"
       ],
