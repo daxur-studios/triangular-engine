@@ -1,4 +1,4 @@
-import { Component, DestroyRef, computed, inject, isDevMode, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, isDevMode, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { PerspectiveCamera, Vector3 } from 'three';
 import { EngineModule, EngineService } from 'triangular-engine';
@@ -86,6 +86,7 @@ const VIEWS: readonly ViewPreset[] = [
 ];
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: true,
   selector: 'app-atmosphere-lab-page',
   imports: [EngineModule, RouterLink, TestRunnerComponent],

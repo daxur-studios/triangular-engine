@@ -1,4 +1,4 @@
-import { Component, effect, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, effect, input, signal } from '@angular/core';
 import { AmbientLight } from 'three';
 import {
   Object3DComponent,
@@ -14,6 +14,7 @@ import { LightComponent } from './light.component';
  * | intensity  | The intensity of the light.                      | LightComponent    |
  */
 @Component({
+    changeDetection: ChangeDetectionStrategy.Eager,
     selector: 'ambientLight',
     template: `<ng-content></ng-content>`,
     imports: [],

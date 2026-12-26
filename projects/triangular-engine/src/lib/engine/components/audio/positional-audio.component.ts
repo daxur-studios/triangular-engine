@@ -1,4 +1,5 @@
 import {
+  ChangeDetectionStrategy,
   Component,
   effect,
   inject,
@@ -42,6 +43,7 @@ import {
  * ```
  */
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'positionalAudio',
   template: `<ng-content></ng-content>`,
   imports: [],

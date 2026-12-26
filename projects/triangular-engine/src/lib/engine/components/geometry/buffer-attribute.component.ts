@@ -1,4 +1,4 @@
-import { Component, effect, inject, input, OnDestroy } from '@angular/core';
+import { ChangeDetectionStrategy, Component, effect, inject, input, OnDestroy } from '@angular/core';
 import { BufferGeometryComponent } from './geometry.component';
 import {
   BufferAttribute,
@@ -23,6 +23,7 @@ Common attribute names include:
 - index: Indices for indexed geometries.
 */
 @Component({
+    changeDetection: ChangeDetectionStrategy.Eager,
     selector: 'bufferAttribute',
     template: `<ng-content></ng-content>`,
     imports: [],

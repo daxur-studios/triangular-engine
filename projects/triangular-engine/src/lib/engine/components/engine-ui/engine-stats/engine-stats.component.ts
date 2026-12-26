@@ -1,4 +1,4 @@
-import { Component, OnDestroy, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnDestroy, signal } from '@angular/core';
 import { CommonModule, DecimalPipe } from '@angular/common';
 import { EngineService } from '../../../services';
 import { IPerformanceThresholds } from '../../../models';
@@ -8,6 +8,7 @@ import { TelemetrySparklineComponent } from '../telemetry-sparkline/telemetry-sp
  * Overlay component displaying real-time engine rendering statistics and performance warnings.
  */
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'engine-stats',
   imports: [CommonModule, DecimalPipe, TelemetrySparklineComponent],
   templateUrl: './engine-stats.component.html',

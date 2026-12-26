@@ -1,4 +1,4 @@
-import { Component, effect, input, model, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, effect, input, model, signal } from '@angular/core';
 import {
   BufferAttribute,
   BufferGeometry,
@@ -11,6 +11,7 @@ import {
 import { Object3DComponent, provideObject3DComponent } from '../object-3d';
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'line',
   imports: [],
   template: `<ng-content></ng-content>`,

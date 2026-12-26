@@ -1,10 +1,11 @@
-import { Component, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { VignetteEffect, VignetteTechnique, type Effect } from 'postprocessing';
 import type { Camera } from 'three';
 import { PostprocessingEffectComponent } from './postprocessing-effect.component';
 
 /** A small built-in effect used to prove and exercise the composer backend. */
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: true,
   selector: 'vignetteEffect',
   template: '',

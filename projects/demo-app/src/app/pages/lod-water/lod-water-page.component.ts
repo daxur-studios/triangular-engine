@@ -1,4 +1,4 @@
-import { ChangeDetectorRef, Component, DestroyRef, computed, inject, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, computed, inject, signal, viewChild } from '@angular/core';
 import { PerspectiveCamera } from 'three';
 import { EngineModule, EngineService, registerSteppedCaptureAdapter } from 'triangular-engine';
 import {
@@ -32,6 +32,7 @@ const RAFT = [3, -13] as const;
 
 /** One ocean on three worlds, from under the surface to orbit. */
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'app-lod-water-page',
   imports: [EngineModule, LodWaterComponent],
   providers: [

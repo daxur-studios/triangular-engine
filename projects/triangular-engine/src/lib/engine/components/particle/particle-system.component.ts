@@ -1,4 +1,5 @@
 import {
+  ChangeDetectionStrategy,
   Component,
   effect,
   input,
@@ -17,6 +18,7 @@ import { IParticle } from './particle.model';
 // positions: Float32Array;
 
 @Component({
+    changeDetection: ChangeDetectionStrategy.Eager,
     selector: 'particleSystem',
     imports: [],
     template: `<ng-content></ng-content>`,

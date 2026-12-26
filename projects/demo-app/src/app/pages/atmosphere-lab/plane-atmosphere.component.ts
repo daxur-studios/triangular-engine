@@ -1,4 +1,4 @@
-import { Component, DestroyRef, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
 import { BackSide, Mesh, PerspectiveCamera, SphereGeometry, Vector3 } from 'three';
 import {
   cameraPosition,
@@ -18,6 +18,7 @@ import { EngineModule, EngineService } from 'triangular-engine';
 import { WorldAtmosphere } from 'triangular-engine/atmosphere';
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'app-plane-atmosphere',
   imports: [EngineModule],
   providers: [

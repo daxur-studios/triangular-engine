@@ -1,4 +1,5 @@
 import {
+  ChangeDetectionStrategy,
   Component, DestroyRef, EnvironmentInjector, afterNextRender, computed, effect, forwardRef, inject, input, signal, untracked, type Signal,
 } from '@angular/core';
 import { Group, type Object3D, type QuaternionTuple, type Vector3Tuple } from 'three';
@@ -84,6 +85,7 @@ const inlineBake: BakeClient = async (source, layout, planet) => {
  * thread unless you pass a worker-backed `bake`.
  */
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: true,
   selector: 'planet',
   template: '<ng-content />',

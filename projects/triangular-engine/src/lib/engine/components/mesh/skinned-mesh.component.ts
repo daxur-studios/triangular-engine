@@ -1,4 +1,4 @@
-import { Component, effect, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, effect, input, signal } from '@angular/core';
 import {
   SkinnedMesh,
   Skeleton,
@@ -18,6 +18,7 @@ import { MeshComponent } from './mesh.component';
 import { provideObject3DComponent } from '../object-3d/object-3d.component';
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: true,
   selector: 'skinnedMesh',
   template: `<ng-content></ng-content>`,

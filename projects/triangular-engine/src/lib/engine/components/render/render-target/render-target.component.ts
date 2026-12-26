@@ -1,4 +1,5 @@
 import {
+  ChangeDetectionStrategy,
   Component,
   effect,
   inject,
@@ -25,6 +26,7 @@ import { ISizes } from '../../../models/engine.model';
 import { EngineService } from '../../../services/engine.service';
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'renderTarget',
   imports: [],
   templateUrl: './render-target.component.html',

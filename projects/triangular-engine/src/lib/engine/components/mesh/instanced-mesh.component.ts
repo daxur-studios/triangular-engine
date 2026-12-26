@@ -1,4 +1,5 @@
 import {
+  ChangeDetectionStrategy,
   Component,
   WritableSignal,
   computed,
@@ -50,6 +51,7 @@ export interface IInstancedMeshData<DATA = any> {
  * </instancedMesh>
  */
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: true,
   selector: 'instancedMesh',
   template: `<ng-content></ng-content>`,

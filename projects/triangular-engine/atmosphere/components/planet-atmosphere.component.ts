@@ -1,4 +1,4 @@
-import { Component, DestroyRef, computed, effect, inject, input, OnInit, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, input, OnInit, signal, untracked } from '@angular/core';
 import type { IUniform, Object3D, Vector3 } from 'three';
 import type { WebGPURenderer } from 'three/webgpu';
 import { EngineService, PLANET_CONTEXT } from 'triangular-engine';
@@ -35,6 +35,7 @@ const DEFAULT_SUN: readonly [number, number, number] = [0, 0, 1];
  * `preferredRenderer: 'webgpu'`; on the classic WebGL renderer it does nothing.
  */
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: true,
   selector: 'planetAtmosphere',
   template: '',

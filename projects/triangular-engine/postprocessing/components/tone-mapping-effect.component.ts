@@ -1,4 +1,4 @@
-import { Component, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import {
   ToneMappingEffect,
   ToneMappingMode,
@@ -9,6 +9,7 @@ import { PostprocessingEffectComponent } from './postprocessing-effect.component
 
 /** Declarative wrapper for postprocessing's final tone-mapping effect. */
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: true,
   selector: 'toneMappingEffect',
   template: '',

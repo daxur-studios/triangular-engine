@@ -1,4 +1,4 @@
-import { Component, DestroyRef, computed, inject, isDevMode, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, isDevMode, signal, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { BufferAttribute, Mesh, SphereGeometry, Vector3 } from 'three';
 import { EngineModule, EngineService, RaycastOrbitControlsComponent } from 'triangular-engine';
@@ -46,6 +46,7 @@ const RADIUS = 1;
 const MOON_DISTANCE = 3;
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: true,
   selector: 'app-planet-material-extensions-page',
   imports: [EngineModule, RouterLink, RaycastOrbitControlsComponent, TestRunnerComponent],

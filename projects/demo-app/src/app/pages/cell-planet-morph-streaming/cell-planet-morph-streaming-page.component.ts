@@ -1,4 +1,5 @@
 import {
+  ChangeDetectionStrategy,
   Component,
   computed,
   DestroyRef,
@@ -200,6 +201,7 @@ function addressLevel(addr: ILatLonTerrainPatchAddress): number {
 }
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: true,
   selector: 'app-cell-planet-morph-streaming-page',
   imports: [

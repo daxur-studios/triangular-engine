@@ -1,4 +1,4 @@
-import { Component, effect, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, effect, inject, input, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Camera, MOUSE, Object3D, Raycaster, Vector2, Vector3, Vector3Tuple } from 'three';
 
@@ -50,6 +50,7 @@ function toThreeMouseAction(action: RaycastOrbitMouseAction): number | null {
  * component owns the gesture timing, fallback focus point, and camera math.
  */
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'raycastOrbitControls',
   template: '<ng-content />',
   imports: [],

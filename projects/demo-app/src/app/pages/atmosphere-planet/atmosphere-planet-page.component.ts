@@ -1,4 +1,4 @@
-import { Component, DestroyRef, computed, inject, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { BufferAttribute, Color, Mesh, SphereGeometry, Vector3 } from 'three';
 import { EngineModule, EngineService, RaycastOrbitControlsComponent } from 'triangular-engine';
@@ -50,6 +50,7 @@ const VIEWS: readonly ViewChoice[] = [
 ];
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: true,
   selector: 'app-atmosphere-planet-page',
   imports: [EngineModule, RouterLink, RaycastOrbitControlsComponent, PlanetAtmosphereComponent],

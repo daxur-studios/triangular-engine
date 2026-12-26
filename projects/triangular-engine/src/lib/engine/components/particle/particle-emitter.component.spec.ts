@@ -1,4 +1,4 @@
-import { Component, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { BehaviorSubject } from 'rxjs';
 import { Camera, PerspectiveCamera, Scene } from 'three';
@@ -9,6 +9,7 @@ import { ParticlePool } from './particle-pool';
 import { PARTICLE_PRESETS } from './particle-presets';
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: true,
   imports: [ParticleEmitterComponent],
   template: `

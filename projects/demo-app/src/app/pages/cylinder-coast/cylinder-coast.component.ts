@@ -1,4 +1,4 @@
-import { Component, DestroyRef, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
 import { Color, PerspectiveCamera, Raycaster, Vector2, Vector3 } from 'three';
 import type { WebGPURenderer } from 'three/webgpu';
 import { EngineModule, EngineService } from 'triangular-engine';
@@ -38,6 +38,7 @@ type View =
   | 'Sky';
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'app-cylinder-coast',
   imports: [EngineModule, TestRunnerComponent],
   providers: [

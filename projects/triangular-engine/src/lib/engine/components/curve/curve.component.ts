@@ -1,5 +1,6 @@
 import { Float32BufferAttribute } from 'three';
 import {
+  ChangeDetectionStrategy,
   Component,
   effect,
   inject,
@@ -24,6 +25,7 @@ import {
 import { BufferGeometryComponent } from '../geometry';
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'curve',
   imports: [],
   template: `<ng-content></ng-content>`,

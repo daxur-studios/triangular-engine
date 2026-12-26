@@ -1,4 +1,4 @@
-import { Component, DestroyRef, computed, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, input } from '@angular/core';
 import type { NodeMaterial } from 'three/webgpu';
 import { EngineService } from 'triangular-engine';
 import {
@@ -21,6 +21,7 @@ import { attachLodTerrain } from './attach-lod-terrain';
  * not stall the first frame.
  */
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: true,
   selector: 'flatTerrain',
   template: '',

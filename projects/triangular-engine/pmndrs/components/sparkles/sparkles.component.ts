@@ -1,4 +1,4 @@
-import { Component, effect, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, effect, input, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Sparkles, SparklesProps } from '@pmndrs/vanilla';
 import { Object3D, Timer } from 'three';
@@ -12,6 +12,7 @@ import {
  * GPU particle sparkles; input changes call `rebuildAttributes` on the underlying Points object.
  */
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'sparkles',
   standalone: true,
   imports: [],

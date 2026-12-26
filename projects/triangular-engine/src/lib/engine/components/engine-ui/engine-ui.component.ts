@@ -1,4 +1,4 @@
-import { Component, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
 import { CommonModule } from '@angular/common';
 
 import { EngineService } from '../../services';
@@ -7,6 +7,7 @@ import { ENGINE_SCENE_TREE_COMPONENT, IUserInterfaceOptions } from '../../models
 import { PortalOutletComponent, PortalTargetDirective } from '@daxur-studios/portal-layout';
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'engine-ui',
   imports: [CommonModule, EngineStatsComponent, PortalOutletComponent, PortalTargetDirective],
   templateUrl: './engine-ui.component.html',

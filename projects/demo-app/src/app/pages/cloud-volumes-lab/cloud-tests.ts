@@ -26,7 +26,7 @@ export interface CloudTestSettings {
   readonly skyBackdrop: boolean;
   /** The planet-wide noise shell (`CloudNoiseShell`) instead of the volumes. */
   readonly noiseShell: boolean;
-  /** The planet's morph, 0 (globe) to 1 (flat map). The volumes are placed rigidly on the bent ground (Plan 051 §The morph). */
+  /** The planet's morph, 0 (globe) to 1 (flat map). The volumes are placed rigidly on the bent ground (Plan 051 Â§The morph). */
   readonly morph: number;
 }
 
@@ -131,12 +131,12 @@ function shellLookScenarios(skyBackdrop = false): TestScenario<CloudTestSettings
   })));
 }
 
-/** Views and morph values of the rigid-placement cost cases (Plan 051 §The morph). */
+/** Views and morph values of the rigid-placement cost cases (Plan 051 Â§The morph). */
 const MORPH_VIEWS = ['outside', 'horizon'];
 const MORPH_VALUES = [0, 0.5, 1];
 
 /**
- * Plan 051 §The morph: what 12 rigidly placed volumes cost at one morph, as clouds off (A) against on (B) at a still
+ * Plan 051 Â§The morph: what 12 rigidly placed volumes cost at one morph, as clouds off (A) against on (B) at a still
  * camera, so B - A is the clouds on the same frames. Haze is off: the bent atmosphere is not wired into this lab, so it
  * would be the sphere's haze at the wrong place. Atmosphere lighting is on and reads each volume's globe position.
  */

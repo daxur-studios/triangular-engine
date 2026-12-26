@@ -1,4 +1,4 @@
-import { Component, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
 
 import { Group } from 'three';
 import {
@@ -7,6 +7,7 @@ import {
 } from './object-3d.component';
 
 @Component({
+    changeDetection: ChangeDetectionStrategy.Eager,
     selector: 'group',
     template: `<ng-content></ng-content> `,
     imports: [],

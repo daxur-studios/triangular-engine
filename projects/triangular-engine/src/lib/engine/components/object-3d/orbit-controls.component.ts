@@ -1,4 +1,5 @@
 import {
+  ChangeDetectionStrategy,
   Component,
   DestroyRef,
   effect,
@@ -35,6 +36,7 @@ import { Object3DComponent } from './object-3d.component';
  * - `target` is the target of the camera.
  */
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'orbitControls',
   template: `<ng-content></ng-content> `,
   imports: [],

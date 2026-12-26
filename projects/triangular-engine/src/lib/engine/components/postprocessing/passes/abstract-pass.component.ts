@@ -1,4 +1,5 @@
 import {
+  ChangeDetectionStrategy,
   Component,
   DestroyRef,
   inject,
@@ -16,6 +17,7 @@ import { EngineService } from '../../../services';
  * Subclasses create a Three.js Pass and optionally sync inputs to it via effects.
  */
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: true,
   template: '',
   selector: 'abstract-pass',

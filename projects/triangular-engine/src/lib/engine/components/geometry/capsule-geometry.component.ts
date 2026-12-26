@@ -1,4 +1,4 @@
-import { Component, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input, signal } from '@angular/core';
 
 import { CapsuleGeometry } from 'three';
 import {
@@ -9,6 +9,7 @@ import {
 type CapsuleGeometryParameters = ConstructorParameters<typeof CapsuleGeometry>;
 
 @Component({
+    changeDetection: ChangeDetectionStrategy.Eager,
     selector: 'capsuleGeometry',
     imports: [],
     template: `<ng-content></ng-content>`,

@@ -1,4 +1,4 @@
-import { Component, input, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input, signal, untracked } from '@angular/core';
 import type { ShaderMaterial } from 'three';
 import type { IUniform } from 'three';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
@@ -22,6 +22,7 @@ export interface ShaderPassShader {
  * Pass a shader object (uniforms, vertexShader, fragmentShader) via the shader input.
  */
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: true,
   selector: 'shaderPass',
   template: '',

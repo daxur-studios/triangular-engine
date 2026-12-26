@@ -6,3 +6,7 @@ allowBuilds:
   lmdb: true
   msgpackr-extract: true
   puppeteer: false
+# Oxc 0.158's optional WASM fallback pins incompatible runtime peers.
+# Use native Oxc bindings until a compatible fallback is available.
+overrides:
+  '@angular/build@22.3.2>@oxc-parser/binding-wasm32-wasi': '-'

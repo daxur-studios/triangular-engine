@@ -1,4 +1,5 @@
 import {
+  ChangeDetectionStrategy,
   Component,
   WritableSignal,
   effect,
@@ -22,6 +23,7 @@ type ShadowCastingLight = PointLight | DirectionalLight | SpotLight;
 
 /** Abstract base class for lights components */
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: true,
   selector: 'light',
   template: `<ng-content></ng-content>`,

@@ -1,4 +1,4 @@
-import { Component, input, inject, effect } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input, inject, effect } from '@angular/core';
 import {
   PlaneGeometry,
   BufferGeometry,
@@ -15,6 +15,7 @@ import { LoaderService } from '../../services/loader.service';
  * Create Three.js geometry from a black and white image.
  */
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'heightMapGeometry',
   imports: [],
   template: `<ng-content></ng-content>`,

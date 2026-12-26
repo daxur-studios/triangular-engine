@@ -1,4 +1,5 @@
 import {
+  ChangeDetectionStrategy,
   Component,
   DestroyRef,
   ElementRef,
@@ -39,6 +40,7 @@ export function provideObject3DComponent<T extends Object3DComponent>(
 }
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: true,
   selector: 'object3d',
   template: `<ng-content></ng-content>`,

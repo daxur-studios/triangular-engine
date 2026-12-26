@@ -1,4 +1,4 @@
-import { Component, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, signal, untracked } from '@angular/core';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import {
   AbstractPassComponent,
@@ -10,6 +10,7 @@ import {
  * be the last pass in the chain. Add inside {@link EffectComposerComponent}.
  */
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: true,
   selector: 'outputPass',
   template: '',

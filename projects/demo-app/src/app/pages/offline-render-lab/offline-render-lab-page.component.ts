@@ -1,4 +1,4 @@
-import { Component, DestroyRef, ElementRef, inject, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, inject, signal, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import {
   AmbientLight,
@@ -79,6 +79,7 @@ interface IMeasureResult {
  * and reports the FPS it achieves, which is the stand-in for that game.
  */
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'app-offline-render-lab',
   imports: [RouterLink, EngineModule],
   template: `

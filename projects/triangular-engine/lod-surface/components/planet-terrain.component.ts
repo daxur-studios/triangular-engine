@@ -1,4 +1,4 @@
-import { Component, DestroyRef, computed, effect, inject, input, untracked, type Signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, input, untracked, type Signal } from '@angular/core';
 import type { NodeMaterial } from 'three/webgpu';
 import type { Vector3Tuple } from 'three';
 import { EngineService, PLANET_CONTEXT } from 'triangular-engine';
@@ -52,6 +52,7 @@ function clampMorph(value: number): number {
  * triangles) is on {@link PlanetTerrainComponent.terrain}.
  */
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: true,
   selector: 'planetTerrain',
   template: '',

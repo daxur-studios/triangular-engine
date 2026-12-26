@@ -1,8 +1,9 @@
-import { Component, contentChild, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, contentChild, input, signal } from '@angular/core';
 import { ISizes } from '../../models/engine.model';
 import { SceneComponent } from '../object-3d/scene/scene.component';
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'sceneSaver',
   imports: [],
   templateUrl: './scene-saver.component.html',

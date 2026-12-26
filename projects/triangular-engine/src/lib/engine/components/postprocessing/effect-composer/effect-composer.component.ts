@@ -1,4 +1,5 @@
 import {
+  ChangeDetectionStrategy,
   Component,
   contentChildren,
   DestroyRef,
@@ -33,6 +34,7 @@ import { AbstractPassComponent } from '../passes/abstract-pass.component';
  * ```
  */
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: true,
   selector: 'effect-composer',
   template: '<ng-content />',

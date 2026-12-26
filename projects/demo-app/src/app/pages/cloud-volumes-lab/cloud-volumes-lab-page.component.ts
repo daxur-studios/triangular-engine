@@ -1,4 +1,4 @@
-import { Component, DestroyRef, HostListener, inject, isDevMode, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, HostListener, inject, isDevMode, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { uniform } from 'three/tsl';
 import { Color, DirectionalLight, HemisphereLight, Mesh, MeshStandardMaterial, PerspectiveCamera, Quaternion, SphereGeometry, TorusKnotGeometry, Vector3 } from 'three';
@@ -101,6 +101,7 @@ interface CloudTestSnapshot {
 }
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: true,
   selector: 'app-cloud-volumes-lab-page',
   imports: [EngineModule, RouterLink, ReactiveFormsModule, SliderComponent, TestRunnerComponent],

@@ -1,4 +1,5 @@
 import {
+  ChangeDetectionStrategy,
   Component,
   DestroyRef,
   effect,
@@ -16,6 +17,7 @@ import { EngineService } from '../../services';
  * Value: Enables true HTML-in-Canvas interactive textures mapped onto 3D objects.
  */
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'htmlTexture',
   standalone: true,
   template: '',

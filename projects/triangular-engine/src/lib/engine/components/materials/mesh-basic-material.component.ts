@@ -1,4 +1,4 @@
-import { Component, effect, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, effect, inject, input, signal } from '@angular/core';
 import {
   MeshBasicMaterialParameters,
   MeshBasicMaterial,
@@ -11,6 +11,7 @@ import {
 import { LoaderService } from '../../services';
 
 @Component({
+    changeDetection: ChangeDetectionStrategy.Eager,
     selector: 'meshBasicMaterial',
     template: `<ng-content></ng-content>`,
     imports: [],

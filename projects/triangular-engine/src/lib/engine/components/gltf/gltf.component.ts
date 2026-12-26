@@ -1,4 +1,5 @@
 import {
+  ChangeDetectionStrategy,
   Component,
   computed,
   effect,
@@ -28,6 +29,7 @@ import {
 } from '@angular/core/rxjs-interop';
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'gltf',
   imports: [],
   template: `<ng-content></ng-content>`,

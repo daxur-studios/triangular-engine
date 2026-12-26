@@ -1,4 +1,5 @@
 import {
+  ChangeDetectionStrategy,
   Component,
   contentChildren,
   DestroyRef,
@@ -25,6 +26,7 @@ import { PostprocessingEffectComponent } from './postprocessing-effect.component
 
 /** Declarative wrapper around pmndrs/postprocessing's EffectComposer. */
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: true,
   selector: 'postprocessing-composer',
   template: '<ng-content />',

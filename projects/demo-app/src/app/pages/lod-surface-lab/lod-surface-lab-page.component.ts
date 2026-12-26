@@ -1,4 +1,4 @@
-import { Component, DestroyRef, computed, inject, isDevMode, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, isDevMode, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { AmbientLight, Color, DirectionalLight, InstancedBufferGeometry, Matrix4, Mesh, PerspectiveCamera, PlaneGeometry, RenderTarget, Scene, SphereGeometry, Vector3 } from 'three';
 import { MeshBasicNodeMaterial } from 'three/webgpu';
@@ -84,6 +84,7 @@ interface RendererLike {
 }
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: true,
   selector: 'app-lod-surface-lab-page',
   imports: [EngineModule, RouterLink, TestRunnerComponent],
