@@ -116,6 +116,8 @@ Append dated findings, decisions, scope changes and verification. Do not erase e
 
 **Checks.** Library build (`npm run build:triangular-engine`) passed. Demo app development build passed. Demo app app/spec TypeScript checks passed. `demo-index.component.spec.ts` passed 11/11 in headless Chrome. Library headless unit suite ran 2384 tests with 2380 passing and 4 failures in specs untouched by this removal (failure names were not captured before the log was lost; a repeat run disconnected at 332/2384 on a Chrome ping timeout). Search found no remaining import, route, card, guide row, tsconfig alias or test target referring to the removed entries or pages. No visual browser pass was run for the small `flora-affordance-lab` UI copy/control change.
 
+**Combined-tree check after merging the latest target.** Target moved to Angular 22 / TypeScript 6 while the shared installed dependencies are still Angular 20 / TypeScript 5.9. The two tsconfig conflicts were resolved keeping the target's relative path layout and root `paths` while dropping the five removed entry paths. Re-running build/type-check after that merge fails only on the target's new `ChangeDetectionStrategy.Eager` API because the new dependencies are not installed. The removals were verified on the pre-merge tree; combined verification waits for the dependency install, so the branch is kept unmerged.
+
 ## Scope history
 
 <!-- tri:scope-history -->
