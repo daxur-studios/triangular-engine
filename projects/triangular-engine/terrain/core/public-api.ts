@@ -1,5 +1,6 @@
 /** Framework-free terrain contracts, domains, meshing, and material rules for workers. */
 export * from './terrain-field';
+export * from './terrain-volume';
 export * from './terrain-math';
 export * from './terrain-patch';
 export * from './terrain-surface-domain';

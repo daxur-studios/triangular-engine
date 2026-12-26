@@ -1293,3 +1293,9 @@ fault instead of a screenshot.
   reference machine yet.
 - **Not done.** Zone levels (the next risk); GPU meshing and next-frame edits; morph; timing; colliders from the zone;
   a zone across a cube edge (clipped to one face now); 6,371 km precision; normals across leaf edges (shading seams).
+
+## 2026-12-26 · One editable local site
+
+- **Action** Added [local 3D ground](../../projects/triangular-engine/terrain/README.md#local-3d-ground) as an opt-in CPU path. Surface nets generate shared indexed triangles for rendering and collision, with a double-precision anchor. A padded boundary puts the edge vertices on the box. The most recent stroke owns exact boundary samples so a matching refill closes a cut.
+- **Verification** Twelve headless volume and patch checks passed, plus the full library build. A local consumer used the guide's ridge with a powered rover on flat ground and at the +Y pole of a 6,371 km body. In each 710-step run, cutting a shaft from (0,5,0) to (0,9,0) with radius 1.75 m changed 8,422 faces to 8,450 while the rover drove underneath. The top hit moved from 7.5 m to the unchanged tunnel floor at −0.229 m. Three.js rays and Ribcage ground samples agreed. Reloading after activation reproduced the remainder's final physics hash on each map.
+- **Finding** Local CPU trial with Ribcage ee069daf. Flat then planet p95 in ms over 20 alternating rebuilds after five warmups was 9.65/23.85 for generation, 1.99/2.10 for Three.js geometry setup, 27.77/28.63 for synchronous collision preparation and 0.036/0.028 for activation. Physics step p95 was 1.17/1.80 ms. Prepare outside the frame loop. These figures exclude GPU upload and drawing. The slow replay illustrates the edits only. Automatic shell cutout, streaming and morph remain open.

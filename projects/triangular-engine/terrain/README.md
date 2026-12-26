@@ -6,6 +6,48 @@ plane/sphere terrain primitives.
 Import terrain APIs from `triangular-engine/terrain`; do not reach into the
 package's internal folders.
 
+## Local 3D ground
+
+Use a bounded volume where several surfaces share a horizontal position. One indexed
+mesh describes the outside, tunnel floor, walls and ceiling. Generate it in the
+simulation's axes. The sample function receives offsets from the anchor in metres
+and returns a negative distance inside rock and positive distance in air.
+
+```ts
+import { generateTerrainVolumeMesh } from 'triangular-engine/terrain/core';
+import { createTerrainVolumeGeometry } from 'triangular-engine/terrain';
+import { Mesh, MeshStandardMaterial } from 'three';
+
+const site = generateTerrainVolumeMesh({
+  anchorM: [0, 0, 0], minM: [-18, -2, -7], maxM: [18, 10, 7], cells: [72, 24, 28],
+}, (x, y, z) => y - Math.max(0, Math.min(7.5, 12 - 1.4 * Math.abs(x), 15 - 2.5 * Math.abs(z))), [
+  { mode: 'cut', fromM: [-12, 2.75, 0], toM: [12, 2.75, 0], radiusM: 3 },
+]);
+const rock = new Mesh(createTerrainVolumeGeometry(site), new MeshStandardMaterial());
+```
+
+- **Placement.** On a flat map the anchor is a world point. On a planet it is
+  relative to the body centre. Add the centre and subtract the render origin in
+  double precision before positioning the mesh. The example assumes local up is
+  +Y. For other locations evaluate the field and strokes in simulation axes.
+  Keep ordinary ground outside the box. The host must mask or omit its surface
+  inside the box or it will cover the tunnel. No automatic LOD cutout or morph.
+- **Editing.** Append a capsule stroke with mode `'cut'` or `'fill'`. Equal endpoints
+  give a sphere. Save the ordered strokes, bounds, resolution and base field recipe.
+  Recreate the field in a worker, then rebuild and transfer the two typed arrays.
+  Keep the last valid revision until the replacement is ready. Discard stale jobs.
+- **Collision.** With ordinary ground set, pass the result directly to a Ribcage
+  World via `world.prepareTerrainMesh(site)`. Preparation is synchronous. Between
+  steps call `world.activateTerrainMesh(ticket)` and only on success swap the
+  geometry and dispose the old one. Keep the arrays immutable. Use Three.js
+  raycasting for picking walls or ceilings. Save the activation tick for replay.
+- **Limits.** One local box with at most 16,384 triangles and 2²¹ padded samples
+  (add three to each cell count before multiplying). Resolution controls
+  rounding. Thin walls and narrow openings can disappear. Leave clearance at
+  the bounds, match adjacent sample grids and check passage widths after meshing.
+  Empty output leaves a void. Edits rebuild the box. Streaming, support loss and
+  volume materials belong to the host.
+
 ## Camera-following terrain
 
 `TerrainSurfaceComponent` is the default Angular integration. Give it a field,

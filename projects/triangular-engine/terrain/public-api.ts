@@ -23,6 +23,7 @@ export * from './domains/sphere-terrain-domain';
 export * from './domains/cylinder-terrain-domain';
 export * from './domains/lat-lon-terrain-domain';
 export * from './meshing/terrain-patch-mesher';
+export * from './meshing/terrain-volume-geometry';
 export * from './streaming/terrain-patch-selection';
 export * from './streaming/sphere-terrain-quadtree-selection';
 export * from './streaming/sphere-terrain-surface-selector';
