@@ -23,7 +23,7 @@ Import optional features from their secondary entry point so applications only s
 | `triangular-engine/image-compression` | Opt-in adapter for ScreenshotService and impostor image compression. | `browser-image-compression` |
 | `triangular-engine/scatter` | Deterministic streamed placement (terrain quadtree cells or the planet shell lattice), density fields, instanced LOD rendering, billboard/wind materials, picking, and collider descriptors. | — |
 | `triangular-engine/scatter/tsl` | TSL (`WebGPURenderer` node) twins of the scatter density field, so a surface material draws the same field the CPU places instances from. See [scatter/tsl](../scatter/tsl/README.md). | `three` |
-| `triangular-engine/spline` | Authoring-neutral open/closed curves, arc-length sampling, and nearest-point queries. Core geometry only so far. | - |
+| `triangular-engine/spline` | Authoring-neutral open/closed curves, arc-length sampling, and nearest-point queries. Core geometry only so far. | — |
 | `triangular-engine/life` | Fixed-step autonomous-agent movement, flocking behaviours, local influences, and obstacle queries. | — for `core`; optional adapters may add world dependencies |
 | `triangular-engine/animals` | Framework-free deterministic animal flocks: fixed-step time, stable residency, terrain clearance, disturbance flee/recover, and presentation snapshots. | — |
 | `triangular-engine/animals/terrain` | Shape-neutral animal surface adapter for infinite plane, planetary sphere, and inhabited inside-cylinder terrain domains. | `triangular-engine/terrain` |

@@ -78,7 +78,7 @@ Import optional features from their secondary entry point so applications only s
 | `triangular-engine/crowd-navigation` | [crowd-navigation/README.md](crowd-navigation/README.md) | Worker-safe island navigation: cost layers, flags, clearance by unit class, sectors and portals with an abstract path query, lazy per-sector flow fields, multi-source goals, incremental edits (`NavWorld`) and a crowd simulation | — |
 | `triangular-engine/animals` | [animals/README.md](animals/README.md) | Deterministic animal flocks and world responses | — |
 | `triangular-engine/life` | [life/README.md](life/README.md) | Fixed-step autonomous-agent movement and flocking | — |
-| `triangular-engine/impostor` | [impostor/README.md](impostor/README.md) | Octahedral impostor baking and rendering | - |
+| `triangular-engine/impostor` | [impostor/README.md](impostor/README.md) | Octahedral impostor baking and rendering | — |
 
 The full matrix, including sub-entries such as `triangular-engine/terrain/core` and `triangular-engine/worldgen/render/core`, is in [entry points](docs/entry-points.md).
 
