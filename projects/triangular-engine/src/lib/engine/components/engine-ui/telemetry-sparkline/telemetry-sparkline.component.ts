@@ -1,5 +1,4 @@
 import { Component, computed, input } from '@angular/core';
-import { CommonModule } from '@angular/common';
 import { CameraActionTag } from '../../../models';
 
 export interface ISparklineBar {
@@ -22,7 +21,6 @@ export interface ISparklineBar {
 @Component({
   selector: 'telemetry-sparkline',
   standalone: true,
-  imports: [CommonModule],
   templateUrl: './telemetry-sparkline.component.html',
   styleUrl: './telemetry-sparkline.component.scss',
 })
