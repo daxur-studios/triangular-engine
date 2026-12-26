@@ -1,4 +1,4 @@
-import { Component, DestroyRef, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { BufferAttribute, Mesh, SphereGeometry, Vector3 } from 'three';
 import { EngineModule, EngineService, OrbitControlsComponent } from 'triangular-engine';
@@ -13,6 +13,7 @@ const CAMERA_POSITION: [number, number, number] = [0, 350, 2_850];
 
 /** Interactive engine demo of the reusable grade overlay on a rough terrain planet. */
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: true,
   selector: 'app-slope-suitability-lab-page',
   imports: [EngineModule, RouterLink, OrbitControlsComponent],

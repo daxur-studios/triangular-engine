@@ -1,4 +1,5 @@
 import {
+  ChangeDetectionStrategy,
   Component,
   OnInit,
   OnDestroy,
@@ -22,6 +23,7 @@ interface VertexData {
 }
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'ocean',
   standalone: true,
   template: `<ng-content></ng-content>`,

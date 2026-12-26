@@ -1,4 +1,5 @@
 import {
+  ChangeDetectionStrategy,
   Component,
   Injector,
   OnInit,
@@ -25,6 +26,7 @@ import { SkyBoxMaterialComponent } from '../materials';
 import { EngineService } from '../../../services';
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'skyBox',
   template: `
     <skyBoxMaterial />

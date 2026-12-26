@@ -1,4 +1,5 @@
 import {
+  ChangeDetectionStrategy,
   Component,
   effect,
   inject,
@@ -34,6 +35,7 @@ import { AudioService } from '../../services/audio.service';
  * ```
  */
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'audioListener',
   template: `<ng-content></ng-content>`,
   imports: [],

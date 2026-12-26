@@ -1,9 +1,10 @@
-import { Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
 import { CatalogCaptureComponent } from './shared/catalog-thumbnails/catalog-capture.component';
 import { ThemeService } from './theme/theme.service';
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'app-root',
   imports: [RouterOutlet, CatalogCaptureComponent],
   templateUrl: './app.component.html',

@@ -1,4 +1,4 @@
-import { Component, DestroyRef, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, inject, input, signal } from '@angular/core';
 import { Vector3, type ColorRepresentation, type Object3D } from 'three';
 import { EngineService, PLANET_CONTEXT } from 'triangular-engine';
 import { LodWater, type WaterLook, type WaterLookId } from '../lod-water';
@@ -19,7 +19,7 @@ import type { WaterShape } from '../water-shape';
  * Needs `preferredRenderer: 'webgpu'` (its WebGL 2 fallback works too). On the classic WebGL renderer it draws nothing
  * and says so once in the console.
  */
-@Component({ standalone: true, selector: 'lodWater', template: '' })
+@Component({ changeDetection: ChangeDetectionStrategy.Eager, standalone: true, selector: 'lodWater', template: '' })
 export class LodWaterComponent {
   private readonly engine = inject(EngineService);
   private readonly planet = inject(PLANET_CONTEXT, { optional: true });

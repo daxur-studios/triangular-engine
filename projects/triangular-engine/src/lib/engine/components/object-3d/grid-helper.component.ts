@@ -1,4 +1,4 @@
-import { Component, effect, forwardRef, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, effect, forwardRef, input, signal } from '@angular/core';
 
 import { GridHelper } from 'three';
 import {
@@ -13,6 +13,7 @@ import {
  * ```
  */
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'gridHelper',
   template: `<ng-content></ng-content>`,
   imports: [],

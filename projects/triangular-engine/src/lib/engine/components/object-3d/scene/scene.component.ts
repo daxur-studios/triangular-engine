@@ -1,4 +1,5 @@
 import {
+  ChangeDetectionStrategy,
   AfterViewInit,
   Component,
   contentChildren,
@@ -90,6 +91,7 @@ function optionallyProvideEngineService(): Provider[] {
 }
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'scene',
   imports: [EngineUiComponent],
   templateUrl: './scene.component.html',

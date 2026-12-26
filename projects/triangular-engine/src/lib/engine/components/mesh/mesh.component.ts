@@ -1,4 +1,5 @@
 import {
+  ChangeDetectionStrategy,
   Component,
   Injector,
   OnDestroy,
@@ -17,6 +18,7 @@ import {
 } from '../object-3d/object-3d.component';
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: true,
   selector: 'mesh',
   template: `<ng-content></ng-content>`,

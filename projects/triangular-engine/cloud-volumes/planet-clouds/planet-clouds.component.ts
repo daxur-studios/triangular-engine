@@ -1,4 +1,4 @@
-import { Component, DestroyRef, computed, effect, inject, input, OnInit, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, input, OnInit, signal, untracked } from '@angular/core';
 import type { IUniform, Vector3 } from 'three';
 import type { WebGPURenderer } from 'three/webgpu';
 import { EngineService, PLANET_CONTEXT, type PlanetContext } from 'triangular-engine';
@@ -39,6 +39,7 @@ type PlanetMorphContext = PlanetContext & { readonly morphUniforms?: IPlanetMorp
  * WebGPU only: on the classic WebGL renderer the layer stays hidden and does nothing.
  */
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: true,
   selector: 'planetClouds',
   template: '',

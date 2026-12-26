@@ -1,4 +1,4 @@
-import { Component, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { Subject } from 'rxjs';
@@ -434,6 +434,7 @@ describe('PlanetTerrainComponent', () => {
 });
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: true,
   imports: [PlanetComponent, PlanetTerrainComponent],
   template: `<planet [radius]="radius()" [sunDirection]="sun()" [morph]="morph()" [world]="world()" [bake]="bake">

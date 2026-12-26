@@ -1,4 +1,4 @@
-import { Component, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Scene } from 'three';
 import { AudioService } from '../../services/audio.service';
@@ -11,6 +11,7 @@ import { PositionalAudioComponent } from './positional-audio.component';
 import { AmbientAudioComponent } from './ambient-audio.component';
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: true,
   imports: [
     AudioListenerComponent,

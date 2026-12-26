@@ -1,4 +1,5 @@
 import {
+  ChangeDetectionStrategy,
   AfterContentInit,
   Component,
   ElementRef,
@@ -20,6 +21,7 @@ import {
 } from '../object-3d/object-3d.component';
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'css2d',
   standalone: true,
   template: `<ng-content></ng-content>`,

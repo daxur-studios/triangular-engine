@@ -1,4 +1,4 @@
-import { Component, DestroyRef, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { EngineModule, RaycastOrbitControlsComponent } from 'triangular-engine';
 import type {
@@ -25,6 +25,7 @@ import type {
  * same behaviour through the new component as the original page did directly.
  */
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: true,
   selector: 'app-cell-planet-morph-streaming-lib-page',
   imports: [EngineModule, RouterLink, RaycastOrbitControlsComponent, CellPlanetMorphStreamingViewComponent],

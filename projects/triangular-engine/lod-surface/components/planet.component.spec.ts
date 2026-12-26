@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Subject } from 'rxjs';
 import { PerspectiveCamera, Scene, Texture } from 'three';
@@ -10,12 +10,13 @@ import { PlanetComponent, type PlanetProjectionCentre, type PlanetWorld } from '
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
-@Component({ standalone: true, selector: 'probe', template: '' })
+@Component({ changeDetection: ChangeDetectionStrategy.Eager, standalone: true, selector: 'probe', template: '' })
 class ProbeComponent {
   readonly context = inject(PLANET_CONTEXT, { optional: true });
 }
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: true,
   imports: [PlanetComponent, ProbeComponent],
   template: `<planet

@@ -1,4 +1,4 @@
-import { Component, effect, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, effect, input, signal } from '@angular/core';
 import { LightShadow, OrthographicCamera, PointLight } from 'three';
 import { provideObject3DComponent } from '../object-3d/object-3d.component';
 import { LightComponent } from './light.component';
@@ -13,6 +13,7 @@ import { LightComponent } from './light.component';
  * | decay      | The decay rate of the light.                     | PointLightComponent |
  */
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'pointLight',
   template: `<ng-content></ng-content>`,
   imports: [],

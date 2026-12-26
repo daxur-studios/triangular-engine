@@ -1,4 +1,4 @@
-import { Component, effect, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, effect, inject, input, signal } from '@angular/core';
 import {
   SpriteMaterial,
   SpriteMaterialParameters,
@@ -11,6 +11,7 @@ import {
 import { LoaderService } from '../../services';
 
 @Component({
+    changeDetection: ChangeDetectionStrategy.Eager,
     selector: 'spriteMaterial',
     imports: [],
     template: `<ng-content></ng-content>`,

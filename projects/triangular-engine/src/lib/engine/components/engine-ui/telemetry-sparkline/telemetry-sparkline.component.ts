@@ -1,4 +1,4 @@
-import { Component, computed, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { CameraActionTag } from '../../../models';
 
 export interface ISparklineBar {
@@ -19,6 +19,7 @@ export interface ISparklineBar {
  * Displays FPS bars with color thresholding and synchronized camera motion markers.
  */
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'telemetry-sparkline',
   standalone: true,
   templateUrl: './telemetry-sparkline.component.html',

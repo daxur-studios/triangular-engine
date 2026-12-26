@@ -21,7 +21,7 @@ import { crossingCentre, frameAtlas, shareShoreline, wrapLongitude } from './wor
 import { AtlasAir } from './atlas-air';
 import { advanceHour, eveningHour, WorldSun } from './world-sun';
 import { CellBorders } from './borders';
-import { Component, DestroyRef, computed, effect, inject, isDevMode, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, isDevMode, signal, viewChild } from '@angular/core';
 import { AmbientLight, DirectionalLight, PerspectiveCamera, Vector3, Vector4 } from 'three';
 import { MeshBasicNodeMaterial } from 'three/webgpu';
 import { EngineModule, EngineService } from 'triangular-engine';
@@ -94,6 +94,7 @@ function regionTarget({ side, texels, layout }: BakedHeights, rivers: Uint8Array
 }
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'app-planet-showcase',
   imports: [TestRunnerComponent, EngineModule, PlanetComponent, PlanetSurfaceDetailComponent, PlanetTerrainComponent, PlanetAtmosphereComponent, PlanetCloudsComponent],
   providers: [EngineService.provide({ showFPS: true, gpuTiming: true, preferredRenderer: 'webgpu',
@@ -116,7 +117,7 @@ function regionTarget({ side, texels, layout }: BakedHeights, rivers: Uint8Array
       @if (mode() !== 'Off' && ready()) {
         <planetTerrain #sea [radius]="radius" [planetMorph]="body.morphUniforms" [detailNoise]="0"
           [sunDirection]="sun" [cellPixels]="atlasPixels()" [leafCap]="waterLeafCap" [horizonCull]="true"
-          [heights]="rig()?.heights" [material]="rig()?.material ?? fresh" />
+          [heights]="$safeNavigationMigration(rig()?.heights)" [material]="rig()?.material ?? fresh" />
       }
       <ng-template portalTarget="overlay" lane="bottomStart">
         <section [attr.inert]="busy() ? true : null">

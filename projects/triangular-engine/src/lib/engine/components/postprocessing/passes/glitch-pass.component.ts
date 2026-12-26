@@ -1,4 +1,4 @@
-import { Component, effect, input, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, effect, input, signal, untracked } from '@angular/core';
 import { GlitchPass } from 'three/examples/jsm/postprocessing/GlitchPass.js';
 import {
   AbstractPassComponent,
@@ -9,6 +9,7 @@ import {
  * Glitch effect pass. Add inside {@link EffectComposerComponent}.
  */
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: true,
   selector: 'glitchPass',
   template: '',

@@ -1,4 +1,4 @@
-import { Component, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input, signal } from '@angular/core';
 
 import { IcosahedronGeometry } from 'three';
 import {
@@ -11,6 +11,7 @@ type IcosahedronGeometryParameters = ConstructorParameters<
 >;
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'icosahedronGeometry',
   imports: [],
   template: `<ng-content></ng-content>`,

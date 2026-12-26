@@ -1,4 +1,5 @@
 import {
+  ChangeDetectionStrategy,
   Component,
   DestroyRef,
   OnDestroy,
@@ -32,6 +33,7 @@ export function provideBufferGeometryComponent(component: any): Provider {
 }
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'bufferGeometry',
   template: `<ng-content></ng-content>`,
   imports: [],
@@ -131,6 +133,7 @@ export class BufferGeometryComponent implements OnDestroy, IGeometryComponent {
 type BoxGeometryParameters = ConstructorParameters<typeof BoxGeometry>;
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'boxGeometry',
   template: `<ng-content></ng-content>`,
   providers: [provideBufferGeometryComponent(BoxGeometryComponent)],
@@ -166,6 +169,7 @@ type SphereGeometryParameters =
  * ```
  */
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'sphereGeometry',
   template: `<ng-content></ng-content>`,
   imports: [],
@@ -214,6 +218,7 @@ const PLANE_ORIENTATION_HORIZONTAL_ROTATION_X = -Math.PI / 2;
  * - `billboard` — no geometry rotation; use with `<billboard>` (camera facing is handled there).
  */
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'planeGeometry',
   template: `<ng-content></ng-content>`,
   imports: [],
@@ -275,6 +280,7 @@ type TorusKnotGeometryParameters = ConstructorParameters<
   typeof TorusKnotGeometry
 >;
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'torusKnotGeometry',
   template: `<ng-content></ng-content>`,
   imports: [],
@@ -309,6 +315,7 @@ type CylinderGeometryParameters = ConstructorParameters<
 type ConeGeometryParameters = ConstructorParameters<typeof ConeGeometry>;
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'coneGeometry',
   template: `<ng-content></ng-content>`,
   imports: [],
@@ -325,6 +332,7 @@ export class ConeGeometryComponent extends BufferGeometryComponent implements On
 }
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'cylinderGeometry',
   template: `<ng-content></ng-content>`,
   imports: [],

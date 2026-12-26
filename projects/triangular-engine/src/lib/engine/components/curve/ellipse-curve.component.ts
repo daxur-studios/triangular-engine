@@ -1,4 +1,4 @@
-import { Component, effect, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, effect, input, signal } from '@angular/core';
 import { CurveComponent } from './curve.component';
 import { EllipseCurve } from 'three';
 import { provideObject3DComponent } from '../object-3d';
@@ -15,6 +15,7 @@ export interface EllipseCurveParamsMap {
 }
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'ellipseCurve',
   imports: [],
   template: `<ng-content></ng-content>`,

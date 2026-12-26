@@ -1,4 +1,5 @@
 import {
+  ChangeDetectionStrategy,
   Component,
   DestroyRef,
   effect,
@@ -28,6 +29,7 @@ import {
   provideObject3DComponent,
 } from './object-3d.component';
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'camera',
   template: `<ng-content></ng-content> `,
   imports: [],

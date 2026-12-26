@@ -1,4 +1,4 @@
-import { Component, effect, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, effect, input, signal } from '@angular/core';
 
 import { AxesHelper, Vector3Tuple } from 'three';
 import {
@@ -29,6 +29,7 @@ const AXES_OPTIONS = [
  * ```
  */
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'axesHelper',
   template: `
     <ng-content></ng-content>

@@ -1,4 +1,4 @@
-import { Component, input, model, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input, model, signal } from '@angular/core';
 import { Object3D } from 'three';
 import {
   Object3DComponent,
@@ -10,6 +10,7 @@ import {
  * It represents a Three.js Object3D primitive and allows it to be used within an Angular application.
  */
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: true,
   selector: 'primitive',
   template: `<ng-content></ng-content>`,
