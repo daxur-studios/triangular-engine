@@ -103,6 +103,31 @@ export class GameComponent {
 
 The bake takes seconds (the world build, then the texture), so the terrain appears once the promise resolves; before that, omit `heights` for a flat sphere. `radius` and `warp` must equal the component's, or the terrain throws. The source is sphere-only: given to `<flatTerrain>` it throws "use `<planetTerrain>`". Dispose it (`heights.dispose()`) when you replace it.
 
+### Sculpt selected Voronoi cells
+
+For broad relief on a fresh sphere bake, run this once in your worker before uploading the result.
+
+```ts
+import { cellLandformSculpt, shapeEarthTerrain, type BakedHeights } from 'triangular-engine/lod-surface/core';
+import { findCellPath, type IPlanetGraphCore } from 'triangular-engine/worldgen';
+
+function addRelief(raw: BakedHeights, graph: IPlanetGraphCore) {
+  const cells = findCellPath(graph, 1, 8);
+  if (!cells) throw Error('Disconnected terrain');
+  return shapeEarthTerrain(raw, {
+    sculpt: cellLandformSculpt(graph, [
+      { kind: 'ridge', cells, radiusM: 100_000, reliefM: 1800 },
+      { kind: 'volcano', cell: 8, radiusM: 160_000, reliefM: 3100,
+        rimRadiusM: 50_000, craterDepthM: 950 },
+    ]),
+  });
+}
+```
+
+Save the ordered definitions alongside the exact graph recipe and radius. A path joins neighbouring centres by short great-circle arcs. Its shoulders may extend into adjacent cells. Overlaps add. Choose dimensions that span several texels even at the rim. This pass only shapes the outer surface. A cave needs local 3D geometry.
+
+Earth shaping modifies the fresh input in place. Rivers run after sculpting, separately on each cube face. For a road or pad, pass a `grade(x, y, z, heightM)` function alongside `sculpt`. It gets the body-fixed unit direction and the height after river cuts. Return the new elevation in metres, or the supplied height outside the work area. Grading leaves the river mask unchanged. Use the returned `terrain` for the texture, ground queries, water floor and placement. The original graph's elevation and ecology stay unchanged. Include the recipe in your bake cache key and rebuild from fresh heights after changes.
+
 ## Planet material
 
 `TerrainPlanetMaterial` draws the terrain with `PlanetSurfaceMaterial` (`triangular-engine/planet-material`), so the ground has the planet material's layer, occluder, emissive, lighting and atmosphere stacks and the colours of the cell-planet globe (Plan 059, step G3; preview). It goes in the `material` input with nothing else to wire: the terrain mesh gives the material its vertex nodes (`bindLodSurfaceNodes`) and its sun direction.

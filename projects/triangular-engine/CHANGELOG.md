@@ -1,5 +1,7 @@
 # Changelog
 
+- `triangular-engine/lod-surface/core` adds `CellLandform` and `cellLandformSculpt` for optional volcanoes, canyons and ridges on selected Voronoi cells before drainage and grading.
+
 - **Breaking: `triangular-engine/jolt` and `triangular-engine/water/jolt` removed**, with their `jolt-physics` peer dependency, the `ng add` `--physics=jolt` setup, and the Jolt-driven demo labs (`jolt-perf`, `soft-body-lab`, `water-buoyancy-poc`, `scatter-physics-lab`, `planet-physics-lab`, `vehicle-trail-lab`). The standalone `trail-lab` demo was also removed at the owner's request; the `triangular-engine/trail` entry point remains. Jolt controls are also gone from `terrain-lab`, `parts-lab`, `structures-lab` and `flora-scatter-lab`; their non-physics demos remain. Physics integration is provided by the separate `@daxur-studios/ribcage` library.
 - **Breaking: `triangular-engine/rapier` removed**, with its `@dimforge/rapier3d-compat` peer dependency. No app used it, and physics is moving to the ribcage library. Existing Rapier code has to use Rapier directly or move to the ribcage library.
 - `triangular-engine/lod-water` adds open water for flat worlds, planets and the inside of habitats, from orbit to under the surface, with realistic and stylized looks. Use `<lodWater>` or `LodWater`. `heightAt` gives physics the same waves. It needs `WebGPURenderer`. See [open water](lod-water/README.md).
