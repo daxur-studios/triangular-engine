@@ -7,9 +7,9 @@ export const browser = {
 };
 
 // Isolated WebGPU origin. Only serve the demonstration and its worker.
-export async function start(page) {
+export async function start(page, scene = 'scene', worker = 'generate') {
   const { outputFiles } = await build({
-    entryPoints: ['tools/planet-volume/scene.mjs', 'tools/planet-volume/generate.mjs'],
+    entryPoints: { scene: 'tools/planet-volume/' + scene + '.mjs', worker: 'tools/planet-volume/' + worker + '.mjs' },
     alias: { 'triangular-engine': resolve('dist/triangular-engine') },
     write: false, outdir: 'artifacts/planet-volume', minify: true, bundle: true, format: 'esm',
     target: 'esnext', tsconfigRaw: { compilerOptions: {} },
@@ -27,7 +27,7 @@ export async function start(page) {
       contentType: 'text/html',
       body: '<!DOCTYPE html><style>body{margin:0;background:#132634}canvas{display:block}</style><script type="module" src="/scene.js"></script>',
     });
-    const file = outputFiles.find(f => f.path.replaceAll('\\', '/').endsWith(pathname));
+    const file = outputFiles.find(f => f.path.replaceAll('\\', '/').endsWith(pathname === '/generate.js' ? '/worker.js' : pathname));
     return file ? route.fulfill({ contentType: 'text/javascript', body: file.text }) : route.abort();
   });
   await page.goto('https://planet.test/', { waitUntil: 'commit' });

@@ -28,7 +28,7 @@ export function local(id, u, v, h) {
 // Through a ridge centred on the +X face, crossing both tile axes.
 export const bore = { mode: 'cut', fromM: local(3, 0, -61, 27), toM: local(3, 0, 61, 27), radiusM: 16 };
 
-function landform(type, u, v, h, rough) {
+export function landform(type, u, v, h, rough) {
   const r = length(u, v);
   switch (type) {
     case 0: { // Wave-cut sandstone arch and asymmetric stacks
