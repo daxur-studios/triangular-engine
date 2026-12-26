@@ -660,6 +660,12 @@ After joining the surfaces, before correcting the projection fan. Isolated warm 
 
 Both `node tools/world-atlas-check.cjs` and its `polar` variant passed again. In the Earth 17 halfway view the 80 × 7 px northern strip went from 560 turquoise pixels to zero. Inspected the halfway and flat crops. The 18 engine morph and 53 demo specs and the library build passed. Final warm repeat with pole shading had median GPU times of 1.53 and 1.54 ms and frame interval p95 of 7.2 and 6.7 ms on the two bends. Neither bend exceeded 16.67 ms. Across all 1,680 intervals one exceeded 16.67 ms on the stationary Atlas sphere. The test does not identify its cause. See `artifacts/094/coasts/fan-times.json` locally.
 
+## 2026-12-26 - Authored relief on the shared Earth bake
+
+**[action]** Added [selected-cell sculpting](../../projects/triangular-engine/lod-surface/README.md#sculpt-selected-voronoi-cells) to the existing pre-drainage hook. Paths use adjacent Voronoi centres and blend once at bends. Games can grade the result after river cuts. No default scene changed.
+
+**[verification]** 32 headless specs and the library build passed. A local archive consumer rebuilt an Earth-radius k=8 sphere from seed 417, 250 cells, an 11-cell canyon, ridge and volcano. All 396,294 heights and river mask bytes repeated after JSON round-trip. The graded ground query returned 75 m. An empty recipe matched the original heights and drainage. This checks the outer surface only. It does not establish vehicle contact, visual quality or frame cost.
+
 <!-- tri:scope-history -->
 <!-- tri:scope-baseline state="unconfirmed" -->
 <!-- /tri:scope-baseline -->
