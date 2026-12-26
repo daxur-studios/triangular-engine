@@ -64,18 +64,6 @@
       "triangular-engine/spline": [
         "projects/triangular-engine/spline/public-api"
       ],
-      "triangular-engine/life": [
-        "projects/triangular-engine/life/public-api"
-      ],
-      "triangular-engine/animals": [
-        "projects/triangular-engine/animals/public-api"
-      ],
-      "triangular-engine/animals/terrain": [
-        "projects/triangular-engine/animals/terrain/public-api"
-      ],
-      "triangular-engine/animals/water": [
-        "projects/triangular-engine/animals/water/public-api"
-      ],
       "triangular-engine/characters": [
         "projects/triangular-engine/characters/public-api"
       ],
@@ -87,9 +75,6 @@
       ],
       "triangular-engine/presence/render": [
         "projects/triangular-engine/presence/render/public-api"
-      ],
-      "triangular-engine/navigation": [
-        "projects/triangular-engine/navigation/public-api"
       ],
       "triangular-engine/crowd-navigation": [
         "projects/triangular-engine/crowd-navigation/public-api"

@@ -48,11 +48,6 @@ export const CATEGORIES: readonly DemoCategory[] = [
     description: 'Multi-domain terrain streaming, rivers, geological features, and composer tools.',
   },
   {
-    id: 'fauna',
-    label: 'Fauna & Ecosystems',
-    description: 'Deterministic flocking, herds, aquatic schools, and multi-biome life networks.',
-  },
-  {
     id: 'vegetation',
     label: 'Vegetation & Procedural Scatter',
     description: 'Procedural flora, meadow grass sway, impostor baking, and instanced scatter.',
@@ -478,45 +473,6 @@ export const DEMOS: readonly DemoItem[] = [
       'Flora variants registered as scatter species - instancing, wind-weight sway, trunk colliders, and socket queries.',
   },
   {
-    id: 'animals-worlds-lab',
-    number: '06',
-    title: 'Bird Worlds Lab',
-    route: '/animals-worlds-lab',
-    categoryId: 'fauna',
-    tier: 'gem',
-    createdAt: '2026-08-16',
-    entryPoints: ['animals'],
-    package: 'triangular-engine/animals',
-    description:
-      'Production air-flock boids policy reconstructed directly from Universal Time on an infinite plane, planet sphere, and cylinder.',
-  },
-  {
-    id: 'animals-herd-worlds-lab',
-    number: '07',
-    title: 'Herd Worlds Lab',
-    route: '/animals-herd-worlds-lab',
-    categoryId: 'fauna',
-    tier: 'gem',
-    createdAt: '2026-08-16',
-    entryPoints: ['animals'],
-    package: 'triangular-engine/animals',
-    description:
-      'Production land-herd policy reconstructed directly from Universal Time across plane, planet sphere, and inside cylinder.',
-  },
-  {
-    id: 'animals-fish-worlds-lab',
-    number: '08',
-    title: 'Fish Worlds Lab',
-    route: '/animals-fish-worlds-lab',
-    categoryId: 'fauna',
-    tier: 'gem',
-    createdAt: '2026-08-16',
-    entryPoints: ['animals', 'water'],
-    package: 'triangular-engine/animals',
-    description:
-      'Production aquatic-school policy constrained to water volume across plane, sphere, and cylinder world geometries.',
-  },
-  {
     id: 'impostor-baker',
     number: '09',
     title: 'Octahedral Impostor Baker',
@@ -609,19 +565,6 @@ export const DEMOS: readonly DemoItem[] = [
       'Interactive volcano and canyon feature modeling plus reusable terrain-feature catalogue.',
   },
   {
-    id: 'navigation-lab',
-    number: '16',
-    title: 'Navigation Lab',
-    route: '/navigation-lab',
-    categoryId: 'core',
-    tier: 'lab',
-    createdAt: '2026-08-10',
-    entryPoints: ['navigation', 'terrain'],
-    package: 'triangular-engine/navigation',
-    description:
-      'Flat and 3D heightfield path finding with seeded terrain elevation and live dynamic obstacles.',
-  },
-  {
     id: 'scene-inspection-lab',
     number: '16b',
     title: 'Scene Inspection Lab',
@@ -633,32 +576,6 @@ export const DEMOS: readonly DemoItem[] = [
     package: 'triangular-engine',
     description:
       'Visualizes bounded scene snapshots, camera facts, deterministic warnings, filters, and truncation for agent-facing inspection.',
-  },
-  {
-    id: 'animals-lab',
-    number: '17',
-    title: 'Animals Lab',
-    route: '/animals-lab',
-    categoryId: 'fauna',
-    tier: 'lab',
-    createdAt: '2026-08-09',
-    entryPoints: ['animals'],
-    package: 'triangular-engine/animals',
-    description:
-      'Deterministic flock slice — Boids-style steering and velocity clamping on a seeded population.',
-  },
-  {
-    id: 'animals-terrain-world-lab',
-    number: '18',
-    title: 'Animals Terrain World Lab',
-    route: '/animals-terrain-world-lab',
-    categoryId: 'fauna',
-    tier: 'lab',
-    createdAt: '2026-08-17',
-    entryPoints: ['animals', 'terrain'],
-    package: 'triangular-engine/animals',
-    description:
-      'Animals flocking and navigation integrated onto live procedural heightfield terrain and obstacles.',
   },
   {
     id: 'flora-lab',
@@ -681,10 +598,10 @@ export const DEMOS: readonly DemoItem[] = [
     categoryId: 'vegetation',
     tier: 'lab',
     createdAt: '2026-08-14',
-    entryPoints: ['procedural', 'animals'],
+    entryPoints: ['procedural'],
     package: 'triangular-engine/procedural',
     description:
-      'Birds landing on queried tree branch perch sockets via stepArrival; interactive fruit slot detachment.',
+      'Queried tree branch perch and fruit sockets, with interactive socket picking and fruit detachment.',
   },
   {
     id: 'parts-lab',
@@ -805,19 +722,6 @@ export const DEMOS: readonly DemoItem[] = [
     package: 'triangular-engine/water',
     description:
       'Phase 1d: CDLOD grid curved onto the inside of an O\'Neill-cylinder wall.',
-  },
-  {
-    id: 'life-lab',
-    number: '34',
-    title: 'A Little Life (Flock Spike)',
-    route: '/life-lab',
-    categoryId: 'fauna',
-    tier: 'archived',
-    createdAt: '2026-08-05',
-    entryPoints: ['life'],
-    package: 'triangular-engine/life',
-    description:
-      'Phase 0: flock of birds avoiding a moving player influence and tree canopies.',
   },
   {
     id: 'cell-planet-lab',

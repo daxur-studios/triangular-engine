@@ -1,5 +1,7 @@
 # Changelog
 
+- **Breaking: `triangular-engine/animals` (with `/terrain` and `/water`), `triangular-engine/life` and `triangular-engine/navigation` removed**, with no replacement. These old flock, life and pathfinding libraries had no live consumer; use `triangular-engine/crowd-navigation` for island navigation. The animal labs, `life-lab` and `navigation-lab` demo pages are gone; `flora-affordance-lab` now marks perch sockets directly without the animal library.
+
 - `triangular-engine/terrain/core` adds `generateTerrainVolumeMesh` for local caves, overhangs and ordered cut/fill edits. `createTerrainVolumeGeometry` in `triangular-engine/terrain` wraps the same triangles for Three.js. See [local 3D ground](terrain/README.md#local-3d-ground).
 
 - `triangular-engine/lod-surface/core` adds `CellLandform` and `cellLandformSculpt` for optional volcanoes, canyons and ridges on selected Voronoi cells before drainage and grading.

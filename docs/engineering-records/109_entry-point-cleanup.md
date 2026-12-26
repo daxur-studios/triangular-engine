@@ -104,6 +104,18 @@ Well-used or current entries: core; `atmosphere`; `celestial`; `characters` (use
 
 Append dated findings, decisions, scope changes and verification. Do not erase earlier outcomes when a plan is superseded.
 
+### 2026-12-26 — Animals, life and navigation removed
+
+**Decision (owner).** Approved the first removal batch: `triangular-engine/animals`, `animals/terrain`, `animals/water`, `life` and `navigation`, with their seven demo pages.
+
+**Removed.** Deleted the three entry folders (`animals`, `life`, `navigation`) with their specs and READMEs, the five animal lab pages (`animals-lab`, `animals-worlds-lab`, `animals-herd-worlds-lab`, `animals-fish-worlds-lab`, `animals-terrain-world-lab`), `life-lab` and `navigation-lab`. Removed their paths from the root and demo-app tsconfigs, their test includes and test targets, their package scripts, their routes and demo-index cards, their README/entry-point rows, and the now-empty `fauna` demo category. Updated the demo-index tests and placeholder accordingly.
+
+**Migrated.** `flora-affordance-lab` imported `stepArrival` from `triangular-engine/animals`; it now marks the next perch socket occupied directly, and its copy/description no longer mentions the animal library. `crowd-navigation` and `crowd-navigation-grid` remain unchanged.
+
+**Keep / follow-up.** `crowd-navigation` remains the recent pathfinding implementation. The main consumer app still has two unreferenced `core/life` adapter files and specs; that repository has unrelated working changes, so they were not edited here and must be deleted when it takes the next engine package.
+
+**Checks.** Library build (`npm run build:triangular-engine`) passed. Demo app development build passed. Demo app app/spec TypeScript checks passed. `demo-index.component.spec.ts` passed 11/11 in headless Chrome. Library headless unit suite ran 2384 tests with 2380 passing and 4 failures in specs untouched by this removal (failure names were not captured before the log was lost; a repeat run disconnected at 332/2384 on a Chrome ping timeout). Search found no remaining import, route, card, guide row, tsconfig alias or test target referring to the removed entries or pages. No visual browser pass was run for the small `flora-affordance-lab` UI copy/control change.
+
 ## Scope history
 
 <!-- tri:scope-history -->

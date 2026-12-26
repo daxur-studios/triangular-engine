@@ -53,18 +53,19 @@ Out of scope: new features, rewriting retained libraries, and the active cloud-s
 | Phase    | State   |
 | -------- | ------- |
 | audit | done |
-| animals-life-navigation | planned |
+| animals-life-navigation | done |
 | unused-removals | planned |
 | water-migration | planned |
 | pages | planned |
 | docs | planned |
 
-<!-- tri:review version="1" scope-hash="ca0cd1d07e1302e5d9b5833c4dc88e077e1398ee915ee10078af63fb9f5e148f" reviewed="2026-12-26" reviewer="agent" -->
-<!-- tri:item id="Q1" kind="intent" applies-to="animals-life-navigation" blocks="animals-life-navigation" state="open" -->
+<!-- tri:review version="1" scope-hash="4523fab2dd521b7ce3ae1c2ee4362128a3278f6116f5b4a59ff6825080ef8293" reviewed="2026-12-26" reviewer="agent" -->
+<!-- tri:item id="Q1" kind="intent" applies-to="animals-life-navigation" blocks="animals-life-navigation" state="resolved" -->
 
-- [ ] May the animals, life and old navigation removal batch proceed?
+- [x] May the animals, life and old navigation removal batch proceed?
   - Why it matters: it deletes three entry-point families and seven demo pages, and removes the main consumer app's unreferenced `core/life` adapters/specs.
-  - Next action: owner confirms; then remove and verify.
+  - Resolution: Owner approved on 2026-12-26.
+  - Next action: Removed and verified; the main consumer app's unreferenced `core/life` files remain a follow-up in that repository while it has unrelated working changes.
     <!-- /tri:item -->
 <!-- tri:item id="Q2" kind="intent" applies-to="unused-removals" blocks="unused-removals" state="open" -->
 
@@ -89,3 +90,4 @@ Out of scope: new features, rewriting retained libraries, and the active cloud-s
 ## Delivery progress
 
 - 2026-12-26: fresh audit recorded in ER 109; 44 published entries and 75 demo pages counted, consumer usage cross-checked across workspaces; no code deleted yet. Plan 105 is superseded for this cleanup.
+- 2026-12-26: `animals` (with `/terrain` and `/water`), `life` and `navigation` entries and their seven demo pages removed; `flora-affordance-lab` no longer depends on the animal library; `crowd-navigation` and `crowd-navigation-grid` remain.

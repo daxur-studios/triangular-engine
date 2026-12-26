@@ -11,7 +11,6 @@ import {
   BufferAttribute,
   BufferGeometry,
   Color,
-  ConeGeometry,
   Float32BufferAttribute,
   Group,
   InstancedMesh,
@@ -26,11 +25,6 @@ import {
   type Vector3Tuple,
 } from 'three';
 import { EngineModule, EngineService } from 'triangular-engine';
-import {
-  stepArrival,
-  type ArrivalDefinition,
-  type ArrivalState,
-} from 'triangular-engine/animals';
 import {
   buildFloraMesh,
   deriveFloraSockets,
@@ -105,16 +99,6 @@ const SOCKET_GIZMO_COLOR_BY_KIND: Record<FloraSocketKind, string> = {
 };
 const OCCUPIED_GIZMO_COLOR = '#5a6b57';
 
-const BIRD_SPAWN_POSITION_M: Vector3Tuple = [0, 14, -20];
-const BIRD_ARRIVAL_DEFINITION: ArrivalDefinition = {
-  speed: 6,
-  steeringAcceleration: 10,
-  turnRate: 3,
-  arrivalRadiusM: 5,
-  landingDistanceM: 0.2,
-};
-const UP_AXIS = new Vector3(0, 1, 0);
-
 function gentleUndulationM(x: number, z: number): number {
   return Math.sin(x / 24) * 1.6 + Math.cos(z / 30) * 1.2;
 }
@@ -146,12 +130,9 @@ interface IFloraVariant {
 type SocketOccupancy = 'perch-occupied' | 'fruit-picked';
 
 /**
- * M5 (first affordance consumer) slice: one abstract bird flies to and lands
- * on a queried `perch` socket using triangular-engine/animals' minimal
- * seek-and-land primitive (`stepArrival`), and fruit-slot sockets can be
- * clicked to detach. A socket-ID-keyed occupancy map proves the Known-gap-#3
- * state contract without building BSP's real save-backed version. See
- * docs/runbook/014_procedural_sublibrary.md, "Milestone 5".
+ * M5 (first affordance consumer) slice: query tree branch perch and fruit
+ * sockets on picked flora instances, mark perches occupied, and detach fruit.
+ * See docs/runbook/014_procedural_sublibrary.md, "Milestone 5".
  */
 @Component({
   selector: 'app-flora-affordance-lab-page',
@@ -170,8 +151,6 @@ export class FloraAffordanceLabPageComponent {
   readonly pickedSocketCount = signal(0);
   readonly availablePerchCount = signal(0);
   readonly socketState = signal<ReadonlyMap<string, SocketOccupancy>>(new Map());
-  readonly birdActivity = signal<'idle' | 'seeking' | 'landed'>('idle');
-  readonly birdTargetSocketId = signal<string | undefined>(undefined);
 
   readonly socketKinds = Object.keys(SOCKET_GIZMO_COLOR_BY_KIND) as FloraSocketKind[];
   readonly socketGizmoColorByKind = SOCKET_GIZMO_COLOR_BY_KIND;
@@ -207,10 +186,6 @@ export class FloraAffordanceLabPageComponent {
   });
   private readonly socketGizmoGroup = new Group();
 
-  private readonly birdGeometry = new ConeGeometry(0.35, 1.1, 8);
-  private readonly birdMaterial = new MeshStandardMaterial({ color: '#ffcf4d', roughness: 0.5 });
-  private readonly birdMesh = new Mesh(this.birdGeometry, this.birdMaterial);
-
   private readonly variants: IFloraVariant[] = this.buildVariants();
   private readonly instanceById = new Map<ScatterInstanceId, ITerrainScatterInstance>();
   private readonly variantIndexByInstanceId = new Map<ScatterInstanceId, number>();
@@ -219,13 +194,9 @@ export class FloraAffordanceLabPageComponent {
   private pickableMeshes: InstancedMesh[] = [];
   private pickedSockets: readonly IFloraSocket[] = [];
 
-  private birdState?: ArrivalState;
-  private birdTargetPosition?: { x: number; y: number; z: number };
-
   private readonly scratchPosition = new Vector3();
   private readonly scratchQuaternion = new Quaternion();
   private readonly scratchScale = new Vector3();
-  private readonly scratchHeading = new Vector3();
 
   constructor() {
     const destroyRef = inject(DestroyRef);
@@ -235,10 +206,6 @@ export class FloraAffordanceLabPageComponent {
     this.treeWindHandle = enableScatterWindSway(this.treeMaterial, TREE_WIND, {
       useVertexWindWeight: true,
     });
-
-    this.birdMesh.visible = false;
-    this.birdMesh.position.set(...BIRD_SPAWN_POSITION_M);
-    this.sceneryGroup.add(this.birdMesh);
 
     this.engine.scene.add(this.sceneryGroup, this.socketGizmoGroup);
     this.buildWorld();
@@ -251,71 +218,25 @@ export class FloraAffordanceLabPageComponent {
       .pipe(takeUntilDestroyed(destroyRef))
       .subscribe((event) => this.onClick(event));
 
-    this.engine.tick$
-      .pipe(takeUntilDestroyed(destroyRef))
-      .subscribe((dt) => this.onTick(dt));
-
     destroyRef.onDestroy(() => {
       this.disposeScenery();
       this.groundMaterial.dispose();
       this.treeMaterial.dispose();
       this.socketGizmoGeometry.dispose();
       this.occupiedGizmoMaterial.dispose();
-      this.birdGeometry.dispose();
-      this.birdMaterial.dispose();
       for (const material of this.socketGizmoMaterialByKind.values()) material.dispose();
       for (const variant of this.variants) variant.geometry.dispose();
       this.engine.scene.background = previousBackground;
     });
   }
 
-  /** Sends the bird toward the nearest unoccupied perch socket of the currently picked tree. */
-  sendBirdToPerch(): void {
+  /** Marks the next free perch socket on the picked tree as occupied. */
+  occupyNextPerch(): void {
     const candidate = this.pickedSockets.find(
       (socket) => socket.kind === 'perch' && !this.socketState().has(socket.id),
     );
     if (!candidate) return;
-
-    const spawn = this.birdState?.position ?? {
-      x: BIRD_SPAWN_POSITION_M[0],
-      y: BIRD_SPAWN_POSITION_M[1],
-      z: BIRD_SPAWN_POSITION_M[2],
-    };
-    this.birdState = {
-      id: 'bird-1',
-      position: spawn,
-      velocity: { x: 0, y: 0, z: 0 },
-      activity: 'seek',
-    };
-    this.birdTargetPosition = {
-      x: candidate.positionM[0],
-      y: candidate.positionM[1],
-      z: candidate.positionM[2],
-    };
-    this.birdTargetSocketId.set(candidate.id);
-    this.birdActivity.set('seeking');
-    this.birdMesh.visible = true;
-  }
-
-  private onTick(dt: number): void {
-    if (!this.birdState || this.birdState.activity !== 'seek' || !this.birdTargetPosition) return;
-    const next = stepArrival(this.birdState, this.birdTargetPosition, dt, BIRD_ARRIVAL_DEFINITION);
-    this.birdState = next;
-    this.updateBirdMesh(next);
-
-    if (next.activity === 'landed') {
-      const socketId = this.birdTargetSocketId();
-      if (socketId) this.markSocketOccupied(socketId, 'perch-occupied');
-      this.birdActivity.set('landed');
-    }
-  }
-
-  private updateBirdMesh(state: ArrivalState): void {
-    this.birdMesh.position.set(state.position.x, state.position.y, state.position.z);
-    const speed = Math.hypot(state.velocity.x, state.velocity.y, state.velocity.z);
-    if (speed <= 1e-3) return;
-    this.scratchHeading.set(state.velocity.x / speed, state.velocity.y / speed, state.velocity.z / speed);
-    this.birdMesh.quaternion.setFromUnitVectors(UP_AXIS, this.scratchHeading);
+    this.markSocketOccupied(candidate.id, 'perch-occupied');
   }
 
   private markSocketOccupied(socketId: string, occupancy: SocketOccupancy): void {
@@ -549,7 +470,6 @@ export class FloraAffordanceLabPageComponent {
     this.sceneryGroup.traverse((object) => {
       if (
         object instanceof Mesh &&
-        object !== this.birdMesh &&
         !this.variants.some((v) => v.geometry === object.geometry)
       ) {
         object.geometry.dispose();
