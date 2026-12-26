@@ -1,4 +1,4 @@
-import { Component, computed, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { COMMON_SIGNALS, type ISignalSet, wheelChoice } from 'triangular-engine/presence';
 
 const RADIUS_PX = 92;
@@ -13,6 +13,7 @@ export interface IOpenWheel {
 
 /** Shows the signals around the pointer while a key is held, and which one letting go would send. */
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'signalWheel',
   template: `
     @let info = signals().info;

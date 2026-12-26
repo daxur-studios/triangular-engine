@@ -1,4 +1,4 @@
-import { Component, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, signal, viewChild } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { BehaviorSubject, Subject } from 'rxjs';
 import { PerspectiveCamera, Vector3 } from 'three';
@@ -70,7 +70,7 @@ describe('presenceCursors', () => {
   });
 });
 
-@Component({ selector: 'orbitControls', template: '', providers: [{ provide: OrbitControlsComponent, useExisting: FakeOrbitComponent }] })
+@Component({ changeDetection: ChangeDetectionStrategy.Eager, selector: 'orbitControls', template: '', providers: [{ provide: OrbitControlsComponent, useExisting: FakeOrbitComponent }] })
 class FakeOrbitComponent {
   readonly object = new PerspectiveCamera();
   readonly orbitControls = signal({
@@ -81,6 +81,7 @@ class FakeOrbitComponent {
 }
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [FakeOrbitComponent, PresenceFollowDirective],
   template: `<orbitControls [presenceFollow]="view()" [presenceFollowAround]="[0, 0, 0]" (presenceFollowEnd)="ended = ended + 1; view.set(null)" />`,
 })

@@ -1,4 +1,4 @@
-import { Component, DestroyRef, computed, inject, isDevMode, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, isDevMode, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { BufferAttribute, Mesh, PerspectiveCamera, SphereGeometry, Vector3 } from 'three';
 import type { WebGPURenderer } from 'three/webgpu';
@@ -124,6 +124,7 @@ function finiteSamples(value: number): number[] {
 }
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: true,
   selector: 'app-atmosphere-multi-lab-page',
   imports: [EngineModule, RouterLink, TestRunnerComponent],

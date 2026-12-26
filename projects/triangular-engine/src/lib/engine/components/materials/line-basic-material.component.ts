@@ -1,4 +1,4 @@
-import { Component, effect, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, effect, input, signal } from '@angular/core';
 import {
   MaterialComponent,
   provideMaterialComponent,
@@ -6,6 +6,7 @@ import {
 import { LineBasicMaterial, LineBasicMaterialParameters } from 'three';
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'lineBasicMaterial',
   template: `<ng-content></ng-content>`,
   standalone: true,

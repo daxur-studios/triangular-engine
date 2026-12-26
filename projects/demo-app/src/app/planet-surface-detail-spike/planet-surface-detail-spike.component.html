@@ -4,7 +4,7 @@
     [target]="cameraTarget()"
     [near]="0.5"
     [far]="10000000"
-    [raycastFocusResolver]="planetView()?.raycastFocusResolver"
+    [raycastFocusResolver]="$safeNavigationMigration(planetView()?.raycastFocusResolver)"
   />
   <ambientLight [intensity]="1.2" />
   <directionalLight [position]="[2500, 3500, 3000]" [intensity]="2.2" [castShadow]="false" />

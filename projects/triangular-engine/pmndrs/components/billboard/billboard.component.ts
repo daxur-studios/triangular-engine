@@ -1,4 +1,4 @@
-import { Component, effect, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, effect, input, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Billboard } from '@pmndrs/vanilla';
 import { GroupComponent, provideObject3DComponent } from 'triangular-engine';
@@ -8,6 +8,7 @@ import { GroupComponent, provideObject3DComponent } from 'triangular-engine';
  * Children stay oriented toward the active camera each tick.
  */
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'billboard',
   standalone: true,
   imports: [],

@@ -1,4 +1,5 @@
 import {
+  ChangeDetectionStrategy,
   Component,
   effect,
   inject,
@@ -32,6 +33,7 @@ import { AudioBusName } from './audio.model';
  * ```
  */
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'ambientAudio, audioSource',
   template: `<ng-content></ng-content>`,
   imports: [],

@@ -1,4 +1,5 @@
 import {
+  ChangeDetectionStrategy,
   Component,
   computed,
   DestroyRef,
@@ -114,6 +115,7 @@ const CHECKER = query.get('checker') === '1';
 const STATIC_BASIS = { forward: new Vector3(0, 0, 1), up: new Vector3(0, 1, 0), right: new Vector3(1, 0, 0) };
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: true,
   selector: 'app-cell-planet-tsl-page',
   imports: [
@@ -141,7 +143,7 @@ const STATIC_BASIS = { forward: new Vector3(0, 0, 1), up: new Vector3(0, 1, 0), 
         [target]="cameraTarget()"
         [near]="0.5"
         [far]="10000000"
-        [raycastFocusResolver]="planetView()?.raycastFocusResolver"
+        [raycastFocusResolver]="$safeNavigationMigration(planetView()?.raycastFocusResolver)"
       />
       <ambientLight [intensity]="1.2" />
       <directionalLight

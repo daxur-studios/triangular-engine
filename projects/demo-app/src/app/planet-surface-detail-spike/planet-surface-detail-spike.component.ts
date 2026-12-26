@@ -1,5 +1,5 @@
 import { JsonPipe } from '@angular/common';
-import { Component, computed, DestroyRef, effect, inject, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, signal, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Mesh, Vector2, Vector3 } from 'three';
 import { float } from 'three/tsl';
@@ -85,6 +85,7 @@ interface IViewPreset {
  * on the ground at every terrain LOD". Cloned from `/cell-planet-tsl` (morph, projection and benchmarks removed).
  */
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'app-planet-surface-detail-spike',
   imports: [EngineModule, JsonPipe, RouterLink, RaycastOrbitControlsComponent, PlanetAtmosphereComponent, CellPlanetMorphStreamingViewComponent],
   providers: EngineService.provide({

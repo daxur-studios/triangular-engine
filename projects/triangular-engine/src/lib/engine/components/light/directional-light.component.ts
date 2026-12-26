@@ -1,4 +1,5 @@
 import {
+  ChangeDetectionStrategy,
   Component,
   computed,
   effect,
@@ -48,6 +49,7 @@ const FOLLOW_WORLD_POSITION = new Vector3();
  * | shadowFollow | Object the shadow frustum tracks each tick.              | DirectionalLightComponent |
  */
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'directionalLight',
   template: `<ng-content></ng-content>`,
   imports: [],

@@ -1,4 +1,5 @@
 import {
+  ChangeDetectionStrategy,
   Component,
   OnInit,
   effect,
@@ -32,6 +33,7 @@ import { IMAGES } from '../../../../assets';
 initEnvironmentShaderChunks();
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'skyBoxMaterial',
   template: `<ng-content></ng-content>`,
   standalone: true,

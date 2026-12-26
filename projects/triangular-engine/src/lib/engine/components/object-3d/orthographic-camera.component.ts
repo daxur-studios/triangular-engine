@@ -1,4 +1,5 @@
 import {
+  ChangeDetectionStrategy,
   Component,
   effect,
   input,
@@ -24,6 +25,7 @@ import {
   provideObject3DComponent,
 } from './object-3d.component';
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'orthographicCamera',
   template: `<ng-content></ng-content> `,
   imports: [],

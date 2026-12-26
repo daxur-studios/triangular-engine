@@ -1,4 +1,4 @@
-import { Component, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Scene, Vector3Tuple } from 'three';
 import { EngineFramePhase } from '../../models';
@@ -6,6 +6,7 @@ import { EngineService } from '../../services';
 import { GroupComponent } from './group.component';
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [GroupComponent],
   template: `<group [name]="'probe'" [position]="position()" />`,
 })

@@ -1,4 +1,5 @@
 import {
+  ChangeDetectionStrategy,
   Component,
   DestroyRef,
   effect,
@@ -136,6 +137,7 @@ interface IResidentPatch<TAddress> {
  * a character, vehicle, or another world-space observer instead.
  */
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: true,
   selector: 'terrainSurface',
   template: '',

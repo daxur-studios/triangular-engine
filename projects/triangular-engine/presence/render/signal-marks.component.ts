@@ -1,4 +1,4 @@
-import { Component, computed, DestroyRef, ElementRef, inject, input, viewChildren } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, inject, input, viewChildren } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Vector3, type Vector3Tuple } from 'three';
 import { EngineService } from 'triangular-engine';
@@ -16,6 +16,7 @@ export interface ISignalMark {
 
 /** Pins that drop where someone signalled, in their colour. Put it next to `<scene>`, like `<presenceCursors>`. */
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'signalMarks',
   template: `
     @for (mark of shown(); track mark.id) {

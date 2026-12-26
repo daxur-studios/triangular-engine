@@ -1,4 +1,4 @@
-import { Component, effect, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, effect, input, signal } from '@angular/core';
 
 import { ArrowHelper, ColorRepresentation, Material, Vector3, Vector3Tuple } from 'three';
 import {
@@ -20,6 +20,7 @@ type ArrowHelperParameters = {
  * <arrowHelper [length]="10" [direction]="[1, 0, 0]" [color]="'red'" />
  */
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'arrowHelper',
   template: `<ng-content></ng-content> `,
   imports: [],

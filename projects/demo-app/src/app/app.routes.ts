@@ -231,13 +231,6 @@ export const routes: Routes = [
       ),
   },
   {
-    path: 'navigation-lab',
-    loadComponent: () =>
-      import('./pages/navigation-lab/navigation-lab-page.component').then(
-        ({ NavigationLabPageComponent }) => NavigationLabPageComponent,
-      ),
-  },
-  {
     path: 'river-lab',
     loadComponent: () =>
       import('./pages/river-lab/river-lab-page.component').then(
@@ -308,13 +301,6 @@ export const routes: Routes = [
       ),
   },
   {
-    path: 'life-lab',
-    loadComponent: () =>
-      import('./pages/life-lab/life-lab-page.component').then(
-        ({ LifeLabPageComponent }) => LifeLabPageComponent,
-      ),
-  },
-  {
     path: 'flora-lab',
     loadComponent: () =>
       import('./pages/flora-lab/flora-lab-page.component').then(
@@ -340,38 +326,6 @@ export const routes: Routes = [
     loadComponent: () =>
       import('./pages/meadow-lab/meadow-lab-page.component').then(
         ({ MeadowLabPageComponent }) => MeadowLabPageComponent,
-      ),
-  },
-  {
-    path: 'animals-lab',
-    loadComponent: () =>
-      import('./pages/animals-lab/animals-lab-page.component').then(
-        ({ AnimalsLabPageComponent }) => AnimalsLabPageComponent,
-      ),
-  },
-  {
-    path: 'animals-worlds-lab',
-    loadComponent: () =>
-      import('./pages/animals-worlds-lab/animals-worlds-lab-page.component').then(
-        ({ AnimalsWorldsLabPageComponent }) => AnimalsWorldsLabPageComponent,
-      ),
-  },
-    {
-      path: 'animals-terrain-world-lab',
-      loadComponent: () => import('./pages/animals-terrain-world-lab/animals-terrain-world-lab-page.component').then(({ AnimalsTerrainWorldLabPageComponent }) => AnimalsTerrainWorldLabPageComponent),
-    },
-    {
-      path: 'animals-herd-worlds-lab',
-    loadComponent: () =>
-      import('./pages/animals-herd-worlds-lab/animals-herd-worlds-lab-page.component').then(
-        ({ AnimalsHerdWorldsLabPageComponent }) => AnimalsHerdWorldsLabPageComponent,
-      ),
-  },
-  {
-    path: 'animals-fish-worlds-lab',
-    loadComponent: () =>
-      import('./pages/animals-fish-worlds-lab/animals-fish-worlds-lab-page.component').then(
-        ({ AnimalsFishWorldsLabPageComponent }) => AnimalsFishWorldsLabPageComponent,
       ),
   },
 

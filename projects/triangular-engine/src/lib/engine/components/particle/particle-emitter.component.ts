@@ -1,4 +1,5 @@
 import {
+  ChangeDetectionStrategy,
   Component,
   computed,
   DestroyRef,
@@ -52,6 +53,7 @@ import { ParticleTextureUtil } from './particle-texture.util';
  * ```
  */
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'particleEmitter',
   template: `<ng-content></ng-content>`,
   imports: [],

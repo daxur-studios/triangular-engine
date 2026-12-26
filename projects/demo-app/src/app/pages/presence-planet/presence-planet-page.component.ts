@@ -1,4 +1,4 @@
-import { Component, computed, HostListener, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, HostListener, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Quaternion, Raycaster, Sphere, Vector2, Vector3, type QuaternionTuple, type Vector3Tuple } from 'three';
 import { EngineModule, EngineService } from 'triangular-engine';
@@ -80,6 +80,7 @@ class Gardener {
  * Two partners tend villages on opposite sides, and a third points from a ship that never stops moving.
  */
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'app-presence-planet-page',
   imports: [EngineModule, PresenceCursorsComponent, PresenceFollowDirective, SignalMarksComponent, SignalWheelComponent],
   templateUrl: './presence-planet-page.component.html',

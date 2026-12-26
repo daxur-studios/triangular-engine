@@ -75,3 +75,4 @@ Records `001`–`042` keep their historical formats; new work uses reciprocal pl
 | [Engine code reduction](/docs/engineering-records/105_engine-code-reduction.md) | [PLAN-105](/docs/plans/105_engine-code-reduction.md) |
 | [Presence](/docs/engineering-records/106_presence.md) | [PLAN-106](/docs/plans/106_presence.md) |
 | [Body-specific planetary geology](/docs/engineering-records/107_body-geology.md) | [PLAN-107](/docs/plans/107_body-geology.md) |
+| [Entry point and example page cleanup](/docs/engineering-records/109_entry-point-cleanup.md) | [PLAN-109](/docs/plans/109_entry-point-cleanup.md) |

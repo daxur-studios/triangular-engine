@@ -1,4 +1,5 @@
 import {
+  ChangeDetectionStrategy,
   Component,
   computed,
   contentChild,
@@ -12,6 +13,7 @@ import { BufferGeometryComponent } from '../geometry';
 import { MaterialComponent } from '../materials';
 
 @Component({
+    changeDetection: ChangeDetectionStrategy.Eager,
     selector: 'points',
     imports: [],
     template: `<ng-content></ng-content>`,

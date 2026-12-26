@@ -1,4 +1,4 @@
-import { Component, DestroyRef, OnInit, computed, effect, inject, input, signal, untracked, type Signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, effect, inject, input, signal, untracked, type Signal } from '@angular/core';
 import { EngineService, PLANET_CONTEXT } from 'triangular-engine';
 import {
   SURFACE_LAYER_ORDER, flatFeatureLayer, type IFlatFeatureLayer, type PlanetSurfaceMaterial, type SurfaceLayer,
@@ -54,6 +54,7 @@ interface IFlatFeatureState {
  * `preferredRenderer: 'webgpu'` like the terrain it decorates.
  */
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: true,
   selector: 'planetSurfaceDetail',
   template: '',

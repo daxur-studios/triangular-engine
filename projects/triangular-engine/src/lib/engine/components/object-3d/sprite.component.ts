@@ -1,4 +1,5 @@
 import {
+  ChangeDetectionStrategy,
   Component,
   effect,
   model,
@@ -29,6 +30,7 @@ import {
  * ```
  */
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'sprite',
   imports: [],
   template: `<ng-content></ng-content>`,

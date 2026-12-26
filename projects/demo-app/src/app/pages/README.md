@@ -23,7 +23,7 @@ Houses the interactive feature showcases, proof-of-concept (POC) spikes, and eng
   - `cell-planet-lab`, `terrain-composer-lab`: Evaluation of Voronoi cell partitioning and GPU heightfield rendering.
   - `cell-subdivision-lod-lab`: Spike 3 (not performant) evaluating region-scoped Voronoi cell subdivision for crack-free LOD boundaries.
 - **Procedural Generation & Ecology**:
-  - `animals-lab`, `animals-herd-worlds-lab`, `flora-lab`, `structures-lab`, `life-lab`: Generative ecosystems, flocking behaviours, and procedural asset synthesis.
+  - `flora-lab`, `flora-scatter-lab`, `flora-affordance-lab`, `structures-lab`: Procedural ecology, flora sockets, and asset synthesis.
 - **Atmosphere & Physics**:
   - `cloud-puffs-lab`: Volumetric cloud shaders and gravity fields.
 

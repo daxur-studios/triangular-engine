@@ -1,4 +1,5 @@
 import {
+  ChangeDetectionStrategy,
   Component,
   DestroyRef,
   effect,
@@ -34,6 +35,7 @@ export type WaterMotionPresetName = keyof typeof WATER_WAVE_PRESETS;
  * rendering budget without changing the character of the water.
  */
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: true,
   selector: 'waterSurface',
   template: '',

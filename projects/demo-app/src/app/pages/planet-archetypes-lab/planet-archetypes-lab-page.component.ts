@@ -6,7 +6,6 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import {
@@ -62,7 +61,7 @@ interface ICellInspectInfo {
 @Component({
   selector: 'app-planet-archetypes-lab-page',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, EngineModule],
+  imports: [FormsModule, RouterLink, EngineModule],
   templateUrl: './planet-archetypes-lab-page.component.html',
   styleUrls: ['./planet-archetypes-lab-page.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,

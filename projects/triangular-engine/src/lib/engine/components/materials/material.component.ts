@@ -1,4 +1,5 @@
 import {
+  ChangeDetectionStrategy,
   Component,
   DestroyRef,
   effect,
@@ -43,6 +44,7 @@ export function provideMaterialComponent<T extends typeof MaterialComponent>(
 }
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'material',
   standalone: true,
   template: `<ng-content></ng-content>`,
@@ -151,6 +153,7 @@ export abstract class MaterialComponent
 }
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'meshStandardMaterial',
   standalone: true,
   template: `<ng-content></ng-content>`,
@@ -218,6 +221,7 @@ export class MeshStandardMaterialComponent extends MaterialComponent {
 }
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'meshNormalMaterial',
   standalone: true,
   template: `<ng-content></ng-content>`,
@@ -233,6 +237,7 @@ export class MeshNormalMaterialComponent extends MaterialComponent {
 }
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'shaderMaterial',
   standalone: true,
   template: `<ng-content></ng-content>`,
@@ -249,6 +254,7 @@ export class ShaderMaterialComponent extends MaterialComponent {
 }
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'rawShaderMaterial',
   standalone: true,
   template: `<ng-content></ng-content>`,

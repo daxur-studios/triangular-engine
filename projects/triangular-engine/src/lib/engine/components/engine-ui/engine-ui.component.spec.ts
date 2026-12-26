@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Scene } from 'three';
 import { ENGINE_SCENE_TREE_COMPONENT } from '../../models';
@@ -6,6 +6,7 @@ import { EngineService } from '../../services';
 import { EngineUiComponent } from './engine-ui.component';
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'test-scene-tree',
   template: '<p class="test-scene-tree">{{ engine.scene.name }}</p>',
 })

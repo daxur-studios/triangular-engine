@@ -25,9 +25,9 @@ describe('DemoIndexComponent', () => {
     expect(component).toBeTruthy();
   });
 
-  it('should have all demos and 7 categories configured with createdAt timestamps', () => {
+  it('should have all demos and 6 categories configured with createdAt timestamps', () => {
     expect(DEMOS.length).toBeGreaterThan(0);
-    expect(CATEGORIES.length).toBe(7);
+    expect(CATEGORIES.length).toBe(6);
     expect(component.totalDemosCount).toBe(DEMOS.length);
     expect(component.gemsCount).toBeGreaterThan(0);
     expect(component.labsCount).toBeGreaterThan(0);
@@ -71,9 +71,9 @@ describe('DemoIndexComponent', () => {
     const tags = component.allTags();
     expect(tags.length).toBeGreaterThan(0);
 
-    const animalsTag = tags.find((t) => t.tag === 'animals');
-    expect(animalsTag).toBeDefined();
-    expect(animalsTag!.count).toBeGreaterThanOrEqual(5);
+    const proceduralTag = tags.find((t) => t.tag === 'procedural');
+    expect(proceduralTag).toBeDefined();
+    expect(proceduralTag!.count).toBeGreaterThanOrEqual(5);
 
     expect(tags.some((t) => t.tag === 'jolt' || t.tag === 'rapier')).toBeFalse();
   });
@@ -91,14 +91,14 @@ describe('DemoIndexComponent', () => {
   });
 
   it('should filter demos by entry-point tag', () => {
-    component.selectTag('animals');
-    expect(component.selectedTag()).toBe('animals');
+    component.selectTag('procedural');
+    expect(component.selectedTag()).toBe('procedural');
     const filtered = component.filteredDemos();
     expect(filtered.length).toBeGreaterThan(0);
-    expect(filtered.every((d) => d.entryPoints.includes('animals'))).toBeTrue();
+    expect(filtered.every((d) => d.entryPoints.includes('procedural'))).toBeTrue();
 
     // Toggle off tag
-    component.selectTag('animals');
+    component.selectTag('procedural');
     expect(component.selectedTag()).toBe('all');
   });
 
@@ -118,11 +118,11 @@ describe('DemoIndexComponent', () => {
       filtered.some((d) => d.title.includes('Water') || d.description.includes('Gerstner')),
     ).toBeTrue();
 
-    component.setSearchQuery('boids');
+    component.setSearchQuery('island');
     filtered = component.filteredDemos();
     expect(filtered.length).toBeGreaterThan(0);
     expect(
-      filtered.some((d) => d.description.toLowerCase().includes('boids')),
+      filtered.some((d) => d.description.toLowerCase().includes('island')),
     ).toBeTrue();
 
     component.setSearchQuery('2.5D');
@@ -145,7 +145,7 @@ describe('DemoIndexComponent', () => {
 
   it('should group filtered demos into category sections', () => {
     const groups = component.categoryGroups();
-    expect(groups.length).toBe(7);
+    expect(groups.length).toBe(6);
     expect(groups.every((g) => g.demos.length > 0)).toBeTrue();
   });
 });

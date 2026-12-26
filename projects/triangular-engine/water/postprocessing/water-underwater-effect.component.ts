@@ -1,4 +1,4 @@
-import { Component, inject, input, OnDestroy } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input, OnDestroy } from '@angular/core';
 import {
   BlendFunction,
   Effect,
@@ -140,6 +140,7 @@ export class WaterUnderwaterEffect extends Effect {
  * crossing the configured hysteresis band.
  */
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: true,
   selector: 'waterUnderwaterEffect',
   template: '',

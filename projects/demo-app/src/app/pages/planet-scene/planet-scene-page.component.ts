@@ -1,4 +1,4 @@
-import { Component, DestroyRef, computed, inject, isDevMode, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, isDevMode, signal, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { AmbientLight, BoxGeometry, DirectionalLight, Matrix4, Mesh, PerspectiveCamera, Vector3 } from 'three';
 import { MeshBasicNodeMaterial, MeshStandardNodeMaterial } from 'three/webgpu';
@@ -59,6 +59,7 @@ interface RendererLike {
 }
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: true,
   selector: 'app-planet-scene-page',
   imports: [

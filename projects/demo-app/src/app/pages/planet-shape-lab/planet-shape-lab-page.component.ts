@@ -1,4 +1,4 @@
-import { Component, DestroyRef, computed, inject, isDevMode, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, isDevMode, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import {
   AmbientLight, Color, DirectionalLight, FloatType, Matrix4, Mesh, OrthographicCamera, PerspectiveCamera, Quaternion, RenderTarget, Scene, Vector3,
@@ -66,6 +66,7 @@ type MeshTerrainUpdate = ReturnType<typeof createMeshTerrain>['update'];
 const BODY_FRAME_NOTE ='Body-fixed frame: the camera rides with the surface, so spin shows as a travelling sun.';
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: true,
   selector: 'app-planet-shape-lab-page',
   imports: [EngineModule, RouterLink, TestRunnerComponent],

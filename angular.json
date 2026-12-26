@@ -34,11 +34,7 @@
             "include": [
               "**/*.spec.ts",
               "../agent-tools/**/*.spec.ts",
-              "life/**/*.spec.ts",
-              "projects/triangular-engine/life/**/*.spec.ts",
-              "projects/triangular-engine/animals/**/*.spec.ts",
               "projects/triangular-engine/characters/**/*.spec.ts",
-              "../navigation/**/*.spec.ts",
               "../presence/**/*.spec.ts",
               "../crowd-navigation/**/*.spec.ts",
               "../water/**/*.spec.ts",
@@ -168,26 +164,6 @@
             "polyfills": ["zone.js", "zone.js/testing"],
             "browsers": "ChromeHeadless",
             "include": ["../presence/**/*.spec.ts"]
-          }
-        },
-        "test-navigation": {
-          "builder": "@angular/build:karma",
-          "options": {
-            "watch": false,
-            "tsConfig": "projects/triangular-engine/tsconfig.spec.json",
-            "polyfills": ["zone.js", "zone.js/testing"],
-            "browsers": "ChromeHeadless",
-            "include": ["../navigation/**/*.spec.ts"]
-          }
-        },
-        "test-animals": {
-          "builder": "@angular/build:karma",
-          "options": {
-            "watch": false,
-            "tsConfig": "projects/triangular-engine/tsconfig.spec.json",
-            "polyfills": ["zone.js", "zone.js/testing"],
-            "browsers": "ChromeHeadless",
-            "include": ["../animals/**/*.spec.ts"]
           }
         },
         "test-characters": {

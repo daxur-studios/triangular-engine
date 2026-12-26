@@ -1,4 +1,4 @@
-import { Component, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input, signal } from '@angular/core';
 import {
   MaterialComponent,
   provideMaterialComponent,
@@ -6,6 +6,7 @@ import {
 import { PointsMaterial, PointsMaterialParameters } from 'three';
 
 @Component({
+    changeDetection: ChangeDetectionStrategy.Eager,
     selector: 'pointsMaterial',
     imports: [],
     template: `<ng-content></ng-content>`,

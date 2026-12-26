@@ -1,4 +1,5 @@
 import {
+  ChangeDetectionStrategy,
   AfterContentInit,
   Component,
   ElementRef,
@@ -29,6 +30,7 @@ import { Vector3, Vector3Tuple } from 'three';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'css3d',
   standalone: true,
   template: `<ng-content></ng-content>`,

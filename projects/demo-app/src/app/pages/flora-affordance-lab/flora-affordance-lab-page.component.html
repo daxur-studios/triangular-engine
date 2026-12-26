@@ -6,36 +6,30 @@
           <a routerLink="/">← Examples</a
           ><small>triangular-engine/procedural — M5 first affordance consumer</small>
         </div>
-        <strong>A bird lands on a queried perch socket</strong>
+        <strong>Queried sockets carry perch and fruit state</strong>
       </header>
 
       <p class="blurb">
         Click a tree to query its world-space sockets (same
         <code>transformProceduralSocket</code> query as
-        <a routerLink="/flora-scatter-lab">flora scatter lab</a>). "Send bird"
-        steers one abstract bird with
-        <code>triangular-engine/animals</code>' new <code>stepArrival</code>
-        primitive — a minimal seek-and-land slice of animals' own Milestone 2
-        (targeted point-landing), built because it was the next step on
-        animals' roadmap regardless of flora, and exactly what this design
-        test needed.
+        <a routerLink="/flora-scatter-lab">flora scatter lab</a>).
+        Occupying a perch marks its socket in a
+        <code>Map&lt;socketId, state&gt;</code>, proving the ID-keyed
+        occupancy contract (Known gap #3) without a save system.
       </p>
 
       <p class="blurb">
-        Landing marks the perch socket occupied in a
-        <code>Map&lt;socketId, state&gt;</code>, proving the ID-keyed
-        occupancy contract (Known gap #3) without a save system. Click a red
-        fruit-slot socket directly to detach it the same way — instant, no
-        flight needed. Occupied/picked sockets render muted or vanish; a
-        landed bird stays put until you send it elsewhere.
+        Click a red fruit-slot socket directly to detach it. Occupied
+        perches render muted and picked fruit sockets vanish; the map keeps
+        both states for the picked tree.
       </p>
 
       <nav aria-label="Actions">
         <button
           [disabled]="!pickedInstanceId() || availablePerchCount() === 0"
-          (click)="sendBirdToPerch()"
+          (click)="occupyNextPerch()"
         >
-          Send bird to perch
+          Occupy next perch
         </button>
       </nav>
 
@@ -60,11 +54,6 @@
         }
       </p>
       <p class="blurb note">
-        @switch (birdActivity()) {
-          @case ('seeking') { Bird is flying to <code>{{ birdTargetSocketId() }}</code>… }
-          @case ('landed') { Bird landed on <code>{{ birdTargetSocketId() }}</code>. }
-          @default { Bird idle — pick a tree with a free perch, then send it. }
-        }
         {{ socketState().size }} socket(s) occupied or picked so far.
       </p>
     </section>

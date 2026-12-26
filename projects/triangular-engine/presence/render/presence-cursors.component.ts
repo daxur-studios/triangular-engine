@@ -1,4 +1,4 @@
-import { Component, DestroyRef, ElementRef, inject, input, output, viewChildren } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, inject, input, output, viewChildren } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Vector3, type Vector3Tuple } from 'three';
 import { EngineService } from 'triangular-engine';
@@ -21,6 +21,7 @@ export interface ICursorView {
  * Put it next to `<scene>`, in a parent with `position: relative`. It fills that parent.
  */
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'presenceCursors',
   templateUrl: './presence-cursors.component.html',
   styleUrl: './presence-cursors.component.scss',

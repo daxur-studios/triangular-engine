@@ -46,7 +46,7 @@
           type="text"
           [value]="searchQuery()"
           (input)="setSearchQuery($any($event.target).value)"
-          placeholder="Search demos, subsystems, entry points (e.g. water, animals, ribcage)..."
+          placeholder="Search demos, subsystems, entry points (e.g. water, terrain, ribcage)..."
           aria-label="Search demos"
         />
         @if (searchQuery()) {
