@@ -33,3 +33,4 @@ export * from './lod-ground-query';
 export * from './lod-surface-mesh';
 export * from './local-grade';
 export * from './lod-terrain-body';
+export type { LodTerrainVolume } from './lod-terrain-volume';

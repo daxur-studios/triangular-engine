@@ -13,6 +13,7 @@ import { StretchMetric, type StretchBasis, type StretchProjection, type StretchS
 import { CAP_SLACK, LodSelector, PIXEL_FLOOR, type NodeCoverHook, type NodeGeometryHook, type PatchCells, type SelectorStats, type SelectorView } from './lod-selector';
 import { createLodSurfaceMesh, type LodSurfaceMesh, type LodView } from './lod-surface-mesh';
 import { frustumNormals, type CameraAxes } from './lod-view';
+import { LodVolumeLayer, validateVolume, type LodTerrainVolume } from './lod-terrain-volume';
 
 /**
  * Defaults of `<planetTerrain>` and `<flatTerrain>`, which are the lab's defaults of 2026-10-29: 16 cells per patch,
@@ -128,6 +129,7 @@ export class LodTerrainBody {
   selectionMs = 0;
 
   private groundStepM = 1;
+  private volume?: LodVolumeLayer;
   private builtKey = '';
   private builtHeights: HeightSource | undefined;
   private weightField: DetailWeightField | undefined;
@@ -224,6 +226,7 @@ export class LodTerrainBody {
       this.surface.setDetailNoise(settings.detailNoise);
       return;
     }
+    this.volume?.unbind();
     this.surface?.mesh.removeFromParent();
     this.surface?.poleFanMesh?.removeFromParent();
     this.surface?.dispose();
@@ -243,11 +246,28 @@ export class LodTerrainBody {
     this.surface.setSun(this.sun);
     this.surface.setDetailNoise(settings.detailNoise);
     this.object.add(this.surface.mesh);
+    this.volume?.bind(this.surface);
     this.syncPoleFan();
     this.builtKey = key;
     this.builtHeights = heights;
     this.builtWeightField = this.weightField;
     this.builtMaterial = settings.material;
+  }
+
+  /**
+   * Replace one box of ordinary ground with prepared local geometry, or clear with undefined.
+   * Call before update, together with the collision change. The first call adds a shader mask,
+   * later edits only change uniforms and the local mesh. A bent map or distant view shows
+   * ordinary ground. The caller owns the geometry and material. groundAt remains a height query.
+   */
+  setVolume(next: LodTerrainVolume | undefined): void {
+    if (next) validateVolume(next);
+    if (!this.volume) {
+      this.volume = new LodVolumeLayer();
+      this.volume.bind(this.surface);
+    }
+    const mesh = this.volume.replace(next);
+    if (mesh) this.object.add(mesh);
   }
 
   /**
@@ -400,6 +420,7 @@ export class LodTerrainBody {
     view.camera = position;
     this.surface.setDetailFade(Math.max(this.settings.cellPixels, PIXEL_FLOOR) * view.pixelAngle);
     this.surface.upload(this.selector, position);
+    this.volume?.update(position, morphing);
     this.syncPoleFan();
     this.object.position.set(e[12], e[13], e[14]);
     this.selectionMs = performance.now() - began;  }
@@ -473,6 +494,8 @@ export class LodTerrainBody {
 
   /** Removes the object from its parent and releases the mesh (not a supplied material). The body is unusable afterwards. */
   dispose(): void {
+    this.volume?.replace(undefined);
+    this.volume?.unbind();
     this.stretch?.dispose();
     this.stretch = undefined;
     this.stretchSelector = undefined;

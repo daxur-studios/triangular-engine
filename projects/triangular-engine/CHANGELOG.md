@@ -1,5 +1,7 @@
 # Changelog
 
+- `LodTerrainBody.setVolume` in `triangular-engine/lod-surface/core` draws a local 3D replacement and masks the ordinary surface on flat maps and globes. See [editable ground](lod-surface/README.md#editable-ground).
+
 - `triangular-engine/terrain/core` adds `generateTerrainVolumeMesh` for local caves, overhangs and ordered cut/fill edits. `createTerrainVolumeGeometry` in `triangular-engine/terrain` wraps the same triangles for Three.js. See [local 3D ground](terrain/README.md#local-3d-ground).
 
 - `triangular-engine/lod-surface/core` adds `CellLandform` and `cellLandformSculpt` for optional volcanoes, canyons and ridges on selected Voronoi cells before drainage and grading.

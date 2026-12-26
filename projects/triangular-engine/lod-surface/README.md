@@ -33,6 +33,52 @@ The component needs `EngineService` (so it lives inside a `<tri-engine>` tree), 
 - **Pipeline warm-up.** A new mesh (the first, and every rebuild) is compiled with `renderer.compileAsync` before it is drawn: the terrain stays hidden, still selecting, until that finishes, so a new material (the planet material most of all) does not stall the first frame. Surfaces requested together in one engine frame warm up in a single call. On a morphing planet the batch includes the hidden pole fan, so its pipeline is prepared before the first bend. This lets WebGPU compile independent pipelines together, and the surfaces wait for the slowest in their batch. Consecutive calls on the same renderer stay serialized. A failed or very slow (over 60 s) compile is reported on `engine.error$` (phase `compile`) and the terrain is shown anyway. Scene lights and the environment should be in place before the terrain is created; one added later makes the first draw compile again.
 - **Telemetry** is on the `terrain` signal of each component: `stats` (leaves, drawn leaves, selection time), `triangles`, `selector` and `surface` for anything the wrapper does not cover.
 
+## Editable ground
+
+Use `LodTerrainBody.setVolume` with one [local 3D mesh](../terrain/README.md#local-3d-ground).
+The component's `terrain()` signal exposes the same body. For the guide's ridge use a flat
+source without detail noise, or a level pad covering the whole box and a margin. On a
+sphere the example sits at the +Y pole. Supply a material for the local geometry whose
+colour and lighting match the surrounding surface at the rim.
+
+```ts
+import type { Material } from 'three';
+import type { LodTerrainBody } from 'triangular-engine/lod-surface/core';
+import type { ITerrainVolumeMesh } from 'triangular-engine/terrain/core';
+import { createTerrainVolumeGeometry } from 'triangular-engine/terrain';
+
+function prepareSite(bounds: ITerrainVolumeMesh, material: Material) {
+  const geometry = createTerrainVolumeGeometry(bounds);
+  return {
+    activate(body: LodTerrainBody) {
+      body.setVolume({ bounds, geometry, material, rangeM: 45_000 });
+    },
+    dispose() { geometry.dispose(); },
+  };
+}
+```
+
+- **Frames.** Keep the anchor relative to the body centre, with vertices in the same axes.
+  Move the scene using `body.setCenter`. Keep the camera near the scene origin by rebasing
+  or enable `renderer.highPrecision = true` before compiling in a compatible WebGPU scene.
+  At large scene offsets, ordinary GPU model-view multiplication can lose metres even
+  with local vertices. Check other meshes before enabling that renderer-wide option.
+- **Boundary.** Return to the ordinary surface before the box edge. Keep the edited
+  region and the surface it replaces inside the bounds. Allow for changing LOD and
+  detail noise. A 5 mm overlap (`overlapM`) covers small rounding errors. It cannot
+  bridge a height discontinuity. Grow the site before an edit reaches the edge.
+- **Swaps.** Keep the previous site while preparing geometry and collision. Discard
+  stale results. Activate both before the next physics step and draw, then retire the
+  old geometry. The caller owns both resources. `setVolume(undefined)` clears the site
+  and can also enable the mask before pipeline warm-up. Later swaps reuse the mask.
+- **Distance.** Beyond `rangeM` from the anchor or during map projection the uncut
+  terrain returns. This is a switch, so choose a range where the change is smaller
+  than a pixel. There is no projection of the cave onto the map. The local mesh adds
+  a draw when visible. Selector statistics still describe the original ground.
+- **Physics.** Rendering distance never deactivates collision. Keep occupied sites
+  active independently of the camera. `groundAt` still samples the original height
+  field. Query the collision mesh for the floor, walls and ceiling.
+
 ## Inputs
 
 | Input | Default | Meaning |
