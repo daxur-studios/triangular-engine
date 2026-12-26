@@ -1,0 +1,56 @@
+@media (max-width: 1080px) {
+  .workbench { grid-template-columns: minmax(185px, 215px) minmax(0, 1fr) minmax(255px, 285px); }
+  .workbench--workshop { grid-template-columns: minmax(320px, 345px) minmax(0, 1fr) minmax(178px, 205px); }
+  .workbench--workshop .expression-grid { grid-template-columns: repeat(3, 1fr); }
+  .workbench--workshop .viewport-model-name { display: none; }
+  .workbench--workshop .viewport-hint { display: none; }
+  .library-panel { padding-inline: 0.8rem; }
+  .inspector-panel { padding-inline: 0.85rem; }
+}
+
+@media (max-width: 820px) {
+  :host { height: auto; min-height: 100%; }
+  .studio-shell { min-height: 100%; height: auto; overflow: visible; }
+  .topbar { grid-template-columns: 1fr auto; gap: 0.6rem; padding: 0.6rem 0.75rem; }
+  .brand-lockup { grid-column: 1; grid-row: 1; justify-self: start; margin-left: 0.3rem; }
+  .back-link { grid-column: 1; grid-row: 2; margin-left: 0.3rem; }
+  .top-actions { grid-column: 2; grid-row: 1 / span 2; }
+  .top-actions .quiet-button { display: none; }
+  .workbench { display: flex; flex-direction: column; min-height: 0; }
+  .parts-panel { border-right: 0; border-bottom: 1px solid #252a34; overflow: visible; }
+  .workbench--workshop .viewport-panel { min-height: 50vh; }
+  .library-panel { order: 0; padding: 0.9rem 0.85rem 0.65rem; border-right: 0; border-bottom: 1px solid #252a34; overflow: visible; }
+  .library-panel > .panel-kicker,
+  .library-panel > .collection-title-row,
+  .library-panel > .panel-divider,
+  .library-panel > .library-note { display: none; }
+  .section-heading { margin-bottom: 0.45rem; }
+  .family-list { display: flex; gap: 0.4rem; }
+  .family-card { flex: 1; }
+  .family-card.selected { min-width: 0; }
+  .preset-list { display: flex; gap: 0.3rem; max-height: none; margin-top: 0.45rem; overflow-x: auto; overflow-y: hidden; }
+  .preset-row { flex: 0 0 auto; width: auto; min-height: 28px; padding-inline: 0.5rem; border-color: #2d313a; background: #181b23; }
+  .viewport-panel { order: 1; flex: 0 0 auto; min-height: 58vh; }
+  .viewport-model-name, .viewport-hint, .viewport-side-label { display: none; }
+  .inspector-panel { order: 2; overflow: visible; padding: 1rem 0.9rem 1.25rem; border-top: 1px solid #252a34; border-left: 0; }
+  .statusbar { position: sticky; bottom: 0; z-index: 3; }
+}
+
+@media (max-width: 460px) {
+  .top-actions { flex-wrap: wrap; justify-content: flex-end; }
+  .top-actions .generate-button { order: 1; }
+  .brand-mark { width: 29px; height: 29px; }
+  .brand-title { font-size: 0.62rem; }
+  .brand-subtitle { font-size: 0.5rem; }
+  .primary-button { min-height: 31px; padding: 0.35rem 0.5rem; font-size: 0.63rem; }
+  .family-card { gap: 0.42rem; padding: 0.42rem; }
+  .family-avatar { flex-basis: 30px; width: 30px; height: 33px; }
+  .family-copy strong { font-size: 0.63rem; }
+  .family-copy small { font-size: 0.56rem; }
+  .family-chevron { display: none; }
+  .viewport-model-name { max-width: 35vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rotate-toggle { padding-inline: 0.45rem; font-size: 0.58rem; }
+  .view-switcher button { min-width: 39px; padding-inline: 0.42rem; }
+  .statusbar { padding-inline: 0.65rem; }
+  .status-left, .status-right { gap: 0.35rem; }
+}

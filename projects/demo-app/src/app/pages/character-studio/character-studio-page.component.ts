@@ -89,7 +89,11 @@ interface CharacterStudioViewOption {
   selector: 'app-character-studio-page',
   imports: [EngineModule, RouterLink, DecimalPipe, UpperCasePipe, TestRunnerComponent, CapsulePartPreviewComponent],
   templateUrl: './character-studio-page.component.html',
-  styleUrl: './character-studio-page.component.scss',
+  styleUrls: [
+    './character-studio-page.component.scss',
+    './character-studio-workshop.scss',
+    './character-studio-responsive.scss',
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   providers: [EngineService.provide({ showFPS: true }), provideBrowserImageCompression()],
   host: { class: 'flex-page' },
