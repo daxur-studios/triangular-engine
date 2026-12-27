@@ -1,13 +1,21 @@
 import { TestBed } from '@angular/core/testing';
-import { Vector2, WebGLRenderer } from 'three';
-import { WebGPURenderer } from 'three/webgpu';
+import { Color, Vector2, WebGLRenderer } from 'three';
+import { pass } from 'three/tsl';
+import { RenderPipeline, WebGPURenderer } from 'three/webgpu';
 import { EngineService, provideTriangularEngine } from './engine.service';
 
 describe('EngineService WebGPU startup rendering', () => {
   let service: EngineService;
   let safeEmit: jasmine.Spy;
+  let createGl: jasmine.Spy;
 
   beforeEach(() => {
+    // Don't allocate a real WebGL context just to replace it with a stub.
+    // Its delayed context-loss event would reach the replacement renderer.
+    const initial = jasmine.createSpyObj<WebGLRenderer>('WebGLRenderer',
+      ['dispose', 'setSize', 'setPixelRatio', 'getDrawingBufferSize']);
+    initial.getDrawingBufferSize.and.callFake(target => target.set(0, 0));
+    createGl = spyOn(EngineService.prototype, 'createWebGlRenderer').and.returnValue(initial);
     TestBed.configureTestingModule({ providers: [provideTriangularEngine()] });
     // A real instance is needed: render() calls the private #collectGpuTiming(), which
     // a plain object cannot provide.
@@ -29,7 +37,7 @@ describe('EngineService WebGPU startup rendering', () => {
   it('keeps WebGPURenderer when requested even without a native GPU check', () => {
     const gpu = {} as WebGPURenderer;
     const createGpu = spyOn(service, 'createWebGpuRenderer').and.returnValue(gpu);
-    const createGl = spyOn(service, 'createWebGlRenderer');
+    createGl.calls.reset();
     expect((service as any).initRenderer({ preferredRenderer: 'webgpu' })).toBe(gpu);
     expect(createGpu).toHaveBeenCalled();
     expect(createGl).not.toHaveBeenCalled();
@@ -99,6 +107,72 @@ describe('EngineService WebGPU startup rendering', () => {
     expect(renderer.render).toHaveBeenCalledWith(service.scene, service.camera);
     expect(safeEmit).toHaveBeenCalled();
     expect(service.fpsController.lastRenderTime).toBe(1);
+  });
+
+  describe('offline steps', () => {
+    it('renders new scene pixels through a real PassNode within one browser task', async () => {
+      // Exercise the same node cache on the WebGL backend in headless browsers.
+      const gl = service.canvas.getContext('webgl2');
+      if (!gl) return pending('WebGL2 unavailable');
+      const renderer = new WebGPURenderer({ canvas: service.canvas, forceWebGL: true });
+      await renderer.init();
+      renderer.setSize(8, 8);
+      service.renderer = renderer;
+      const pipeline = new RenderPipeline(renderer, pass(service.scene, service.camera));
+      service.renderPipeline = { render: () => pipeline.render(), setSize: () => {} };
+      const sample = (color: number) => {
+        service.scene.background = new Color(color);
+        service.stepFrame(40);
+        const rgba = new Uint8Array(4);
+        gl.readPixels(4, 4, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, rgba);
+        return Array.from(rgba.slice(0, 3));
+      };
+      try {
+        expect(sample(0xff0000)).toEqual([255, 0, 0]);
+        expect(sample(0x00ff00)).toEqual([0, 255, 0]);
+      } finally {
+        service.endStepping();
+        pipeline.dispose();
+        renderer.dispose();
+      }
+    });
+
+    it('refreshes frame-cached passes before each tick, even without browser frames', () => {
+      const renderer = useRenderer(true);
+      renderer.setAnimationLoop = jasmine.createSpy('setAnimationLoop');
+      const frame = { frameId: 7, time: 45, deltaTime: 0, lastTime: 45000 };
+      renderer._nodes = { nodeFrame: frame };
+      let started = false;
+      renderer._animation = { start() {
+        if (!started) frame.frameId++;
+        started = true;
+      } };
+      const views: number[][] = [];
+      renderer.render.and.callFake(() => {
+        expect(renderer.info.frame).toBe(frame.frameId);
+        views.push([frame.frameId, frame.time, frame.deltaTime]);
+      });
+
+      service.beginStepping(1000);
+      service.stepFrame(40);
+      service.stepFrame(0);
+      // Three's internal refresh ran while the exporter yielded to the browser.
+      frame.frameId++;
+      frame.time += 5;
+      service.stepFrame(10);
+      expect(views).toEqual([[8, 1.04, 0.04], [9, 1.04, 0], [11, 1.05, 0.01]]);
+      expect(frame.lastTime).toBeUndefined();
+      service.startAnimationLoop();
+      expect(service.isStepping).toBeFalse();
+      expect(service.fpsController.lastRenderTime).toBe(-1);
+    });
+
+    it('fails loudly on an incompatible Three.js clock instead of reusing a stale frame', () => {
+      const renderer = useRenderer(true);
+      renderer.setAnimationLoop = jasmine.createSpy('setAnimationLoop');
+      expect(() => service.stepFrame(10)).toThrowError(/Three.js frame clock/);
+      expect(renderer.render).not.toHaveBeenCalled();
+    });
   });
 
   describe('zero-size drawing buffer', () => {

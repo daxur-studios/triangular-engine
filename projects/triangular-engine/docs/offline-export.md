@@ -26,6 +26,11 @@ change-detection sync, `lateUpdate$`, `beforeRender$`, render, `renderComplete$`
 render gate are bypassed while stepping, because the caller is the pacing
 authority.
 
+On an initialized WebGPU renderer each step also refreshes the Three.js scene
+pass, even if the browser never runs an animation callback between steps.
+Shader time follows the caller clock in seconds, including the initial
+`startMs`. A zero-duration step redraws without advancing shader time.
+
 The clock lives in the engine, so a consumer cannot accidentally restart it
 lower. If you call `tick(time)` yourself with a clock you own, keep it
 monotonic: the render gate compares against the last render and a lower value

@@ -607,6 +607,7 @@ export class EngineService implements IEngine {
   #loopRunning = false;
 
   public startAnimationLoop() {
+    if (this.#stepping) this.endStepping();
     this.#loopRunning = true;
     this.renderer!.setAnimationLoop((time) => this.tick(time));
   }
@@ -674,8 +675,36 @@ export class EngineService implements IEngine {
   public stepFrame(deltaMs: number): number {
     if (!this.#stepping) this.beginStepping(this.#stepClockMs);
     this.#stepClockMs += deltaMs;
+    if (this.renderer instanceof WebGPURenderer && this.renderer.initialized) {
+      this.#stepNodeFrame(this.renderer, deltaMs);
+    }
     this.tick(this.#stepClockMs);
     return this.#stepClockMs;
+  }
+
+  // Three r187 has no public manual frame driver. PassNode caches the scene by
+  // node frame ID, so render() alone can repeatedly present the same texture.
+  #stepNodeFrame(renderer: WebGPURenderer, deltaMs: number): void {
+    const three = renderer as unknown as {
+      _animation: { start(): void };
+      _nodes: { nodeFrame: { frameId: number; time: number; deltaTime: number; lastTime?: number } };
+      info: { frame: number };
+    };
+    const frame = three._nodes?.nodeFrame;
+    if (!frame || typeof frame.frameId !== 'number' || !three._animation?.start) {
+      throw new Error('Unsupported Three.js frame clock for stepped rendering');
+    }
+    // The first render starts Three's internal loop synchronously, even with
+    // no user callback. Prime it before setting time and count that first tick.
+    const previous = frame.frameId;
+    three._animation.start();
+    if (frame.frameId === previous) frame.frameId++;
+    three.info.frame = frame.frameId;
+    // A browser refresh can also run between steps. Never accumulate its time
+    // or carry a virtual timestamp into the first live NodeFrame.update().
+    frame.time = this.#stepClockMs / 1000;
+    frame.deltaTime = deltaMs / 1000;
+    frame.lastTime = undefined;
   }
 
   /**
@@ -685,6 +714,8 @@ export class EngineService implements IEngine {
    */
   public endStepping(): void {
     this.#stepping = false;
+    this.fpsController.lastRenderTime = -1;
+    this.timer.update();
   }
 
   /** Whether a caller-driven stepping session is active. */
