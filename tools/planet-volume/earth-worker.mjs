@@ -1,6 +1,6 @@
 import { selector, generate, tunnel, nearBore } from './earth.mjs';
 import { Box3, BufferAttribute, Sphere } from 'three';
-import { packedGenerator } from './earth-packed.mjs';
+import { earthStream } from './earth-packed.mjs';
 
 let select, pack, lastKeys, lastId;
 self.onmessage = ({ data: { camera, cut, resident, delay, pooled, restart, fast, id, accepted } }) => {
@@ -10,8 +10,10 @@ self.onmessage = ({ data: { camera, cut, resident, delay, pooled, restart, fast,
   const live = resident ? new Set(resident) : lastKeys;
   if (!resident && (!live || accepted!==lastId)) throw Error('Missing resident revision');
   const keys = [], batch = [], transfer = [];
-  if (!select || restart) select=selector(fast);
-  if (fast) pack??=packedGenerator();
+  if (!select || restart) {
+    if (fast) ({select, generate:pack}=earthStream());
+    else select=selector();
+  }
   const tiles = select(camera);
   const selection=performance.now()-start;
   let deepest = 0;

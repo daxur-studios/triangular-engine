@@ -6,6 +6,7 @@
  */
 export * from './lod-domain';
 export * from './planet-volume';
+export * from './planet-volume-stream';
 export * from './lod-view';
 export * from './lod-lattice';
 export * from './lod-selector';

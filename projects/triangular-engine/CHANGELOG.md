@@ -1,5 +1,7 @@
 # Changelog
 
+- Experimental [mixed-resolution globe](lod-surface/README.md#mixed-resolution-globe) adds `createPlanetVolumeStream` and `rebasePlanetVolume` to `triangular-engine/lod-surface/core` for worker generation and local triangle sharing.
+
 - Experimental [editable globe tiles](lod-surface/README.md#editable-globe-tiles) add `generatePlanetVolumeTile` and `planetVolumeEditTiles` to `triangular-engine/lod-surface/core`. Terrain geometry accepts field normals. `editedTerrainField` in `triangular-engine/terrain/core` replays ordered strokes on a shared field.
 
 - `LodTerrainBody.setVolume` in `triangular-engine/lod-surface/core` draws a local 3D replacement and masks the ordinary surface on flat maps and globes. See [editable ground](lod-surface/README.md#editable-ground).

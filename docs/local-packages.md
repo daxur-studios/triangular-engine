@@ -33,3 +33,19 @@ their own ignored package folder.
 
 This standard governs future scripts and agent instructions as well as manual copies.
 Registry publication is a separate action.
+
+## Local Angular 22 terrain candidate
+
+After the Angular 22 production library build, run
+`node tools/planet-volume/pack-angular22.mjs`. If npm lives outside the Node
+installation, pass its local `npm-cli.js` path as the first argument. The
+script packs an isolated copy offline, marks it private and prints the
+archive path and SHA256. Only this copy targets Angular 22, Portal Layout
+0.1 and Mermaid Runtime 0.3. Keep the original archive for rollback.
+
+Extract the archive into an empty directory under `artifacts/` with
+`tar -xf <archive> -C <directory> --strip-components=1`. Run
+`node tools/planet-volume/collision.mjs <directory> <physics-pkg-directory>`
+with the compatible local physics build containing `index.js` and
+`beam_core.wasm`. This exercises the package exports and a bounded terrain
+swap. It does not install or change a consumer's dependencies.

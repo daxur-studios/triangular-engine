@@ -29,38 +29,29 @@ export function nearBore({root,level,i,j}) {
 
 // Use the engine's balanced selection across all six faces. The selector's
 // 16-cell screen estimate is halved here for eight-cell experimental tiles.
-export function selector(reuse=false) {
+export function selector() {
   const tree = new LodSelector({ domain, patchCells: 16, mode: 'distance', fixedLevel: 0,
     cellPixels: 24, leafCap: 768, heightBoundM: 0, hysteresis: 0.12, cull: false });
-  // Keep only the last cover. Node slots can be recycled as the eye moves.
-  let previous = new Map();
   const rims = [9,3,12,6];
   return camera => {
     const altitude = Math.hypot(...camera) - R;
     tree.select({ camera, pixelAngle: 0.00136 / (1 + 3*clamp(altitude/5000000)), frustum: new Float64Array(12) });
-    const corners = new Map(), current = new Map();
+    const corners = new Map();
     const leaves = Array.from(tree.leaves.subarray(0, tree.stats.leaves), (id, k) => {
       const root = tree.root[id], level = tree.level[id], i = tree.i[id], j = tree.j[id], mask = tree.masks[k];
-      let entry = reuse && previous.get(id);
-      if (!entry || entry.root!==root || entry.level!==level || entry.i!==i || entry.j!==j || entry.mask!==mask) {
-        const ids = rims.map((_,n) =>
-          cubePoint(root, (i+(n&1))/2**level, (j+(n>>1))/2**level, 'none').join('/'));
-        entry = { root, level, i, j, mask, ids };
-      }
+      const ids = rims.map((_,n) =>
+        cubePoint(root, (i+(n&1))/2**level, (j+(n>>1))/2**level, 'none').join('/'));
       for (let n=0;n<4;n++) {
-        const key=entry.ids[n];
+        const key=ids[n];
         corners.set(key, min(corners.get(key) ?? 30, level - Number(!!(rims[n] & mask))));
       }
-      if (reuse) current.set(id,entry);
-      return entry;
+      return { root, level, i, j, mask, ids };
     });
-    previous=current;
     // A diagonal neighbour can be coarser than both edge neighbours.
     return leaves.map(entry => {
-      const {root,level,i,j,mask,ids, tile} = entry;
-      if (tile && ids.every((id,k)=>corners.get(id)===tile.levels[k])) return tile;
+      const {root,level,i,j,mask,ids} = entry;
       const levels = ids.map(id => corners.get(id));
-      return entry.tile = { root, level, i, j, mask, levels, key: [root,level,i,j,mask,...levels].join('/') };
+      return { root, level, i, j, mask, levels, key: [root,level,i,j,mask,...levels].join('/') };
     });
   };
 }

@@ -66,6 +66,49 @@ axis-aligned bounds. Mixed-resolution joins, automatic streaming, map
 projection and collision activation are outside this generator. Never
 enumerate a whole Earth-sized globe at driving resolution.
 
+## Mixed-resolution globe
+
+Experimental worker API for a complete curved surface. For a road crossing
+one ridge see [editable ground](#editable-ground) instead.
+
+```ts
+import { createPlanetVolumeStream, rebasePlanetVolume } from 'triangular-engine/lod-surface/core';
+import type { ITerrainVolumeEdit } from 'triangular-engine/terrain/core';
+
+const radiusM = 6371000;
+const stream = createPlanetVolumeStream({ radiusM, layerM: 4, baseLevel: 14 },
+  (direction, detail) => ({
+    base: 100 * direction[0],
+    value: h => h - 20 * detail,
+  }));
+const bore: ITerrainVolumeEdit = {
+  mode: 'cut', fromM: [-30, radiusM + 10, 0], toM: [30, radiusM + 10, 0], radiusM: 6,
+};
+const leaves = stream.select([0, radiusM + 10, 0], 0.00136);
+const tiles = leaves.map(leaf => stream.generate(leaf, [bore]));
+const nearby = rebasePlanetVolume(tiles.filter(t => Math.hypot(
+  t.centre[0], t.centre[1] - radiusM, t.centre[2]) < 30), [0, radiusM, 0]);
+```
+
+Keep one stream per worker. Pass the focus in planet-centred metres and the
+screen angle per pixel. Each selection covers six faces, including hidden
+tiles. Cache by leaf key **and** field/edit revision. Generate misses, discard
+stale packets and swap the complete cover together. Transfer the returned
+buffers once. The host owns worker messaging, GPU buffers and draw culling.
+
+The profile supplies long-range relief and a signed distance along each
+column. At zero detail put all height in `base` and use `value: h => h`.
+Detail rises from zero at `baseLevel` to one two levels later. Edits follow
+the same ramp. Keep both ends of the 32-layer shell closed (solid at
+−6.0625 layers and air at +25.9375). Neighbours share a column's detail
+even on rotated edges and across a diagonal. Use one profile on the globe.
+
+Pass `nearby` to `createTerrainVolumeGeometry` for local drawing. Rebasing
+keeps sub-metre offsets and the same indices for physics. A selection by
+distance alone does **not** guarantee a rectangular collision footprint.
+Keep the old collider until coverage, bounds and triangle budget are checked.
+Never replace ground using an arbitrary group of tiles' bounding box.
+
 ## Editable ground
 
 Use `LodTerrainBody.setVolume` with one [local 3D mesh](../terrain/README.md#local-3d-ground).

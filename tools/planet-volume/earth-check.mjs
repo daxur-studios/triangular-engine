@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { Ray, Vector3, Box3, BufferAttribute, Sphere } from 'three';
-import { packedGenerator } from './earth-packed.mjs';
+import { earthStream } from './earth-packed.mjs';
 import { R, selector, generate, eye, tunnel, regions, nearBore } from './earth.mjs';
 
 function boundary({high,low,indices}) {
@@ -62,7 +62,7 @@ function hits(batch, site, from, to) {
   return count;
 }
 
-const select = selector(), reused=selector(true), pack=packedGenerator();
+const select = selector(), { select:reused, generate:pack }=earthStream();
 let checkedPacked=0;
 function checkPacked(tile,edits,{high,low,indices}) {
   const result=pack(tile,edits);
