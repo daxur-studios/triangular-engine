@@ -41,7 +41,9 @@ const lod = attribute('resolution','float');
 const zones = mix(mix(color(0x263662),color(0x0ababd),smoothstep(13,17,lod)),
   color(0xffb32b),smoothstep(16,18,lod)).mul(dot(norm,light).max(0).add(0.38));
 mat.colorNode = mix(look,zones,debug);
-const pool=window.legacy ? null : createPool(scene,mat);
+const fast=!window.legacy && !window.reference;
+const pool=window.legacy ? null : createPool(scene,mat,fast);
+let accepted=0;
 let simulationTime;
 const now=()=>simulationTime ?? performance.now();
 
@@ -54,12 +56,20 @@ function request({camera,cut},delay=0,restart=false) {
   return new Promise((resolve,reject) => {
     worker.onerror = e => reject(Error(e.message));
     worker.onmessage = ({data}) => { pending=false; resolve({...data,id}); };
-    worker.postMessage({camera,cut,delay,resident:[...live.keys()],pooled:!!pool,restart});
+    const resident=fast && accepted && id===accepted+1 ? null : [...live.keys()];
+    worker.postMessage({camera,cut,delay,resident,pooled:!!pool,restart,fast,id,accepted});
   });
 }
 function install(packet,smooth=true) {
   const {keys,batch,deepest:level,id}=packet;
   if (id!==revision) return false;
+  if (!keys) {
+    if (!fast || batch.length || deepest!==level) throw Error('Invalid unchanged cover');
+    pool.replace(live,live,packet,now(),smooth);
+    replaced=0;
+    accepted=id;
+    return true;
+  }
   const next = new Map();
   for (const key of keys) if (live.has(key)) next.set(key,live.get(key));
   if (pool) {
@@ -94,6 +104,7 @@ function install(packet,smooth=true) {
   live=next;
   deepest=level;
   replaced=batch.length;
+  accepted=id;
   return true;
 }
 
@@ -102,6 +113,7 @@ hud.style='position:absolute;top:27px;left:31px;padding:13px 20px;background:#10
 info.style='position:absolute;bottom:26px;right:30px;padding:11px 18px;background:#101d31ee;border-radius:5px;color:white;font:600 19px Segoe UI';
 document.body.append(hud,info);
 const frustum = new T.Frustum(), bound = new T.Sphere();
+let submitting;
 function render(frame,shot,overlay=true) {
   const {site,from,to,cut}=frame;
   const eyePos = v(from), altitude = eyePos.length()-R;
@@ -132,6 +144,7 @@ function render(frame,shot,overlay=true) {
       shot===3 ? (cut ? 'Passage open' : 'Solid mesa') : 'Finest level &nbsp; '+deepest;
     info.innerHTML=note+' &nbsp; / &nbsp; '+live.size+' live tiles';
   }
+  submitting=performance.now();
   renderer.render(scene,camera);
 }
 
@@ -205,7 +218,8 @@ window.transitions = async () => {
 window.measure = async () => {
   const tick=()=>new Promise(resolve=>requestAnimationFrame(()=>resolve(performance.now())));
   const device=renderer.backend.device;
-  const samples={baseline:[],frames:[],swaps:[],worker:[],install:[],latency:[],delayed:[],tiles:[],resident:[],triangles:[],bytes:[]};
+  const samples={baseline:[],frames:[],swaps:[],worker:[],selection:[],assembly:[],install:[],latency:[],delayed:[],tiles:[],resident:[],triangles:[],bytes:[]};
+  const flights={};
   const start=performance.now();
   install(await request(view(0,0)));
   render(view(0,0),0,false);
@@ -245,6 +259,8 @@ window.measure = async () => {
       if (replaced) {
         samples.swaps.push(finished-begin);
         samples.worker.push(result.generation);
+        samples.selection.push(result.selection);
+        samples.assembly.push(result.generation-result.selection);
         samples.install.push(cost);
         samples[delay?'delayed':'latency'].push(finished-sent);
         samples.tiles.push(replaced);
@@ -267,21 +283,27 @@ window.measure = async () => {
   if (delayedFrames<1 || !samples.delayed.length) throw Error('Missing delay');
   // Independent fixed-speed pass. Sample the latest eye as soon as the
   // worker is free. No waiting for either generation or GPU completion.
-  for (const [name,shots] of [['tunnel',[4]],['descent',[0,1]]]) {
+  const routes=[['tunnel',[4]],['descent',[0,1]]];
+  if (window.repeatTunnel) routes.push(['tunnel2',[4]],['tunnel3',[4]]);
+  for (const [name,shots] of routes) {
     install(await request(view(shots[0],0)),false);
     render(view(shots[0],0),shots[0],false);
     await device.queue.onSubmittedWorkDone();
     let packet, error, sent;
     const intervals=samples[name]=[], age=samples[name+'Age']=[], costs=samples[name+'SwapFrames']=[];
+    const trace=flights[name]=[];
     const first=previous=await tick();
     let swapped=false;
     for (;;) {
       const time=await tick();
+      if (trace.length) trace.at(-1).interval=time-previous;
       intervals.push(time-previous);
       if (swapped) costs.push(time-previous);
       swapped=false;
       previous=time;
       if (error) throw error;
+      const received=packet;
+      const wraps=pool?.stats.wraps;
       if (packet) {
         if (!install(packet)) throw Error('Unexpected revision');
         if (replaced) { swapped=true; age.push(time-sent); }
@@ -293,14 +315,20 @@ window.measure = async () => {
         shot=shots[1];
       }
       const t=Math.min(elapsed/durations[shot],1), frame=view(shot,t);
+      const ageMs=received ? time-sent : 0;
       if (!pending && t<1) {
         sent=time;
         request(frame).then(data=>{packet=data;},e=>{error=e;});
       }
+      const drawing=performance.now();
       render(frame,shot,false);
+      const end=performance.now();
+      trace.push({shot,t,tiles:received?.batch.length,worker:received?.generation,ageMs,
+        prepare:drawing-time,draw:submitting-drawing,submit:end-submitting,cpu:end-time,
+        upload:pool?.stats.upload,wrap:pool?.stats.wraps!==wraps});
       if (t===1 && !pending && !swapped) break;
     }
     if (!age.length || error) throw error ?? Error('No continuous swaps');
   }
-  return {cold,delayedFrames,swaps,samples,stats:pool?.stats};
+  return {cold,delayedFrames,swaps,samples,stats:pool?.stats,flights};
 };

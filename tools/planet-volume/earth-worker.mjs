@@ -1,12 +1,19 @@
 import { selector, generate, tunnel, nearBore } from './earth.mjs';
 import { Box3, BufferAttribute, Sphere } from 'three';
+import { packedGenerator } from './earth-packed.mjs';
 
-let select = selector();
-self.onmessage = ({ data: { camera, cut, resident, delay, pooled, restart } }) => {
+let select, pack, lastKeys, lastId;
+self.onmessage = ({ data: { camera, cut, resident, delay, pooled, restart, fast, id, accepted } }) => {
   const start = performance.now();
-  const live = new Set(resident), keys = [], batch = [], transfer = [];
-  if (restart) select=selector();
+  // One outstanding request. A rejected packet must never become the
+  // baseline for a delta. The host resends its keys on any discontinuity.
+  const live = resident ? new Set(resident) : lastKeys;
+  if (!resident && (!live || accepted!==lastId)) throw Error('Missing resident revision');
+  const keys = [], batch = [], transfer = [];
+  if (!select || restart) select=selector(fast);
+  if (fast) pack??=packedGenerator();
   const tiles = select(camera);
+  const selection=performance.now()-start;
   let deepest = 0;
   for (const tile of tiles) {
     deepest = Math.max(deepest,tile.level);
@@ -14,6 +21,12 @@ self.onmessage = ({ data: { camera, cut, resident, delay, pooled, restart } }) =
     const key = tile.key + (edited ? '/cut' : '');
     keys.push(key);
     if (live.has(key)) continue;
+    if (fast) {
+      const mesh=pack(tile,edited ? [tunnel] : []);
+      batch.push({key,...mesh});
+      transfer.push(mesh.vertices.buffer,mesh.indices.buffer);
+      continue;
+    }
     const mesh = generate(tile, edited ? [tunnel] : []);
     if (pooled) {
       const {high,low,indices}=mesh;
@@ -32,8 +45,13 @@ self.onmessage = ({ data: { camera, cut, resident, delay, pooled, restart } }) =
       transfer.push(mesh.high.buffer,mesh.low.buffer,mesh.indices.buffer);
     }
   }
+  const unchanged=fast && !batch.length && keys.length===live.size;
+  if (fast) {
+    lastKeys=unchanged ? live : new Set(keys);
+    lastId=id;
+  }
   const generation = performance.now()-start;
-  const send = () => self.postMessage({ keys, batch, deepest, generation, camera, cut }, transfer);
+  const send = () => self.postMessage({ keys:unchanged ? null : keys, batch, deepest, generation, selection, camera, cut }, transfer);
   if (delay) setTimeout(send,delay);
   else send();
 };

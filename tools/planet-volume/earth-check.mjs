@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { Ray, Vector3 } from 'three';
+import { Ray, Vector3, Box3, BufferAttribute, Sphere } from 'three';
+import { packedGenerator } from './earth-packed.mjs';
 import { R, selector, generate, eye, tunnel, regions, nearBore } from './earth.mjs';
 
 function boundary({high,low,indices}) {
@@ -61,13 +62,32 @@ function hits(batch, site, from, to) {
   return count;
 }
 
-const select = selector();
+const select = selector(), reused=selector(true), pack=packedGenerator();
+let checkedPacked=0;
+function checkPacked(tile,edits,{high,low,indices}) {
+  const result=pack(tile,edits);
+  const expected=new Float32Array(high.length*3);
+  for (let i=0,j=0;i<high.length;i+=3,j+=9) {
+    for (let k=0;k<3;k++) {
+      expected[j+k]=high[i+k];
+      expected[j+k+3]=low[i+k];
+    }
+    expected[j+6]=tile.level;
+  }
+  assert.deepEqual(result.vertices,expected,tile.key);
+  assert.deepEqual(result.indices,indices,tile.key);
+  const bound=new Box3().setFromBufferAttribute(new BufferAttribute(high,3)).getBoundingSphere(new Sphere());
+  assert.deepEqual(result.centre,bound.center.toArray());
+  assert.equal(result.radius,bound.radius+1);
+  checkedPacked++;
+}
 let previous = new Map(), original;
 for (const [site,x,y,h,cut=false] of [
   [0,0,0,R*2.5],[0,0,-150,4000],[0,0,-55,20],[2,1,-28,24],[3,8,14,30],
   [1,-28,0,27],[1,-28,0,27,true],[1,28,0,27,true],[1,0,0,12000000,true],[1,-28,0,27,true]
 ]) {
   const leaves = select(eye(site,x,y,h));
+  assert.deepEqual(reused(eye(site,x,y,h)),leaves);
   assert.ok(leaves.length<=850);
   const batch = leaves.map(tile => {
     const edited=cut && nearBore(tile);
@@ -78,6 +98,7 @@ for (const [site,x,y,h,cut=false] of [
     }
     if (previous.has(key)) return previous.get(key);
     const mesh = generate(tile,edited ? [tunnel] : []);
+    checkPacked(tile,edited ? [tunnel] : [],mesh);
     return {key,tile,mesh,edges:boundary(mesh)};
   });
   const stats = audit(batch);
@@ -111,3 +132,4 @@ for (const [site,x,y,h,cut=false] of [
   }
   previous = new Map(batch.map(item => [item.key,item]));
 }
+console.log({checkedPacked});

@@ -3,7 +3,7 @@ import { editedTerrainField } from '../../dist/triangular-engine/fesm2022/triang
 import { landform } from './landscape.mjs';
 
 export const R = 6371000;
-const cells = 8, layers = 32, domain = { kind: 'sphere', sizeM: R, warp: 'equal-angle' };
+export const cells = 8, layers = 32, domain = { kind: 'sphere', sizeM: R, warp: 'equal-angle' };
 const { sin, cos, min, max, abs, round, sqrt, fround } = Math;
 const dot = (a, b) => a[0]*b[0] + a[1]*b[1] + a[2]*b[2];
 const clamp = t => min(1, max(0, t));
@@ -29,33 +29,45 @@ export function nearBore({root,level,i,j}) {
 
 // Use the engine's balanced selection across all six faces. The selector's
 // 16-cell screen estimate is halved here for eight-cell experimental tiles.
-export function selector() {
+export function selector(reuse=false) {
   const tree = new LodSelector({ domain, patchCells: 16, mode: 'distance', fixedLevel: 0,
     cellPixels: 24, leafCap: 768, heightBoundM: 0, hysteresis: 0.12, cull: false });
+  // Keep only the last cover. Node slots can be recycled as the eye moves.
+  let previous = new Map();
+  const rims = [9,3,12,6];
   return camera => {
     const altitude = Math.hypot(...camera) - R;
     tree.select({ camera, pixelAngle: 0.00136 / (1 + 3*clamp(altitude/5000000)), frustum: new Float64Array(12) });
-    const corners = new Map();
+    const corners = new Map(), current = new Map();
     const leaves = Array.from(tree.leaves.subarray(0, tree.stats.leaves), (id, k) => {
       const root = tree.root[id], level = tree.level[id], i = tree.i[id], j = tree.j[id], mask = tree.masks[k];
-      const ids = [9,3,12,6].map((edges,n) => {
-        const key = cubePoint(root, (i+(n&1))/2**level, (j+(n>>1))/2**level, 'none').join('/');
-        corners.set(key, min(corners.get(key) ?? 30, level - Number(!!(edges & mask))));
-        return key;
-      });
-      return { root, level, i, j, mask, ids };
+      let entry = reuse && previous.get(id);
+      if (!entry || entry.root!==root || entry.level!==level || entry.i!==i || entry.j!==j || entry.mask!==mask) {
+        const ids = rims.map((_,n) =>
+          cubePoint(root, (i+(n&1))/2**level, (j+(n>>1))/2**level, 'none').join('/'));
+        entry = { root, level, i, j, mask, ids };
+      }
+      for (let n=0;n<4;n++) {
+        const key=entry.ids[n];
+        corners.set(key, min(corners.get(key) ?? 30, level - Number(!!(rims[n] & mask))));
+      }
+      if (reuse) current.set(id,entry);
+      return entry;
     });
+    previous=current;
     // A diagonal neighbour can be coarser than both edge neighbours.
-    return leaves.map(({root,level,i,j,mask,ids}) => {
+    return leaves.map(entry => {
+      const {root,level,i,j,mask,ids, tile} = entry;
+      if (tile && ids.every((id,k)=>corners.get(id)===tile.levels[k])) return tile;
       const levels = ids.map(id => corners.get(id));
-      return { root, level, i, j, mask, levels, key: [root,level,i,j,mask,...levels].join('/') };
+      return entry.tile = { root, level, i, j, mask, levels, key: [root,level,i,j,mask,...levels].join('/') };
     });
   };
 }
 
 // Each region repeats a motif in a tangent chart. Fade before chart borders.
 // Radial layers follow long-wavelength relief, including far from the stops.
-function profile(direction, detail) {
+export function profile(direction, detail) {
   let best = -2, second = -2, site;
   for (let i = 0; i < regions.length; i++) {
     const score = dot(direction, regions[i].up);

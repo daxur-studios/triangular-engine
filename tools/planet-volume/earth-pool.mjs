@@ -7,7 +7,7 @@ export const fadeMs=110;
 // A pixel always samples ONE complete cover, even during several overlapping
 // refinements. Its sample time trails the eye by 0..110 ms. Use flat lifetimes
 // and a screen-fixed threshold so both sides make the same decision at a seam.
-export function createPool(scene,material) {
+export function createPool(scene,material,stable) {
   const clock=uniform(0);
   const life=varying(attribute('lifetime','vec2')).setInterpolation('flat');
   const noise=fract(fract(dot(screenCoordinate.floor(),vec2(0.06711056,0.00583715))).mul(52.982));
@@ -29,6 +29,7 @@ export function createPool(scene,material) {
 
   const sphere=new T.Sphere();
   let history=[], previous, cursor=0, epoch=1, drawing=[], dirty=true;
+  let frame=0;
   const stats={reserved:data.array.byteLength+index.array.byteLength,wraps:0,peakCPU:0,peakUpload:0,blends:0,fallbacks:0};
   function flush(live) {
     history=[];
@@ -61,7 +62,11 @@ export function createPool(scene,material) {
     if (packet.batch.length) dirty=true;
   }
   function draw(live,frustum,eye,now) {
+    stats.upload=0;
     clock.value=now;
+    // Keep survivors in their existing slots as long as possible. Leaf
+    // enumeration order can change even while the same tiles are visible.
+    frame++;
     const visible=[];
     let size=0, count=0, needed=0, resident=0;
     function collect(obj) {
@@ -72,28 +77,37 @@ export function createPool(scene,material) {
       size+=obj.vertices.length;
       count+=obj.indices.length;
       if (obj.epoch!==epoch) needed+=obj.vertices.length;
-      visible.push(obj);
+      if (!stable || obj.seen!==frame-1) visible.push(obj);
+      obj.seen=frame;
     }
     for (const obj of live.values()) collect(obj);
     history=history.filter(obj=>obj.end>now-fadeMs);
     for (const obj of history) collect(obj);
     stats.peakCPU=Math.max(stats.peakCPU,resident);
-    if (!dirty && drawing.length===visible.length && visible.every((obj,i)=>obj===drawing[i])) return;
+    if (stable) {
+      if (!dirty && !needed && !visible.length && drawing.every(obj=>obj.seen===frame)) return;
+    } else if (!dirty && drawing.length===visible.length && visible.every((obj,i)=>obj===drawing[i])) return;
     if (size>data.array.length || count>index.array.length || (history.length && resident>32*1024**2)) {
       if (!history.length) throw Error('Visible terrain exceeds trial buffer');
       // Prefer an instant complete cover to dropping individual old tiles.
       stats.fallbacks++;
       flush(live);
+      drawing=[];
+      frame++;
       return draw(live,frustum,eye,now);
     }
+    const next=stable ? drawing.filter(obj=>obj.seen===frame).concat(visible) : visible;
+    if (window.verifyPool && (new Set(next).size!==next.length ||
+        next.reduce((sum,obj)=>sum+obj.indices.length,0)!==count)) throw Error('Incomplete visible list');
     if (cursor+needed>data.array.length) {
       cursor=0;
       epoch++;
       stats.wraps++;
     }
     const start=cursor;
-    let end=0;
-    for (const obj of visible) {
+    let end=0, prefix=0;
+    for (let n=0;n<next.length;n++) {
+      const obj=next[n];
       const {vertices,indices}=obj;
       if (obj.epoch!==epoch) {
         const shift=cursor/stride-(obj.offset??0);
@@ -106,17 +120,23 @@ export function createPool(scene,material) {
         }
         data.array.set(vertices,cursor);
         cursor+=vertices.length;
+      } else if (stable && drawing[n]===obj && prefix===end) {
+        if (window.verifyPool && indices.some((v,i)=>v!==index.array[end+i])) throw Error('Stale index prefix');
+        end+=indices.length;
+        prefix=end;
+        continue;
       }
       index.array.set(indices,end);
       end+=indices.length;
     }
     // The initial buffer creation copies all bytes. Later renders update
-    // only the appended vertices and the visible index prefix.
+    // only appended vertices and indices after the first change.
     if (cursor>start) update(data,start,cursor-start);
-    if (end) update(index,0,end);
+    if (end>prefix) update(index,prefix,end-prefix);
     geo.setDrawRange(0,end);
-    stats.peakUpload=Math.max(stats.peakUpload,(cursor-start+end)*4);
-    drawing=visible;
+    stats.upload=(cursor-start+end-prefix)*4;
+    stats.peakUpload=Math.max(stats.peakUpload,stats.upload);
+    drawing=next;
     dirty=false;
   }
   function update(buffer,start,count) {
