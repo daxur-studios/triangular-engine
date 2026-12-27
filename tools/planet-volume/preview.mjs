@@ -1,5 +1,6 @@
 import { build } from 'esbuild';
 import { resolve } from 'node:path';
+import { readFile } from 'node:fs/promises';
 
 export const browser = {
   executablePath: process.env.CHROME_BIN,
@@ -7,10 +8,12 @@ export const browser = {
 };
 
 // Isolated WebGPU origin. Only serve the demonstration and its worker.
-export async function start(page, scene = 'scene', worker = 'generate') {
+export async function start(page, scene = 'scene', worker = 'generate', physics) {
+  const wasm=physics && await readFile(resolve(physics,'beam_core.wasm'));
   const { outputFiles } = await build({
     entryPoints: { scene: 'tools/planet-volume/' + scene + '.mjs', worker: 'tools/planet-volume/' + worker + '.mjs' },
-    alias: { 'triangular-engine': resolve('dist/triangular-engine') },
+    alias: { 'triangular-engine': resolve('dist/triangular-engine'),
+      ...(physics && { 'rover-physics': resolve(physics,'index.js') }) },
     write: false, outdir: 'artifacts/planet-volume', minify: true, bundle: true, format: 'esm',
     target: 'esnext', tsconfigRaw: { compilerOptions: {} },
   });
@@ -23,6 +26,7 @@ export async function start(page, scene = 'scene', worker = 'generate') {
   await page.route('**/*', route => {
     const { origin, pathname } = new URL(route.request().url());
     if (origin !== 'https://planet.test') return route.abort();
+    if (wasm && pathname==='/core.wasm') return route.fulfill({contentType:'application/wasm',body:wasm});
     if (pathname === '/') return route.fulfill({
       contentType: 'text/html',
       body: '<!DOCTYPE html><style>body{margin:0;background:#132634}canvas{display:block}</style><script type="module" src="/scene.js"></script>',
