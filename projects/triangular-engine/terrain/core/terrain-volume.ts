@@ -14,7 +14,7 @@ export interface ITerrainVolume {
 /** Ordered, replayable capsule stroke. Use identical endpoints for a sphere. */
 export interface ITerrainVolumeEdit {
   readonly mode: 'cut' | 'fill';
-  /** Both endpoints are offsets from the volume anchor in simulation axes. */
+  /** Both endpoints use the field's origin. Use the anchor for a box or the planet centre for a globe. */
   readonly fromM: TerrainVector3;
   readonly toM: TerrainVector3;
   readonly radiusM: number;
@@ -57,6 +57,23 @@ function stroke(edit: ITerrainVolumeEdit) {
 }
 
 /**
+ * Wrap a solid field with ordered edits. Coordinates and strokes must share the
+ * same origin. A planet can apply edits in body metres before projecting to tiles.
+ */
+export function editedTerrainField(
+  sample: (x: number, y: number, z: number) => number,
+  edits: readonly ITerrainVolumeEdit[],
+): (x: number, y: number, z: number) => number {
+  const strokes = edits.map(stroke);
+  return (x, y, z) => {
+    let s = sample(x, y, z);
+    if (!Number.isFinite(s)) throw new RangeError('Invalid terrain sample');
+    for (const apply of strokes) s = apply(s, x, y, z);
+    return s;
+  };
+}
+
+/**
  * Mesh one bounded site with surface nets. Sample signed distance in local metres
  * (negative inside solid, zero or positive in air), then replay edits in order.
  * Rebuild off the render thread. Throws above 2^21 padded samples or 16,384 faces.
@@ -89,14 +106,11 @@ export function generateTerrainVolumeMesh(
     return coords;
   });
   const [xs, ys, zs] = axes;
-  const strokes = edits.map(stroke);
+  const field = editedTerrainField(sample, edits);
   const grid = new Float32Array(count);
   let p = 0;
   for (const z of zs) for (const y of ys) for (const x of xs) {
-    let s = sample(x, y, z);
-    if (!Number.isFinite(s)) throw new RangeError('Invalid terrain sample');
-    for (const apply of strokes) s = apply(s, x, y, z);
-    grid[p] = s;
+    grid[p] = field(x, y, z);
     if (!Number.isFinite(grid[p++])) throw new RangeError('Invalid edited terrain sample');
   }
 

@@ -8,6 +8,11 @@ package's internal folders.
 
 ## Local 3D ground
 
+For curved tiles covering a whole body see [editable globe tiles](../lod-surface/README.md#editable-globe-tiles).
+`editedTerrainField(sample, edits)` from `triangular-engine/terrain/core` evaluates the
+same ordered cuts and fills independently of meshing. Keep all arguments in one
+coordinate frame. Apply each edit once, either in the field or in the mesher.
+
 Use a bounded volume where several surfaces share a horizontal position. One indexed
 mesh describes the outside, tunnel floor, walls and ceiling. Generate it in the
 simulation's axes. The sample function receives offsets from the anchor in metres
@@ -30,8 +35,8 @@ const rock = new Mesh(createTerrainVolumeGeometry(site), new MeshStandardMateria
   relative to the body centre. Add the centre and subtract the render origin in
   double precision before positioning the mesh. The example assumes local up is
   +Y. For other locations evaluate the field and strokes in simulation axes.
-  Keep ordinary ground outside the box. The host must mask or omit its surface
-  inside the box or it will cover the tunnel. No automatic LOD cutout or morph.
+  Keep ordinary ground outside the box. Use [LodTerrainBody.setVolume](../lod-surface/README.md#editable-ground)
+  or mask its surface inside the box yourself so it cannot cover the tunnel.
 - **Editing.** Append a capsule stroke with mode `'cut'` or `'fill'`. Equal endpoints
   give a sphere. Save the ordered strokes, bounds, resolution and base field recipe.
   Recreate the field in a worker, then rebuild and transfer the two typed arrays.

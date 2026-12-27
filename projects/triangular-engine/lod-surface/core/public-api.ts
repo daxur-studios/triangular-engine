@@ -5,6 +5,8 @@
  * `triangular-engine/lod-surface`. WebGPU only: the mesh is built from TSL nodes.
  */
 export * from './lod-domain';
+export * from './planet-volume';
+export * from './planet-volume-stream';
 export * from './lod-view';
 export * from './lod-lattice';
 export * from './lod-selector';
@@ -33,3 +35,4 @@ export * from './lod-ground-query';
 export * from './lod-surface-mesh';
 export * from './local-grade';
 export * from './lod-terrain-body';
+export type { LodTerrainVolume } from './lod-terrain-volume';

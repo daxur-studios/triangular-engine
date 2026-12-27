@@ -33,6 +33,128 @@ The component needs `EngineService` (so it lives inside a `<tri-engine>` tree), 
 - **Pipeline warm-up.** A new mesh (the first, and every rebuild) is compiled with `renderer.compileAsync` before it is drawn: the terrain stays hidden, still selecting, until that finishes, so a new material (the planet material most of all) does not stall the first frame. Surfaces requested together in one engine frame warm up in a single call. On a morphing planet the batch includes the hidden pole fan, so its pipeline is prepared before the first bend. This lets WebGPU compile independent pipelines together, and the surfaces wait for the slowest in their batch. Consecutive calls on the same renderer stay serialized. A failed or very slow (over 60 s) compile is reported on `engine.error$` (phase `compile`) and the terrain is shown anyway. Scene lights and the environment should be in place before the terrain is created; one added later makes the first draw compile again.
 - **Telemetry** is on the `terrain` signal of each component: `stats` (leaves, drawn leaves, selection time), `triangles`, `selector` and `surface` for anything the wrapper does not cover.
 
+## Editable globe tiles
+
+Experimental. A small world can use curved 3D tiles for its entire surface.
+Every tile samples the same solid in planet-centred metres. A feature or cut
+can cross a tile edge, a cube face or a pole. Keep the same grid on both
+sides of every join. Generate tiles in a worker and render each at its
+camera-relative anchor using `createTerrainVolumeGeometry` from
+`triangular-engine/terrain`. It uses the supplied normals across seams.
+
+```ts
+import { generatePlanetVolumeTile, planetVolumeEditTiles } from 'triangular-engine/lod-surface/core';
+import type { ITerrainVolumeEdit } from 'triangular-engine/terrain/core';
+
+const grid = { radiusM: 410, bottomM: -58, topM: 102, level: 3, cells: 24, layers: 32, warp: 'equal-angle' } as const;
+const field = (x: number, y: number, z: number) => Math.hypot(x, y, z) - grid.radiusM;
+const cut: ITerrainVolumeEdit = { mode: 'cut', fromM: [405, 0, -40], toM: [405, 0, 40], radiusM: 12 };
+const replacements = Array.from(planetVolumeEditTiles(grid, cut), tile => ({
+  tile, mesh: generatePlanetVolumeTile(grid, tile, field, [cut]),
+}));
+```
+
+Initial coverage uses roots 0–5 and both indices from zero through
+`2 ** level - 1`. Save the grid, generator version, seed and ordered edits.
+On a new stroke, regenerate affected tiles with the full relevant history.
+Keep old tiles visible until the entire batch is ready. Reject stale batches.
+Keep the lowest samples solid and highest samples in air. On a range or
+budget error keep the old revision and revise the grid or stroke.
+
+The curved tiles form their own surface. The single-box API below expects
+axis-aligned bounds. Mixed-resolution joins, automatic streaming, map
+projection and collision activation are outside this generator. Never
+enumerate a whole Earth-sized globe at driving resolution.
+
+## Mixed-resolution globe
+
+Experimental worker API for a complete curved surface. For a road crossing
+one ridge see [editable ground](#editable-ground) instead.
+
+```ts
+import { createPlanetVolumeStream, rebasePlanetVolume } from 'triangular-engine/lod-surface/core';
+import type { ITerrainVolumeEdit } from 'triangular-engine/terrain/core';
+
+const radiusM = 6371000;
+const stream = createPlanetVolumeStream({ radiusM, layerM: 4, baseLevel: 14 },
+  (direction, detail) => ({
+    base: 100 * direction[0],
+    value: h => h - 20 * detail,
+  }));
+const bore: ITerrainVolumeEdit = {
+  mode: 'cut', fromM: [-30, radiusM + 10, 0], toM: [30, radiusM + 10, 0], radiusM: 6,
+};
+const leaves = stream.select([0, radiusM + 10, 0], 0.00136);
+const tiles = leaves.map(leaf => stream.generate(leaf, [bore]));
+const nearby = rebasePlanetVolume(tiles.filter(t => Math.hypot(
+  t.centre[0], t.centre[1] - radiusM, t.centre[2]) < 30), [0, radiusM, 0]);
+```
+
+Keep one stream per worker. Pass the focus in planet-centred metres and the
+screen angle per pixel. Each selection covers six faces, including hidden
+tiles. Cache by leaf key **and** field/edit revision. Generate misses, discard
+stale packets and swap the complete cover together. Transfer the returned
+buffers once. The host owns worker messaging, GPU buffers and draw culling.
+
+The profile supplies long-range relief and a signed distance along each
+column. At zero detail put all height in `base` and use `value: h => h`.
+Detail rises from zero at `baseLevel` to one two levels later. Edits follow
+the same ramp. Keep both ends of the 32-layer shell closed (solid at
+−6.0625 layers and air at +25.9375). Neighbours share a column's detail
+even on rotated edges and across a diagonal. Use one profile on the globe.
+
+Pass `nearby` to `createTerrainVolumeGeometry` for local drawing. Rebasing
+keeps sub-metre offsets and the same indices for physics. A selection by
+distance alone does **not** guarantee a rectangular collision footprint.
+Keep the old collider until coverage, bounds and triangle budget are checked.
+Never replace ground using an arbitrary group of tiles' bounding box.
+
+## Editable ground
+
+Use `LodTerrainBody.setVolume` with one [local 3D mesh](../terrain/README.md#local-3d-ground).
+The component's `terrain()` signal exposes the same body. For the guide's ridge use a flat
+source without detail noise, or a level pad covering the whole box and a margin. On a
+sphere the example sits at the +Y pole. Supply a material for the local geometry whose
+colour and lighting match the surrounding surface at the rim.
+
+```ts
+import type { Material } from 'three';
+import type { LodTerrainBody } from 'triangular-engine/lod-surface/core';
+import type { ITerrainVolumeMesh } from 'triangular-engine/terrain/core';
+import { createTerrainVolumeGeometry } from 'triangular-engine/terrain';
+
+function prepareSite(bounds: ITerrainVolumeMesh, material: Material) {
+  const geometry = createTerrainVolumeGeometry(bounds);
+  return {
+    activate(body: LodTerrainBody) {
+      body.setVolume({ bounds, geometry, material, rangeM: 45_000 });
+    },
+    dispose() { geometry.dispose(); },
+  };
+}
+```
+
+- **Frames.** Keep the anchor relative to the body centre, with vertices in the same axes.
+  Move the scene using `body.setCenter`. Keep the camera near the scene origin by rebasing
+  or enable `renderer.highPrecision = true` before compiling in a compatible WebGPU scene.
+  At large scene offsets, ordinary GPU model-view multiplication can lose metres even
+  with local vertices. Check other meshes before enabling that renderer-wide option.
+- **Boundary.** Return to the ordinary surface before the box edge. Keep the edited
+  region and the surface it replaces inside the bounds. Allow for changing LOD and
+  detail noise. A 5 mm overlap (`overlapM`) covers small rounding errors. It cannot
+  bridge a height discontinuity. Grow the site before an edit reaches the edge.
+- **Swaps.** Keep the previous site while preparing geometry and collision. Discard
+  stale results. Activate both before the next physics step and draw, then retire the
+  old geometry. The caller owns both resources. `setVolume(undefined)` clears the site
+  and can also enable the mask before pipeline warm-up. Later swaps reuse the mask.
+- **Distance.** Beyond `rangeM` from the anchor or during map projection the uncut
+  terrain returns. This is a switch, so choose a range where the change is smaller
+  than a pixel. There is no projection of the cave onto the map. The local mesh adds
+  a draw when visible. Selector statistics still describe the original ground.
+- **Physics.** Rendering distance never deactivates collision. Keep occupied sites
+  active independently of the camera. `groundAt` still samples the original height
+  field. Query the collision mesh for the floor, walls and ceiling.
+
 ## Inputs
 
 | Input | Default | Meaning |

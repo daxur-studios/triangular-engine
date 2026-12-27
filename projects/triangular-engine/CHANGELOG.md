@@ -3,6 +3,12 @@
 - The Angular 22 build now declares Angular 22, Portal Layout 0.1 and optional Mermaid Runtime 0.3 peers. Applications still on Angular 20 or 21 need an older compatible build.
 - Manual WebGPU steps now redraw frame-cached scene passes and advance shader time even when browser animation callbacks are paused.
 
+- Experimental [mixed-resolution globe](lod-surface/README.md#mixed-resolution-globe) adds `createPlanetVolumeStream` and `rebasePlanetVolume` to `triangular-engine/lod-surface/core` for worker generation and local triangle sharing.
+
+- Experimental [editable globe tiles](lod-surface/README.md#editable-globe-tiles) add `generatePlanetVolumeTile` and `planetVolumeEditTiles` to `triangular-engine/lod-surface/core`. Terrain geometry accepts field normals. `editedTerrainField` in `triangular-engine/terrain/core` replays ordered strokes on a shared field.
+
+- `LodTerrainBody.setVolume` in `triangular-engine/lod-surface/core` draws a local 3D replacement and masks the ordinary surface on flat maps and globes. See [editable ground](lod-surface/README.md#editable-ground).
+
 - **Breaking: `triangular-engine/animals` (with `/terrain` and `/water`), `triangular-engine/life` and `triangular-engine/navigation` removed**, with no replacement. These old flock, life and pathfinding libraries had no live consumer; use `triangular-engine/crowd-navigation` for island navigation. The animal labs, `life-lab` and `navigation-lab` demo pages are gone; `flora-affordance-lab` now marks perch sockets directly without the animal library.
 
 - `triangular-engine/terrain/core` adds `generateTerrainVolumeMesh` for local caves, overhangs and ordered cut/fill edits. `createTerrainVolumeGeometry` in `triangular-engine/terrain` wraps the same triangles for Three.js. See [local 3D ground](terrain/README.md#local-3d-ground).

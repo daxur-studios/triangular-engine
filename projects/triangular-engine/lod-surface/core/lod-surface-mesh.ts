@@ -523,6 +523,7 @@ export function createLodSurfaceMesh(options: LodSurfaceMeshOptions): LodSurface
   probeMaterial.positionNode = positionNode;
   probeMaterial.colorNode = vec4(1, 1, 1, 1);
   probeMaterial.toneMapped = false;
+  const originalMask = material.maskNode;
   if (morphStage && morphNodes) {
     // Fragments outside the map's outline (the overhang of a duplicated leaf at the cut) and the triangles of a torn leaf that cross its
     // antipodal meridian are discarded. The distances are varyings, linear across a triangle.
@@ -760,6 +761,8 @@ export function createLodSurfaceMesh(options: LodSurfaceMeshOptions): LodSurface
       if (!ownMaterial && consumesSun(material)) material.setSunDirection(direction);
     },
     dispose() {
+      // A supplied material may be rebound on configure. Drop this mesh's morph varyings.
+      if (morphStage && morphNodes) material.maskNode = originalMask;
       geometry.dispose();
       if (ownMaterial) material.dispose();
       probeMaterial.dispose();
