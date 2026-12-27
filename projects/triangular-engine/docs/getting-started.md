@@ -6,15 +6,15 @@ This page shows how to add Triangular Engine to an Angular app and render your f
 
 | Dependency      | Version  | Notes                                                          |
 | --------------- | -------- | -------------------------------------------------------------- |
-| Angular         | ^20.3.3  | Required - Angular 20.x, at least 20.3.3                       |
+| Angular         | ^22.0.0  | Required for the Angular 22 build                              |
 | Three.js        | ^0.187.0 | Required                                                       |
 | Dexie           | ^4.2.1   | Required                                                       |
-| Angular CDK     | ^20.2.14 | Required by Portal Layout                                      |
-| Angular Forms   | ^20.3.3  | Required by engine settings                                     |
-| Portal Layout   | ^0.0.1   | Required                                                       |
-| three-mesh-bvh  | ^0.9.9   | Required                                                       |
+| Angular CDK     | ^22.0.0  | Required by Portal Layout                                      |
+| Angular Forms   | ^22.0.0  | Required by engine settings                                     |
+| Portal Layout   | ^0.1.0   | Required                                                       |
+| three-mesh-bvh  | ^0.9.16  | Required                                                       |
 | RxJS            | ^7.8.0   | Required                                                       |
-| Angular Material | ^20.2.14 | Optional - Scene Tree inspection (`triangular-engine/scene-tree`) |
+| Angular Material | ^22.0.0 | Optional - Scene Tree inspection (`triangular-engine/scene-tree`) |
 | @pmndrs/vanilla | ^1.24.0  | Optional - Billboard and Sparkles (`triangular-engine/pmndrs`) |
 
 ## Install
@@ -39,7 +39,7 @@ This creates `world.component.ts`, `.html`, and `.scss` under the selected appli
 
 The generated SCSS only makes the scene host relative for overlay positioning; it adds no viewport or scene sizing rules. Canvas sizing depends on the application's existing flex chain and global `.flex-page` utility, which routed scene hosts receive from the generated component. Keep the engine `SceneComponent` flex styles intact.
 
-`@daxur-studios/portal-layout` is a required peer dependency and is available from the public npm registry as version `0.0.1`.
+`@daxur-studios/portal-layout` is a required peer dependency. Use the Angular 22 compatible 0.1 series.
 
 Manual installation remains available:
 
@@ -55,13 +55,13 @@ These are the core package's required peers (see `package.json` for exact versio
 
 ```json
 {
-  "@angular/cdk": "^20.2.14",
-  "@angular/common": "^20.3.3",
-  "@angular/core": "^20.3.3",
-  "@angular/forms": "^20.3.3",
-  "@daxur-studios/portal-layout": "^0.0.1",
+  "@angular/cdk": "^22.0.0",
+  "@angular/common": "^22.0.0",
+  "@angular/core": "^22.0.0",
+  "@angular/forms": "^22.0.0",
+  "@daxur-studios/portal-layout": "^0.1.0",
   "three": "^0.187.0",
-  "three-mesh-bvh": "^0.9.9",
+  "three-mesh-bvh": "^0.9.16",
   "dexie": "^4.2.1",
   "rxjs": "^7.8.0"
 }
@@ -72,6 +72,7 @@ Optional integrations are installed only when used:
 | Import | Additional peers |
 | --- | --- |
 | `triangular-engine/scene-tree` | `@angular/material` |
+| `triangular-engine/development-map` | `@daxur-studios/mermaid-runtime` ^0.3.0 |
 | `triangular-engine/pmndrs` | `@pmndrs/vanilla` |
 | `triangular-engine/postprocessing` | `postprocessing` |
 | `triangular-engine/meshoptimizer` | `meshoptimizer` |

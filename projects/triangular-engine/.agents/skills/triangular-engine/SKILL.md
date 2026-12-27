@@ -82,8 +82,8 @@ npm i @pmndrs/vanilla
 
 | Package           | Version    |
 | ----------------- | ---------- |
-| `@angular/common` | `^20.3.3`  |
-| `@angular/core`   | `^20.3.3`  |
+| `@angular/common` | `^22.0.0`  |
+| `@angular/core`   | `^22.0.0`  |
 | `three`           | `^0.187.0` |
 | `dexie`           | `^4.2.1`   |
 
