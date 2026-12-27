@@ -11,7 +11,8 @@ export const browser = {
 export async function start(page, scene = 'scene', worker = 'generate', physics) {
   const wasm=physics && await readFile(resolve(physics,'beam_core.wasm'));
   const { outputFiles } = await build({
-    entryPoints: { scene: 'tools/planet-volume/' + scene + '.mjs', worker: 'tools/planet-volume/' + worker + '.mjs' },
+    entryPoints: { scene: 'tools/planet-volume/' + scene + '.mjs', worker: 'tools/planet-volume/' + worker + '.mjs',
+      ...(physics && { solver: 'tools/planet-volume/rover-solver.mjs' }) },
     alias: { 'triangular-engine': resolve('dist/triangular-engine'),
       ...(physics && { 'rover-physics': resolve(physics,'index.js') }) },
     write: false, outdir: 'artifacts/planet-volume', minify: true, bundle: true, format: 'esm',

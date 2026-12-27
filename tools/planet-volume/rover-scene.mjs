@@ -1,6 +1,7 @@
 import { Core } from 'rover-physics';
 import { drive,lengthTicks } from './rover-drive.mjs';
 import { view } from './rover-view.mjs';
+import { threaded } from './rover-threaded.mjs';
 
 const core=await Core.load(new Uint8Array(await (await fetch('/core.wasm')).arrayBuffer()));
 const scene=await view();
@@ -29,7 +30,8 @@ window.show=async dt=>{
 window.finish=()=>run.finish();
 
 // Continuous wall-clock run. No GPU fence between frames during the drive.
-window.measure=async delay=>{
+window.measure=async (delay,worker=false)=>{
+  if (worker) return threaded(scene,delay);
   await start(delay);
   const frames=[], startTime=await next();
   let last=startTime, debt=0;
@@ -44,12 +46,12 @@ window.measure=async delay=>{
     scene.draw(run,Math.min(debt,1));
     const end=now();
     last=await next();
-    frames.push({tick:run.tick,steps:run.tick-before,requested:run.data.events.length>eventCount,blocked,
+    frames.push({tick:run.tick,steps:run.tick-before,start:start-startTime,requested:run.data.events.length>eventCount,blocked,
       sim:draw-start,render:end-draw,cpu:end-start,interval:last-start});
     debt=(last-startTime)*0.06-run.tick;
     if (last-startTime>120000) throw Error('Drive failed to complete');
   }
   await scene.done();
   const data=run.finish();
-  return {...data,frames,stats:scene.stats,duration:last-startTime};
+  return {...data,frames,epoch:performance.timeOrigin+startTime,stats:scene.stats,duration:last-startTime};
 };

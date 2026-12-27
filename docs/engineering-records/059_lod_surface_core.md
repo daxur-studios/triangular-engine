@@ -2204,3 +2204,21 @@ Audit of the `/lod-surface-morph-spike` page against its own record (parts 1 to 
 - One 60 Hz rover near the north pole of a 6,371 km sphere. One worker updates the balanced cover and rebases eight of the same finest tiles into a single 38 × 19 m collision box. The trial depends on rectangular rims meeting the sphere. The camera follows the rover. This does not validate general latitudes, arbitrary paths, game load or other vehicles. Retain the active mesh until the handoff tick, defer that tick on starvation, and discard the pending window on reversal.
 - Two live drives, normal and holding replacements for at least 27 ticks (450 ms). Each crossed 14 tile boundaries after settling, swapped six times and dropped one speculative build. Zero blocked frames. All 1,200 chassis centre positions and final hash 1956065725239793557 matched. Floor probes under all four wheels matched within a micrometre across every swap. The largest hub clearance deviation was 0.30 m near a road dip at tick 943, between swaps. Probes do not prove continuous wheel contact.
 - Headless NVIDIA WebGPU 1280 × 720. System CPU 84% and 79% despite isolation. Frame CPU through render submission p95 2.7 / 2.5 ms, or 3.0 / 2.9 ms for frames stepping physics. Physics tick p95 1.1 / 1.0 ms. Frame intervals over 16.67 ms numbered 10 of 3,260 and 7 of 3,271, worst 38.6 / 37.8 ms. All 14 in-drive collision preparations missed the budget (29.5–35.6 ms synchronously, including discarded work). Actual activation took at most 0.1 ms. Prioritise moving collision preparation off the rendering thread. Stepped capture cannot show those real-time stalls.
+
+## 2026-12-27 · Collision preparation on the physics worker
+
+- With the same setup as above, run `node tools/planet-volume/rover-run.mjs --compare` in one exclusive GPU slot. Normal main then worker, 27-tick delay worker then main. The terrain generator talks directly to the physics worker. Preparation is synchronous there, after sending the current pose. A swap delivers its visual tiles with its first new pose. The renderer follows one tick behind wall time and predicts up to one tick from the last two poses when late. Only this comparison uses the new path. Stepped capture still uses the original drive.
+- All four live runs matched every chassis centre, all six handoff ticks and the previous hash. No blocked steps or pool fallbacks. NVIDIA headless 1280 × 720. System CPU 98–100% throughout. Single loaded sample per condition. Frame intervals measure browser callbacks, not display presentation. Overlap is temporal, not proof of causation.
+
+| Normal / delayed | Main | Worker |
+| --- | --- | --- |
+| Builds overlapping a frame over 16.67 ms, out of seven per drive | 7 / 7 | 0 / 1 |
+| Worst frame during preparation (ms) | 40.5 / 39.4 | 6.4 / 24.4 |
+| All frames over 16.67 ms | 12 / 10 | 2 / 12 |
+| All frames over 33.33 ms | 8 / 8 | 0 / 1 |
+| Worst frame anywhere (ms) | 40.5 / 39.4 | 18.7 / 36.3 |
+| Main CPU through submission p95 (ms) | 3.4 / 3.2 | 2.6 / 2.6 |
+| Physics step elapsed p95 (ms) | 1.5 / 1.5 | 6.3 / 2.3 |
+
+- Worker preparation took 37.5–67.8 ms vs 30.7–35.9 ms on main. Pose arrivals had gaps up to 72.5 / 51.9 ms. Comparing displayed centres with interpolation of the actual recorded nodes at the intended time gave worst chassis errors of 328 / 153 mm, including frames where prediction hit its limit. Simulation never uses these display estimates.
+- Run `node tools/planet-volume/rover-pacing.mjs <comparison-output-directory>` for offline replay. After settling, 106 / 10 frames repeated the previous motion sample, including 23 / 8 during builds. Longest consecutive repeats totalled 42.4 / 18.1 ms. One additional tick of buffering on those same traces would reduce counts to 15 / 0 but add 16.7 ms of display lag. No live input test. Try dividing preparation across ticks before increasing that delay.

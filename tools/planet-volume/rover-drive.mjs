@@ -3,7 +3,7 @@ import { R, span } from './rover-field.mjs';
 
 const mean=(p,k)=>(p[k]+p[k+3]+p[k+6]+p[k+9])/4;
 export const lengthTicks=1200;
-export function drive(core,delay,install) {
+export function drive(core,delay,install,terrainPort) {
   const world=new World(core), setup=new CommandBatch();
   setup.setPlanet({centre:[0,-R,0],radius:R,g0:9.81});
   setup.setPlanetGround(0.8);
@@ -19,7 +19,7 @@ export function drive(core,delay,install) {
     apply(batch);
   }
 
-  const worker=new Worker('/worker.js',{type:'module'});
+  const worker=terrainPort??new Worker('/worker.js',{type:'module'});
   let active, pending, failure, tick=0, reversed=false, previous=world.positions(), pose=previous;
   let tile=-4;
   const data={events:[],path:[],physics:[],blocked:0,crossings:0,under:0,minMargin:Infinity,maxGap:0,maxDelta:0};
@@ -49,7 +49,11 @@ export function drive(core,delay,install) {
     const start=now();
     pending.ticket=world.prepareTerrainMesh(packet.mesh);
     event.build=now()-start;
+    event.buildEnd=performance.timeOrigin+now();
     event.prepared=tick;
+  }
+  function prepareNext() {
+    if (pending && pending.ticket===undefined && pending.packet && tick-pending.event.request>=delay) prepare();
   }
   function activate() {
     const {packet,event,ticket}=pending;
@@ -85,7 +89,7 @@ export function drive(core,delay,install) {
       pending=undefined;
     }
     if (!pending && Math.abs(dx)>=4 && dx*(x-mean(previous,0))>0) request(target);
-    if (pending && pending.ticket===undefined && pending.packet && tick-pending.event.request>=delay) prepare();
+    if (!terrainPort || Math.abs(dx)>=11) prepareNext();
     if (Math.abs(dx)>=11) {
       if (pending?.ticket===undefined) return false;
       activate();
@@ -126,11 +130,12 @@ export function drive(core,delay,install) {
     return true;
   }
   function finish() {
-    worker.terminate();
+    if (terrainPort) terrainPort.close();
+    else worker.terminate();
     data.hash=String(world.stateHash);
     world.free();
     return data;
   }
-  return {init,advance,finish,car,data,get tick(){return tick},get waiting(){return pending?.done},
+  return {init,advance,prepareNext,finish,car,data,get tick(){return tick},get waiting(){return pending?.done},
     get state(){return {active:active.index,pending:pending?.event.index,ready:pending?.ticket!==undefined,previous,pose,reversed}}};
 }
