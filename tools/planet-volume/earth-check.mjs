@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { Ray, Vector3 } from 'three';
-import { R, selector, generate, eye, tunnel, regions } from './earth.mjs';
+import { R, selector, generate, eye, tunnel, regions, nearBore } from './earth.mjs';
 
 function boundary({high,low,indices}) {
   const stride = high.length/3, edges = new Set();
@@ -70,9 +70,14 @@ for (const [site,x,y,h,cut=false] of [
   const leaves = select(eye(site,x,y,h));
   assert.ok(leaves.length<=850);
   const batch = leaves.map(tile => {
-    const key = tile.key+'-'+cut;
+    const edited=cut && nearBore(tile);
+    const key = tile.key+'-'+edited;
+    if (cut && !edited && tile.level>14) {
+      const original=previous.get(key)?.mesh ?? generate(tile);
+      assert.deepEqual(generate(tile,[tunnel]),original,'Skipped edit changed mesh');
+    }
     if (previous.has(key)) return previous.get(key);
-    const mesh = generate(tile,cut ? [tunnel] : []);
+    const mesh = generate(tile,edited ? [tunnel] : []);
     return {key,tile,mesh,edges:boundary(mesh)};
   });
   const stats = audit(batch);

@@ -15,6 +15,18 @@ export function eye(site, x, y, h) {
 }
 export const tunnel = { mode: 'cut', fromM: eye(1, -76, 0, 27), toM: eye(1, 76, 0, 27), radiusM: 15 };
 
+// Only this trial's horizontal bore. Outside its projected box plus a
+// 128 m margin even the most negative shell sample cannot change under max().
+// Each equal-angle slope varies by <= pi/(2*2^level) from the centre.
+// Normalizing on a cube face is non-expansive. Include all shell radii.
+export function nearBore({root,level,i,j}) {
+  if (level<=14) return false;
+  const n=2**level, d=cubePoint(root,(i+0.5)/n,(j+0.5)/n,domain.warp);
+  const scale=(R-1600)/Math.hypot(...d);
+  const margin=128+tunnel.radiusM+(R+1600)*Math.SQRT2*Math.PI/(2*n);
+  return abs(dot(d,regions[1].east)*scale)<=76+margin && abs(dot(d,regions[1].north)*scale)<=margin;
+}
+
 // Use the engine's balanced selection across all six faces. The selector's
 // 16-cell screen estimate is halved here for eight-cell experimental tiles.
 export function selector() {

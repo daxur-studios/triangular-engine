@@ -3,6 +3,7 @@ import { attribute, cameraViewMatrix, color, dot, float, length, mix, mx_fractal
   normalFlat, positionLocal, positionWorld, sin, smoothstep, uniform, vec3 } from 'three/tsl';
 import { R, regions, eye } from './earth.mjs';
 import { durations, titles, view } from './flight.mjs';
+import { createPool, fadeMs } from './earth-pool.mjs';
 
 const renderer = new T.WebGPURenderer({ antialias:true, reversedDepthBuffer:true });
 await renderer.init();
@@ -40,24 +41,30 @@ const lod = attribute('resolution','float');
 const zones = mix(mix(color(0x263662),color(0x0ababd),smoothstep(13,17,lod)),
   color(0xffb32b),smoothstep(16,18,lod)).mul(dot(norm,light).max(0).add(0.38));
 mat.colorNode = mix(look,zones,debug);
+const pool=window.legacy ? null : createPool(scene,mat);
+let simulationTime;
+const now=()=>simulationTime ?? performance.now();
 
 const worker = new Worker('/worker.js',{type:'module'});
 let live = new Map(), revision = 0, pending = false, deepest = 0, replaced = 0, triangles = 0, bytes = 0;
-function request({camera,cut},delay=0) {
+function request({camera,cut},delay=0,restart=false) {
   if (pending) throw Error('Overlapping request');
   pending = true;
   const id = ++revision;
   return new Promise((resolve,reject) => {
     worker.onerror = e => reject(Error(e.message));
     worker.onmessage = ({data}) => { pending=false; resolve({...data,id}); };
-    worker.postMessage({camera,cut,delay,resident:[...live.keys()]});
+    worker.postMessage({camera,cut,delay,resident:[...live.keys()],pooled:!!pool,restart});
   });
 }
-function install({keys,batch,deepest:level,id}) {
+function install(packet,smooth=true) {
+  const {keys,batch,deepest:level,id}=packet;
   if (id!==revision) return false;
   const next = new Map();
   for (const key of keys) if (live.has(key)) next.set(key,live.get(key));
-  for (const {key,high,low,indices,level} of batch) {
+  if (pool) {
+    for (const obj of batch) next.set(obj.key,obj);
+  } else for (const {key,high,low,indices,level} of batch) {
     const geo = new T.BufferGeometry();
     geo.setAttribute('position',new T.BufferAttribute(high,3));
     geo.setAttribute('residual',new T.BufferAttribute(low,3));
@@ -71,12 +78,18 @@ function install({keys,batch,deepest:level,id}) {
     next.set(key,object);
   }
   if (next.size!==keys.length || keys.some(k=>!next.has(k))) throw Error('Partial cover');
-  for (const [key,obj] of live) if (!next.has(key)) { scene.remove(obj); obj.geometry.dispose(); }
+  if (pool) pool.replace(live,next,packet,now(),smooth);
+  else for (const [key,obj] of live) if (!next.has(key)) { scene.remove(obj); obj.geometry.dispose(); }
   triangles=bytes=0;
   for (const obj of next.values()) {
-    if (!obj.parent) scene.add(obj);
-    triangles+=obj.geometry.index.count/3;
-    bytes+=obj.userData.bytes;
+    if (pool) {
+      triangles+=obj.indices.length/3;
+      bytes+=obj.bytes;
+    } else {
+      if (!obj.parent) scene.add(obj);
+      triangles+=obj.geometry.index.count/3;
+      bytes+=obj.userData.bytes;
+    }
   }
   live=next;
   deepest=level;
@@ -103,7 +116,8 @@ function render(frame,shot,overlay=true) {
   camera.updateMatrixWorld();
   frustum.setFromProjectionMatrix(new T.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse),
     camera.coordinateSystem,camera.reversedDepth);
-  for (const obj of live.values()) {
+  if (pool) pool.draw(live,frustum,eyePos,now());
+  else for (const obj of live.values()) {
     bound.copy(obj.geometry.boundingSphere);
     bound.center.sub(eyePos);
     obj.visible=frustum.intersectsSphere(bound);
@@ -113,7 +127,8 @@ function render(frame,shot,overlay=true) {
   scene.background.set(0x9ac7e1).lerp(new T.Color(0x030a1b),T.MathUtils.smoothstep(altitude,8000,80000));
   if (overlay) {
     hud.innerHTML='<div style="font:700 14px Segoe UI;letter-spacing:2px;color:#ffc97d;margin-bottom:5px">EARTH RADIUS &nbsp; / &nbsp; 6,371 KM</div>'+titles[shot];
-    const note = shot===2 ? 'Gold is finest &nbsp; • &nbsp; Teal is intermediate' :
+    const note = shot>=6 ? (ms<1800 ? 'Coarse' : ms>=1800+fadeMs*10 || shot===6 ? 'Fine' : 'Blending') :
+      shot===2 ? 'Gold is finest &nbsp; • &nbsp; Teal is intermediate' :
       shot===3 ? (cut ? 'Passage open' : 'Solid mesa') : 'Finest level &nbsp; '+deepest;
     info.innerHTML=note+' &nbsp; / &nbsp; '+live.size+' live tiles';
   }
@@ -126,12 +141,65 @@ window.show = async dt => {
   ms+=dt;
   const t=Math.min(ms/durations[shot],1), frame=view(shot,t);
   // Stepped video waits for the worker at each sample. Real-time measurement below never waits to draw.
-  const step=Math.floor(ms/(shot===0 ? 100 : 200)) + (frame.cut ? 1000 : 0);
+  simulationTime=shot>=6 ? ms/10 : ms;
+  const step=shot>=6 ? Number(ms>=1800) : Math.round(ms*0.03);
   if (last!==step) {
-    if (!install(await request(frame))) throw Error('Stale shot');
+    // Reset selector hysteresis for both endpoints of the fixed-camera
+    // comparison, including when revisiting them in a different order.
+    if (!install(await request(frame,0,shot>=6),last!==-1 && shot!==6)) throw Error('Stale shot');
     last=step;
   }
   render(frame,shot);
+};
+
+// Capture the actual WebGPU canvas, excluding DOM labels. An intermediate
+// pixel should match one endpoint. A transient hole would expose sky instead.
+window.transitions = async () => {
+  const ctx=new OffscreenCanvas(1280,720).getContext('2d',{willReadFrequently:true});
+  const capture=async dt=>{
+    await window.show(dt);
+    ctx.drawImage(renderer.domElement,0,0);
+    return ctx.getImageData(0,0,1280,720).data;
+  };
+  const delta=(a,b,i)=>Math.max(Math.abs(a[i]-b[i]),Math.abs(a[i+1]-b[i+1]),Math.abs(a[i+2]-b[i+2]));
+  const changes=(a,b)=>{
+    let changed=0;
+    for (let i=0;i<a.length;i+=4) if (delta(a,b,i)>12) changed++;
+    return changed;
+  };
+  await window.setShot(6);
+  const coarse=await capture(0), fine=await capture(1800);
+  const instant=changes(coarse,fine);
+  await window.setShot(7);
+  let before=await capture(0), unexpected=0;
+  const blended=[];
+  if (changes(coarse,before)) throw Error('Coarse endpoints disagree');
+  for (let i=0;i<=7;i++) {
+    const frame=await capture(i ? 10000/60 : 1800);
+    for (let p=0;p<frame.length;p+=4) {
+      if (delta(coarse,frame,p)>12 && delta(fine,frame,p)>12) unexpected++;
+    }
+    blended.push(changes(before,frame));
+    before=frame;
+  }
+  if (changes(fine,before)) throw Error('Fine endpoints disagree');
+  // Reverse twice within one fade, then interrupt it. Returning keys must
+  // not reuse the previous interval or leave holes in the older cover.
+  let overlapping=0;
+  for (const [t,smooth] of [[0,true],[1,true],[0,true],[1,false]]) {
+    simulationTime+=20;
+    const pose=view(7,t);
+    install(await request(pose,0,true),smooth);
+    simulationTime+=15;
+    render(pose,7,false);
+    ctx.drawImage(renderer.domElement,0,0);
+    const frame=ctx.getImageData(0,0,1280,720).data;
+    if (!smooth && changes(fine,frame)) throw Error('Old terrain persisted: '+changes(fine,frame));
+    for (let p=0;p<frame.length;p+=4) {
+      if (delta(coarse,frame,p)>12 && delta(fine,frame,p)>12) overlapping++;
+    }
+  }
+  return {instant,blended,unexpected,overlapping};
 };
 
 window.measure = async () => {
@@ -169,7 +237,7 @@ window.measure = async () => {
         }
       } while (!result);
       const begin=performance.now();
-      if (!install(result)) throw Error('Dropped request');
+      if (!install(result,i>0)) throw Error('Dropped request');
       const cost=performance.now()-begin;
       render(frame,shot,false);
       await device.queue.onSubmittedWorkDone();
@@ -200,7 +268,7 @@ window.measure = async () => {
   // Independent fixed-speed pass. Sample the latest eye as soon as the
   // worker is free. No waiting for either generation or GPU completion.
   for (const [name,shots] of [['tunnel',[4]],['descent',[0,1]]]) {
-    install(await request(view(shots[0],0)));
+    install(await request(view(shots[0],0)),false);
     render(view(shots[0],0),shots[0],false);
     await device.queue.onSubmittedWorkDone();
     let packet, error, sent;
@@ -234,5 +302,5 @@ window.measure = async () => {
     }
     if (!age.length || error) throw error ?? Error('No continuous swaps');
   }
-  return {cold,delayedFrames,swaps,samples};
+  return {cold,delayedFrames,swaps,samples,stats:pool?.stats};
 };

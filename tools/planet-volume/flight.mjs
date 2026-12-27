@@ -1,8 +1,9 @@
 import { eye } from './earth.mjs';
 
-export const durations = [6500,4600,5300,4600,5300,4300];
+export const durations = [6500,4600,5300,4600,5300,4300,4500,4500];
 export const titles = ['From orbit to the plateau','Under the arch','Resolution follows the camera',
-  'Drilling across a face boundary','Through the new tunnel','Polar skylight'];
+  'Drilling across a face boundary','Through the new tunnel','Polar skylight',
+  'Instant switch   /   10× slow motion','Blended switch   /   10× slow motion'];
 export function view(shot,t) {
   const f = t*t*(3-2*t);
   let site=0, from, to, focus, cut=false;
@@ -31,6 +32,10 @@ export function view(shot,t) {
     from = [-86+184*t,1,27];
     to = [170,2,24];
     cut=true;
+  } else if (shot>=6) {
+    from = [60,-173,61];
+    to = [0,0,19];
+    focus = [0,-35,t*durations[shot]>=1800 ? 27 : 205];
   } else {
     site=2;
     from = [1,-98+103*t,23];
