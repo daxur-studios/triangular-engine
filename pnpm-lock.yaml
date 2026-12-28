@@ -42,8 +42,8 @@ importers:
         specifier: 22.3.4
         version: 22.3.4(@angular/common@22.3.4(@angular/core@22.3.4(@angular/compiler@22.3.4)(rxjs@7.8.2)(zone.js@0.15.1))(rxjs@7.8.2))(@angular/core@22.3.4(@angular/compiler@22.3.4)(rxjs@7.8.2)(zone.js@0.15.1))(@angular/platform-browser@22.3.4(@angular/animations@22.3.4(@angular/core@22.3.4(@angular/compiler@22.3.4)(rxjs@7.8.2)(zone.js@0.15.1)))(@angular/common@22.3.4(@angular/core@22.3.4(@angular/compiler@22.3.4)(rxjs@7.8.2)(zone.js@0.15.1))(rxjs@7.8.2))(@angular/core@22.3.4(@angular/compiler@22.3.4)(rxjs@7.8.2)(zone.js@0.15.1)))(rxjs@7.8.2)
       '@daxur-studios/mermaid-runtime':
-        specifier: file:ignore/packages/daxur-studios-mermaid-runtime-0.3.0.tgz
-        version: file:ignore/packages/daxur-studios-mermaid-runtime-0.3.0.tgz(@angular/cdk@22.3.5(99b76a44697f9f2e2e0348d53c63144a))(@angular/common@22.3.4(@angular/core@22.3.4(@angular/compiler@22.3.4)(rxjs@7.8.2)(zone.js@0.15.1))(rxjs@7.8.2))(@angular/core@22.3.4(@angular/compiler@22.3.4)(rxjs@7.8.2)(zone.js@0.15.1))(@angular/material@22.3.5(b141fcfc3a08734aff421e1f607a7f43))(mermaid@11.17.2)(rxjs@7.8.2)
+        specifier: file:ignore/packages/daxur-studios-mermaid-runtime-0.3.0-0ecca1947329.tgz
+        version: file:ignore/packages/daxur-studios-mermaid-runtime-0.3.0-0ecca1947329.tgz(@angular/cdk@22.3.5(99b76a44697f9f2e2e0348d53c63144a))(@angular/common@22.3.4(@angular/core@22.3.4(@angular/compiler@22.3.4)(rxjs@7.8.2)(zone.js@0.15.1))(rxjs@7.8.2))(@angular/core@22.3.4(@angular/compiler@22.3.4)(rxjs@7.8.2)(zone.js@0.15.1))(@angular/material@22.3.5(b141fcfc3a08734aff421e1f607a7f43))(mermaid@11.17.2)(rxjs@7.8.2)
       '@daxur-studios/portal-layout':
         specifier: file:ignore/packages/daxur-studios-portal-layout-0.1.0.tgz
         version: file:ignore/packages/daxur-studios-portal-layout-0.1.0.tgz(@angular/cdk@22.3.5(99b76a44697f9f2e2e0348d53c63144a))(@angular/common@22.3.4(@angular/core@22.3.4(@angular/compiler@22.3.4)(rxjs@7.8.2)(zone.js@0.15.1))(rxjs@7.8.2))(@angular/core@22.3.4(@angular/compiler@22.3.4)(rxjs@7.8.2)(zone.js@0.15.1))
@@ -472,16 +472,16 @@ packages:
     resolution: {integrity: sha512-ooWCrlZP11i8GImSjTHYHLkvFDP48nS4+204nGb1RiX/WXYHmJA2III9/e2DWVabCESdW7hBAEzHRqUn9OUVvQ==}
     engines: {node: '>=0.1.90'}
 
-  '@daxur-studios/mermaid-runtime@file:ignore/packages/daxur-studios-mermaid-runtime-0.3.0.tgz':
-    resolution: {integrity: sha512-mOt9mXtw0KnFSsHSqwO0xCfWKq3utWeFruNXah5EJoefQWOEJoSj6vELCvdkxIIHCtAMGkZgYEknRYTH/kH2sQ==, tarball: file:ignore/packages/daxur-studios-mermaid-runtime-0.3.0.tgz}
+  '@daxur-studios/mermaid-runtime@file:ignore/packages/daxur-studios-mermaid-runtime-0.3.0-0ecca1947329.tgz':
+    resolution: {integrity: sha512-jCF/+haYqcUk8xs27+pAOKRIbiOcfMXMIjAUaUPlN6YM/rkGXRf5HOg6CSGRRB7q5VJJl4FMt4iQIy86GA9m/w==, tarball: file:ignore/packages/daxur-studios-mermaid-runtime-0.3.0-0ecca1947329.tgz}
     version: 0.3.0
     peerDependencies:
-      '@angular/cdk': ^20.0.0 || ^21.0.0 || ^22.0.0
-      '@angular/common': ^20.3.0 || ^21.0.0 || ^22.0.0
-      '@angular/core': ^20.3.0 || ^21.0.0 || ^22.0.0
-      '@angular/material': ^20.0.0 || ^21.0.0 || ^22.0.0
+      '@angular/cdk': ^22.0.0
+      '@angular/common': ^22.0.0
+      '@angular/core': ^22.0.0
+      '@angular/material': ^22.0.0
       mermaid: ^11.16.0
-      ngx-markdown: ^20.1.0 || ^21.0.0 || ^22.0.0
+      ngx-markdown: ^22.1.0
       rxjs: ~7.8.0
     peerDependenciesMeta:
       ngx-markdown:
@@ -4796,7 +4796,7 @@ snapshots:
 
   '@colors/colors@1.5.0': {}
 
-  '@daxur-studios/mermaid-runtime@file:ignore/packages/daxur-studios-mermaid-runtime-0.3.0.tgz(@angular/cdk@22.3.5(99b76a44697f9f2e2e0348d53c63144a))(@angular/common@22.3.4(@angular/core@22.3.4(@angular/compiler@22.3.4)(rxjs@7.8.2)(zone.js@0.15.1))(rxjs@7.8.2))(@angular/core@22.3.4(@angular/compiler@22.3.4)(rxjs@7.8.2)(zone.js@0.15.1))(@angular/material@22.3.5(b141fcfc3a08734aff421e1f607a7f43))(mermaid@11.17.2)(rxjs@7.8.2)':
+  '@daxur-studios/mermaid-runtime@file:ignore/packages/daxur-studios-mermaid-runtime-0.3.0-0ecca1947329.tgz(@angular/cdk@22.3.5(99b76a44697f9f2e2e0348d53c63144a))(@angular/common@22.3.4(@angular/core@22.3.4(@angular/compiler@22.3.4)(rxjs@7.8.2)(zone.js@0.15.1))(rxjs@7.8.2))(@angular/core@22.3.4(@angular/compiler@22.3.4)(rxjs@7.8.2)(zone.js@0.15.1))(@angular/material@22.3.5(b141fcfc3a08734aff421e1f607a7f43))(mermaid@11.17.2)(rxjs@7.8.2)':
     dependencies:
       '@angular/cdk': 22.3.5(99b76a44697f9f2e2e0348d53c63144a)
       '@angular/common': 22.3.4(@angular/core@22.3.4(@angular/compiler@22.3.4)(rxjs@7.8.2)(zone.js@0.15.1))(rxjs@7.8.2)

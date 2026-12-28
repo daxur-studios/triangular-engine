@@ -59,7 +59,7 @@
     "@angular/platform-browser": "22.3.4",
     "@angular/platform-browser-dynamic": "22.3.4",
     "@angular/router": "22.3.4",
-    "@daxur-studios/mermaid-runtime": "file:ignore/packages/daxur-studios-mermaid-runtime-0.3.0.tgz",
+    "@daxur-studios/mermaid-runtime": "file:ignore/packages/daxur-studios-mermaid-runtime-0.3.0-0ecca1947329.tgz",
     "@daxur-studios/portal-layout": "file:ignore/packages/daxur-studios-portal-layout-0.1.0.tgz",
     "@daxur-studios/ui": "file:ignore/packages/daxur-studios-ui-0.0.1-97cda80f0c02.tgz",
     "brepjs": "^20.28.3",
