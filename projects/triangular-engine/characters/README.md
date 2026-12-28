@@ -230,7 +230,7 @@ The capsule face's placement maths is exported as named probes. `buildCapsuleFac
   - `characterSegmentEllipsoidEntry` and `characterSegmentCapsuleEntry` test whether something blocks a line of sight.
   - `transformCharacterPoint`, `transformCharacterEllipsoid` and `transformCharacterCapsule` take probes from the torso frame to the world with a column-major 4×4 matrix (`torsoGroup.matrixWorld.elements`).
 
-A Karma spec in `triangular-engine/procedural` checks the projected probes against a flat ID-colour render of the actor. At 640×360 they agree within one pixel in front, three-quarter and profile views.
+A headless Chromium spec in `triangular-engine/procedural` checks the projected probes against a flat ID-colour render of the actor. At 640×360 they agree within one pixel in front, three-quarter and profile views.
 
 ### Capsule Space Cats (four-legged)
 
