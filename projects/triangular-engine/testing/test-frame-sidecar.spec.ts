@@ -59,6 +59,6 @@ describe('per-frame sidecar log', () => {
     expect(log.record(MAX_TEST_FRAME_SIDECAR_ROWS)).toBeUndefined();
     const sidecar = log.sidecar();
     expect(sidecar.frames.length).toBe(MAX_TEST_FRAME_SIDECAR_ROWS);
-    expect(sidecar.truncated).toBeTrue();
+    expect(sidecar.truncated).toBe(true);
   });
 });

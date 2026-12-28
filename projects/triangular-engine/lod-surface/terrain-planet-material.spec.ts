@@ -83,7 +83,7 @@ describe('TerrainPlanetMaterial', () => {
     expect(material.maskShadowNode).toBeNull();
     // The layer stacks are the base class's: ids unchanged, and the program cache key tells it apart from the globe's.
     expect(material.stackKey).toBe('morph:true/false;layers:base;occluders:;emissives:');
-    expect(material.customProgramCacheKey().endsWith('|stage:lodTerrain')).toBeTrue();
+    expect(material.customProgramCacheKey().endsWith('|stage:lodTerrain')).toBe(true);
     expect(material.stageOverride?.id).toBe('lodTerrain');
     expect(body.surface.nodes.up).toBeTruthy();
     body.dispose();
@@ -126,7 +126,7 @@ describe('TerrainPlanetMaterial', () => {
 
     const lit = await centrePixel(body, camera, [0, 0, 1]);
     const dark = await centrePixel(body, camera, [0, 0, -1]);
-    expect(lit.every(Number.isFinite)).toBeTrue();
+    expect(lit.every(Number.isFinite)).toBe(true);
     expect(lit[3]).toBeGreaterThan(0.99);
     // The cell colour (green dominant), brightened by a sun at the viewer's back, near black with the sun behind the planet.
     expect(lit[1]).toBeGreaterThan(lit[0]);
@@ -143,7 +143,7 @@ describe('TerrainPlanetMaterial', () => {
     expect(material.stackKey).toContain('layers:base|cellLookup');
     expect(material.cells).toBeDefined();
     expect(material.cellLookupMs).toBeGreaterThanOrEqual(0);
-    const disposeCells = spyOn(material.cells!, 'dispose').and.callThrough();
+    const disposeCells = vi.spyOn(material.cells!, 'dispose');
     material.dispose();
     expect(disposeCells).toHaveBeenCalledTimes(1);
   });
@@ -317,8 +317,8 @@ describe('TerrainPlanetMaterial', () => {
     body.update(camera, 64);
     const flat = await centrePixel(body, camera, [0, 0, 1]);
 
-    expect(globe.every(Number.isFinite)).toBeTrue();
-    expect(flat.every(Number.isFinite)).toBeTrue();
+    expect(globe.every(Number.isFinite)).toBe(true);
+    expect(flat.every(Number.isFinite)).toBe(true);
     expect(globe[3]).toBeGreaterThan(0.99);
     body.dispose();
     cells.dispose();

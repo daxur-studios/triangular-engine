@@ -81,7 +81,7 @@ describe('FlatTerrainComponent', () => {
 
   it('stays hidden until compileAsync has compiled its mesh, and warms again after a rebuild', async () => {
     const resolvers: (() => void)[] = [];
-    const compileAsync = jasmine.createSpy('compileAsync').and.callFake(() => new Promise<void>((resolve) => resolvers.push(resolve)));
+    const compileAsync = vi.fn().mockImplementation(() => new Promise<void>((resolve) => resolvers.push(resolve)));
     engine.renderer = { isWebGPURenderer: true, domElement: { height: 1080 }, compileAsync };
     const flush = () => new Promise<void>((resolve) => setTimeout(resolve));
     const fixture = TestBed.createComponent(FlatTerrainComponent);
@@ -90,25 +90,26 @@ describe('FlatTerrainComponent', () => {
     const terrain = fixture.componentInstance.terrain()!;
     beforeRender$.next();
     await flush();
-    expect(compileAsync).toHaveBeenCalledOnceWith(terrain.surface.mesh, camera, scene);
-    expect(terrain.object.visible).toBeFalse();
+    expect(compileAsync).toHaveBeenCalledTimes(1);
+    expect(compileAsync).toHaveBeenCalledWith(terrain.surface.mesh, camera, scene);
+    expect(terrain.object.visible).toBe(false);
     expect(terrain.stats.drawn).toBeGreaterThan(0);
 
     resolvers[0]();
     await flush();
     beforeRender$.next();
-    expect(terrain.object.visible).toBeTrue();
+    expect(terrain.object.visible).toBe(true);
 
     fixture.componentRef.setInput('patchCells', 32);
     fixture.detectChanges();
     beforeRender$.next();
-    expect(terrain.object.visible).toBeFalse();
+    expect(terrain.object.visible).toBe(false);
     await flush();
     expect(compileAsync).toHaveBeenCalledTimes(2);
     resolvers[1]();
     await flush();
     beforeRender$.next();
-    expect(terrain.object.visible).toBeTrue();
+    expect(terrain.object.visible).toBe(true);
     fixture.destroy();
   });
 
@@ -116,7 +117,7 @@ describe('FlatTerrainComponent', () => {
     const resolvers: (() => void)[] = [];
     let running = 0;
     let mostRunning = 0;
-    const compileAsync = jasmine.createSpy('compileAsync').and.callFake(() => {
+    const compileAsync = vi.fn().mockImplementation(() => {
       mostRunning = Math.max(mostRunning, ++running);
       return new Promise<void>((resolve) => resolvers.push(() => { running--; resolve(); }));
     });
@@ -141,19 +142,19 @@ describe('FlatTerrainComponent', () => {
     fixture.detectChanges();
     beforeRender$.next();
     expect(compileAsync).toHaveBeenCalledTimes(1);
-    expect(first.object.visible).toBeFalse();
+    expect(first.object.visible).toBe(false);
 
     // The first compile ends; only the current mesh is compiled next (the one in between was replaced).
     resolvers[0]();
     await flush();
     expect(compileAsync).toHaveBeenCalledTimes(2);
-    expect(compileAsync.calls.argsFor(1)[0]).toBe(first.surface.mesh);
-    expect(compileAsync.calls.argsFor(1)[0]).not.toBe(firstMesh);
-    expect(compileAsync.calls.argsFor(1)[0]).not.toBe(secondMesh);
+    expect(compileAsync.mock.calls[1][0]).toBe(first.surface.mesh);
+    expect(compileAsync.mock.calls[1][0]).not.toBe(firstMesh);
+    expect(compileAsync.mock.calls[1][0]).not.toBe(secondMesh);
     resolvers[1]();
     await flush();
     beforeRender$.next();
-    expect(first.object.visible).toBeTrue();
+    expect(first.object.visible).toBe(true);
     expect(mostRunning).toBe(1);
     fixture.destroy();
   });

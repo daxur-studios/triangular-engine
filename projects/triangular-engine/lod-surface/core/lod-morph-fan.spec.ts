@@ -35,7 +35,7 @@ describe('lod-morph-fan: which leaves', () => {
     const tilted = projectionBasis(20, 35);
     const leaf = interiorLeafOf(3, 20, 35);
     expect(poleFanLeafPole(tilted, FAN_STEPS, leaf.face, leaf.i * span, leaf.j * span, span, FAN_DOMAIN.warp)?.kind).toBe('interior');
-    expect(leafTorn(tilted, FAN_STEPS, leaf.face, leaf.i * span, leaf.j * span, span, FAN_DOMAIN.warp)).toBeTrue();
+    expect(leafTorn(tilted, FAN_STEPS, leaf.face, leaf.i * span, leaf.j * span, span, FAN_DOMAIN.warp)).toBe(true);
   });
 
   it('takes the pole leaves of a selector in its order, with the leaf longitude and the corner\'s edges', () => {
@@ -44,7 +44,7 @@ describe('lod-morph-fan: which leaves', () => {
     for (const leaf of leaves) {
       expect(leaf.pole.kind).toBe('corner');
       expect(leaf.cap).toBeDefined();
-      expect(Number.isFinite(leaf.leafLon)).toBeTrue();
+      expect(Number.isFinite(leaf.leafLon)).toBe(true);
     }
     // A plain leaf far from the pole is no fan leaf.
     const plain = leavesOf([{ face: 0, level: 3, i: 1, j: 1 }], 0, 0);
@@ -55,9 +55,9 @@ describe('lod-morph-fan: which leaves', () => {
   it('keeps the set of pole leaves and their masks as the rebuild rule sees them', () => {
     const a = leavesOf(cornerLeavesOf(3), 0, 0);
     const b = leavesOf(cornerLeavesOf(3).map((l, k) => (k === 0 ? { ...l, mask: 1 } : l)), 0, 0);
-    expect(sameFanLeaf(a[0], a[0])).toBeTrue();
-    expect(sameFanLeaf(a[0], b[0])).toBeFalse();
-    expect(sameFanLeaf(a[1], b[1])).toBeTrue();
+    expect(sameFanLeaf(a[0], a[0])).toBe(true);
+    expect(sameFanLeaf(a[0], b[0])).toBe(false);
+    expect(sameFanLeaf(a[1], b[1])).toBe(true);
   });
 });
 
@@ -85,7 +85,7 @@ describe('lod-morph-fan: the corner case (centre 0, 0)', () => {
     expect(specs.layout.length).toBe(4);
     expect(specs.data.length).toBe(specs.vertexCount * FAN_SPEC_STRIDE);
     // NaN is a legal value of the chord's pole longitude column (no pole longitude); every other value is finite.
-    expect(Array.from(specs.data).filter((x) => !Number.isNaN(x)).every((x) => Number.isFinite(x))).toBeTrue();
+    expect(Array.from(specs.data).filter((x) => !Number.isNaN(x)).every((x) => Number.isFinite(x))).toBe(true);
     expect(specs.index.length % 6).toBe(0);
     expect(specs.index.length / 3).toBeGreaterThan(0);
     let top = 0;
@@ -110,7 +110,7 @@ describe('lod-morph-fan: the corner case (centre 0, 0)', () => {
     for (let j = 0; j < rays; j++) {
       const v = (first + j * rings + rings - 1) * FAN_SPEC_STRIDE;
       if (specs.data[v + FAN_COLUMN.KIND] === 1) expect(specs.data[v + FAN_COLUMN.C]).toBe(0);
-      else expect(Number.isNaN(specs.data[v + FAN_COLUMN.POLE_LON])).toBeFalse();
+      else expect(Number.isNaN(specs.data[v + FAN_COLUMN.POLE_LON])).toBe(false);
     }
   });
 });
@@ -203,15 +203,15 @@ describe('lod-morph-fan: the topology\'s rebuild rule', () => {
   it('builds once, then not for a camera move (a new selector of the same pole leaves) or a morph change', () => {
     const topology = new PoleFanTopology();
     expect(topology.specs).toBeUndefined();
-    expect(topology.update(selector, FAN_DOMAIN, FAN_PATCH, 64, map, 1024)).toBeTrue();
+    expect(topology.update(selector, FAN_DOMAIN, FAN_PATCH, 64, map, 1024)).toBe(true);
     expect(topology.rebuilds).toBe(1);
     const built = topology.specs;
     // A camera move: the selector's version changes, its pole leaves do not.
-    expect(topology.update(fakeSelector(cornerLeavesOf(3), 2), FAN_DOMAIN, FAN_PATCH, 64, map, 1024)).toBeFalse();
+    expect(topology.update(fakeSelector(cornerLeavesOf(3), 2), FAN_DOMAIN, FAN_PATCH, 64, map, 1024)).toBe(false);
     // A morph change: the morph is not an input of the topology.
-    expect(topology.update(selector, FAN_DOMAIN, FAN_PATCH, 64, mapOf(0, 0, 0.9), 1024)).toBeFalse();
+    expect(topology.update(selector, FAN_DOMAIN, FAN_PATCH, 64, mapOf(0, 0, 0.9), 1024)).toBe(false);
     // A projection change (equirectangular): the descriptions do not depend on the map's weights.
-    expect(topology.update(selector, FAN_DOMAIN, FAN_PATCH, 64, mapOf(0, 0, 0.5, 'equirectangular'), 1024)).toBeFalse();
+    expect(topology.update(selector, FAN_DOMAIN, FAN_PATCH, 64, mapOf(0, 0, 0.5, 'equirectangular'), 1024)).toBe(false);
     expect(topology.rebuilds).toBe(1);
     expect(topology.specs).toBe(built);
   });
@@ -219,24 +219,24 @@ describe('lod-morph-fan: the topology\'s rebuild rule', () => {
   it('rebuilds for a change of the projection centre, the radius, the ray count or the pole-leaf set', () => {
     const topology = new PoleFanTopology();
     topology.update(selector, FAN_DOMAIN, FAN_PATCH, 64, map, 1024);
-    expect(topology.update(selector, FAN_DOMAIN, FAN_PATCH, 64, mapOf(0.5, 0, 0.5), 1024)).toBeTrue();
-    expect(topology.update(selector, FAN_DOMAIN, FAN_PATCH, 64, mapOf(0.5, 0, 0.5, 'equal-earth', 6_000_000), 1024)).toBeTrue();
-    expect(topology.update(selector, FAN_DOMAIN, FAN_PATCH, 64, mapOf(0.5, 0, 0.5, 'equal-earth', 6_000_000), 256)).toBeTrue();
+    expect(topology.update(selector, FAN_DOMAIN, FAN_PATCH, 64, mapOf(0.5, 0, 0.5), 1024)).toBe(true);
+    expect(topology.update(selector, FAN_DOMAIN, FAN_PATCH, 64, mapOf(0.5, 0, 0.5, 'equal-earth', 6_000_000), 1024)).toBe(true);
+    expect(topology.update(selector, FAN_DOMAIN, FAN_PATCH, 64, mapOf(0.5, 0, 0.5, 'equal-earth', 6_000_000), 256)).toBe(true);
     const masked = fakeSelector(cornerLeavesOf(3).map((l, k) => (k === 2 ? { ...l, mask: 4 } : l)));
-    expect(topology.update(masked, FAN_DOMAIN, FAN_PATCH, 64, mapOf(0.5, 0, 0.5, 'equal-earth', 6_000_000), 256)).toBeTrue();
+    expect(topology.update(masked, FAN_DOMAIN, FAN_PATCH, 64, mapOf(0.5, 0, 0.5, 'equal-earth', 6_000_000), 256)).toBe(true);
     const fewer = fakeSelector(cornerLeavesOf(3).slice(1));
-    expect(topology.update(fewer, FAN_DOMAIN, FAN_PATCH, 64, mapOf(0.5, 0, 0.5, 'equal-earth', 6_000_000), 256)).toBeTrue();
+    expect(topology.update(fewer, FAN_DOMAIN, FAN_PATCH, 64, mapOf(0.5, 0, 0.5, 'equal-earth', 6_000_000), 256)).toBe(true);
     expect(topology.rebuilds).toBe(6);
   });
 
   it('builds an empty fan when no drawn leaf is a pole leaf, does not rebuild for that again, and reset forgets the descriptions', () => {
     const topology = new PoleFanTopology();
     const plain = fakeSelector([{ face: 0, level: 3, i: 1, j: 1 }]);
-    expect(topology.update(plain, FAN_DOMAIN, FAN_PATCH, 64, map, 1024)).toBeTrue();
+    expect(topology.update(plain, FAN_DOMAIN, FAN_PATCH, 64, map, 1024)).toBe(true);
     expect(topology.specs?.vertexCount).toBe(0);
-    expect(topology.update(plain, FAN_DOMAIN, FAN_PATCH, 64, map, 1024)).toBeFalse();
+    expect(topology.update(plain, FAN_DOMAIN, FAN_PATCH, 64, map, 1024)).toBe(false);
     topology.reset();
     expect(topology.specs).toBeUndefined();
-    expect(topology.update(plain, FAN_DOMAIN, FAN_PATCH, 64, map, 1024)).toBeTrue();
+    expect(topology.update(plain, FAN_DOMAIN, FAN_PATCH, 64, map, 1024)).toBe(true);
   });
 });

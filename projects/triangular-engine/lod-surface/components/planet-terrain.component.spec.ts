@@ -1,3 +1,4 @@
+import type { MockInstance } from 'vitest';
 import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
@@ -53,7 +54,7 @@ describe('PlanetTerrainComponent', () => {
     expect(settings.cellPixels).toBe(4);
     expect(settings.patchCells).toBe(16);
     expect(settings.hysteresis).toBe(0.15);
-    expect(settings.cull).toBeTrue();
+    expect(settings.cull).toBe(true);
     expect(settings.mode).toBe('distance');
     // Flat heights plus the default detail noise: the selector's bound is the noise's, not zero and not the bumps'.
     expect(settings.heightBoundM).toBeGreaterThan(0);
@@ -81,7 +82,7 @@ describe('PlanetTerrainComponent', () => {
     expect(settings.leafCap).toBe(512);
     expect(settings.cellPixels).toBe(8);
     expect(settings.hysteresis).toBe(0);
-    expect(settings.cull).toBeFalse();
+    expect(settings.cull).toBe(false);
     expect(settings.heightBoundM).toBe(bumps.boundM);
 
     // A different source, leaf cap and noise switch change the shader or its capacity, so the mesh was remade.
@@ -134,10 +135,10 @@ describe('PlanetTerrainComponent', () => {
     fixture.componentRef.setInput('leafCap', 256);
     fixture.detectChanges();
     const terrain = fixture.componentInstance.terrain()!;
-    expect(terrain.object.visible).toBeFalse();
+    expect(terrain.object.visible).toBe(false);
 
     beforeRender$.next();
-    expect(terrain.object.visible).toBeTrue();
+    expect(terrain.object.visible).toBe(true);
     expect(terrain.stats.leaves).toBeGreaterThan(6);
     expect(terrain.stats.drawn).toBeGreaterThan(0);
     expect(terrain.stats.drawn).toBeLessThanOrEqual(terrain.stats.leaves);
@@ -158,7 +159,7 @@ describe('PlanetTerrainComponent', () => {
     const fixture = create();
     const terrain = fixture.componentInstance.terrain()!;
     beforeRender$.next();
-    expect(terrain.object.visible).toBeFalse();
+    expect(terrain.object.visible).toBe(false);
     expect(terrain.stats.leaves).toBe(0);
     fixture.destroy();
   });
@@ -166,7 +167,7 @@ describe('PlanetTerrainComponent', () => {
   it('uses a supplied material and leaves its disposal to the caller', async () => {
     const { MeshBasicNodeMaterial } = await import('three/webgpu');
     const material = new MeshBasicNodeMaterial();
-    const dispose = spyOn(material, 'dispose').and.callThrough();
+    const dispose = vi.spyOn(material, 'dispose');
     const fixture = create();
     fixture.componentRef.setInput('material', material);
     fixture.detectChanges();
@@ -196,12 +197,12 @@ describe('PlanetTerrainComponent', () => {
   describe('pipeline warm-up', () => {
     interface Pending { readonly mesh: unknown; readonly meshVisible: boolean; resolve(): void; reject(error: unknown): void }
     let pending: Pending[];
-    let compileAsync: jasmine.Spy;
+    let compileAsync: MockInstance;
     const flush = () => new Promise<void>((resolve) => setTimeout(resolve));
 
     beforeEach(() => {
       pending = [];
-      compileAsync = jasmine.createSpy('compileAsync').and.callFake((mesh: { visible: boolean }) => new Promise<void>((resolve, reject) => {
+      compileAsync = vi.fn().mockImplementation((mesh: { visible: boolean }) => new Promise<void>((resolve, reject) => {
         pending.push({ mesh, meshVisible: mesh.visible, resolve, reject });
       }));
       engine.renderer = { ...webGpu, compileAsync };
@@ -213,28 +214,28 @@ describe('PlanetTerrainComponent', () => {
       beforeRender$.next();
       await flush();
       expect(compileAsync).toHaveBeenCalledTimes(1);
-      const [batch, view, target] = compileAsync.calls.mostRecent().args;
+      const [batch, view, target] = compileAsync.mock.lastCall!;
       expect(view).toBe(camera);
       expect(target).toBe(scene);
       const [ground, fan] = batch.children;
       expect(ground).toBe(terrain.surface.mesh);
       expect(fan.material).toBe(terrain.surface.poleFanMesh!.material);
-      expect(fan.visible).toBeTrue();
-      expect(terrain.surface.poleFanMesh!.visible).toBeFalse();
+      expect(fan.visible).toBe(true);
+      expect(terrain.surface.poleFanMesh!.visible).toBe(false);
       expect(terrain.object.children).toEqual([terrain.surface.mesh]);
       // The mesh is compiled, not its group: the group is hidden, which compileAsync would skip.
-      expect(pending[0].meshVisible).toBeTrue();
-      expect(terrain.object.visible).toBeFalse();
+      expect(pending[0].meshVisible).toBe(true);
+      expect(terrain.object.visible).toBe(false);
       expect(terrain.stats.drawn).toBeGreaterThan(0);
 
       beforeRender$.next();
       expect(compileAsync).toHaveBeenCalledTimes(1);
-      expect(terrain.object.visible).toBeFalse();
+      expect(terrain.object.visible).toBe(false);
 
       pending[0].resolve();
       await flush();
       beforeRender$.next();
-      expect(terrain.object.visible).toBeTrue();
+      expect(terrain.object.visible).toBe(true);
       fixture.destroy();
     });
 
@@ -246,28 +247,28 @@ describe('PlanetTerrainComponent', () => {
       pending[0].resolve();
       await flush();
       beforeRender$.next();
-      expect(terrain.object.visible).toBeTrue();
+      expect(terrain.object.visible).toBe(true);
 
       fixture.componentRef.setInput('cellPixels', 6);
       fixture.detectChanges();
       beforeRender$.next();
       expect(compileAsync).toHaveBeenCalledTimes(1);
-      expect(terrain.object.visible).toBeTrue();
+      expect(terrain.object.visible).toBe(true);
 
       const firstMesh = terrain.surface.mesh;
       fixture.componentRef.setInput('leafCap', 512);
       fixture.detectChanges();
       expect(terrain.surface.mesh).not.toBe(firstMesh);
       beforeRender$.next();
-      expect(terrain.object.visible).toBeFalse();
+      expect(terrain.object.visible).toBe(false);
       await flush();
       expect(compileAsync).toHaveBeenCalledTimes(2);
-      expect(compileAsync.calls.mostRecent().args[0].children[0]).toBe(terrain.surface.mesh);
+      expect(compileAsync.mock.lastCall![0].children[0]).toBe(terrain.surface.mesh);
 
       pending[1].resolve();
       await flush();
       beforeRender$.next();
-      expect(terrain.object.visible).toBeTrue();
+      expect(terrain.object.visible).toBe(true);
       fixture.destroy();
     });
 
@@ -285,13 +286,13 @@ describe('PlanetTerrainComponent', () => {
       pending[0].resolve();
       await flush();
       beforeRender$.next();
-      expect(terrain.object.visible).toBeFalse();
+      expect(terrain.object.visible).toBe(false);
       expect(compileAsync).toHaveBeenCalledTimes(2);
 
       pending[1].resolve();
       await flush();
       beforeRender$.next();
-      expect(terrain.object.visible).toBeTrue();
+      expect(terrain.object.visible).toBe(true);
       fixture.destroy();
     });
 
@@ -308,7 +309,7 @@ describe('PlanetTerrainComponent', () => {
       pending[0].reject(failure);
       await flush();
       beforeRender$.next();
-      expect(terrain.object.visible).toBeTrue();
+      expect(terrain.object.visible).toBe(true);
       expect(errors).toEqual([{ phase: 'compile', error: failure }]);
       fixture.destroy();
     });
@@ -337,18 +338,18 @@ describe('PlanetTerrainComponent', () => {
       beforeRender$.next();
       await flush();
       expect(compileAsync).toHaveBeenCalledTimes(1);
-      const [root, view, target] = compileAsync.calls.first().args;
-      expect(root.visible).toBeTrue();
+      const [root, view, target] = compileAsync.mock.calls[0];
+      expect(root.visible).toBe(true);
       expect(root.children.length).toBe(meshes.length);
       meshes.forEach((mesh,i) => expect(root.children[i].children[0]).toBe(mesh));
       expect(view).toBe(camera);
       expect(target).toBe(scene);
       meshes.forEach((mesh, i) => expect(mesh.parent).toBe(parents[i]));
-      expect(bodies.every(b => !b.object.visible)).toBeTrue();
+      expect(bodies.every(b => !b.object.visible)).toBe(true);
       pending[0].resolve();
       await flush();
       beforeRender$.next();
-      expect(bodies.every(b => b.object.visible)).toBeTrue();
+      expect(bodies.every(b => b.object.visible)).toBe(true);
       fixtures.forEach(f => f.destroy());
     });
 
@@ -359,7 +360,7 @@ describe('PlanetTerrainComponent', () => {
       sea.destroy();
       await flush();
       expect(compileAsync).toHaveBeenCalledTimes(1);
-      const [batch, view, target] = compileAsync.calls.first().args;
+      const [batch, view, target] = compileAsync.mock.calls[0];
       expect(batch.children[0]).toBe(land.componentInstance.terrain()!.surface.mesh);
       expect(batch.children.length).toBe(2);
       expect(view).toBe(camera);
@@ -375,7 +376,7 @@ describe('PlanetTerrainComponent', () => {
       const terrain = fixture.componentInstance.terrain()!;
       beforeRender$.next();
       expect(compileAsync).not.toHaveBeenCalled();
-      expect(terrain.object.visible).toBeFalse();
+      expect(terrain.object.visible).toBe(false);
       fixture.destroy();
     });
   });
@@ -391,7 +392,7 @@ describe('PlanetTerrainComponent', () => {
     expect(sample).toBe(out);
     expect(sample.up).toEqual([0, 0, 1]);
     expect(sample.altitudeM).toBeCloseTo(5 - sample.heightM, 9);
-    expect(sample.normal.every(Number.isFinite)).toBeTrue();
+    expect(sample.normal.every(Number.isFinite)).toBe(true);
     fixture.destroy();
   });
 
@@ -404,8 +405,8 @@ describe('PlanetTerrainComponent', () => {
     fixture.detectChanges();
     const terrain = fixture.componentInstance.terrain()!;
     beforeRender$.next();
-    expect(terrain.settings.morph).toBeTrue();
-    expect(terrain.settings.poleFan).toBeTrue();
+    expect(terrain.settings.morph).toBe(true);
+    expect(terrain.settings.poleFan).toBe(true);
     expect(terrain.surface.morphState.morph).toBe(0.5);
     const map = terrain.surface.morphState.map!;
     expect(map.projection).toBe('equirectangular');
@@ -571,8 +572,8 @@ describe('PlanetTerrainComponent inside <planet>', () => {
     beforeRender$.next();
     expect(errors).toEqual([]);
     expect(terrain.settings.domain.kind).toBe('sphere');
-    expect(terrain.settings.morph).toBeTrue();
-    expect(terrain.settings.poleFan).toBeTrue();
+    expect(terrain.settings.morph).toBe(true);
+    expect(terrain.settings.poleFan).toBe(true);
     expect(terrain.surface.morphState.morph).toBe(0.5);
     expect(terrain.selector.hook).toBeInstanceOf(StretchMetric);
     expect((terrain as unknown as { morphCulling: string }).morphCulling).toBe('bent-bounds');
@@ -644,7 +645,7 @@ describe('PlanetTerrainComponent inside <planet>', () => {
       expect(terrain.surface.material).toBe(material);
       expect(material.dayNight.uSunDirection.value.z).toBeCloseTo(1, 6);
 
-      const dispose = spyOn(material, 'dispose').and.callThrough();
+      const dispose = vi.spyOn(material, 'dispose');
       fixture.destroy();
       expect(dispose).toHaveBeenCalledTimes(1);
     });
@@ -654,7 +655,7 @@ describe('PlanetTerrainComponent inside <planet>', () => {
       host.world.set(world);
       fixture.detectChanges();
       const first = component.terrain()!.surface.material as TerrainPlanetMaterial;
-      const disposeFirst = spyOn(first, 'dispose').and.callThrough();
+      const disposeFirst = vi.spyOn(first, 'dispose');
 
       host.world.set({ ...world, seed: 4 });
       fixture.detectChanges();
@@ -663,7 +664,7 @@ describe('PlanetTerrainComponent inside <planet>', () => {
       expect(second).not.toBe(first);
       expect(disposeFirst).toHaveBeenCalledTimes(1);
 
-      const disposeSecond = spyOn(second, 'dispose').and.callThrough();
+      const disposeSecond = vi.spyOn(second, 'dispose');
       fixture.destroy();
       expect(disposeSecond).toHaveBeenCalledTimes(1);
       expect(disposeFirst).toHaveBeenCalledTimes(1);
@@ -675,10 +676,10 @@ describe('PlanetTerrainComponent inside <planet>', () => {
       host.world.set(world);
       fixture.detectChanges();
       const owned = component.terrain()!.surface.material as TerrainPlanetMaterial;
-      const disposeOwned = spyOn(owned, 'dispose').and.callThrough();
+      const disposeOwned = vi.spyOn(owned, 'dispose');
 
       const own = new MeshBasicNodeMaterial();
-      const disposeOwn = spyOn(own, 'dispose').and.callThrough();
+      const disposeOwn = vi.spyOn(own, 'dispose');
       host.ownMaterial.set(own);
       fixture.detectChanges();
       expect(component.terrain()!.surface.material).toBe(own);

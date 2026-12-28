@@ -77,7 +77,7 @@ describe('Particle System', () => {
         gravity: [0, -9.8, 0],
         damping: 1.0,
       });
-      expect(spawned).toBeTrue();
+      expect(spawned).toBe(true);
       expect(pool.activeCount).toBe(1);
 
       // Advance by 0.1s
@@ -180,11 +180,11 @@ describe('Particle System', () => {
 
       // Pause stops new emissions but preserves alive particles
       emitter.pause();
-      expect(emitter.isPlaying()).toBeFalse();
+      expect(emitter.isPlaying()).toBe(false);
 
       // Stop clears all active particles and resets state
       emitter.stop();
-      expect(emitter.isPlaying()).toBeFalse();
+      expect(emitter.isPlaying()).toBe(false);
       expect(fixture.debugElement.children[0].componentInstance.object3D().geometry.instanceCount).toBe(0);
     });
 

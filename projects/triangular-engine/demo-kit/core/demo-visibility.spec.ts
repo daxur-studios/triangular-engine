@@ -32,7 +32,7 @@ describe('demo camera visibility', () => {
       lines.prepare([scenery]);
       expect(lines.visibility(eye, points)).toBe(1);
     }
-    expect(lines.blocked(eye, eye)).toBeFalse();
+    expect(lines.blocked(eye, eye)).toBe(false);
   });
 
   it('excludes invisible parents, meshes and proxy materials', () => {

@@ -40,7 +40,7 @@ function walk(
     if (!field.sample(x, y, out)) return { reached: false, path };
     x += out.x * 0.3;
     y += out.y * 0.3;
-    expect(grid.isPassable(Math.floor(x), Math.floor(y), unitClass)).withContext(`cell at ${x}, ${y}`).toBeTrue();
+    expect(grid.isPassable(Math.floor(x), Math.floor(y), unitClass), `cell at ${x}, ${y}`).toBe(true);
     path.push([x, y]);
   }
   return { reached: false, path };
@@ -60,18 +60,18 @@ describe('NavFlowCache field correctness', () => {
       for (let x = 0; x < 32; x++) {
         const has = field.directionAtCell(x, y, dir);
         if (!grid.isPassable(x, y, 'villager')) {
-          expect(has).withContext(`blocked ${x},${y}`).toBeFalse();
+          expect(has, `blocked ${x},${y}`).toBe(false);
           expect(field.costAtCell(x, y)).toBe(Infinity);
           continue;
         }
         if (x === 28 && y === 8) {
           expect(field.costAtCell(x, y)).toBe(0);
-          expect(has).toBeFalse();
+          expect(has).toBe(false);
           continue;
         }
         const here = field.costAtCell(x, y);
-        expect(here).withContext(`cost ${x},${y}`).toBeLessThan(Infinity);
-        expect(has).withContext(`direction ${x},${y}`).toBeTrue();
+        expect(here, `cost ${x},${y}`).toBeLessThan(Infinity);
+        expect(has, `direction ${x},${y}`).toBe(true);
         // The neighbour best aligned with the direction must be downhill (cost below this cell's).
         let aligned = -Infinity;
         let downhill = false;
@@ -88,13 +88,13 @@ describe('NavFlowCache field correctness', () => {
             }
           }
         }
-        expect(downhill).withContext(`direction at ${x},${y} points downhill`).toBeTrue();
+        expect(downhill, `direction at ${x},${y} points downhill`).toBe(true);
         expect(Math.hypot(dir.x, dir.y)).toBeCloseTo(1, 1);
         checked++;
       }
     }
     expect(checked).toBeGreaterThan(300);
-    expect(walk(field, grid, 'villager', 2, 8).reached).toBeTrue();
+    expect(walk(field, grid, 'villager', 2, 8).reached).toBe(true);
   });
 
   it('routes each class through the gap it fits', () => {
@@ -107,9 +107,9 @@ describe('NavFlowCache field correctness', () => {
     const cache = new NavFlowCache(graph);
     const crossing = (unitClass: NavUnitClass): number => {
       const field = cache.field(36, 4, unitClass);
-      expect(cache.ensure(field, 3, 4).status).withContext(unitClass).toBe('ready');
+      expect(cache.ensure(field, 3, 4).status, unitClass).toBe('ready');
       const { reached, path } = walk(field, grid, unitClass, 3, 4);
-      expect(reached).withContext(unitClass).toBeTrue();
+      expect(reached, unitClass).toBe(true);
       const idx = path.findIndex((p) => p[0] >= 20);
       return path[idx][1];
     };
@@ -129,10 +129,10 @@ describe('NavFlowCache field correctness', () => {
     cache.ensure(field, 2, 2);
     const dir: NavFlowDirection = { x: 0, y: 0 };
     // Far from the portal row (7/8) the cells beside the edge still head east, not down to row 8.
-    expect(field.directionAtCell(15, 0, dir)).toBeTrue();
+    expect(field.directionAtCell(15, 0, dir)).toBe(true);
     expect(dir.x).toBeGreaterThan(0.6);
     expect(dir.y).toBeLessThan(dir.x);
-    expect(field.directionAtCell(15, 15, dir)).toBeTrue();
+    expect(field.directionAtCell(15, 15, dir)).toBe(true);
     expect(dir.x).toBeGreaterThan(0.6);
     expect(dir.y).toBeGreaterThan(-dir.x);
     // The edge cells of the upstream sector are continuous with the downstream sector's.
@@ -164,8 +164,8 @@ describe('NavFlowCache field correctness', () => {
     const field = cache.field(14, 4, 'villager');
     expect(cache.ensure(field, 2, 4).status).toBe('ready');
     const result = walk(field, grid, 'villager', 2, 4);
-    expect(result.reached).toBeTrue();
-    expect(result.path.some((p) => p[1] > 16)).toBeTrue();
+    expect(result.reached).toBe(true);
+    expect(result.path.some((p) => p[1] > 16)).toBe(true);
   });
 });
 
@@ -187,24 +187,24 @@ describe('NavFlowCache bilinear sampling', () => {
     set(3, 3, 0, 127);
     const out: NavFlowDirection = { x: 0, y: 0 };
     // At a cell centre the cell's own direction is returned.
-    expect(field.sample(2.5, 2.5, out)).toBeTrue();
+    expect(field.sample(2.5, 2.5, out)).toBe(true);
     expect(out.x).toBeCloseTo(1, 5);
     expect(out.y).toBeCloseTo(0, 5);
     // Midway between the four centres: the average.
-    expect(field.sample(3, 3, out)).toBeTrue();
+    expect(field.sample(3, 3, out)).toBe(true);
     expect(out.x).toBeCloseTo(0.5, 5);
     expect(out.y).toBeCloseTo(0.5, 5);
     // A quarter of the way along x between cells 2 and 3 on the row y = 2.5.
-    expect(field.sample(2.75, 2.5, out)).toBeTrue();
+    expect(field.sample(2.75, 2.5, out)).toBe(true);
     expect(out.x).toBeCloseTo(0.75, 5);
     expect(out.y).toBeCloseTo(0.25, 5);
     // Dropping one cell's direction renormalises over the rest.
     set(3, 3, 0, 0);
-    expect(field.sample(3, 3, out)).toBeTrue();
+    expect(field.sample(3, 3, out)).toBe(true);
     expect(out.x).toBeCloseTo(2 / 3, 5);
     expect(out.y).toBeCloseTo(1 / 3, 5);
     // Outside the grid there is nothing to blend.
-    expect(field.sample(-3, 4, out)).toBeFalse();
+    expect(field.sample(-3, 4, out)).toBe(false);
   });
 });
 
@@ -236,7 +236,7 @@ describe('NavFlowCache versions', () => {
     expect(cache.stats.builds - buildsBefore).toBe(2);
     expect(field.sectors[1]!.version).toBe(graph.versions[1]);
     expect(field.sectors[1]!.version).toBeGreaterThan(1);
-    expect(walk(field, grid, 'villager', 2, 8).reached).toBeTrue();
+    expect(walk(field, grid, 'villager', 2, 8).reached).toBe(true);
   });
 
   it('counts a request for current fields as a hit', () => {

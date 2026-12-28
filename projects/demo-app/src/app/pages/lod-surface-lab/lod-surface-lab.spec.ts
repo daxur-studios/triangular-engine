@@ -69,7 +69,7 @@ describe('Plan 059 LOD domain', () => {
           for (let k = 0; k < cells; k++) {
             const i = e === 1 ? cells - 1 : e === 3 ? 0 : k;
             const j = e === 2 ? cells - 1 : e === 0 ? 0 : k;
-            expect(neighbourCell(domain, face, level, i, j, e, cell)).toBeTrue();
+            expect(neighbourCell(domain, face, level, i, j, e, cell)).toBe(true);
             if (cell.root === face) continue;
             // Every corner of this cell on the shared edge is a corner of the neighbour cell.
             const corners = [[i, j], [i + 1, j], [i, j + 1], [i + 1, j + 1]];
@@ -81,7 +81,7 @@ describe('Plan 059 LOD domain', () => {
                 const p = cubePoint(cell.root, (cell.i + di) / cells, (cell.j + dj) / cells, warp, b);
                 return p[0] === a[0] && p[1] === a[1] && p[2] === a[2];
               });
-              expect(matches).withContext(`face ${face} edge ${e} cell ${k} -> face ${cell.root}`).toBeTrue();
+              expect(matches, `face ${face} edge ${e} cell ${k} -> face ${cell.root}`).toBe(true);
             }
           }
         }
@@ -103,7 +103,7 @@ describe('Plan 059 LOD domain', () => {
             expect(cell.root).not.toBe(face);
             // Some edge of the neighbour leads back to this cell.
             const found = [0, 1, 2, 3].some((f) => neighbourCell(sphere600, cell.root, level, cell.i, cell.j, f, back) && back.root === face && back.i === i && back.j === j);
-            expect(found).withContext(`level ${level} face ${face} edge ${e} cell ${k}`).toBeTrue();
+            expect(found, `level ${level} face ${face} edge ${e} cell ${k}`).toBe(true);
           }
         }
       }
@@ -112,8 +112,8 @@ describe('Plan 059 LOD domain', () => {
 
   it('has no neighbour past the plane border and steps inside it', () => {
     const cell: NeighbourCell = { root: 0, i: 0, j: 0 };
-    expect(neighbourCell(plane, 0, 2, 0, 1, 3, cell)).toBeFalse();
-    expect(neighbourCell(plane, 0, 2, 1, 1, 3, cell)).toBeTrue();
+    expect(neighbourCell(plane, 0, 2, 0, 1, 3, cell)).toBe(false);
+    expect(neighbourCell(plane, 0, 2, 1, 1, 3, cell)).toBe(true);
     expect([cell.i, cell.j]).toEqual([0, 1]);
     expect(EDGE_STEP.length).toBe(4);
   });
@@ -132,7 +132,7 @@ describe('Plan 059 LOD selector', () => {
     const selector = new LodSelector(settingsFor(sphere600, { mode: 'fixed', fixedLevel: 3 }));
     selector.select(viewFor(sphere600, 'orbit'));
     expect(selector.stats.leaves).toBe(6 * 4 ** 3);
-    expect(selector.stats.capHit).toBeFalse();
+    expect(selector.stats.capHit).toBe(false);
     for (let k = 0; k < selector.stats.leaves; k++) expect(selector.masks[k]).toBe(0);
   });
 
@@ -167,7 +167,7 @@ describe('Plan 059 LOD selector', () => {
   it('stops at the cap with whole cover and counts what it could not do', () => {
     const selector = new LodSelector(settingsFor(sphere600, { leafCap: 64 }));
     selector.select(viewFor(sphere600, 'eye-2m'));
-    expect(selector.stats.capHit).toBeTrue();
+    expect(selector.stats.capHit).toBe(true);
     expect(selector.stats.unmet).toBeGreaterThan(0);
     expect(selector.stats.leaves).toBeLessThanOrEqual(64 + CAP_SLACK);
     expect(coveredArea(selector)).toBeCloseTo(6, 12);
@@ -222,7 +222,7 @@ describe('Plan 059 LOD selector', () => {
           reused.select(view);
           const fresh = new LodSelector(settings);
           fresh.select(view);
-          expect(cellsOf(reused)).withContext(`round ${round} ${pose} turns ${turns}`).toEqual(cellsOf(fresh));
+          expect(cellsOf(reused), `round ${round} ${pose} turns ${turns}`).toEqual(cellsOf(fresh));
           expect(balanceIssues(reused, sphere600)).toEqual([]);
         }
       }
@@ -447,8 +447,8 @@ describe('Plan 059 selector against the plain reference', () => {
               const view = viewOfCamera(domain, camera);
               selector.select(view);
               reference.select(view);
-              expect(leavesOf(selector)).withContext(`${pose} frame ${frame}`).toEqual(reference.leaves);
-              expect(statsOf(selector)).withContext(`${pose} frame ${frame}`).toEqual(reference.stats);
+              expect(leavesOf(selector), `${pose} frame ${frame}`).toEqual(reference.leaves);
+              expect(statsOf(selector), `${pose} frame ${frame}`).toEqual(reference.stats);
             }
           }
         });
@@ -470,9 +470,9 @@ describe('Plan 059 selector against the plain reference', () => {
           selector.select(view);
           absent.select(view);
           reference.select(view);
-          expect(leavesOf(selector)).withContext(`${pose} frame ${frame}`).toEqual(reference.leaves);
-          expect(statsOf(selector)).withContext(`${pose} frame ${frame}`).toEqual(reference.stats);
-          expect({ ...selector.stats }).withContext(`${pose} frame ${frame}`).toEqual({ ...absent.stats });
+          expect(leavesOf(selector), `${pose} frame ${frame}`).toEqual(reference.leaves);
+          expect(statsOf(selector), `${pose} frame ${frame}`).toEqual(reference.stats);
+          expect({ ...selector.stats }, `${pose} frame ${frame}`).toEqual({ ...absent.stats });
         }
       }
     });
@@ -481,7 +481,7 @@ describe('Plan 059 selector against the plain reference', () => {
   it('hits the cap in the capped cases, so the priority order decides what is split', () => {
     const selector = new LodSelector(settingsFor(sphere600, { cull: true, leafCap: 300 }));
     selector.select(viewOfCamera(sphere600, poseView('horizon', sphere600)));
-    expect(selector.stats.capHit).toBeTrue();
+    expect(selector.stats.capHit).toBe(true);
     expect(selector.stats.unmet).toBeGreaterThan(0);
   });
 
@@ -500,7 +500,7 @@ describe('Plan 059 selector against the plain reference', () => {
             const level = selector.level[node];
             for (let e = 0; e < 4; e++) {
               const linked = selector.nb[node * 4 + e];
-              expect(neighbourCell(sphere600, selector.root[node], level, selector.i[node], selector.j[node], e, cell)).toBeTrue();
+              expect(neighbourCell(sphere600, selector.root[node], level, selector.i[node], selector.j[node], e, cell)).toBe(true);
               if (linked === selector.unlinked) {
                 // No node for that cell yet, so a coarser leaf covers it.
                 expect(selector.level[selector.findCovering(cell.root, level, cell.i, cell.j)]).toBeLessThan(level);
@@ -524,7 +524,7 @@ describe('Plan 059 selector against the plain reference', () => {
         const view = viewOfCamera(sphere600, poseView(pose, sphere600));
         selector.select(view);
         reference.select(view);
-        expect(leavesOf(selector)).withContext(pose).toEqual(reference.leaves);
+        expect(leavesOf(selector), pose).toEqual(reference.leaves);
       }
     }
     expect(selector.reclaims).toBeGreaterThan(0);
@@ -709,7 +709,7 @@ describe('Plan 059 bit-identical seam lattice', () => {
         const [fx, fy] = foldedGrid(cells, g, cells, 1 << 1);
         const [u, v] = gridLattice(fine, fx, fy);
         const gy = (v - coarse.v0) / coarse.step;
-        expect(Number.isInteger(gy) && gy >= 0 && gy <= cells).toBeTrue();
+        expect(Number.isInteger(gy) && gy >= 0 && gy <= cells).toBe(true);
         expect(gridLattice(coarse, 0, gy)).toEqual([u, v]);
         const a = sphereVertexF32(sphere600, steps, cubeLattice(4, u, v, steps), anchor);
         const [cu, cv] = gridLattice(coarse, 0, gy);
@@ -879,7 +879,7 @@ describe('Plan 059 suite', () => {
       crackProbe: () => Promise.reject(new Error('no probe in a zoom case')),
       environment: () => ({}),
     } as unknown as LodSurfaceTestHost;
-    spyOn(performance, 'now').and.callFake(() => now);
+    vi.spyOn(performance, 'now').mockImplementation(() => now);
     const context = {
       mode: 'quick', repetition: 1, signal: new AbortController().signal,
       wait: (ms: number) => { now += ms; return Promise.resolve(); },
@@ -887,7 +887,7 @@ describe('Plan 059 suite', () => {
     const scenario = LOD_SURFACE_TEST_HISTORY[4].scenarios.find((item) => item.id === 'zoom-sphere-600km') as TestScenario<LodSurfaceTestSettings>;
     zoom = 0;
     const observation = await createLodSurfaceTestAdapter(host).measure(scenario, context);
-    expect(observation.checks?.find((check) => check.name === 'Scenario state applied as specified')?.passed).toBeTrue();
+    expect(observation.checks?.find((check) => check.name === 'Scenario state applied as specified')?.passed).toBe(true);
     expect(zoom).toBeUndefined();
   });
 
@@ -906,7 +906,7 @@ describe('Plan 059 suite', () => {
         errors: () => error, resetErrors: () => { error = ''; state.resets++; },
         heightSourceReady: () => true, pipelineReady: () => now >= pipelineAt,
       } as unknown as LodSurfaceTestHost;
-      spyOn(performance, 'now').and.callFake(() => now);
+      vi.spyOn(performance, 'now').mockImplementation(() => now);
       const context = {
         mode: 'quick', repetition: 1, signal: new AbortController().signal,
         wait: (ms: number) => {
@@ -927,12 +927,12 @@ describe('Plan 059 suite', () => {
 
     it('throws when a settle sees a third readback timeout', async () => {
       const { host, context } = settleHost([{ at: 20, error: TIMEOUT }, { at: 40, error: TIMEOUT }, { at: 60, error: TIMEOUT }]);
-      await expectAsync(createLodSurfaceTestAdapter(host).ready!(context, scenario)).toBeRejectedWithError(/at most 2 tolerated/);
+      await expect(createLodSurfaceTestAdapter(host).ready!(context, scenario)).rejects.toThrow(/at most 2 tolerated/);
     });
 
     it('still throws on any other engine error', async () => {
       const { host, context } = settleHost([{ at: 20, error: 'render: boom' }]);
-      await expectAsync(createLodSurfaceTestAdapter(host).ready!(context, scenario)).toBeRejectedWithError('render: boom');
+      await expect(createLodSurfaceTestAdapter(host).ready!(context, scenario)).rejects.toThrow('render: boom');
     });
 
     it('does not settle while the surface pipeline is still compiling', async () => {
@@ -959,7 +959,7 @@ describe('Plan 059 suite', () => {
         crackProbe: () => { error ||= probeError; return Promise.resolve({ cracks: 0, masked: 0, surface: 10, background: 10, width: 4, height: 4 }); },
         environment: () => ({}),
       } as unknown as LodSurfaceTestHost;
-      spyOn(performance, 'now').and.callFake(() => now);
+      vi.spyOn(performance, 'now').mockImplementation(() => now);
       const context = {
         mode: 'quick', repetition: 1, signal: new AbortController().signal,
         wait: (ms: number) => { now += ms; return Promise.resolve(); },
@@ -972,26 +972,26 @@ describe('Plan 059 suite', () => {
 
     it('clears and counts a readback timeout that only the probe introduced', async () => {
       const result = await measureStill('', TIMEOUT);
-      expect(result.check?.passed).toBeTrue();
+      expect(result.check?.passed).toBe(true);
       expect(result.error()).toBe('');
       expect(result.observation.details?.['probeTimerErrorsTolerated']).toBe(1);
     });
 
     it('still fails a readback timeout inside the measured window, even if the probe adds none', async () => {
       const result = await measureStill(TIMEOUT, '');
-      expect(result.check?.passed).toBeFalse();
+      expect(result.check?.passed).toBe(false);
       expect(result.observation.details?.['probeTimerErrorsTolerated']).toBeUndefined();
     });
 
     it('keeps an error that was there before the probe', async () => {
       const before = await measureStill(TIMEOUT, TIMEOUT);
-      expect(before.check?.passed).toBeFalse();
+      expect(before.check?.passed).toBe(false);
       expect(before.observation.details?.['probeTimerErrorsTolerated']).toBeUndefined();
     });
 
     it('keeps a non-timer error the probe causes', async () => {
       const other = await measureStill('', 'render: boom');
-      expect(other.check?.passed).toBeFalse();
+      expect(other.check?.passed).toBe(false);
       expect(other.error()).toBe('render: boom');
     });
   });
@@ -1009,9 +1009,9 @@ describe('Plan 059 suite', () => {
       onRenderComplete: () => () => undefined, selectionSamples: () => [0.1], leafSamples: () => [1], levelChangeSamples: () => [0], levelChangeAllSamples: () => [0], resetSamples: () => undefined,
       isSampling: () => sampling, startSampling: () => { sampling = true; }, gpuSamplesSoFar: () => [],
       stopSampling: () => { sampling = false; return { frames: 100, cpuMedianMs: 1, cpuP95Ms: 1, wallMedianMs: 6, wallP95Ms: 6, gpuMedianMs: null, gpuSamples: 0, invalidReasons: [], verdict: 'ok' as const }; },
-      crackProbe: () => { expect(sampling).toBeFalse(); probed.push(t!); return Promise.resolve({ cracks: 0, masked: 0, surface: 10, background: 10, width: 4, height: 4 }); }, environment: () => ({}),
+      crackProbe: () => { expect(sampling).toBe(false); probed.push(t!); return Promise.resolve({ cracks: 0, masked: 0, surface: 10, background: 10, width: 4, height: 4 }); }, environment: () => ({}),
     } as unknown as LodSurfaceTestHost;
-    spyOn(performance, 'now').and.callFake(() => now);
+    vi.spyOn(performance, 'now').mockImplementation(() => now);
     const context = { mode: 'quick', repetition: 1, signal: new AbortController().signal, wait: (ms: number) => { now += ms; return Promise.resolve(); } } as unknown as TestContext;
     const scenario = { id: 'test', label: 'test', settings: { ...DEFAULT_SETTINGS, motion: 'biome-sweep' as const }, warmupMs: 0, durationMs: 100, quickMs: 100 };
     const result = await createLodSurfaceTestAdapter(host).measure(scenario, context);
@@ -1039,18 +1039,18 @@ describe('Plan 059 suite', () => {
       crackProbe: () => { probes++; return Promise.resolve({ cracks: 0, masked: 0, surface: 10, background: 10, width: 4, height: 4 }); },
       environment: () => ({}),
     } as unknown as LodSurfaceTestHost;
-    spyOn(performance, 'now').and.callFake(() => now);
+    vi.spyOn(performance, 'now').mockImplementation(() => now);
     const context = { mode: 'quick', repetition: 1, signal: new AbortController().signal, wait: (ms: number) => { now += ms; return Promise.resolve(); } } as unknown as TestContext;
     const scenario = LOD_SURFACE_TEST_HISTORY[4].scenarios.find((item) => item.id === 'sweep-sphere-600km-eye-2m') as TestScenario<LodSurfaceTestSettings>;
     sweepAt = 0;
     const observation = await createLodSurfaceTestAdapter(host).measure(scenario, context);
-    expect(observation.checks?.find((check) => check.name === 'Scenario state applied as specified')?.passed).toBeTrue();
+    expect(observation.checks?.find((check) => check.name === 'Scenario state applied as specified')?.passed).toBe(true);
     expect(sweepAt).toBeUndefined();
     expect(probes).toBe(1);
     // Quick mode runs quickMs (4 s) of the sweep clock, in 16 ms steps from 0, the last clamped to the end.
     expect(times[0]).toBe(0);
     expect(times[times.length - 1]).toBeCloseTo(4, 6);
-    expect(times.every((t, k) => k === 0 || t >= times[k - 1])).toBeTrue();
+    expect(times.every((t, k) => k === 0 || t >= times[k - 1])).toBe(true);
     const metric = (name: string) => observation.metrics?.find((item) => item.name === name);
     expect(metric('pixelsPerTriangleUpperBound')?.samples).toEqual([0.5]);
     expect(metric('drawCalls')?.samples).toEqual([1]);
@@ -1072,11 +1072,11 @@ describe('Plan 059 suite versions and hysteresis', () => {
   });
 
   it('keeps v1, v2 and terrain v1 at the single threshold they were measured with, and gives the later versions the lab default', () => {
-    for (const suite of [v1, v2, t1]) for (const scenario of suite.scenarios) expect(scenario.settings.hysteresis).withContext(`${suite.id}@${suite.version} ${scenario.id}`).toBe(0);
+    for (const suite of [v1, v2, t1]) for (const scenario of suite.scenarios) expect(scenario.settings.hysteresis, `${suite.id}@${suite.version} ${scenario.id}`).toBe(0);
     expect(DEFAULT_SETTINGS.hysteresis).toBe(0.15);
     for (const suite of [v3, v4, v5, v7, t2, t3]) {
       for (const scenario of suite.scenarios) {
-        expect(scenario.settings.hysteresis).withContext(`${suite.id}@${suite.version} ${scenario.id}`).toBe(scenario.id.endsWith('-nohyst') ? 0 : 0.15);
+        expect(scenario.settings.hysteresis, `${suite.id}@${suite.version} ${scenario.id}`).toBe(scenario.id.endsWith('-nohyst') ? 0 : 0.15);
       }
     }
   });
@@ -1107,8 +1107,8 @@ describe('Plan 059 suite versions and hysteresis', () => {
     const t6 = LOD_SURFACE_TEST_HISTORY.find((suite) => suite.id === 'lod-surface-terrain' && suite.version === 6)!;
     // Cases that name their own cell count keep it: the 16 and 64 cell baseline cases and the cells A/B.
     const named = (id: string) => /cells/.test(id);
-    for (const scenario of [...v5.scenarios, ...t7.scenarios].filter((item) => !named(item.id))) expect(scenario.settings.patchCells).withContext(scenario.id).toBe(16);
-    for (const scenario of [...v4.scenarios, ...t6.scenarios].filter((item) => !named(item.id))) expect(scenario.settings.patchCells).withContext(scenario.id).toBe(32);
+    for (const scenario of [...v5.scenarios, ...t7.scenarios].filter((item) => !named(item.id))) expect(scenario.settings.patchCells, scenario.id).toBe(16);
+    for (const scenario of [...v4.scenarios, ...t6.scenarios].filter((item) => !named(item.id))) expect(scenario.settings.patchCells, scenario.id).toBe(32);
     expect(t7.scenarios.map((scenario) => scenario.id)).toEqual(t6.scenarios.map((scenario) => scenario.id));
   });
 
@@ -1122,7 +1122,7 @@ describe('Plan 059 suite versions and hysteresis', () => {
     ]);
     expect(new Set(idsOf(v6)).size).toBe(idsOf(v6).length);
     for (const scenario of turns) {
-      expect(scenario.settings.motion).withContext(scenario.id).toBe('turn');
+      expect(scenario.settings.motion, scenario.id).toBe('turn');
       expect(scenario.settings.detailNoise).toBe(0);
       expect(scenario.settings.patchCells).toBe(16);
       expect(scenario.settings.hysteresis).toBe(0.15);
@@ -1142,7 +1142,7 @@ describe('Plan 059 suite versions and hysteresis', () => {
     for (let k = 0; k < turns.length; k += 4) {
       const [base, cap4k, cap8k, legacy] = turns.slice(k, k + 4);
       expect(base.settings.leafCap).toBe(1024);
-      expect(base.settings.cull).toBeTrue();
+      expect(base.settings.cull).toBe(true);
       expect(base.settings.cullInSelection).toBeUndefined();
       expect(base.settings.motion).toBe('turn');
       expect(cap4k.settings).toEqual({ ...base.settings, leafCap: 4096 });
@@ -1162,12 +1162,12 @@ describe('Plan 059 suite versions and hysteresis', () => {
     // Terrain v8 and every older terrain / baseline version keep the 1,024 cap they were measured with.
     for (const suite of LOD_SURFACE_TEST_HISTORY.filter((item) => item !== t9)) {
       for (const scenario of suite.scenarios.filter((item) => !/^(turn-.*-cap(4k|8k|16k)|biome-cap-)/.test(item.id))) {
-        expect(scenario.settings.leafCap).withContext(`${suite.id}@${suite.version} ${scenario.id}`).toBe(1024);
+        expect(scenario.settings.leafCap, `${suite.id}@${suite.version} ${scenario.id}`).toBe(1024);
       }
     }
-    for (const scenario of t9.scenarios.filter((item) => !item.id.startsWith('biome-cap-'))) expect(scenario.settings.leafCap).withContext(scenario.id).toBe(4096);
+    for (const scenario of t9.scenarios.filter((item) => !item.id.startsWith('biome-cap-'))) expect(scenario.settings.leafCap, scenario.id).toBe(4096);
     expect(t9.scenarios.filter((item) => item.id.startsWith('biome-cap-')).map((item) => item.settings.leafCap)).toEqual([1024, 512, 1024, 512]);
-    for (const scenario of t9.scenarios) expect(scenario.settings.cullInSelection).withContext(scenario.id).toBeUndefined();
+    for (const scenario of t9.scenarios) expect(scenario.settings.cullInSelection, scenario.id).toBeUndefined();
   });
 
   it('runs the turn variants as the default case with only the leaf cap or the culling changed', () => {
@@ -1175,7 +1175,7 @@ describe('Plan 059 suite versions and hysteresis', () => {
     for (let k = 0; k < turns.length; k += 3) {
       const [base, cap, nocull] = turns.slice(k, k + 3);
       expect(base.settings.leafCap).toBe(1024);
-      expect(base.settings.cull).toBeTrue();
+      expect(base.settings.cull).toBe(true);
       expect(cap.settings).toEqual({ ...base.settings, leafCap: TURN_UNCAPPED_LEAVES });
       expect(nocull.settings).toEqual({ ...base.settings, cull: false });
     }
@@ -1204,11 +1204,11 @@ describe('Plan 059 suite versions and hysteresis', () => {
       crackProbe: () => Promise.resolve({ cracks: 0, masked: 0, surface: 10, background: 10, width: 4, height: 4 }),
       environment: () => ({}),
     } as unknown as LodSurfaceTestHost;
-    spyOn(performance, 'now').and.callFake(() => now);
+    vi.spyOn(performance, 'now').mockImplementation(() => now);
     const context = { mode: 'quick', repetition: 1, signal: new AbortController().signal, wait: (ms: number) => { now += ms; return Promise.resolve(); } } as unknown as TestContext;
     turnAt = 0;
     const observation = await createLodSurfaceTestAdapter(host).measure(scenario, context);
-    expect(observation.checks?.find((check) => check.name === 'Scenario state applied as specified')?.passed).toBeTrue();
+    expect(observation.checks?.find((check) => check.name === 'Scenario state applied as specified')?.passed).toBe(true);
     expect(turnAt).toBeUndefined();
     expect(times[0]).toBe(0);
     expect(times[times.length - 1]).toBeCloseTo(4, 6);
@@ -1246,8 +1246,8 @@ describe('Plan 059 selector with per-node height ranges', () => {
         const selector = new LodSelector(settingsFor(domain, { heightBoundM: source.boundM, heightRanges: source, cull, leafCap: 400 }));
         for (const pose of POSE_IDS) {
           selector.select(viewFor(domain, pose));
-          expect(balanceIssues(selector, domain)).withContext(`${pose} cull ${cull}`).toEqual([]);
-          expect(coveredArea(selector)).withContext(`${pose} cull ${cull}`).toBeCloseTo(domain.kind === 'plane' ? 1 : 6, 9);
+          expect(balanceIssues(selector, domain), `${pose} cull ${cull}`).toEqual([]);
+          expect(coveredArea(selector), `${pose} cull ${cull}`).toBeCloseTo(domain.kind === 'plane' ? 1 : 6, 9);
         }
       }
       source.dispose();
@@ -1263,8 +1263,8 @@ describe('Plan 059 selector with per-node height ranges', () => {
         const view = viewOfCamera(domain, poseView(pose, domain));
         selector.select(view);
         reference.select(view);
-        expect(leavesOf(selector)).withContext(pose).toEqual(reference.leaves);
-        expect(statsOf(selector)).withContext(pose).toEqual(reference.stats);
+        expect(leavesOf(selector), pose).toEqual(reference.leaves);
+        expect(statsOf(selector), pose).toEqual(reference.stats);
       }
     });
   }
@@ -1293,7 +1293,7 @@ describe('Plan 059 selector with per-node height ranges', () => {
               domainPoint(domain, lattice.root, u / 2 ** 24, v / 2 ** 24, position, normal);
               const h = source.heightAtLattice(lattice.root, u, v);
               const distance = Math.hypot(...[0, 1, 2].map((a) => position[a] + normal[a] * h - centre[a]));
-              expect(distance).withContext(`${pose} node ${node} vertex ${gx},${gy}`).toBeLessThanOrEqual(selector.radius[node] * (1 + 1e-9) + 1e-6);
+              expect(distance, `${pose} node ${node} vertex ${gx},${gy}`).toBeLessThanOrEqual(selector.radius[node] * (1 + 1e-9) + 1e-6);
             }
           }
         }

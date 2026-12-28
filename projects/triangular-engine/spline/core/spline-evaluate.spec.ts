@@ -139,7 +139,7 @@ describe('evaluateAtRawParameter — bezier', () => {
     };
     const sample = evaluateAtRawParameter(def, 0);
     expect(lengthVec3(sample.tangent)).toBeCloseTo(1, 6);
-    expect(Number.isFinite(sample.tangent[0])).toBeTrue();
+    expect(Number.isFinite(sample.tangent[0])).toBe(true);
   });
 });
 

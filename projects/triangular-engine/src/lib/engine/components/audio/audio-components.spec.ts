@@ -72,7 +72,7 @@ describe('Audio Components', () => {
         {
           provide: LoaderService,
           useValue: {
-            loadAndCacheAudio: jasmine.createSpy('loadAndCacheAudio'),
+            loadAndCacheAudio: vi.fn(),
           },
         },
         AudioCacheService,
@@ -101,6 +101,7 @@ describe('Audio Components', () => {
     expect(audioService.activeListener()!.getMasterVolume()).toBeCloseTo(0.9, 5);
 
     host.masterVolume = 0.5;
+    fixture.changeDetectorRef.markForCheck();
     fixture.detectChanges();
     TestBed.flushEffects();
 
@@ -157,7 +158,7 @@ describe('Audio Components', () => {
     expect(ambient).toBeDefined();
     const sound = ambient.audio;
 
-    expect(sound.loop).toBeTrue();
+    expect(sound.loop).toBe(true);
     expect(sound.playbackRate).toBe(1.1);
     expect(sound.detune).toBe(100);
 
@@ -176,16 +177,16 @@ describe('Audio Components', () => {
       (c) => c.componentInstance instanceof PositionalAudioComponent,
     )?.componentInstance as PositionalAudioComponent;
 
-    expect(positional.isPlaying).toBeFalse();
+    expect(positional.isPlaying).toBe(false);
 
     await positional.play();
-    expect(positional.isPlaying).toBeTrue();
+    expect(positional.isPlaying).toBe(true);
 
     positional.pause();
-    expect(positional.isPlaying).toBeFalse();
+    expect(positional.isPlaying).toBe(false);
 
     await positional.play();
     positional.stop();
-    expect(positional.isPlaying).toBeFalse();
+    expect(positional.isPlaying).toBe(false);
   });
 });

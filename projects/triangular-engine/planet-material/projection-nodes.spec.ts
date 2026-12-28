@@ -76,8 +76,7 @@ describe('projection-nodes (TSL) vs the CPU references', () => {
         // At exactly +/-pi the branch is ambiguous: accept either side of the seam.
         const gpu = out[i * 4];
         const delta = Math.abs(gpu - cpu);
-        expect(Math.min(delta, Math.abs(delta - 2 * Math.PI)))
-          .withContext(`dir ${d} gpu ${gpu} cpu ${cpu}`)
+        expect(Math.min(delta, Math.abs(delta - 2 * Math.PI)), `dir ${d} gpu ${gpu} cpu ${cpu}`)
           .toBeLessThan(2e-4);
       });
     });
@@ -121,7 +120,7 @@ describe('projection-nodes (TSL) vs the CPU references', () => {
       const v = (k: number) => ({ x: t[k][0], y: t[k][1], z: t[k][2] });
       const cpu = triangleCrossesAntimeridian(v(0), v(1), v(2), basis);
       if (cpu) crossing++;
-      expect(out[i * 4] > 0.5).withContext(`triangle ${i}`).toBe(cpu);
+      expect(out[i * 4] > 0.5, `triangle ${i}`).toBe(cpu);
     });
     // The fixture must exercise both outcomes, or the comparison proves nothing.
     expect(crossing).toBeGreaterThan(0);
@@ -144,8 +143,8 @@ describe('projection-nodes (TSL) vs the CPU references', () => {
     pts.forEach(([lon, lat], i) => {
       const cpu = EQUIRECTANGULAR_PROJECTION.project(lon, lat, width, height);
       // GLSL/TSL flat space is centred and y-up; the CPU's is canvas space.
-      expect(out[i * 4]).withContext(`x @ ${lon},${lat}`).toBeCloseTo(cpu.x - width / 2, 2);
-      expect(out[i * 4 + 1]).withContext(`y @ ${lon},${lat}`).toBeCloseTo(height / 2 - cpu.y, 2);
+      expect(out[i * 4], `x @ ${lon},${lat}`).toBeCloseTo(cpu.x - width / 2, 2);
+      expect(out[i * 4 + 1], `y @ ${lon},${lat}`).toBeCloseTo(height / 2 - cpu.y, 2);
     });
   });
 
@@ -164,8 +163,8 @@ describe('projection-nodes (TSL) vs the CPU references', () => {
     });
     pts.forEach(([lon, lat], i) => {
       const cpu = EQUAL_EARTH_PROJECTION.project(lon, lat, width, height);
-      expect(out[i * 4]).withContext(`x @ ${lon},${lat}`).toBeCloseTo(cpu.x - width / 2, 1);
-      expect(out[i * 4 + 1]).withContext(`y @ ${lon},${lat}`).toBeCloseTo(height / 2 - cpu.y, 1);
+      expect(out[i * 4], `x @ ${lon},${lat}`).toBeCloseTo(cpu.x - width / 2, 1);
+      expect(out[i * 4 + 1], `y @ ${lon},${lat}`).toBeCloseTo(height / 2 - cpu.y, 1);
     });
   });
 });

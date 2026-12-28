@@ -52,17 +52,17 @@ describe('NavGoalSet and multi-source fields', () => {
     const set = new NavGoalSet(world.graph);
     expect(set.size).toBe(0);
     expect(set.primary).toBe(-1);
-    expect(set.add(5, 5)).toBeTrue();
-    expect(set.add(5, 5)).toBeFalse();
-    expect(set.add(40, 20)).toBeTrue();
-    expect(set.add(-1, 0)).toBeFalse();
+    expect(set.add(5, 5)).toBe(true);
+    expect(set.add(5, 5)).toBe(false);
+    expect(set.add(40, 20)).toBe(true);
+    expect(set.add(-1, 0)).toBe(false);
     expect(set.size).toBe(2);
-    expect(set.has(40, 20)).toBeTrue();
-    expect(set.has(41, 20)).toBeFalse();
+    expect(set.has(40, 20)).toBe(true);
+    expect(set.has(41, 20)).toBe(false);
     expect(set.primary).toBe(5 * 64 + 5);
     expect([...set.bySector.keys()]).toEqual([0, 6]);
-    expect(set.remove(5, 5)).toBeTrue();
-    expect(set.remove(5, 5)).toBeFalse();
+    expect(set.remove(5, 5)).toBe(true);
+    expect(set.remove(5, 5)).toBe(false);
     expect(set.primary).toBe(20 * 64 + 40);
     expect([...set.bySector.keys()]).toEqual([6]);
   });
@@ -89,7 +89,7 @@ describe('NavGoalSet and multi-source fields', () => {
     expect(crowd.stats.arrived).toBe(starts.length);
     starts.forEach((s, i) => {
       expect(crowd.state[i]).toBe(NavAgentState.Arrived);
-      expect(crowd.arrivedCell[i]).withContext(`agent ${i}`).toBe(s.want.y * 128 + s.want.x);
+      expect(crowd.arrivedCell[i], `agent ${i}`).toBe(s.want.y * 128 + s.want.x);
     });
   });
 
@@ -97,7 +97,7 @@ describe('NavGoalSet and multi-source fields', () => {
     const world = flatWorld(128, 32);
     const set = new NavGoalSet(world.graph, [8 * 128 + 4, 8 * 128 + 124]);
     const near = world.graph.findAbstractPathToAny(100, 8, set, 'villager');
-    expect(near.found).toBeTrue();
+    expect(near.found).toBe(true);
     expect(near.sectors[near.sectors.length - 1]).toBe(world.graph.sectorOf(124, 8));
     const far = world.graph.findAbstractPathToAny(20, 8, set, 'villager');
     expect(far.sectors[far.sectors.length - 1]).toBe(world.graph.sectorOf(4, 8));
@@ -116,16 +116,16 @@ describe('NavGoalSet and multi-source fields', () => {
     expect(cache.ensure(field, 110, 8).status).toBe('ready'); // corridor 6 -> 7
     const built = (s: number) => field.sectors[s]?.buildId;
     const westIds = [built(0), built(1)];
-    expect(westIds.every((id) => id !== undefined)).toBeTrue();
+    expect(westIds.every((id) => id !== undefined)).toBe(true);
     expect(field.builtSectors).toBe(4);
     const invalidations = cache.stats.invalidations;
 
-    expect(set.remove(124, 8)).toBeTrue();
+    expect(set.remove(124, 8)).toBe(true);
     cache.sync();
-    expect(cache.stats.invalidations - invalidations).withContext('sector 7 and the sector 6 seeded from it').toBe(2);
+    expect(cache.stats.invalidations - invalidations, 'sector 7 and the sector 6 seeded from it').toBe(2);
     expect(field.sectors[7]).toBeUndefined();
     expect(field.sectors[6]).toBeUndefined();
-    expect([built(0), built(1)]).withContext('the western fields were not rebuilt').toEqual(westIds);
+    expect([built(0), built(1)], 'the western fields were not rebuilt').toEqual(westIds);
 
     // The eastern agent now crosses the whole island to the remaining source; the west is reused.
     const buildsBefore = cache.stats.builds;
@@ -147,7 +147,7 @@ describe('NavGoalSet and multi-source fields', () => {
 
     set.add(104, 8); // sector 6, close to the second agent
     cache.sync();
-    expect(field.sectors[0]!.buildId).withContext('far sector untouched').toBe(westId);
+    expect(field.sectors[0]!.buildId, 'far sector untouched').toBe(westId);
     expect(cache.ensure(field, 100, 8).status).toBe('ready');
     expect(field.costAtCell(100, 8)).toBeLessThan(before / 5);
     // An empty set is unreachable, and a source added later makes the cell reachable again.
@@ -163,7 +163,7 @@ describe('NavGoalSet and multi-source fields', () => {
     const set = new NavGoalSet(world.graph, [16 * 64 + 50, 16 * 64 + 10]);
     world.placeBuilding({ x: 49, y: 15, width: 3, height: 3 });
     const path = world.graph.findAbstractPathToAny(30, 16, set, 'villager');
-    expect(path.found).toBeTrue();
+    expect(path.found).toBe(true);
     expect(path.sectors[path.sectors.length - 1]).toBe(world.graph.sectorOf(10, 16));
     world.removeBuilding({ x: 49, y: 15, width: 3, height: 3 });
     const again = world.graph.findAbstractPathToAny(40, 16, set, 'villager');
@@ -203,11 +203,11 @@ describe('road preference', () => {
 
     const road = run(0.4);
     const none = run(1);
-    expect(road.arrived).toBeTrue();
-    expect(none.arrived).toBeTrue();
-    expect(road.minY).withContext('road preferred: agent arches over the road').toBeLessThan(12);
-    expect(none.minY).withContext('no preference: agent walks the straight line').toBeGreaterThan(20);
-    expect(road.cost).withContext('the road route is cheaper than 55 cells of open ground').toBeLessThan(55 * 16);
+    expect(road.arrived).toBe(true);
+    expect(none.arrived).toBe(true);
+    expect(road.minY, 'road preferred: agent arches over the road').toBeLessThan(12);
+    expect(none.minY, 'no preference: agent walks the straight line').toBeGreaterThan(20);
+    expect(road.cost, 'the road route is cheaper than 55 cells of open ground').toBeLessThan(55 * 16);
     expect(none.cost).toBeGreaterThanOrEqual(55 * 16 - 1);
   });
 
@@ -219,7 +219,7 @@ describe('road preference', () => {
     expect(world.grid.roadMinFactor).toBe(0.25);
     expect(world.grid.cost[0]).toBe(4);
     expect(result.sectors.length).toBe(world.graph.sectorCount);
-    expect(Array.from(world.graph.versions).every((v, i) => v === before[i] + 1)).toBeTrue();
+    expect(Array.from(world.graph.versions).every((v, i) => v === before[i] + 1)).toBe(true);
     expect(world.setRoadPreference(5).dirty.width).toBe(32);
     expect(world.grid.roadMinFactor).toBe(1);
   });
@@ -234,8 +234,8 @@ describe('incremental edits', () => {
     expect(result.sectors.length).toBeGreaterThan(0);
     expect(result.sectors.length).toBeLessThan(world.graph.sectorCount / 2);
     world.graph.versions.forEach((v, s) => {
-      if (touched.has(s)) expect(v).withContext(`sector ${s}`).toBe(before[s] + 1);
-      else expect(v).withContext(`sector ${s} untouched`).toBe(before[s]);
+      if (touched.has(s)) expect(v, `sector ${s}`).toBe(before[s] + 1);
+      else expect(v, `sector ${s} untouched`).toBe(before[s]);
     });
     expect(world.graph.versions[world.graph.sectorOf(2, 2)]).toBe(before[0]);
     expect(world.stats.edits).toBe(1);
@@ -266,15 +266,15 @@ describe('incremental edits', () => {
     const edit = world.placeBuilding({ x: 70, y: 6, width: 4, height: 6 });
     cache.sync();
     for (const s of [5, 6, 7]) {
-      if (!edit.sectors.includes(s)) expect(goal.sectors[s]?.buildId).withContext(`sector ${s}`).toBe(ids[s] as number);
+      if (!edit.sectors.includes(s)) expect(goal.sectors[s]?.buildId, `sector ${s}`).toBe(ids[s] as number);
     }
-    for (const s of edit.sectors) expect(goal.sectors[s]).withContext(`rebuilt sector ${s}`).toBeUndefined();
+    for (const s of edit.sectors) expect(goal.sectors[s], `rebuilt sector ${s}`).toBeUndefined();
     expect(goal.sectors[7]?.buildId).toBe(ids[7] as number);
     expect(cache.stats.invalidations).toBeGreaterThanOrEqual(edit.sectors.length);
 
     expect(cache.ensure(goal, 8, 8).status).toBe('ready');
     const rebuilt = cache.stats.builds - buildsBefore;
-    expect(rebuilt).withContext('only dropped sectors are rebuilt').toBe(8 - goal.sectors.filter((e) => e && e.buildId === ids[e.sector]).length);
+    expect(rebuilt, 'only dropped sectors are rebuilt').toBe(8 - goal.sectors.filter((e) => e && e.buildId === ids[e.sector]).length);
     expect(goal.sectors[7]!.buildId).toBe(ids[7] as number);
   });
 
@@ -345,7 +345,7 @@ describe('incremental edits', () => {
       minY = Math.min(minY, crowd.posY[0]);
     }
     expect(crowd.state[0]).toBe(NavAgentState.Arrived);
-    expect(Math.max(20 - minY, maxY - 20)).withContext('detoured around the ridge').toBeGreaterThan(10);
+    expect(Math.max(20 - minY, maxY - 20), 'detoured around the ridge').toBeGreaterThan(10);
   });
 });
 
@@ -371,9 +371,9 @@ describe('arrival spreading', () => {
       cells.add(Math.floor(crowd.posY[i]) * 64 + Math.floor(crowd.posX[i]));
       expect(crowd.arrivedCell[i]).toBe(16 * 64 + 40);
     }
-    expect(crowded).withContext('agents closer than half a cell to another').toBeLessThan(15);
-    expect(cells.size).withContext('distinct cells occupied by 150 agents').toBeGreaterThan(100);
-    expect(maxDist).withContext('the blob stays near the goal').toBeLessThan(20);
+    expect(crowded, 'agents closer than half a cell to another').toBeLessThan(15);
+    expect(cells.size, 'distinct cells occupied by 150 agents').toBeGreaterThan(100);
+    expect(maxDist, 'the blob stays near the goal').toBeLessThan(20);
     expect(inBlockedCell(crowd)).toBe(-1);
   });
 });
@@ -418,7 +418,7 @@ describe('edit scenarios', () => {
     let rebuilt: readonly number[] = [];
     const check = (): void => {
       const bad = inBlockedCell(crowd);
-      if (bad >= 0) fail(`agent ${bad} is in a blocked cell at step ${steps}`);
+      if (bad >= 0) throw new Error(`agent ${bad} is in a blocked cell at step ${steps}`);
     };
     while (crowd.stats.arrived < 1000 && steps < 8000) {
       crowd.step();
@@ -457,7 +457,7 @@ describe('edit scenarios', () => {
       `[crowd-nav] building on route: ${crowd.stats.arrived}/1000 arrived in ${steps} steps, step ${(totalMs / steps).toFixed(3)} ms mean / ${maxMs.toFixed(2)} ms max; ${editInfo}; ` +
         `cache: ${crowd.cache.stats.builds} builds total, ${crowd.cache.stats.invalidations} invalidations, ${crowd.cache.stats.totalBuildMs.toFixed(1)} ms building`,
     );
-    expect(edited).toBeTrue();
+    expect(edited).toBe(true);
     expect(rebuilt.length).toBeGreaterThan(0);
     expect(crowd.stats.arrived).toBe(1000);
     expect(crowd.stats.displaced).toBeGreaterThan(0);
@@ -485,7 +485,7 @@ describe('edit scenarios', () => {
     let info = '';
     const check = (): void => {
       const bad = inBlockedCell(crowd);
-      if (bad >= 0) fail(`agent ${bad} is in a blocked cell at step ${steps}`);
+      if (bad >= 0) throw new Error(`agent ${bad} is in a blocked cell at step ${steps}`);
     };
     while (crowd.stats.arrived < 400 && steps < 12000) {
       crowd.step();
@@ -504,7 +504,7 @@ describe('edit scenarios', () => {
         info = `${nearGate} agents within 28 cells of the gate when it closed; ${r.sectors.length} of ${world.graph.sectorCount} sectors rebuilt in ${r.sectorMs.toFixed(1)} ms; ` +
           `${crowd.cache.stats.invalidations - invalidations} fields invalidated, ${crowd.cache.stats.builds - builds} rebuilt in the next step`;
         expect(r.sectors.length).toBeGreaterThan(0);
-        expect(nearGate).withContext('agents are on their way to the gate').toBeGreaterThan(100);
+        expect(nearGate, 'agents are on their way to the gate').toBeGreaterThan(100);
         expect(arrivedBefore).toBe(0);
         check();
       }
@@ -536,7 +536,7 @@ describe('edit scenarios', () => {
     for (let i = 0; i < crowd.count; i++) {
       if (crowd.posX[i] < 128 && crowd.state[i] !== NavAgentState.Arrived) {
         west++;
-        expect(crowd.state[i]).withContext(`agent ${i} on the west side`).toBe(NavAgentState.Unreachable);
+        expect(crowd.state[i], `agent ${i} on the west side`).toBe(NavAgentState.Unreachable);
       }
     }
     expect(west).toBeGreaterThan(0);
@@ -603,7 +603,7 @@ describe('edit scenarios', () => {
         `arrivals per source ${perSource.join('/')}; ${info}; cache ${crowd.cache.stats.builds} builds in ${crowd.cache.stats.totalBuildMs.toFixed(1)} ms`,
     );
     expect(removedAt).toBeGreaterThan(0);
-    expect(perSource.filter((n) => n > 0).length).withContext('several storehouses were used').toBeGreaterThanOrEqual(2);
+    expect(perSource.filter((n) => n > 0).length, 'several storehouses were used').toBeGreaterThanOrEqual(2);
     expect(perSource.reduce((a, b) => a + b, 0)).toBe(crowd.count);
     expect(start.length).toBe(crowd.count * 2);
   });
@@ -639,6 +639,6 @@ describe('edit scenarios', () => {
     // A sector is seeded from its corridor's downstream and from the neighbours built before it, so
     // only agents on a border between two sources can still end at the second nearest one.
     console.log(`[crowd-nav] open ground, 3 sources: ${match} of ${crowd.count} agents arrived at the nearest source`);
-    expect(match / crowd.count).withContext('agents arrive at the source nearest to where they started').toBeGreaterThan(0.97);
+    expect(match / crowd.count, 'agents arrive at the source nearest to where they started').toBeGreaterThan(0.97);
   });
 });

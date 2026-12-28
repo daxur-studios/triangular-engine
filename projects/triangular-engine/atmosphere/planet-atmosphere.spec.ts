@@ -100,7 +100,7 @@ describe('PlanetAtmosphere', () => {
     atmosphere.sky = false;
     atmosphere.update(renderer, camera);
     expect(atmosphere.backdrop.objectAir.value).toBe(0);
-    expect(moon.body.mesh.visible).toBeTrue();
+    expect(moon.body.mesh.visible).toBe(true);
 
     atmosphere.removeSkyBody(moon);
     expect(moon.body.mesh.parent).toBeNull();
@@ -136,23 +136,23 @@ describe('PlanetAtmosphere', () => {
     const atmosphere = smallAtmosphere();
     const version = atmosphere.model.profileVersion;
 
-    expect(atmosphere.configure({ radiusM: RADIUS_M, preset: undefined })).toBeFalse();
+    expect(atmosphere.configure({ radiusM: RADIUS_M, preset: undefined })).toBe(false);
     expect(atmosphere.model.profileVersion).toBe(version);
 
     // World units alone rescale, no bake.
-    expect(atmosphere.configure({ radiusUnits: 2 })).toBeFalse();
+    expect(atmosphere.configure({ radiusUnits: 2 })).toBe(false);
     expect(atmosphere.binding.metersPerUnit.value).toBeCloseTo(RADIUS_M / 2, 3);
     expect(atmosphere.model.profileVersion).toBe(version);
 
-    expect(atmosphere.configure({ thickness: 0.05 })).toBeTrue();
+    expect(atmosphere.configure({ thickness: 0.05 })).toBe(true);
     expect(atmosphere.model.profileVersion).toBe(version + 1);
     expect(atmosphere.model.profile.topAltitudeM / RADIUS_M).toBeCloseTo(0.05, 4);
 
-    expect(atmosphere.configure({ radiusM: 2 * RADIUS_M })).toBeTrue();
+    expect(atmosphere.configure({ radiusM: 2 * RADIUS_M })).toBe(true);
     expect(atmosphere.model.profile.planetRadiusM).toBeCloseTo(2 * RADIUS_M, 3);
     expect(atmosphere.binding.metersPerUnit.value).toBeCloseTo(RADIUS_M, 3);
 
-    expect(atmosphere.configure({ preset: 'mars' })).toBeTrue();
+    expect(atmosphere.configure({ preset: 'mars' })).toBe(true);
     atmosphere.dispose();
   });
 
@@ -164,7 +164,7 @@ describe('PlanetAtmosphere', () => {
     expect(surface.lighting?.id).toBe('atmosphere');
     expect(surface.haze?.id).toBe('atmosphere');
     expect(surface.calls).toBe(2);
-    expect(atmosphere.hasSurface(surface)).toBeTrue();
+    expect(atmosphere.hasSurface(surface)).toBe(true);
 
     atmosphere.withAtmosphere(surface, { haze: false });
     expect(surface.lighting?.id).toBe('atmosphere');
@@ -173,7 +173,7 @@ describe('PlanetAtmosphere', () => {
 
     atmosphere.withoutAtmosphere(surface);
     expect(surface.lighting).toBeNull();
-    expect(atmosphere.hasSurface(surface)).toBeFalse();
+    expect(atmosphere.hasSurface(surface)).toBe(false);
     atmosphere.dispose();
   });
 
@@ -232,16 +232,16 @@ describe('PlanetAtmosphere', () => {
 
     atmosphere.update(renderer, camera);
     expect(atmosphere.binding.cameraAltitude.value).toBeCloseTo(RADIUS_M / 2, 0);
-    expect(atmosphere.backdrop.mesh.visible).toBeTrue();
+    expect(atmosphere.backdrop.mesh.visible).toBe(true);
 
     atmosphere.enabled = false;
     atmosphere.update(renderer, camera);
-    expect(atmosphere.backdrop.mesh.visible).toBeFalse();
+    expect(atmosphere.backdrop.mesh.visible).toBe(false);
 
     atmosphere.enabled = true;
     atmosphere.sky = false;
     atmosphere.update(renderer, camera);
-    expect(atmosphere.backdrop.mesh.visible).toBeFalse();
+    expect(atmosphere.backdrop.mesh.visible).toBe(false);
     atmosphere.dispose();
   });
 
@@ -258,14 +258,14 @@ describe('PlanetAtmosphere', () => {
     atmosphere.update(renderer, camera);
     expect(atmosphere.backdrop.coverage).toBe('bounded');
     expect(atmosphere.backdrop.apparentAngularRadius).toBeCloseTo(Math.asin(shellRadius / 20), 6);
-    expect(atmosphere.backdrop.mesh.visible).toBeTrue();
+    expect(atmosphere.backdrop.mesh.visible).toBe(true);
     expect(atmosphere.backdrop.objectAir.value).toBe(1);
 
     camera.position.set(0, 0, 5000);
     camera.lookAt(0, 0, 0);
     atmosphere.update(renderer, camera);
     expect(atmosphere.backdrop.coverage).toBe('culled');
-    expect(atmosphere.backdrop.mesh.visible).toBeFalse();
+    expect(atmosphere.backdrop.mesh.visible).toBe(false);
     expect(atmosphere.backdrop.objectAir.value).toBe(0);
 
     // The next frame brings it back from the planet's own scale and position.
@@ -273,7 +273,7 @@ describe('PlanetAtmosphere', () => {
     planet.scale.setScalar(50);
     atmosphere.update(renderer, camera);
     expect(atmosphere.backdrop.coverage).toBe('bounded');
-    expect(atmosphere.backdrop.mesh.visible).toBeTrue();
+    expect(atmosphere.backdrop.mesh.visible).toBe(true);
     atmosphere.dispose();
   });
 
@@ -284,9 +284,9 @@ describe('PlanetAtmosphere', () => {
     camera.position.set(0, 0, 5000);
     camera.lookAt(0, 0, 0);
     atmosphere.update(renderer, camera);
-    expect(atmosphere.backdrop.ownsSky).toBeTrue();
+    expect(atmosphere.backdrop.ownsSky).toBe(true);
     expect(atmosphere.backdrop.coverage).toBe('full');
-    expect(atmosphere.backdrop.mesh.visible).toBeTrue();
+    expect(atmosphere.backdrop.mesh.visible).toBe(true);
     atmosphere.dispose();
   });
 });

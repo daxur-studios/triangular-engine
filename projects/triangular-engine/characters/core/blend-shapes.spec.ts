@@ -9,14 +9,14 @@ import {
 
 describe('blend-shapes', () => {
   it('defines the 52 canonical ARKit blendshape names', () => {
-    expect(ARKIT_BLENDSHAPE_NAMES).toHaveSize(52);
+    expect(ARKIT_BLENDSHAPE_NAMES).toHaveLength(52);
     expect(new Set(ARKIT_BLENDSHAPE_NAMES).size).toBe(52);
   });
 
   it('maps every Oculus name to an ARKit name', () => {
     const arkit = new Set<string>(ARKIT_BLENDSHAPE_NAMES);
     for (const value of Object.values(OCULUS_TO_ARKIT)) {
-      expect(arkit.has(value)).toBeTrue();
+      expect(arkit.has(value)).toBe(true);
     }
   });
 

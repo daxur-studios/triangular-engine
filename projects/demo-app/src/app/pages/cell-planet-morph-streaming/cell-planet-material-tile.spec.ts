@@ -69,7 +69,7 @@ describe('cell planet material tiles', () => {
       const shaded = bake('material', x, 1, 1).mipData[0];
       anyDifference = flat.some((value, index) => value !== shaded[index]);
     }
-    expect(anyDifference).toBeTrue();
+    expect(anyDifference).toBe(true);
   });
 
   it('bakes fully opaque texels for the flat per-cell colour modes', () => {

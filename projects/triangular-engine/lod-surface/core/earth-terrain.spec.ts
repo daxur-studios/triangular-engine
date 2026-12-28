@@ -17,12 +17,12 @@ describe('Earth terrain ground agreement', () => {
           return z > 0.999 ? 25_000 : h;
         },
       });
-      expect(matches).toBeTrue();
+      expect(matches).toBe(true);
       return result.terrain;
     };
     const terrain = rebuild();
     const again = rebuild();
-    expect(terrain.texels.every((h, i) => h === again.texels[i])).toBeTrue();
+    expect(terrain.texels.every((h, i) => h === again.texels[i])).toBe(true);
     expect(terrain.maxM).toBe(25_000);
     expect(terrain.boundM).toBeGreaterThan(25_000);
     const source = createTextureHeightSource('cell-planet', terrain);

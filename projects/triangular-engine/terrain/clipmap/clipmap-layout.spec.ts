@@ -56,7 +56,7 @@ describe('clipmap-layout', () => {
           const dz = Math.abs(a.centerZM - b.centerZM);
           const minSeparation = a.sizeM - 1e-4;
           const separated = dx >= minSeparation || dz >= minSeparation;
-          expect(separated).toBeTrue();
+          expect(separated).toBe(true);
         }
       }
     }
@@ -115,12 +115,12 @@ describe('clipmap-layout', () => {
           const insideX = ntMinX >= minX && ntMaxX <= maxX;
           const insideZ = ntMinZ >= minZ && ntMaxZ <= maxZ;
           // Tile must NOT be strictly inside the finer level's box
-          expect(insideX && insideZ).toBeFalse();
+          expect(insideX && insideZ).toBe(false);
 
           // And must not cross into the box partially
           const xIntersect = Math.max(0, Math.min(ntMaxX, maxX) - Math.max(ntMinX, minX));
           const zIntersect = Math.max(0, Math.min(ntMaxZ, maxZ) - Math.max(ntMinZ, minZ));
-          expect(xIntersect > 0 && zIntersect > 0).toBeFalse();
+          expect(xIntersect > 0 && zIntersect > 0).toBe(false);
         }
       }
     }

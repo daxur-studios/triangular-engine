@@ -42,7 +42,7 @@ describe('closestPoint — linear', () => {
     const result = closestPoint(straightOpen(), [5, 0, 3]);
     expect(result.distance).toBeCloseTo(3, 3);
     expect(result.point).toEqual(
-      jasmine.arrayContaining([jasmine.any(Number)]),
+      expect.arrayContaining([expect.any(Number)]),
     );
     expect(result.point[0]).toBeCloseTo(5, 2);
     expect(result.point[2]).toBeCloseTo(0, 2);
@@ -105,7 +105,7 @@ describe('closestPoint — bezier', () => {
       ],
     };
     const result = closestPoint(def, [15, 0, 5]);
-    expect(Number.isFinite(result.distance)).toBeTrue();
+    expect(Number.isFinite(result.distance)).toBe(true);
     expect(result.distance).toBeLessThan(20);
   });
 });

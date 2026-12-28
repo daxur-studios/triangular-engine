@@ -194,8 +194,8 @@ describe('lod-morph-frame: the per-frame anchor', () => {
     const framed = testFrame(centred, domain, sceneCameraAt(centred, 0.3, 0.4, 2));
     expect(framed.poles[0]).toBeDefined();
     expect(framed.poles[1]).toBeDefined();
-    expect(poleOrigin(centred.basis, 1, domain, TEST_STEPS).isVertex).toBeTrue();
-    expect(poleOrigin(tilted.basis, 1, domain, TEST_STEPS).isVertex).toBeFalse();
+    expect(poleOrigin(centred.basis, 1, domain, TEST_STEPS).isVertex).toBe(true);
+    expect(poleOrigin(tilted.basis, 1, domain, TEST_STEPS).isVertex).toBe(false);
     expect(testFrame(tilted, domain, sceneCameraAt(tilted, 0.3, 0.4, 2)).poles).toEqual([undefined, undefined]);
   });
 

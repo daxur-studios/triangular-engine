@@ -1,3 +1,4 @@
+import type { MockInstance } from 'vitest';
 import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Scene, Vector3Tuple } from 'three';
@@ -18,7 +19,7 @@ describe('Object3DComponent late scene-write report', () => {
   let engine: {
     scene: Scene;
     framePhase: EngineFramePhase;
-    reportLateSceneWrite: jasmine.Spy;
+    reportLateSceneWrite: MockInstance;
   };
 
   function apply(
@@ -35,7 +36,7 @@ describe('Object3DComponent late scene-write report', () => {
     engine = {
       scene: new Scene(),
       framePhase: 'idle',
-      reportLateSceneWrite: jasmine.createSpy('reportLateSceneWrite'),
+      reportLateSceneWrite: vi.fn(),
     };
     TestBed.configureTestingModule({
       imports: [HostComponent],
@@ -53,7 +54,8 @@ describe('Object3DComponent late scene-write report', () => {
     expect(engine.reportLateSceneWrite).not.toHaveBeenCalled();
 
     apply(fixture, [2, 0, 0], 'lateCheck');
-    expect(engine.reportLateSceneWrite).toHaveBeenCalledOnceWith('probe', 'position', jasmine.any(Element));
+    expect(engine.reportLateSceneWrite).toHaveBeenCalledTimes(1);
+    expect(engine.reportLateSceneWrite).toHaveBeenCalledWith('probe', 'position', expect.any(Element));
   });
 
   it('ignores the same numbers in a new array', () => {

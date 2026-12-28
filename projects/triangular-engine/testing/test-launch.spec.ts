@@ -22,10 +22,10 @@ describe('test launch selection', () => {
     const quick = new URL(buildTestLaunchUrl('http://localhost/lab', first, 'visible-browser', 1, 'quick'));
     expect(parseTestLaunch(quick, [first])?.mode).toBe('quick');
     // Thumbnails are on unless the link says otherwise, and an on link stays free of the parameter.
-    expect(url.searchParams.has('testThumbnails')).toBeFalse();
+    expect(url.searchParams.has('testThumbnails')).toBe(false);
     const off = new URL(buildTestLaunchUrl('http://localhost/lab?testThumbnails=1', first, 'visible-browser', 1, 'quick', false));
     expect(off.searchParams.get('testThumbnails')).toBe('0');
-    expect(parseTestLaunch(off, [first])?.thumbnails).toBeFalse();
+    expect(parseTestLaunch(off, [first])?.thumbnails).toBe(false);
     // Links saved before modes existed run as standard.
     expect(parseTestLaunch(new URL('http://localhost/?testSuite=latest'), [first])?.mode).toBe('standard');
   });
@@ -63,8 +63,8 @@ describe('test launch selection', () => {
       expect(parseTestLaunch(url, history)).toEqual({ key: 'reference@1', cases, profile: 'visible-browser',
         repetitions: 2, mode: 'quick', thumbnails: false, autoStart: false, recordings: false });
       const rerun = new URL(buildTestLaunchUrl(url.href, multi, 'visible-browser', 1, 'standard', true, { recordings: true }));
-      expect(parseTestLaunch(rerun, history)).toEqual(jasmine.objectContaining({ autoStart: true, recordings: true }));
-      expect(rerun.searchParams.has('testCases')).toBeFalse();
+      expect(parseTestLaunch(rerun, history)).toEqual(expect.objectContaining({ autoStart: true, recordings: true }));
+      expect(rerun.searchParams.has('testCases')).toBe(false);
     });
 
     it('resolves bare, qualified and mixed entries in link order, and omits cases without the parameter', () => {
@@ -73,7 +73,7 @@ describe('test launch selection', () => {
       expect(parse('testSuite=reference&testVersion=1&testCases=third,second-suite@3/zoom,reference@1/check')?.cases)
         .toEqual([test('reference', 1, 'third'), test('second-suite', 3, 'zoom'), test('reference', 1, 'check')]);
       expect(parse('testSuite=reference&testVersion=1')?.cases).toBeUndefined();
-      expect('cases' in parse('testSuite=reference&testVersion=1')!).toBeFalse();
+      expect('cases' in parse('testSuite=reference&testVersion=1')!).toBe(false);
     });
 
     it('resolves bare ids against latest', () => {
@@ -104,7 +104,7 @@ describe('test launch selection', () => {
       expect(parseTestLaunch(url, history)).toEqual({
         key: 'reference@1', profile: 'human-observed', mode: 'quick', repetitions: 2, autoStart: true, thumbnails: false, recordings: false, cases: tests,
       });
-      expect(new URL(buildTestLaunchUrl(link, multi, 'visible-browser', 1)).searchParams.has('testCases')).toBeFalse();
+      expect(new URL(buildTestLaunchUrl(link, multi, 'visible-browser', 1)).searchParams.has('testCases')).toBe(false);
       expect(() => buildTestBatchLaunchUrl('http://localhost/', [], 'visible-browser', 1)).toThrow();
       expect(() => buildTestBatchLaunchUrl('http://localhost/', [test('reference', 1, 'a,b')], 'visible-browser', 1)).toThrow();
     });

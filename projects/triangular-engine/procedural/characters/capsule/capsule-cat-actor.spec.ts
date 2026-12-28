@@ -26,7 +26,7 @@ describe('CapsuleCatActor', () => {
 
     expect(actor.root.children.length).toBe(2);
     expect(actor.dna.pack).toBe('jetpack');
-    expect(actor.dna.harness).toBeTrue();
+    expect(actor.dna.harness).toBe(true);
     expect(actor.locomotion).toBe('goofy_walk');
 
     const frontLeftGeometry = actor.frontLeftLimb.geometry;
@@ -67,7 +67,7 @@ describe('CapsuleCatActor', () => {
     const bootedPaws = actor.frontLeftPaw.root.children.length;
 
     expect(barePaws).toBe(bootedPaws);
-    expect(actor.dna.suitBooties).toBeTrue();
+    expect(actor.dna.suitBooties).toBe(true);
     actor.dispose();
   });
 

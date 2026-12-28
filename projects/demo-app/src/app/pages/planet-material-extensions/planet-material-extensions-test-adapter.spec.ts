@@ -89,8 +89,8 @@ describe('planet material extensions tests', () => {
       expect(() => validateTestHistory(EXTENSIONS_TEST_HISTORY)).not.toThrow();
       expect(EXTENSIONS_TEST_HISTORY.map((suite) => `${suite.id}@${suite.version}:${suite.purpose}`)).toEqual([
         'planet-material-extensions-features@1:functional', 'planet-material-extensions-cost@1:performance']);
-      expect(features.requiresVisualReview).toBeTrue();
-      expect(cost.requiresVisualReview).toBeTrue();
+      expect(features.requiresVisualReview).toBe(true);
+      expect(cost.requiresVisualReview).toBe(true);
     });
 
     it('covers the baseline, each slot alone, the plain sphere, night and eclipse geometry, and an orbit', () => {
@@ -106,7 +106,7 @@ describe('planet material extensions tests', () => {
 
     it('resolves every input, with the camera as numbers and the controls locked, in every scenario', () => {
       for (const suite of EXTENSIONS_TEST_HISTORY) for (const item of suite.scenarios) {
-        expect(item.settings.cameraPosition).withContext(item.id).toEqual(EXTENSIONS_HOME_CAMERA);
+        expect(item.settings.cameraPosition, item.id).toEqual(EXTENSIONS_HOME_CAMERA);
         expect(item.settings.cameraTarget).toEqual(EXTENSIONS_HOME_TARGET);
         expect(item.settings.controls).toEqual({ enabled: false, damping: false });
         expect(item.settings.orbitSweepDegrees).toBe(item.settings.kind === 'orbit' ? 360 : 0);
@@ -117,7 +117,7 @@ describe('planet material extensions tests', () => {
     it('builds and parses exact-version and latest launch links', () => {
       const base = 'http://triangular-demo.localhost:4200/planet-material-extensions';
       const url = buildTestLaunchUrl(base, features, 'human-observed', 1);
-      expect(url).toBe(`${base}?testSuite=planet-material-extensions-features&testVersion=1&testProfile=human-observed&testRepetitions=1&testAutoStart=1`);
+      expect(url).toBe(`${base}?testSuite=planet-material-extensions-features&testVersion=1&testProfile=human-observed&testMode=standard&testRepetitions=1&testAutoStart=1`);
       expect(parseTestLaunch(new URL(url), EXTENSIONS_TEST_HISTORY)?.key).toBe('planet-material-extensions-features@1');
       expect(parseTestLaunch(new URL(`${base}?backend=webgl2&testSuite=latest`), EXTENSIONS_TEST_HISTORY)?.key).toBe('planet-material-extensions-cost@1');
       expect(() => parseTestLaunch(new URL(`${base}?testSuite=planet-material-extensions-cost&testVersion=2`), EXTENSIONS_TEST_HISTORY)).toThrow();
@@ -145,7 +145,7 @@ describe('planet material extensions tests', () => {
       const all = features.scenarios[0].settings;
       const key = 'layers:roads;occluders:moon;emissives:cityLights;lighting:dayNight';
       expect(stackMismatches(key, all)).toEqual([]);
-      expect(stackMismatches(key, { ...all, lights: false })).toEqual([jasmine.stringMatching(/^cityLights: expected absent/)]);
+      expect(stackMismatches(key, { ...all, lights: false })).toEqual([expect.stringMatching(/^cityLights: expected absent/)]);
       expect(stackMismatches('layers:;occluders:;emissives:', all).length).toBe(3);
     });
 
@@ -174,13 +174,13 @@ describe('planet material extensions tests', () => {
       expect(result.cases[2].checks.find((check) => check.name === 'Camera orbit completed at its destination')?.detail).toMatch(/orbit steps/);
       expect(result.cases[0].metrics.map((metric) => metric.name)).toEqual(['frameInterval', 'gpuFrameTime']);
       expect(result.cases[0].metrics[0].samples.length).toBeGreaterThan(1);
-      expect(result.cases[0].metrics[1].optional).toBeTrue();
+      expect(result.cases[0].metrics[1].optional).toBe(true);
       expect(result.cases[0].metrics[1].unavailableReason).toContain('gpuTiming');
       expect(host.compileCalls).toBe(3);
       expect(host.state).toEqual(before);
       expect(host.before.size).toBe(0);
       expect(host.render.size).toBe(0);
-      expect(host.sampling).toBeFalse();
+      expect(host.sampling).toBe(false);
     }, 20_000);
 
     it('fails readiness, naming the field, when the page does not honour a setting', async () => {
@@ -196,7 +196,7 @@ describe('planet material extensions tests', () => {
     it('fails when the planet is not drawn, instead of trusting that frames rendered', async () => {
       host.triangles = 0;
       const result = await run(host, quick(features, 'baseline-day'));
-      expect(result.cases[0].checks.find((item) => item.name === 'Planet drawn in the last frame')?.passed).toBeFalse();
+      expect(result.cases[0].checks.find((item) => item.name === 'Planet drawn in the last frame')?.passed).toBe(false);
       expect(result.status).toBe('failed');
     }, 20_000);
 
@@ -204,7 +204,7 @@ describe('planet material extensions tests', () => {
       host.environmentValues = { ...host.environmentValues, backend: 'WebGL2', requestedBackend: 'WebGPU' };
       const result = await run(host, quick(features, 'baseline-day'));
       const check = result.cases[0].checks.find((item) => item.name === 'Requested renderer backend in use');
-      expect(check?.passed).toBeFalse();
+      expect(check?.passed).toBe(false);
       expect(check?.detail).toBe('requested WebGPU, running WebGL2');
     }, 20_000);
 
@@ -242,7 +242,7 @@ describe('planet material extensions tests', () => {
       expect(host.state).toEqual(before);
       expect(host.before.size).toBe(0);
       expect(host.render.size).toBe(0);
-      expect(host.sampling).toBeFalse();
+      expect(host.sampling).toBe(false);
     }, 20_000);
 
     it('labels a software renderer as invalid performance evidence and never as a pass', async () => {

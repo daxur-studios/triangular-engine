@@ -48,8 +48,8 @@ describe('planetMapXY', () => {
     for (const projection of PROJECTIONS) {
       for (const [lon, lat] of samplePoints()) {
         const [x, y] = planetMapXY(lon, lat, 0, projection, R);
-        expect(x).withContext(`${projection} x ${lon},${lat}`).toBeCloseTo(lon * R, 6);
-        expect(y).withContext(`${projection} y ${lon},${lat}`).toBeCloseTo(lat * R, 6);
+        expect(x, `${projection} x ${lon},${lat}`).toBeCloseTo(lon * R, 6);
+        expect(y, `${projection} y ${lon},${lat}`).toBeCloseTo(lat * R, 6);
       }
     }
   });
@@ -79,8 +79,8 @@ describe('planetMapXY', () => {
       const cpu = EQUAL_EARTH_PROJECTION.project(lon, lat, width, height);
       const [x, y] = planetMapXY(lon, lat, 1, 'equal-earth', R);
       // The CPU projection is in canvas space (y down, origin at the corner); the material's is centred, y up.
-      expect(x).withContext(`x ${lon},${lat}`).toBeCloseTo(cpu.x - width / 2, 3);
-      expect(y).withContext(`y ${lon},${lat}`).toBeCloseTo(height / 2 - cpu.y, 3);
+      expect(x, `x ${lon},${lat}`).toBeCloseTo(cpu.x - width / 2, 3);
+      expect(y, `y ${lon},${lat}`).toBeCloseTo(height / 2 - cpu.y, 3);
     }
   });
 
@@ -117,8 +117,8 @@ describe('planetMapXY', () => {
       const flat = planetMapXY(lon, lat, 1, 'equal-earth', R);
       const [ex, ey] = recoverStaticEquirectXY(Math.sin(lat), flat[0], flat[1], R, width, true);
       const eq = planetMapXY(lon, lat, 0, 'equal-earth', R);
-      expect(ex).withContext(`x ${lon},${lat}`).toBeCloseTo(eq[0], 0);
-      expect(ey).withContext(`y ${lon},${lat}`).toBeCloseTo(eq[1], 0);
+      expect(ex, `x ${lon},${lat}`).toBeCloseTo(eq[0], 0);
+      expect(ey, `y ${lon},${lat}`).toBeCloseTo(eq[1], 0);
     }
   });
 
@@ -148,7 +148,7 @@ describe('planetMapXY', () => {
         const [mx, my] = planetMapXY(lon, lat, morph, 'equal-earth', R);
         const bent = evaluateBentTransform(mx, my, (1 - morph) / R, 0, (1 - morph) * R);
         // `bendPlanetSurfacePoint` takes the sphere's own height from |spherePos| - R, which is 0 here.
-        expect(bent.position.distanceTo(twin)).withContext(`morph ${morph} @ ${lon},${lat}`).toBeLessThan(1e-3);
+        expect(bent.position.distanceTo(twin), `morph ${morph} @ ${lon},${lat}`).toBeLessThan(1e-3);
       }
     }
   });
@@ -262,8 +262,8 @@ describe('planetMapXY vs the TSL (dynamic mode)', () => {
         });
         pts.forEach(([lon, lat], i) => {
           const [x, y] = planetMapXY(lon, lat, morph, projection, R);
-          expect(Math.abs(out[i * 4] - x)).withContext(`x @ ${lon},${lat}`).toBeLessThan(TOL);
-          expect(Math.abs(out[i * 4 + 1] - y)).withContext(`y @ ${lon},${lat}`).toBeLessThan(TOL);
+          expect(Math.abs(out[i * 4] - x), `x @ ${lon},${lat}`).toBeLessThan(TOL);
+          expect(Math.abs(out[i * 4 + 1] - y), `y @ ${lon},${lat}`).toBeLessThan(TOL);
         });
       });
 
@@ -304,8 +304,7 @@ describe('planetMapXY vs the TSL (dynamic mode)', () => {
           const [x, y] = planetMapXY(lon, lat, morph, projection, R);
           const cpu = evaluateBentTransform(x, y, (1 - morph) / R, 0, (1 - morph) * R);
           const gpu = new Vector3(out[i * 4], out[i * 4 + 1], out[i * 4 + 2]);
-          expect(gpu.distanceTo(cpu.position))
-            .withContext(`@ ${lon},${lat}: gpu ${gpu.toArray()} cpu ${cpu.position.toArray()}`)
+          expect(gpu.distanceTo(cpu.position), `@ ${lon},${lat}: gpu ${gpu.toArray()} cpu ${cpu.position.toArray()}`)
             .toBeLessThan(TOL);
         });
       });

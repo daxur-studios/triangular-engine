@@ -25,7 +25,7 @@ describe('CharacterStudioTestAdapter & Suites', () => {
     for (const suite of CHARACTER_STUDIO_TEST_HISTORY) {
       expect(suite.id).toBeTruthy();
       const suiteVersion = `${suite.id}@${suite.version}`;
-      expect(suiteIds.has(suiteVersion)).toBeFalse();
+      expect(suiteIds.has(suiteVersion)).toBe(false);
       suiteIds.add(suiteVersion);
 
       expect(suite.version).toBeGreaterThan(0);
@@ -34,7 +34,7 @@ describe('CharacterStudioTestAdapter & Suites', () => {
       const scenarioIds = new Set<string>();
       for (const sc of suite.scenarios) {
         expect(sc.id).toBeTruthy();
-        expect(scenarioIds.has(sc.id)).toBeFalse();
+        expect(scenarioIds.has(sc.id)).toBe(false);
         scenarioIds.add(sc.id);
         expect(sc.durationMs).toBeGreaterThan(0);
         expect(sc.settings).toBeDefined();
@@ -56,7 +56,7 @@ describe('CharacterStudioTestAdapter & Suites', () => {
 
     const covered = new Set(CAT_EMOTIONS_SUITE_V1.scenarios.map((sc) => sc.settings.emotion));
     for (const em of requiredEmotions) {
-      expect(covered.has(em)).withContext(`Missing emotion scenario for ${em}`).toBeTrue();
+      expect(covered.has(em), `Missing emotion scenario for ${em}`).toBe(true);
     }
   });
 
@@ -73,12 +73,12 @@ describe('CharacterStudioTestAdapter & Suites', () => {
 
     const covered = new Set(CAT_LINEUP_SUITE_V1.scenarios.map((sc) => sc.settings.presetId));
     for (const preset of requiredPresets) {
-      expect(covered.has(preset)).withContext(`Missing preset scenario for ${preset}`).toBeTrue();
+      expect(covered.has(preset), `Missing preset scenario for ${preset}`).toBe(true);
     }
   });
 
   it('defines visual evidence cases for both capsule characters with moving gaits and camera orbits', () => {
-    expect(CAPSULE_VISUAL_VERIFICATION_SUITE_V1.requiresVisualReview).toBeTrue();
+    expect(CAPSULE_VISUAL_VERIFICATION_SUITE_V1.requiresVisualReview).toBe(true);
     expect(CAPSULE_VISUAL_VERIFICATION_SUITE_V1.scenarios.map((scenario) => scenario.settings.characterType)).toEqual([
       'human',
       'cat',
@@ -92,7 +92,7 @@ describe('CharacterStudioTestAdapter & Suites', () => {
   });
 
   it('defines high-detail facial cases for both capsule families with still, close-up framing', () => {
-    expect(CAPSULE_FACIAL_EMOTIONS_SUITE_V1.requiresVisualReview).toBeTrue();
+    expect(CAPSULE_FACIAL_EMOTIONS_SUITE_V1.requiresVisualReview).toBe(true);
     expect(CAPSULE_FACIAL_EMOTIONS_SUITE_V1.scenarios.length).toBe(8);
     expect(new Set(CAPSULE_FACIAL_EMOTIONS_SUITE_V1.scenarios.map((scenario) => scenario.settings.characterType))).toEqual(
       new Set(['human', 'cat']),
@@ -123,18 +123,18 @@ describe('CharacterStudioTestAdapter & Suites', () => {
   });
 
   it('defines front/profile/back turnaround hair coverage across 10 hairstyles', () => {
-    expect(CAPSULE_HAIR_COVERAGE_SUITE_V1.requiresVisualReview).toBeTrue();
+    expect(CAPSULE_HAIR_COVERAGE_SUITE_V1.requiresVisualReview).toBe(true);
     expect(CAPSULE_HAIR_COVERAGE_SUITE_V1.scenarios.length).toBe(30);
     const angles = new Set(CAPSULE_HAIR_COVERAGE_SUITE_V1.scenarios.map((s) => s.settings.cameraFraming));
     expect(angles).toEqual(new Set(['front', 'profile', 'back']));
     for (const sc of CAPSULE_HAIR_COVERAGE_SUITE_V1.scenarios) {
       expect(sc.settings.focusTarget).toBe('human-head-hair');
-      expect(sc.settings.helmet).toBeFalse();
+      expect(sc.settings.helmet).toBe(false);
     }
   });
 
   it('defines full-body lineup coverage for all 20 baseline and alt presets', () => {
-    expect(CAPSULE_HUMAN_LINEUP_SUITE_V1.requiresVisualReview).toBeTrue();
+    expect(CAPSULE_HUMAN_LINEUP_SUITE_V1.requiresVisualReview).toBe(true);
     expect(CAPSULE_HUMAN_LINEUP_SUITE_V1.scenarios.length).toBe(20);
     for (const sc of CAPSULE_HUMAN_LINEUP_SUITE_V1.scenarios) {
       expect(sc.settings.focusTarget).toBe('human-full-body');
@@ -217,8 +217,8 @@ describe('CharacterStudioTestAdapter & Suites', () => {
     expect(currentSettings.emotion).toBe('angry');
 
     const observation: TestObservation = await adapter.measure(testScenario, mockContext);
-    expect(observation.checks?.every((c) => c.passed)).toBeTrue();
-    expect(observation.metrics.some((m) => m.name === 'frameInterval')).toBeTrue();
+    expect(observation.checks?.every((c) => c.passed)).toBe(true);
+    expect(observation.metrics.some((m) => m.name === 'frameInterval')).toBe(true);
 
     await adapter.restore(initial, mockContext);
     expect(currentSettings.emotion).toBe('happy');
@@ -267,7 +267,7 @@ describe('CharacterStudioTestAdapter & Suites', () => {
       signal: new AbortController().signal,
       wait: async () => {},
       measureWindow: async () => {
-        expect(windowActive).toBeTrue();
+        expect(windowActive).toBe(true);
         for (let frame = 0; frame < 40; frame++) {
           renderListener?.(frame * 16.7, { renderSubmitCpuMs: 2.1, drawCalls: 123, triangles: 456 });
         }
@@ -276,12 +276,12 @@ describe('CharacterStudioTestAdapter & Suites', () => {
     };
 
     const observation = await adapter.measure(scenario, context);
-    expect(windowActive).toBeFalse();
-    expect(observation.checks?.find((check) => check.name === 'Enough rendered frames for a useful performance sample')?.passed).toBeTrue();
+    expect(windowActive).toBe(false);
+    expect(observation.checks?.find((check) => check.name === 'Enough rendered frames for a useful performance sample')?.passed).toBe(true);
     expect(observation.metrics.find((metric) => metric.name === 'renderSubmitCpuMs')?.samples).toEqual([2.1, ...Array(39).fill(2.1)]);
     expect(observation.metrics.find((metric) => metric.name === 'actorUpdateCpuMs')?.samples).toEqual([0.7, 0.8]);
-    expect(observation.metrics.find((metric) => metric.name === 'drawCalls')?.samples).toHaveSize(40);
-    expect(observation.metrics.find((metric) => metric.name === 'triangles')?.samples).toHaveSize(40);
+    expect(observation.metrics.find((metric) => metric.name === 'drawCalls')?.samples).toHaveLength(40);
+    expect(observation.metrics.find((metric) => metric.name === 'triangles')?.samples).toHaveLength(40);
     expect(observation.metrics.find((metric) => metric.name === 'scenarioSetupCpuMs')?.samples).toEqual([14]);
   });
 
@@ -340,7 +340,7 @@ describe('CharacterStudioTestAdapter & Suites', () => {
     expect(Math.max(...path.map(([azimuth]) => azimuth))).toBeGreaterThan(5.5);
     expect(Math.min(...path.map(([, elevation]) => elevation))).toBeLessThan(-0.1);
     expect(Math.max(...path.map(([, elevation]) => elevation))).toBeGreaterThan(0.85);
-    expect(observation.checks?.find((check) => check.name === 'Horizontal and vertical camera path completed')?.passed).toBeTrue();
+    expect(observation.checks?.find((check) => check.name === 'Horizontal and vertical camera path completed')?.passed).toBe(true);
   });
 
   it('detects setting mismatches correctly', () => {
@@ -470,7 +470,7 @@ describe('CharacterStudioTestAdapter & Suites', () => {
 
     const obs = await adapter.measure(scenario, context);
     const focusCheck = obs.checks?.find((c) => c.name === 'Focus target framed within viewport');
-    expect(focusCheck?.passed).toBeTrue();
+    expect(focusCheck?.passed).toBe(true);
     expect(obs.details?.['focusTarget']).toBe('human-face');
     expect(obs.details?.['focusBoundsKind']).toBe('composite');
     expect(obs.details?.['focusInFrame']).toBe(true);

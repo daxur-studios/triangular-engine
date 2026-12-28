@@ -15,7 +15,7 @@ describe('airfield flat features (spike)', () => {
 
   it('lays the runway along the site frame', () => {
     const runway = set.features.find((f) => f.source.id === 'runway')!;
-    expect(runway.along.every((v, i) => Math.abs(v - along[i]) < 1e-9)).toBeTrue();
+    expect(runway.along.every((v, i) => Math.abs(v - along[i]) < 1e-9)).toBe(true);
     expect(runway.priority).toBe(AIRFIELD_PRIORITY.runway);
   });
 
@@ -30,12 +30,12 @@ describe('airfield flat features (spike)', () => {
   it('paints roads over water without flattening them', () => {
     const wet = airfieldFeatures(site, RADIUS_M, (d) => (d[0] - centre[0] > 0.001 ? null : 120));
     const roads = wet.filter((f): f is IFlatSegmentFeature => f.kind === 'segment' && f.markings === 'road');
-    expect(roads.some((f) => f.heightM === undefined)).toBeTrue();
-    expect(roads.some((f) => f.heightM !== undefined)).toBeTrue();
+    expect(roads.some((f) => f.heightM === undefined)).toBe(true);
+    expect(roads.some((f) => f.heightM !== undefined)).toBe(true);
   });
 
   it('keeps trees off the roads through the clearance query', () => {
-    expect(set.isInClearance(at(1200, 3000))).toBeTrue(); // main road centreline
-    expect(set.isInClearance(at(1200 + 4 + 13, 3000))).toBeFalse();
+    expect(set.isInClearance(at(1200, 3000))).toBe(true); // main road centreline
+    expect(set.isInClearance(at(1200 + 4 + 13, 3000))).toBe(false);
   });
 });

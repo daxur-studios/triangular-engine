@@ -56,7 +56,7 @@ describe('Voronoi landforms on the planetary height bake', () => {
     const first = bakeHeights(layout, () => 15), second = bakeHeights(layout, () => 15);
     cellLandformSculpt(a, forms)(first);
     cellLandformSculpt(buildPlanetGraphCore(params), JSON.parse(JSON.stringify(forms)))(second);
-    expect(first.texels.every((v, i) => v === second.texels[i])).toBeTrue();
+    expect(first.texels.every((v, i) => v === second.texels[i])).toBe(true);
     const source = createTextureHeightSource('cell-planet', first);
     try {
       for (const id of cells) {
@@ -76,7 +76,7 @@ describe('Voronoi landforms on the planetary height bake', () => {
       sculpt,
       grade: (x, y, z, height) => y > 0.99 && Math.abs(x) < 0.015 ? 75 : height,
     });
-    expect(rivers.every((v, i) => v === original.rivers[i])).toBeTrue();
+    expect(rivers.every((v, i) => v === original.rivers[i])).toBe(true);
     const source = createTextureHeightSource('cell-planet', terrain);
     try {
       expect(groundAt(source, layout, [0, layout.sizeM, 0]).heightM).toBe(75);
@@ -90,7 +90,7 @@ describe('Voronoi landforms on the planetary height bake', () => {
   it('rejects non-spherical bakes and ambiguous arcs without carving the entire world', () => {
     const plane = bakeHeights({ ...layout, kind: 'plane' }, () => 3);
     expect(() => cellLandformSculpt(graph, [canyon])(plane)).toThrow();
-    expect(plane.texels.every(v => v === 3)).toBeTrue();
+    expect(plane.texels.every(v => v === 3)).toBe(true);
     for (const x of [1, -1, 0, NaN]) {
       const cells = graph.cells.slice();
       cells[1] = { ...cells[1], center: { x, y: 0, z: 0 } };

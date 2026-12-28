@@ -77,7 +77,7 @@ describe('capsule-cat-body-material', () => {
       standard.updateMouth(open);
       paired.updateMouth(open);
       expect(paired.uniforms).toEqual(standard.uniforms);
-      expect(paired.getMouthLocalBounds().equals(standard.getMouthLocalBounds())).toBeTrue();
+      expect(paired.getMouthLocalBounds().equals(standard.getMouthLocalBounds())).toBe(true);
     } finally {
       for (const { mesh } of [standard, paired]) {
         mesh.geometry.dispose();

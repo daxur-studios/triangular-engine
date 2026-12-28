@@ -259,7 +259,7 @@ describe('coastalSitesFor', () => {
     const first = coastalSitesFor(COASTAL_BODY, options);
     const second = coastalSitesFor(structuredClone(COASTAL_BODY), options);
     expect(second).toEqual(first);
-    expect(first).toHaveSize(options.count);
+    expect(first).toHaveLength(options.count);
 
     const sampler = createSurfaceSampler(COASTAL_BODY);
     for (const site of first) {

@@ -25,164 +25,181 @@
           "defaultConfiguration": "production"
         },
         "test": {
-          "builder": "@angular/build:karma",
+          "builder": "@angular/build:unit-test",
           "options": {
             "watch": false,
             "tsConfig": "projects/triangular-engine/tsconfig.spec.json",
-            "polyfills": ["zone.js", "zone.js/testing"],
-            "browsers": "ChromeHeadless",
-            "include": [
-              "**/*.spec.ts",
-              "../agent-tools/**/*.spec.ts",
-              "projects/triangular-engine/characters/**/*.spec.ts",
-              "../presence/**/*.spec.ts",
-              "../crowd-navigation/**/*.spec.ts",
-              "../water/**/*.spec.ts",
-              "../terrain/**/*.spec.ts",
-              "../scatter/**/*.spec.ts",
-              "../spline/**/*.spec.ts",
-              "../procedural/**/*.spec.ts",
-              "../worldgen/**/*.spec.ts",
-              "../worldgen/render/**/*.spec.ts",
-              "../planet-material/**/*.spec.ts",
-              "../atmosphere/**/*.spec.ts",
-              "../cloud-volumes/**/*.spec.ts",
-              "../lod-surface/**/*.spec.ts",
-              "../lod-water/**/*.spec.ts",
-              "../gpu-data-flow/**/*.spec.ts",
-              "../development-map/**/*.spec.ts",
-              "../force-graph/**/*.spec.ts",
-          "../demo-kit/**/*.spec.ts"
-            ]
+            "runner": "vitest",
+            "polyfills": [],
+            "runnerConfig": "vitest.browser.mts",
+            "browsers": ["ChromiumHeadless"],
+            "include": ["**/*.spec.ts", "../**/*.spec.ts"]
+          }
+        },
+        "test-gpu": {
+          "builder": "@angular/build:unit-test",
+          "options": {
+            "watch": false,
+            "tsConfig": "projects/triangular-engine/tsconfig.spec.json",
+            "runner": "vitest",
+            "polyfills": [],
+            "runnerConfig": "vitest.gpu.mts",
+            "include": ["**/*.spec.ts", "../**/*.spec.ts"]
           }
         },
         "test-force-graph": {
-          "builder": "@angular/build:karma",
+          "builder": "@angular/build:unit-test",
           "options": {
             "watch": false,
             "tsConfig": "projects/triangular-engine/tsconfig.spec.json",
-            "polyfills": ["zone.js", "zone.js/testing"],
-            "browsers": "ChromeHeadless",
+            "runner": "vitest",
+            "polyfills": [],
+            "runnerConfig": "vitest.browser.mts",
+            "browsers": ["ChromiumHeadless"],
             "include": ["../force-graph/**/*.spec.ts"]
           }
         },
         "test-testing": {
-          "builder": "@angular/build:karma",
+          "builder": "@angular/build:unit-test",
           "options": {
             "watch": false,
             "tsConfig": "projects/triangular-engine/tsconfig.spec.json",
-            "polyfills": ["zone.js", "zone.js/testing"],
-            "browsers": "ChromeHeadless",
+            "runner": "vitest",
+            "polyfills": [],
+            "runnerConfig": "vitest.browser.mts",
+            "browsers": ["ChromiumHeadless"],
             "include": ["../testing/**/*.spec.ts"]
           }
         },
         "test-gpu-data-flow": {
-          "builder": "@angular/build:karma",
+          "builder": "@angular/build:unit-test",
           "options": {
             "watch": false,
             "tsConfig": "projects/triangular-engine/tsconfig.spec.json",
-            "polyfills": ["zone.js", "zone.js/testing"],
-            "browsers": "ChromeHeadless",
+            "runner": "vitest",
+            "polyfills": [],
+            "runnerConfig": "vitest.browser.mts",
+            "browsers": ["ChromiumHeadless"],
             "include": ["../gpu-data-flow/**/*.spec.ts"]
           }
         },
         "test-worldgen": {
-          "builder": "@angular/build:karma",
+          "builder": "@angular/build:unit-test",
           "options": {
             "watch": false,
             "tsConfig": "projects/triangular-engine/tsconfig.spec.json",
-            "polyfills": ["zone.js", "zone.js/testing"],
-            "browsers": "ChromeHeadless",
+            "runner": "vitest",
+            "polyfills": [],
+            "runnerConfig": "vitest.browser.mts",
+            "browsers": ["ChromiumHeadless"],
             "include": ["../worldgen/**/*.spec.ts"]
           }
         },
         "test-worldgen-render": {
-          "builder": "@angular/build:karma",
+          "builder": "@angular/build:unit-test",
           "options": {
             "watch": false,
             "tsConfig": "projects/triangular-engine/tsconfig.spec.json",
-            "polyfills": ["zone.js", "zone.js/testing"],
-            "browsers": "ChromeHeadless",
+            "runner": "vitest",
+            "polyfills": [],
+            "runnerConfig": "vitest.browser.mts",
+            "browsers": ["ChromiumHeadless"],
             "include": ["../worldgen/render/**/*.spec.ts"]
           }
         },
         "test-planet-material": {
-          "builder": "@angular/build:karma",
+          "builder": "@angular/build:unit-test",
           "options": {
             "watch": false,
             "tsConfig": "projects/triangular-engine/tsconfig.spec.json",
-            "polyfills": ["zone.js", "zone.js/testing"],
-            "browsers": "ChromeHeadless",
+            "runner": "vitest",
+            "polyfills": [],
+            "runnerConfig": "vitest.browser.mts",
+            "browsers": ["ChromiumHeadless"],
             "include": ["../planet-material/**/*.spec.ts"]
           }
         },
         "test-atmosphere": {
-          "builder": "@angular/build:karma",
+          "builder": "@angular/build:unit-test",
           "options": {
             "watch": false,
             "tsConfig": "projects/triangular-engine/tsconfig.spec.json",
-            "polyfills": ["zone.js", "zone.js/testing"],
-            "browsers": "ChromeHeadless",
+            "runner": "vitest",
+            "polyfills": [],
+            "runnerConfig": "vitest.browser.mts",
+            "browsers": ["ChromiumHeadless"],
             "include": ["../atmosphere/**/*.spec.ts"]
           }
         },
         "test-cloud-volumes": {
-          "builder": "@angular/build:karma",
+          "builder": "@angular/build:unit-test",
           "options": {
             "watch": false,
             "tsConfig": "projects/triangular-engine/tsconfig.spec.json",
-            "polyfills": ["zone.js", "zone.js/testing"],
-            "browsers": "ChromeHeadless",
+            "runner": "vitest",
+            "polyfills": [],
+            "runnerConfig": "vitest.browser.mts",
+            "browsers": ["ChromiumHeadless"],
             "include": ["../cloud-volumes/**/*.spec.ts"]
           }
         },
         "test-crowd-navigation": {
-          "builder": "@angular/build:karma",
+          "builder": "@angular/build:unit-test",
           "options": {
             "watch": false,
             "tsConfig": "projects/triangular-engine/tsconfig.spec.json",
-            "polyfills": ["zone.js", "zone.js/testing"],
-            "browsers": "ChromeHeadless",
+            "runner": "vitest",
+            "polyfills": [],
+            "runnerConfig": "vitest.browser.mts",
+            "browsers": ["ChromiumHeadless"],
             "include": ["../crowd-navigation/**/*.spec.ts"]
           }
         },
         "test-lod-water": {
-          "builder": "@angular/build:karma",
+          "builder": "@angular/build:unit-test",
           "options": {
             "watch": false,
             "tsConfig": "projects/triangular-engine/tsconfig.spec.json",
-            "polyfills": ["zone.js", "zone.js/testing"],
-            "browsers": "ChromeHeadless",
+            "runner": "vitest",
+            "polyfills": [],
+            "runnerConfig": "vitest.browser.mts",
+            "browsers": ["ChromiumHeadless"],
             "include": ["../lod-water/**/*.spec.ts"]
           }
         },
         "test-presence": {
-          "builder": "@angular/build:karma",
+          "builder": "@angular/build:unit-test",
           "options": {
             "watch": false,
             "tsConfig": "projects/triangular-engine/tsconfig.spec.json",
-            "polyfills": ["zone.js", "zone.js/testing"],
-            "browsers": "ChromeHeadless",
+            "runner": "vitest",
+            "polyfills": [],
+            "runnerConfig": "vitest.browser.mts",
+            "browsers": ["ChromiumHeadless"],
             "include": ["../presence/**/*.spec.ts"]
           }
         },
         "test-characters": {
-          "builder": "@angular/build:karma",
+          "builder": "@angular/build:unit-test",
           "options": {
             "watch": false,
             "tsConfig": "projects/triangular-engine/tsconfig.spec.json",
-            "polyfills": ["zone.js", "zone.js/testing"],
-            "browsers": "ChromeHeadless",
+            "runner": "vitest",
+            "polyfills": [],
+            "runnerConfig": "vitest.browser.mts",
+            "browsers": ["ChromiumHeadless"],
             "include": ["../characters/**/*.spec.ts"]
           }
         },
         "test-procedural": {
-          "builder": "@angular/build:karma",
+          "builder": "@angular/build:unit-test",
           "options": {
             "watch": false,
             "tsConfig": "projects/triangular-engine/tsconfig.spec.json",
-            "polyfills": ["zone.js", "zone.js/testing"],
-            "browsers": "ChromeHeadless",
+            "runner": "vitest",
+            "polyfills": [],
+            "runnerConfig": "vitest.browser.mts",
+            "browsers": ["ChromiumHeadless"],
             "include": ["../procedural/**/*.spec.ts"]
           }
         }
@@ -297,23 +314,15 @@
           "builder": "@angular/build:extract-i18n"
         },
         "test": {
-          "builder": "@angular/build:karma",
+          "builder": "@angular/build:unit-test",
           "options": {
             "watch": false,
-            "polyfills": ["zone.js", "zone.js/testing"],
+            "runner": "vitest",
+            "polyfills": [],
+            "runnerConfig": "vitest.browser.mts",
             "tsConfig": "projects/demo-app/tsconfig.spec.json",
-            "inlineStyleLanguage": "scss",
-            "browsers": "ChromeHeadless",
-            "assets": [
-              {
-                "glob": "**/*",
-                "input": "projects/demo-app/public"
-              }
-            ],
-            "styles": [
-              "projects/demo-app/src/styles.scss"
-            ],
-            "scripts": []
+            "browsers": ["ChromiumHeadless"],
+            "include": ["**/*.spec.ts"]
           }
         }
       }

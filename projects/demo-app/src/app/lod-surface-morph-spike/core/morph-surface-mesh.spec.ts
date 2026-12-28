@@ -24,7 +24,7 @@ describe('morph surface mesh: the grid with pole caps', () => {
         expect(positions[(regular + copies * c + j) * 3 + 2]).toBe(j + 1);
       }
       // The corner's own grid vertex is no longer drawn by any triangle.
-      expect(Array.from(index).includes(y * side + x)).toBeFalse();
+      expect(Array.from(index).includes(y * side + x)).toBe(false);
     }
   });
 
@@ -40,7 +40,7 @@ describe('morph surface mesh: the grid with pole caps', () => {
     }
     const drawn = new Set<string>();
     for (let t = 0; t < index.length; t += 3) drawn.add([index[t], index[t + 1], index[t + 2]].join());
-    for (const triangle of plain) expect(drawn.has(triangle)).toBeTrue();
+    for (const triangle of plain) expect(drawn.has(triangle)).toBe(true);
   });
 
   /**

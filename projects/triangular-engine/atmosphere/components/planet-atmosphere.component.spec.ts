@@ -79,7 +79,7 @@ describe('PlanetAtmosphereComponent', () => {
 
     fixture.componentRef.setInput('enabled', false);
     beforeRender$.next();
-    expect(atmosphere.backdrop.mesh.visible).toBeFalse();
+    expect(atmosphere.backdrop.mesh.visible).toBe(false);
 
     fixture.destroy();
     expect(scene.children).not.toContain(atmosphere.object);

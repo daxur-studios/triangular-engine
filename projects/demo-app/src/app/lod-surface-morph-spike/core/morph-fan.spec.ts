@@ -72,7 +72,7 @@ describe('morph-fan: which leaves', () => {
     const leaf = interiorLeaf(3, 20, 35);
     const span = (1 << (MAX_LEVEL - 3)) * PATCH;
     expect(fanLeafPole(tilted, STEPS, leaf.face, leaf.i * span, leaf.j * span, span, DOMAIN.warp)?.kind).toBe('interior');
-    expect(leafTorn(tilted, STEPS, leaf.face, leaf.i * span, leaf.j * span, span, DOMAIN.warp)).toBeTrue();
+    expect(leafTorn(tilted, STEPS, leaf.face, leaf.i * span, leaf.j * span, span, DOMAIN.warp)).toBe(true);
   });
 
   it('packs without the pole leaves exactly when asked, and never at morph 0', () => {
@@ -117,7 +117,7 @@ describe('morph-fan: the corner case (centre 0, 0)', () => {
     expect(fan.stats.interior).toBe(0);
     expect(fan.stats.vertices).toBe(fan.positions.length / 3);
     expect(fan.stats.triangles).toBe(fan.index.length / 3);
-    expect(fan.positions.every(Number.isFinite)).toBeTrue();
+    expect(fan.positions.every(Number.isFinite)).toBe(true);
     let top = 0;
     for (const k of fan.index) top = Math.max(top, k);
     expect(top).toBeLessThan(fan.stats.vertices);
@@ -189,7 +189,7 @@ describe('morph-fan: the interior case (centre 20, 35)', () => {
     const fan = buildPoleFan(selector, DOMAIN, PATCH, 64, frame, 1024, 0);
     expect(fan.stats.leaves).toBe(1);
     expect(fan.stats.interior).toBe(1);
-    expect(fan.positions.every(Number.isFinite)).toBeTrue();
+    expect(fan.positions.every(Number.isFinite)).toBe(true);
     const { rays, rings } = fan.layout[0];
     expect(rays * rings).toBe(fan.stats.vertices);
     expect(rays).toBeGreaterThanOrEqual(1025);

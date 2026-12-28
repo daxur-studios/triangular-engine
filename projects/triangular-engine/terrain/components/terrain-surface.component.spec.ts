@@ -1,4 +1,4 @@
-import { fakeAsync, flushMicrotasks, TestBed } from '@angular/core/testing';
+import { TestBed } from '@angular/core/testing';
 import { Subject } from 'rxjs';
 import { BatchedMesh, PerspectiveCamera, Scene } from 'three';
 import { EngineService, TelemetrySections } from 'triangular-engine';
@@ -158,7 +158,7 @@ describe('TerrainSurfaceComponent', () => {
     expect(scene.children[0].children.length).toBe(4);
   });
 
-  it('keeps the previous cut visible until an asynchronous replacement is complete', fakeAsync(() => {
+  it('keeps the previous cut visible until an asynchronous replacement is complete', async () => {
     const fixture = TestBed.createComponent(TerrainSurfaceComponent);
     const generator = async (
       request: ITerrainSurfaceGenerationRequest<IPlaneTerrainPatchAddress>,
@@ -179,17 +179,17 @@ describe('TerrainSurfaceComponent', () => {
 
     beforeRender$.next();
     expect(scene.children[0]?.children.length ?? 0).toBe(0);
-    flushMicrotasks();
+    await new Promise<void>(resolve => setTimeout(resolve, 0));
     beforeRender$.next();
     expect(scene.children[0].children.length).toBe(1);
 
     camera.position.set(400, 100, -400);
     beforeRender$.next();
     expect(scene.children[0].children.length).toBe(1);
-    flushMicrotasks();
+    await new Promise<void>(resolve => setTimeout(resolve, 0));
     beforeRender$.next();
     expect(scene.children[0].children.length).toBe(4);
-  }));
+  });
 
   it('reprioritizes a still-selected patch while the camera keeps moving', () => {
     const fixture = TestBed.createComponent(TerrainSurfaceComponent);
@@ -361,9 +361,7 @@ describe('TerrainSurfaceComponent', () => {
       { level: 0, x: 1, z: 0 },
     ];
     let visibleX = 0;
-    const measure = jasmine
-      .createSpy('measure')
-      .and.callFake((address: IPlaneTerrainPatchAddress) => ({ x: address.x }));
+    const measure = vi.fn((address: IPlaneTerrainPatchAddress) => ({ x: address.x }));
     fixture.componentRef.setInput('field', new ConstantTerrainField(0));
     fixture.componentRef.setInput('domain', new PlaneTerrainDomain(800));
     fixture.componentRef.setInput('roots', roots);
@@ -389,7 +387,7 @@ describe('TerrainSurfaceComponent', () => {
       (child): child is BatchedMesh => child instanceof BatchedMesh,
     )!;
     const visibleIds = () =>
-      [0, 1].filter((id) => batch.getVisibleAt(id)).map((id) => measure.calls.all()[id].args[0].x);
+      [0, 1].filter((id) => batch.getVisibleAt(id)).map((id) => measure.mock.calls[id][0].x);
     expect(batch.instanceCount).toBe(2);
     expect(measure).toHaveBeenCalledTimes(2);
     expect(visibleIds()).toEqual([0]);
@@ -442,9 +440,7 @@ describe('TerrainSurfaceComponent', () => {
   }
 
   it('generates sibling groups the camera may see before groups it cannot, then the rest', () => {
-    const estimate = jasmine
-      .createSpy('estimate')
-      .and.callFake((address: IPlaneTerrainPatchAddress) => address.x >= 2);
+    const estimate = vi.fn((address: IPlaneTerrainPatchAddress) => address.x >= 2);
     const { fixture, generated } = createSiblingGroupFixture({
       patchVisibility: {
         measure: () => ({}),
@@ -457,8 +453,8 @@ describe('TerrainSurfaceComponent', () => {
 
     expect(estimate).toHaveBeenCalled();
     // Root x=1's children are the visible group, though root x=0's are nearer.
-    expect(generated.slice(0, 4).every((address) => address.x >= 2)).toBeTrue();
-    expect(generated.slice(4).every((address) => address.x < 2)).toBeTrue();
+    expect(generated.slice(0, 4).every((address) => address.x >= 2)).toBe(true);
+    expect(generated.slice(4).every((address) => address.x < 2)).toBe(true);
     expect(generated.length).toBe(8);
     expect(scene.children[0].children.length).toBe(8);
     fixture.destroy();
@@ -476,8 +472,8 @@ describe('TerrainSurfaceComponent', () => {
     fixture.componentRef.setInput('generationBudget', 1);
     for (let frame = 0; frame < 8; frame += 1) beforeRender$.next();
 
-    expect(generated.slice(0, 4).every((address) => address.x >= 2)).toBeTrue();
-    expect(generated.slice(4).every((address) => address.x < 2)).toBeTrue();
+    expect(generated.slice(0, 4).every((address) => address.x >= 2)).toBe(true);
+    expect(generated.slice(4).every((address) => address.x < 2)).toBe(true);
     fixture.destroy();
   });
 
@@ -511,8 +507,8 @@ describe('TerrainSurfaceComponent', () => {
     const underSecondRoot = (address: IPlaneTerrainPatchAddress) =>
       address.x >= 2 ** address.level;
     expect(generated.length).toBe(11);
-    expect(generated.slice(0, 7).every(underSecondRoot)).toBeTrue();
-    expect(generated.slice(7).some(underSecondRoot)).toBeFalse();
+    expect(generated.slice(0, 7).every(underSecondRoot)).toBe(true);
+    expect(generated.slice(7).some(underSecondRoot)).toBe(false);
     fixture.destroy();
   });
 
@@ -523,7 +519,7 @@ describe('TerrainSurfaceComponent', () => {
     fixture.componentRef.setInput('generationBudget', 1);
     for (let frame = 0; frame < 4; frame += 1) beforeRender$.next();
 
-    expect(generated.every((address) => address.x < 2)).toBeTrue();
+    expect(generated.every((address) => address.x < 2)).toBe(true);
     fixture.destroy();
   });
 
@@ -561,9 +557,7 @@ describe('TerrainSurfaceComponent', () => {
 
   it('uses an opt-in patch selector while retaining shared mesh streaming', () => {
     const fixture = TestBed.createComponent(TerrainSurfaceComponent);
-    const selector = jasmine
-      .createSpy('patchSelector')
-      .and.callFake(({ roots }: { roots: readonly unknown[] }) => roots);
+    const selector = vi.fn(({ roots }: { roots: readonly unknown[] }) => roots);
     fixture.componentRef.setInput('field', new ConstantTerrainField(0));
     fixture.componentRef.setInput('domain', new PlaneTerrainDomain(800));
     fixture.componentRef.setInput('roots', [{ level: 0, x: 0, z: 0 }]);
@@ -579,7 +573,7 @@ describe('TerrainSurfaceComponent', () => {
     beforeRender$.next();
 
     expect(selector).toHaveBeenCalledWith(
-      jasmine.objectContaining({ maxLevel: 2 }),
+      expect.objectContaining({ maxLevel: 2 }),
     );
     expect(scene.children[0].children.length).toBe(1);
   });
@@ -600,7 +594,7 @@ describe('TerrainSurfaceComponent', () => {
     beforeRender$.next();
 
     expect(stats.at(-1)).toEqual(
-      jasmine.objectContaining({
+      expect.objectContaining({
         desired: 1,
         resident: 1,
         queued: 0,
@@ -612,10 +606,10 @@ describe('TerrainSurfaceComponent', () => {
 
   function createSelectionFixture() {
     const fixture = TestBed.createComponent(TerrainSurfaceComponent);
-    const selector = jasmine.createSpy('live selector').and.callFake(
+    const selector = vi.fn(
       ({ roots }: ITerrainSurfaceSelectionRequest<IPlaneTerrainPatchAddress>) => roots,
     );
-    const generator = jasmine.createSpy('generator').and.callFake(
+    const generator = vi.fn(
       (request: ITerrainSurfaceGenerationRequest<IPlaneTerrainPatchAddress>) =>
         generateTerrainPatchMesh(request.field, request.domain, request),
     );
@@ -630,7 +624,7 @@ describe('TerrainSurfaceComponent', () => {
     fixture.detectChanges();
     beforeRender$.next();
     beforeRender$.next();
-    selector.calls.reset();
+    selector.mockClear();
     return { fixture, selector, generator };
   }
 
@@ -653,7 +647,7 @@ describe('TerrainSurfaceComponent', () => {
     fixture.componentRef.setInput('lodPosition', [0, 100, 0]);
     fixture.detectChanges();
     beforeRender$.next();
-    selector.calls.reset();
+    selector.mockClear();
     camera.rotation.y += 0.0001;
     beforeRender$.next();
     expect(selector).toHaveBeenCalledTimes(1);

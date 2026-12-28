@@ -23,11 +23,11 @@ describe('water surface depth uniforms', () => {
       uniforms.uWaterProjectionMatrixInverse.value.equals(
         camera.projectionMatrixInverse,
       ),
-    ).toBeTrue();
+    ).toBe(true);
     expect(uniforms.uWaterCameraMatrixWorld.value).not.toBe(camera.matrixWorld);
     expect(
       uniforms.uWaterCameraMatrixWorld.value.equals(camera.matrixWorld),
-    ).toBeTrue();
+    ).toBe(true);
   });
 
   it('treats cleared sky depth as open water instead of a far-plane surface', () => {

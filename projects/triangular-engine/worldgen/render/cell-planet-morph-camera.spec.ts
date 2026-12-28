@@ -66,7 +66,7 @@ describe('CellPlanetMorphCameraRig', () => {
       for (const morph of [0, 0.2, 0.5, 0.8, 1]) {
         const f = r.groundFrame(dir, morph);
         for (const v of [f.east, f.north, f.normal]) {
-          expect(Number.isFinite(v.x + v.y + v.z)).toBeTrue();
+          expect(Number.isFinite(v.x + v.y + v.z)).toBe(true);
           expect(v.length()).toBeCloseTo(1, 9);
         }
         expect(Math.abs(f.east.dot(f.north))).toBeLessThan(1e-9);
@@ -216,7 +216,7 @@ describe('CellPlanetMorphCameraRig', () => {
     r.update(controls, 0);
     const view = controls.target.clone().sub(controls.object.position).normalize();
     expect(Math.abs(view.dot(controls.object.up))).toBeLessThan(1 - 1e-10);
-    expect((controls.object as PerspectiveCamera).quaternion.toArray().every(Number.isFinite)).toBeTrue();
+    expect((controls.object as PerspectiveCamera).quaternion.toArray().every(Number.isFinite)).toBe(true);
     // And the pose is still the same ground, the same distance away.
     expect(controls.object.position.distanceTo(controls.target)).toBeCloseTo(RADIUS * 2.6, 3);
   });
@@ -225,6 +225,6 @@ describe('CellPlanetMorphCameraRig', () => {
     const r = rig();
     // Below the flat map, the ground under the camera is behind the surface normal's direction.
     const controls = controlsAt(new Vector3(0, 0, -RADIUS * 5), new Vector3(0, 0, -RADIUS * 6));
-    expect(r.update(controls, 1)).toBeFalse();
+    expect(r.update(controls, 1)).toBe(false);
   });
 });

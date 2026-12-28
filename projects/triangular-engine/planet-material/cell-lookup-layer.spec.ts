@@ -55,7 +55,7 @@ describe('cellLookupLayer on the GPU', () => {
     ids.forEach((id, i) => {
       if (id === 301) return; // half weight, covered below
       const expected = [p.cellData[id * 4], p.cellData[id * 4 + 1], p.cellData[id * 4 + 2]];
-      expected.forEach((v, k) => expect(result[i][k]).withContext(`cell ${id} channel ${k}`).toBeCloseTo(v, 3));
+      expected.forEach((v, k) => expect(result[i][k], `cell ${id} channel ${k}`).toBeCloseTo(v, 3));
     });
   });
 

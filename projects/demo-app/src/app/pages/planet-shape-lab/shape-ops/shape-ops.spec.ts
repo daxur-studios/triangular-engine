@@ -257,12 +257,12 @@ describe('planet shape ops: bounds and level of detail', () => {
         const after = ops.apply(before, p);
         const { cap, column } = insideBounds(pieces, p, RADIUS);
         if (!column) {
-          expect(after <= 0).withContext(`${op.id} ${op.shape.kind}/${op.blend.mode} flipped outside its bounds`).toBe(before <= 0);
+          expect(after <= 0, `${op.id} ${op.shape.kind}/${op.blend.mode} flipped outside its bounds`).toBe(before <= 0);
           checked++;
         } else if ((after <= 0) !== (before <= 0)) {
           flipsInside++;
         }
-        if (!cap) expect(after).withContext(`${op.id} changed the value outside its cap`).toBe(before);
+        if (!cap) expect(after, `${op.id} changed the value outside its cap`).toBe(before);
       }
     }
     console.log(`bounds contract: ${checked} points outside bounds kept solidity; ${flipsInside} points inside changed it`);
@@ -284,8 +284,8 @@ describe('planet shape ops: bounds and level of detail', () => {
       if (band.topM > BASE_BAND.topM) raised++;
       const high = at(d, RADIUS, band.topM + random() * UNIT * 3 + 1e-6);
       const low = at(d, RADIUS, band.bottomM - random() * UNIT * 3 - 1e-6);
-      expect(compiled.apply(base.density(high), high)).withContext('air above the band').toBeGreaterThan(0);
-      expect(compiled.apply(base.density(low), low)).withContext('rock below the band').toBeLessThanOrEqual(0);
+      expect(compiled.apply(base.density(high), high), 'air above the band').toBeGreaterThan(0);
+      expect(compiled.apply(base.density(low), low), 'rock below the band').toBeLessThanOrEqual(0);
       above++;
       below++;
     }
@@ -302,7 +302,7 @@ describe('planet shape ops: bounds and level of detail', () => {
       const value = base.density(p);
       expect(ops.apply(value, p, UNIT)).toBe(ops.apply(value, p, 0));
       const skipped = ops.apply(value, p, UNIT * 3) === value;
-      expect(skipped).withContext(fidelity).toBe(fidelity === 'relaxed' || fidelity === 'silhouette');
+      expect(skipped, fidelity).toBe(fidelity === 'relaxed' || fidelity === 'silhouette');
     }
     const tiny = compileShapeOps([{ ...disc('relaxed'), minVisibleSizeM: UNIT * 10 }], RADIUS);
     expect(tiny.apply(base.density(p), p, UNIT * 3)).not.toBe(base.density(p));
@@ -344,7 +344,7 @@ describe('planet shape ops: op log', () => {
     const saved = JSON.parse(JSON.stringify(log.toJSON()));
     expect(createOpLog(parseOpLog(saved)).hash()).toBe(log.hash());
     // Every entry changes the ops (an add and its later remove may return to an earlier hash, which is right).
-    hashes.slice(1).forEach((hash, i) => expect(hash).withContext(`entry ${i}`).not.toBe(hashes[i]));
+    hashes.slice(1).forEach((hash, i) => expect(hash, `entry ${i}`).not.toBe(hashes[i]));
     for (let i = entries.length; i > 0; i--) {
       expect(log.undo()).toBe(entries[i - 1]);
       expect(log.hash()).toBe(hashes[i - 1]);
@@ -393,7 +393,7 @@ describe('planet shape ops: index', () => {
       for (let s = 0; s < 40; s++) {
         const d = around(cap.direction, cap.angle * (s < 20 ? 0.999 : Math.sqrt(random())), random() * Math.PI * 2);
         const list = index.opsAt(d);
-        expect(list).withContext(`cap ${op}`).toContain(op);
+        expect(list, `cap ${op}`).toContain(op);
         const band = index.bandAt(d);
         expect(band.bottomM).toBeLessThanOrEqual(cap.bottomM);
         expect(band.topM).toBeGreaterThanOrEqual(cap.topM);
@@ -428,7 +428,7 @@ describe('planet shape ops: index', () => {
       start = performance.now();
       const local = points.map((p, i) => compiled.apply(values[i], p, 0, index.opsAt(unit3(p))));
       const localUs = ((performance.now() - start) * 1000) / points.length;
-      full.forEach((value, i) => expect(local[i]).withContext(`${count} ops, point ${i}`).toBe(value));
+      full.forEach((value, i) => expect(local[i], `${count} ops, point ${i}`).toBe(value));
       console.log(`op cost, ${count} ops: all ${fullUs.toFixed(1)} µs/sample, indexed ${localUs.toFixed(1)} µs/sample, ` +
         `${index.stats.entries} entries, max ${index.stats.maxPerTile} per tile`);
     }

@@ -14,11 +14,11 @@ describe('MultiViewportService', () => {
     registeredPipeline = undefined;
 
     mockRenderer = {
-      setScissorTest: jasmine.createSpy('setScissorTest'),
-      clear: jasmine.createSpy('clear'),
-      setScissor: jasmine.createSpy('setScissor'),
-      setViewport: jasmine.createSpy('setViewport'),
-      render: jasmine.createSpy('render'),
+      setScissorTest: vi.fn(),
+      clear: vi.fn(),
+      setScissor: vi.fn(),
+      setViewport: vi.fn(),
+      render: vi.fn(),
     };
 
     mockEngine = {
@@ -26,12 +26,12 @@ describe('MultiViewportService', () => {
       scene: new Scene(),
       width: 800,
       height: 600,
-      registerRenderPipeline: jasmine.createSpy('registerRenderPipeline').and.callFake(
+      registerRenderPipeline: vi.fn().mockImplementation(
         (pipeline: EngineRenderPipeline) => {
           registeredPipeline = pipeline;
         },
       ),
-      unregisterRenderPipeline: jasmine.createSpy('unregisterRenderPipeline').and.callFake(
+      unregisterRenderPipeline: vi.fn().mockImplementation(
         (pipeline: EngineRenderPipeline) => {
           if (registeredPipeline === pipeline) {
             registeredPipeline = undefined;

@@ -165,8 +165,8 @@ describe('planet shape terrain field: CPU twin', () => {
   it('is flat at the sphere on the pad and solid below it', () => {
     const field = createTerrainFieldCpu(radiusM);
     expect(field.groundHeightAt([0, 0, 1])).toBeCloseTo(0, 6);
-    expect(field.isSolid([0, 0, radiusM - 1])).toBeTrue();
-    expect(field.isSolid([0, 0, radiusM + 1])).toBeFalse();
+    expect(field.isSolid([0, 0, radiusM - 1])).toBe(true);
+    expect(field.isSolid([0, 0, radiusM + 1])).toBe(false);
   });
 
   it('lands groundHeightAt where the density is zero and the ground is solid below, open above', () => {
@@ -181,9 +181,9 @@ describe('planet shape terrain field: CPU twin', () => {
         expect(height).toBeLessThanOrEqual(topAltitudeM(r) + 1e-6);
         expect(height).toBeGreaterThanOrEqual(bottomAltitudeM(r) - 1e-6);
         expect(Math.abs(field.density(at(height)))).toBeLessThan(unit * 1e-6);
-        expect(field.isSolid(at(height - unit * 1e-4))).toBeTrue();
+        expect(field.isSolid(at(height - unit * 1e-4))).toBe(true);
         // Outermost: nothing above is solid (sampled at the march step).
-        for (let a = height + unit * 0.05; a <= topAltitudeM(r); a += unit * 0.05) expect(field.isSolid(at(a))).toBeFalse();
+        for (let a = height + unit * 0.05; a <= topAltitudeM(r); a += unit * 0.05) expect(field.isSolid(at(a))).toBe(false);
       }
     }
   });
@@ -303,8 +303,8 @@ describe('planet shape terrain field: edits', () => {
   it('carve opens a hole in the rock and the pad stays the default', () => {
     const deep = above(radiusM, d, -unit * 3);
     const field = createTerrainFieldCpu(radiusM, undefined, [{ kind: 'carve', centre: deep, radiusM: unit, edgeM: unit * 0.1 }]);
-    expect(createTerrainFieldCpu(radiusM, undefined, []).isSolid(deep)).toBeTrue();
-    expect(field.isSolid(deep)).toBeFalse();
+    expect(createTerrainFieldCpu(radiusM, undefined, []).isSolid(deep)).toBe(true);
+    expect(field.isSolid(deep)).toBe(false);
     expect(field.density(deep)).toBeCloseTo(unit, 0);
     expect(createTerrainFieldCpu(radiusM).edits).toEqual([padEdit(radiusM)]);
     expect(() => field.setEdits(Array.from({ length: 9 }, () => padEdit(radiusM)))).toThrowError(/At most 8/);
@@ -595,8 +595,8 @@ describe('planet shape terrain field: grounded rock', () => {
         const grounded = await unreachedSolid(createTerrainFieldCpu(radiusM, bytes, [], biome, 1), d, 48, 96);
         const wild = await unreachedSolid(createTerrainFieldCpu(radiusM, bytes, [], biome, 0), d, 48, 96);
         console.log(`floaters, biome ${biome}, ${d.map((x) => x.toFixed(2))}: grounded ${grounded.unreached} of ${grounded.solid} solid voxels unreached, wild ${wild.unreached} of ${wild.solid}`);
-        expect(grounded.bottomSolid).toBeTrue();
-        expect(wild.bottomSolid).toBeTrue();
+        expect(grounded.bottomSolid).toBe(true);
+        expect(wild.bottomSolid).toBe(true);
         expect(grounded.solid).toBeGreaterThan(48 * 48 * 8);
         expect(grounded.unreached).toBe(0);
         wildUnreached += wild.unreached;

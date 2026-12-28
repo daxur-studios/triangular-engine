@@ -34,7 +34,7 @@ describe('HOME_MOON', () => {
   it('samples finite, bounded cratered terrain', () => {
     const sampler = createSurfaceSampler(HOME_MOON);
     const elevationM = sampler.sample([1, 0.3, -0.4]).elevationM;
-    expect(Number.isFinite(elevationM)).toBeTrue();
+    expect(Number.isFinite(elevationM)).toBe(true);
     expect(elevationM).toBeGreaterThanOrEqual(sampler.minElevationM);
     expect(elevationM).toBeLessThanOrEqual(sampler.maxElevationM);
   });
@@ -88,7 +88,7 @@ describe('FAR_MOON', () => {
   it('samples finite, bounded terrain', () => {
     const sampler = createSurfaceSampler(FAR_MOON);
     const elevationM = sampler.sample([1, 0.3, -0.4]).elevationM;
-    expect(Number.isFinite(elevationM)).toBeTrue();
+    expect(Number.isFinite(elevationM)).toBe(true);
     expect(elevationM).toBeGreaterThanOrEqual(sampler.minElevationM);
     expect(elevationM).toBeLessThanOrEqual(sampler.maxElevationM);
   });
@@ -149,7 +149,7 @@ describe('HOME_RUNWAY', () => {
     expect(HOME_RUNWAY.bodyId).toBe(HOME_PLANET.id);
     expect(HOME_RUNWAY.type).toBe('runway');
     expect(HOME_RUNWAY.latitude).not.toBe(HOME_PAD.latitude);
-    expect(HOME_BASE_STATIC_FLATTEN_DEFS).toHaveSize(2);
+    expect(HOME_BASE_STATIC_FLATTEN_DEFS).toHaveLength(2);
   });
 });
 
@@ -192,7 +192,7 @@ describe('HOME_PLANET terrain visual data', () => {
   it('still samples a finite, bounded surface', () => {
     const sampler = createSurfaceSampler(HOME_PLANET);
     const elevationM = sampler.sample([1, 0.3, -0.4]).elevationM;
-    expect(Number.isFinite(elevationM)).toBeTrue();
+    expect(Number.isFinite(elevationM)).toBe(true);
     expect(elevationM).toBeGreaterThanOrEqual(sampler.minElevationM);
     expect(elevationM).toBeLessThanOrEqual(sampler.maxElevationM);
   });

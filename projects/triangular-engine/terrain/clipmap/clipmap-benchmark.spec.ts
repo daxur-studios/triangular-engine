@@ -26,7 +26,7 @@ const FAST_POPPING = { poppingSpanM: 1024 } as const;
 describe('clipmap-benchmark-fixtures', () => {
   it('compiles the shared terrain functions in WebGL2 vertex and fragment shaders', () => {
     const gl = document.createElement('canvas').getContext('webgl2');
-    expect(gl).withContext('WebGL2 is required to verify terrain GLSL').not.toBeNull();
+    expect(gl, 'WebGL2 is required to verify terrain GLSL').not.toBeNull();
     if (!gl) return;
 
     const stages = [
@@ -50,9 +50,8 @@ describe('clipmap-benchmark-fixtures', () => {
             }
           `);
           gl.compileShader(shader);
-          expect(gl.getShaderParameter(shader, gl.COMPILE_STATUS))
-            .withContext(`${stage.name}: ${gl.getShaderInfoLog(shader)}`)
-            .toBeTrue();
+          expect(gl.getShaderParameter(shader, gl.COMPILE_STATUS), `${stage.name}: ${gl.getShaderInfoLog(shader)}`)
+            .toBe(true);
         } finally {
           gl.deleteShader(shader);
         }
@@ -120,7 +119,7 @@ describe('clipmap-benchmark fidelity', () => {
     expect(findRenderingLevel(45, 0, context)).toBe(0);
     expect(findRenderingLevel(300, 0, context)).toBe(3);
     expect(findRenderingLevel(12000, 0, context)).toBe(8);
-    expect(Number.isFinite(sampleClipmapRenderedHeight(45, 0, context))).toBeTrue();
+    expect(Number.isFinite(sampleClipmapRenderedHeight(45, 0, context))).toBe(true);
     expect(clipmapVertexSpacingM(0, 16, 32)).toBeCloseTo(0.5, 6);
     expect(clipmapVertexSpacingM(8, 16, 32)).toBeCloseTo(4096, 6);
   });
@@ -153,13 +152,13 @@ describe('clipmap-benchmark fidelity', () => {
     );
     expect(evaluation.drawCallBound).toBe(12);
     expect(evaluation.maxDrawCalls).toBe(12);
-    expect(evaluation.drawCallsPassed).toBeTrue();
+    expect(evaluation.drawCallsPassed).toBe(true);
     expect(evaluation.passed).toBe(
       evaluation.retentionPassed &&
         evaluation.poppingPassed &&
         evaluation.drawCallsPassed,
     );
-    expect(evaluation.retentionPassed).toBeTrue();
+    expect(evaluation.retentionPassed).toBe(true);
   });
 
   it('reports finite, modest popping for every calibration station', () => {
@@ -169,7 +168,7 @@ describe('clipmap-benchmark fidelity', () => {
       poppingToleranceMPerStep2: 100,
     });
     for (const sample of evaluation.popping) {
-      expect(Number.isFinite(sample.maxAccelerationMPerStep2)).toBeTrue();
+      expect(Number.isFinite(sample.maxAccelerationMPerStep2)).toBe(true);
       expect(sample.maxAccelerationMPerStep2).toBeLessThan(1000);
     }
     expect(evaluation.popping.length).toBeGreaterThan(0);

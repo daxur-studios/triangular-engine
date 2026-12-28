@@ -45,7 +45,7 @@ describe('createPlanetSurfaceSampler', () => {
       expect(forwards[index]).toEqual(fresh);
       expect(backwards[index]).toEqual(fresh);
     });
-    expect(forwards.some((sample) => sample.ridgeRelief > 0)).toBeTrue();
+    expect(forwards.some((sample) => sample.ridgeRelief > 0)).toBe(true);
   });
 
   it('applies a volcano shape inside its owning cell and fades before the cell edge', () => {

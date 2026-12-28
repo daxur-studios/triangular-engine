@@ -12,7 +12,7 @@ describe('Inhabited atlas', () => {
     expect(regular.cells.filter(c => c.neighbors.length===6).length).toBe(990);
     expect(regular.cells.filter(c => c.neighbors.length===5).length).toBe(12);
     expect(regular.cells.every(c => c.corners.length===c.neighbors.length &&
-      c.neighbors.every(id=>regular.cells[id].neighbors.includes(c.id)))).toBeTrue();
+      c.neighbors.every(id=>regular.cells[id].neighbors.includes(c.id)))).toBe(true);
   });
 
   for (const graph of [natural,regular]) {
@@ -23,7 +23,7 @@ describe('Inhabited atlas', () => {
       expect(route[0]).toBe(start);
       expect(route.at(-1)).toBe(end);
       expect(route.length).toBeLessThan(9);
-      expect(route.every((id,i)=>!i || graph.cells[id].neighbors.includes(route[i-1]))).toBeTrue();
+      expect(route.every((id,i)=>!i || graph.cells[id].neighbors.includes(route[i-1]))).toBe(true);
     });
   }
 

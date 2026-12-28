@@ -27,7 +27,7 @@ describe('capsule-cat-dna', () => {
     expect(normalized.pupilScale).toBe(0.5);
     expect(normalized.whiskerCount).toBe(3);
     expect(normalized.tailCurl).toBe(1);
-    expect(normalized.tuft).toBeTrue();
+    expect(normalized.tuft).toBe(true);
     expect(normalized.suitColor).toBe(DEFAULT_CAPSULE_CAT_DNA.suitColor);
   });
 
@@ -39,8 +39,8 @@ describe('capsule-cat-dna', () => {
       harness: true,
     });
 
-    expect(natural.suitBooties).toBeFalse();
-    expect(natural.harness).toBeFalse();
+    expect(natural.suitBooties).toBe(false);
+    expect(natural.harness).toBe(false);
     expect(natural.pack).toBe('mini_pack_blue');
   });
 
@@ -79,13 +79,13 @@ describe('capsule-cat-dna', () => {
     const byId = new Map(CAPSULE_CAT_PRESETS.map((preset) => [preset.id, preset]));
     expect(byId.get('space-cat-goofy')?.gait).toBe('goofy_walk');
     expect(byId.get('space-kity-jetpack')?.bodyPattern).toBe('full_suit');
-    expect(byId.get('space-kity-jetpack')?.suitBooties).toBeTrue();
-    expect(byId.get('variant-d-caramel')?.harness).toBeTrue();
+    expect(byId.get('space-kity-jetpack')?.suitBooties).toBe(true);
+    expect(byId.get('variant-d-caramel')?.harness).toBe(true);
     expect(byId.get('cosmo-kitten-a')?.pack).toBe('mini_pack_brown');
     expect(byId.get('cosmo-kitten-b')?.pack).toBe('mini_pack_blue');
-    expect(byId.get('orbit-puffer-cat')?.panicked).toBeTrue();
-    expect(byId.get('scrufly-cat')?.tuft).toBeTrue();
+    expect(byId.get('orbit-puffer-cat')?.panicked).toBe(true);
+    expect(byId.get('scrufly-cat')?.tuft).toBe(true);
     expect(byId.get('scrufly-cat')?.restMouthPose).toBe('meow');
-    expect(byId.get('scrufly-cat')?.helmet).toBeFalse();
+    expect(byId.get('scrufly-cat')?.helmet).toBe(false);
   });
 });

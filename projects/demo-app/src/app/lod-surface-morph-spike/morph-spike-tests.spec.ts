@@ -28,7 +28,7 @@ describe('morph spike test suite', () => {
     expect(suite.id).toBe(MORPH_SPIKE_SUITE_ID);
     expect(suite.version).toBe(7);
     expect(suite.purpose).toBe('performance');
-    expect(MORPH_SPIKE_TEST_HISTORY.slice(0, 6).every((v) => v.purpose === 'functional')).toBeTrue();
+    expect(MORPH_SPIKE_TEST_HISTORY.slice(0, 6).every((v) => v.purpose === 'functional')).toBe(true);
     const ids = suite.scenarios.map((s) => s.id);
     expect(new Set(ids).size).toBe(ids.length);
     for (const id of ['precision', 'crack-cut', 'crack-orbit-map', 'crack-mid', 'crack-pole-200m', 'crack-controls', 'crack-tilted']) expect(ids).toContain(id);
@@ -46,16 +46,16 @@ describe('morph spike test suite', () => {
   it('judges the crack scenarios of v3 by interior holes and the rim offset, and keeps v1 and v2 as they were', () => {
     const [v1, v2] = MORPH_SPIKE_TEST_HISTORY;
     expect(v2.version).toBe(2);
-    expect(v1.scenarios.some((s) => s.settings.rimCheck)).toBeFalse();
-    expect(v2.scenarios.some((s) => s.settings.rimCheck)).toBeFalse();
-    expect(suite.scenarios.filter((s) => s.settings.kind === 'crack').every((s) => s.settings.rimCheck === true)).toBeTrue();
+    expect(v1.scenarios.some((s) => s.settings.rimCheck)).toBe(false);
+    expect(v2.scenarios.some((s) => s.settings.rimCheck)).toBe(false);
+    expect(suite.scenarios.filter((s) => s.settings.kind === 'crack').every((s) => s.settings.rimCheck === true)).toBe(true);
     expect(MORPH_SPIKE_TEST_HISTORY[2].scenarios.map((s) => s.id)).toEqual(v2.scenarios.map((s) => s.id));
   });
 
   it('adds the pole fan scenarios in v4 and leaves v1 to v3 without a fan', () => {
     const [v1, v2, v3] = MORPH_SPIKE_TEST_HISTORY;
     expect(MORPH_SPIKE_TEST_HISTORY.map((s) => s.version)).toEqual([1, 2, 3, 4, 5, 6, 7]);
-    for (const old of [v1, v2, v3]) expect(old.scenarios.some((s) => s.settings.poleFan)).toBeFalse();
+    for (const old of [v1, v2, v3]) expect(old.scenarios.some((s) => s.settings.poleFan)).toBe(false);
     for (const old of v3.scenarios) expect(suite.scenarios.map((s) => s.id)).toContain(old.id);
     const fan = scenario('crack-pole-200m-fan').settings;
     expect(fan).toEqual({ ...v4Scenario('crack-pole-200m').settings, lodMetric: 'stretch', rimCheck: true, poleFan: true, fanRays: 1024 });
@@ -63,8 +63,8 @@ describe('morph spike test suite', () => {
       ...v4Scenario('crack-tilted').settings, lodMetric: 'stretch', rimCheck: true, poleFan: true, fanRays: 1024,
     });
     for (const id of ['crack-orbit-map-fan', 'crack-mid-fan', 'crack-cut-fan']) {
-      expect(scenario(id).settings.poleFan).toBeTrue();
-      expect(scenario(id).settings.rimCheck).toBeTrue();
+      expect(scenario(id).settings.poleFan).toBe(true);
+      expect(scenario(id).settings.rimCheck).toBe(true);
       expect(scenario(id).settings.lodMetric).toBe('sphere');
     }
     expect(scenario('crack-pole-200m-fan-256').settings.fanRays).toBe(256);
@@ -79,7 +79,7 @@ describe('morph spike test suite', () => {
     expect(v1.scenarios.map((s) => s.id)).not.toContain('crack-pole-200m-stretch-cap16k');
     expect(v1Settings('crack-pole-200m-stretch').diagnosePole).toBeUndefined();
     expect(v1Settings('crack-controls').knownSilentControls).toBeUndefined();
-    expect(scenario('crack-controls').settings.knownSilentControls).toBeTrue();
+    expect(scenario('crack-controls').settings.knownSilentControls).toBe(true);
     expect(scenario('crack-pole-200m-stretch-cap16k').settings).toEqual({ ...scenario('crack-pole-200m').settings, lodMetric: 'stretch', leafCap: 16_384 });
     expect(scenario('crack-tilted-stretch-cap16k').settings).toEqual({ ...scenario('crack-tilted').settings, lodMetric: 'stretch', leafCap: 16_384 });
     for (const old of v1.scenarios) expect(suite.scenarios.map((s) => s.id)).toContain(old.id);
@@ -100,7 +100,7 @@ describe('morph spike test suite', () => {
     for (const s of suite.scenarios) expect(s.label.startsWith('Baseline: ')).toBe(BASELINE_IDS.includes(s.id));
     expect(suite.scenarios.filter((s) => s.settings.baseline).map((s) => s.id).sort()).toEqual([...BASELINE_IDS].sort());
     expect(scenario('crack-pole-200m').label).toBe('Baseline: Cracks: pole edge at 200 m, sphere metric');
-    expect(MORPH_SPIKE_TEST_HISTORY.slice(0, 4).some((v) => v.scenarios.some((s) => s.settings.baseline))).toBeFalse();
+    expect(MORPH_SPIKE_TEST_HISTORY.slice(0, 4).some((v) => v.scenarios.some((s) => s.settings.baseline))).toBe(false);
   });
 
   it('builds an autostart launch link for the exact version', () => {
@@ -123,7 +123,7 @@ describe('crack observation', () => {
 
   it('passes a clean run and reports counts', () => {
     const o = crackObservation([row()], settings);
-    expect(o.checks!.every((c) => c.passed)).toBeTrue();
+    expect(o.checks!.every((c) => c.passed)).toBe(true);
     const named = (name: string) => o.metrics.find((m) => m.name === name)!.samples;
     expect(named('holes')).toEqual([0]);
     expect(named('leaves')).toEqual([4000]);
@@ -135,44 +135,44 @@ describe('crack observation', () => {
   it('fails a real case with holes and says where they are', () => {
     const o = crackObservation([row({ holes: 10, pole: 4, elsewhere: 6 })], settings);
     const check = o.checks!.find((c) => c.name.startsWith('No holes'))!;
-    expect(check.passed).toBeFalse();
+    expect(check.passed).toBe(false);
     expect(check.detail).toContain('pole 4');
     expect(o.metrics.find((m) => m.name === 'holesPole')!.samples).toEqual([4]);
     expect(o.metrics.find((m) => m.name === 'holesElsewhere')!.samples).toEqual([6]);
   });
 
   it('fails when the probe returns fewer rows than asked, a case drew nothing or an instance was dropped', () => {
-    expect(crackObservation([], settings).checks![0].passed).toBeFalse();
-    expect(crackObservation([row({ coveredPx: 0 })], settings).checks!.find((c) => c.name === 'Every case drew the surface')!.passed).toBeFalse();
-    expect(crackObservation([row({ dropped: 2 })], settings).checks!.find((c) => c.name === 'No instance dropped for capacity')!.passed).toBeFalse();
+    expect(crackObservation([], settings).checks![0].passed).toBe(false);
+    expect(crackObservation([row({ coveredPx: 0 })], settings).checks!.find((c) => c.name === 'Every case drew the surface')!.passed).toBe(false);
+    expect(crackObservation([row({ dropped: 2 })], settings).checks!.find((c) => c.name === 'No instance dropped for capacity')!.passed).toBe(false);
   });
 
   it('requires the holes controls to find holes and the relief twin to be clean', () => {
     const controls: MorphSpikeTestSettings = { ...scenario('crack-controls').settings, radii: [6_371_000], views: ['mid-200m'] };
     const good = crackObservation([row({ control: 'gap', holes: 50 }), row({ control: 'folding-off', holes: 7 }), row({ control: 'relief', holes: 0 })], controls);
-    expect(good.checks!.filter((c) => c.name.startsWith('Control')).every((c) => c.passed)).toBeTrue();
+    expect(good.checks!.filter((c) => c.name.startsWith('Control')).every((c) => c.passed)).toBe(true);
     expect(good.metrics.find((m) => m.name === 'controlHoles')!.samples).toEqual([50, 7]);
     const silent = crackObservation([row({ control: 'gap', holes: 0 }), row({ control: 'folding-off', holes: 7 }), row({ control: 'relief', holes: 2 })], controls);
-    expect(silent.checks!.find((c) => c.name.startsWith('Controls:'))!.passed).toBeFalse();
-    expect(silent.checks!.find((c) => c.name.startsWith('Control twin'))!.passed).toBeFalse();
+    expect(silent.checks!.find((c) => c.name.startsWith('Controls:'))!.passed).toBe(false);
+    expect(silent.checks!.find((c) => c.name.startsWith('Control twin'))!.passed).toBe(false);
   });
 
   it('reports a silent folding-off control at 6,371 km over the 2 m view as a limitation (v2) and fails a silent one anywhere else', () => {
     const controls: MorphSpikeTestSettings = { ...scenario('crack-controls').settings, radii: [6_371_000], views: ['mid-2m'] };
     const known = row({ control: 'folding-off', view: 'mid-2m', holes: 0 });
-    expect(expectedSilent(known)).toBeTrue();
-    expect(expectedSilent({ ...known, view: 'mid-200m' })).toBeFalse();
-    expect(expectedSilent({ ...known, radiusM: 600_000 })).toBeFalse();
-    expect(expectedSilent({ ...known, control: 'gap' })).toBeFalse();
+    expect(expectedSilent(known)).toBe(true);
+    expect(expectedSilent({ ...known, view: 'mid-200m' })).toBe(false);
+    expect(expectedSilent({ ...known, radiusM: 600_000 })).toBe(false);
+    expect(expectedSilent({ ...known, control: 'gap' })).toBe(false);
     const tolerated = crackObservation([known], controls);
-    expect(tolerated.checks!.find((c) => c.name.startsWith('Controls:'))!.passed).toBeTrue();
+    expect(tolerated.checks!.find((c) => c.name.startsWith('Controls:'))!.passed).toBe(true);
     expect(tolerated.details!['expectedSilentControls']).toContain('folding-off');
     const strict = crackObservation([known], { ...controls, knownSilentControls: false });
-    expect(strict.checks!.find((c) => c.name.startsWith('Controls:'))!.passed).toBeFalse();
+    expect(strict.checks!.find((c) => c.name.startsWith('Controls:'))!.passed).toBe(false);
     const shouldShow = crackObservation([{ ...known, view: 'mid-200m' }], controls);
-    expect(shouldShow.checks!.find((c) => c.name.startsWith('Controls:'))!.passed).toBeFalse();
+    expect(shouldShow.checks!.find((c) => c.name.startsWith('Controls:'))!.passed).toBe(false);
     const small = crackObservation([{ ...known, radiusM: 600_000 }], controls);
-    expect(small.checks!.find((c) => c.name.startsWith('Controls:'))!.passed).toBeFalse();
+    expect(small.checks!.find((c) => c.name.startsWith('Controls:'))!.passed).toBe(false);
   });
 
   it('shows the fan cost in the row text and the metrics', () => {
@@ -187,12 +187,12 @@ describe('crack observation', () => {
   it('v3 passes rim holes within a pixel and fails interior holes, cut holes and a rim offset over a pixel', () => {
     const v3: MorphSpikeTestSettings = { ...settings, rimCheck: true };
     const name = (o: ReturnType<typeof crackObservation>) => o.checks!.find((c) => c.name.startsWith('No hole inside the ground'))!;
-    expect(name(crackObservation([row({ holes: 1024, pole: 1024, holesRim: 1024, rimOffsetMaxPx: 1 })], v3)).passed).toBeTrue();
-    expect(name(crackObservation([row({ holes: 1024, pole: 1024, holesRim: 1024, rimOffsetMaxPx: 2, rimOffsetP95Px: 2 })], v3)).passed).toBeFalse();
-    expect(name(crackObservation([row({ holes: 5, elsewhere: 5, holesInterior: 5 })], v3)).passed).toBeFalse();
-    expect(name(crackObservation([row({ holes: 5, cut: 5, holesRim: 5 })], v3)).passed).toBeFalse();
+    expect(name(crackObservation([row({ holes: 1024, pole: 1024, holesRim: 1024, rimOffsetMaxPx: 1 })], v3)).passed).toBe(true);
+    expect(name(crackObservation([row({ holes: 1024, pole: 1024, holesRim: 1024, rimOffsetMaxPx: 2, rimOffsetP95Px: 2 })], v3)).passed).toBe(false);
+    expect(name(crackObservation([row({ holes: 5, elsewhere: 5, holesInterior: 5 })], v3)).passed).toBe(false);
+    expect(name(crackObservation([row({ holes: 5, cut: 5, holesRim: 5 })], v3)).passed).toBe(false);
     // Without the flag (v1, v2) any hole pixel fails.
-    expect(crackObservation([row({ holes: 3, holesRim: 3, pole: 3 })], settings).checks!.find((c) => c.name.startsWith('No holes inside'))!.passed).toBeFalse();
+    expect(crackObservation([row({ holes: 3, holesRim: 3, pole: 3 })], settings).checks!.find((c) => c.name.startsWith('No holes inside'))!.passed).toBe(false);
     const o = crackObservation([row({ holes: 3, holesRim: 3, pole: 3, rimOffsetMaxPx: 2, rimOffsetP95Px: 2 })], v3);
     expect(o.metrics.find((m) => m.name === 'rimOffsetMaxPx')!.samples).toEqual([2]);
     expect(o.details!['worstRimOffsetPx']).toBe(2);
@@ -203,29 +203,29 @@ describe('crack observation', () => {
     const interior = (o: ReturnType<typeof crackObservation>) => o.checks!.find((c) => c.name.startsWith('No hole inside the ground'))!;
     const shown = (o: ReturnType<typeof crackObservation>) => o.checks!.find((c) => c.name.startsWith('Baseline: the rim error'))!;
     const bad = crackObservation([row({ holes: 1024, pole: 1024, holesRim: 1024, rimOffsetMaxPx: 4, rimOffsetP95Px: 4 })], baseline);
-    expect(bad.checks!.every((c) => c.passed)).toBeTrue();
+    expect(bad.checks!.every((c) => c.passed)).toBe(true);
     expect(shown(bad).detail).toContain('Comparison baseline');
-    expect(bad.details!['baseline']).toBeTrue();
+    expect(bad.details!['baseline']).toBe(true);
     // The cut corner: rim pixels at the cut with no interior hole do not fail a baseline.
-    expect(interior(crackObservation([row({ holes: 6, cut: 6, holesRim: 6, rimOffsetMaxPx: 3 })], baseline)).passed).toBeTrue();
+    expect(interior(crackObservation([row({ holes: 6, cut: 6, holesRim: 6, rimOffsetMaxPx: 3 })], baseline)).passed).toBe(true);
     const gone = crackObservation([row({ rimOffsetMaxPx: 1 }), row({ rimOffsetMaxPx: 0 })], baseline);
-    expect(shown(gone).passed).toBeFalse();
+    expect(shown(gone).passed).toBe(false);
     expect(shown(gone).detail).toContain('no longer shows the defect');
-    expect(interior(gone).passed).toBeTrue();
+    expect(interior(gone).passed).toBe(true);
     const hole = crackObservation([row({ holes: 5, elsewhere: 5, holesInterior: 5, rimOffsetMaxPx: 4 })], baseline);
-    expect(interior(hole).passed).toBeFalse();
-    expect(shown(hole).passed).toBeTrue();
-    expect(crackObservation([row()], { ...settings, rimCheck: true }).details!['baseline']).toBeFalse();
+    expect(interior(hole).passed).toBe(false);
+    expect(shown(hole).passed).toBe(true);
+    expect(crackObservation([row()], { ...settings, rimCheck: true }).details!['baseline']).toBe(false);
   });
 
   it('judges a scenario without the baseline flag as before', () => {
     const real: MorphSpikeTestSettings = { ...settings, rimCheck: true };
     const rim = (o: ReturnType<typeof crackObservation>) => o.checks!.find((c) => c.name.startsWith('No hole inside the ground'))!;
-    expect(crackObservation([row({ rimOffsetMaxPx: 4 })], real).checks!.some((c) => c.name.startsWith('Baseline:'))).toBeFalse();
-    expect(rim(crackObservation([row({ rimOffsetMaxPx: 4 })], real)).passed).toBeFalse();
-    expect(rim(crackObservation([row({ rimOffsetMaxPx: 1 })], real)).passed).toBeTrue();
-    expect(rim(crackObservation([row({ holes: 6, cut: 6, holesRim: 6 })], real)).passed).toBeFalse();
-    expect(crackObservation([row({ rimOffsetMaxPx: 0 })], real).checks!.every((c) => c.passed)).toBeTrue();
+    expect(crackObservation([row({ rimOffsetMaxPx: 4 })], real).checks!.some((c) => c.name.startsWith('Baseline:'))).toBe(false);
+    expect(rim(crackObservation([row({ rimOffsetMaxPx: 4 })], real)).passed).toBe(false);
+    expect(rim(crackObservation([row({ rimOffsetMaxPx: 1 })], real)).passed).toBe(true);
+    expect(rim(crackObservation([row({ holes: 6, cut: 6, holesRim: 6 })], real)).passed).toBe(false);
+    expect(crackObservation([row({ rimOffsetMaxPx: 0 })], real).checks!.every((c) => c.passed)).toBe(true);
   });
 
   it('names the cause of pole holes and carries it into the row text', () => {
@@ -245,14 +245,14 @@ describe('precision observation', () => {
 
   it('passes under a pixel for P2 whatever the naive rows show, and keeps the naive p99', () => {
     const o = precisionObservation([p2(), p2({ morph: 0, bitEqualToday: true }), naive()]);
-    expect(o.checks!.every((c) => c.passed)).toBeTrue();
+    expect(o.checks!.every((c) => c.passed)).toBe(true);
     expect(o.metrics.find((m) => m.name === 'naiveP99ErrPx')!.samples).toEqual([12]);
     expect(o.metrics.find((m) => m.name === 'maxErrPx')!.samples).toEqual([0.2, 0.2]);
   });
 
   it('fails when a P2 row is over a pixel or morph 0 is not bit-equal', () => {
-    expect(precisionObservation([p2({ maxErrPxOutsideCap: 1.5, underPixelOutsideCap: false })]).checks!.find((c) => c.name.startsWith('P2 own-sheet'))!.passed).toBeFalse();
-    expect(precisionObservation([p2({ bitEqualToday: false })]).checks!.find((c) => c.name.startsWith('Morph 0'))!.passed).toBeFalse();
+    expect(precisionObservation([p2({ maxErrPxOutsideCap: 1.5, underPixelOutsideCap: false })]).checks!.find((c) => c.name.startsWith('P2 own-sheet'))!.passed).toBe(false);
+    expect(precisionObservation([p2({ bitEqualToday: false })]).checks!.find((c) => c.name.startsWith('Morph 0'))!.passed).toBe(false);
   });
 });
 
@@ -290,10 +290,10 @@ describe('morph spike test adapter', () => {
     const adapter = createMorphSpikeTestAdapter(host);
     expect(suite.version).toBe(7);
     expect(suite.purpose).toBe('performance');
-    expect(adapter.windowModes).toBeTrue();
+    expect(adapter.windowModes).toBe(true);
     expect(s.settings.kind).toBe('frame-cost');
     await adapter.apply(s, context);
-    expect(applied[0]).toEqual(jasmine.objectContaining({ radiusM: 600_000, morph: 1, poseId: 'pole-200m', lodMetric: 'stretch', poleFan: true, fanMode: 'vertex', leafCap: 4096 }));
+    expect(applied[0]).toEqual(expect.objectContaining({ radiusM: 600_000, morph: 1, poseId: 'pole-200m', lodMetric: 'stretch', poleFan: true, fanMode: 'vertex', leafCap: 4096 }));
     expect(suite.scenarios.filter((x) => x.settings.kind === 'frame-cost').map((x) => x.id)).toEqual([
       'frame-orbit-map-m0', 'frame-orbit-map-m05', 'frame-orbit-map-m1', 'frame-pole-200m-m05', 'frame-pole-200m-m1',
     ]);
@@ -307,11 +307,11 @@ describe('morph spike test adapter', () => {
     await adapter.apply(s, context);
     await adapter.ready(context, s);
     const observation = await adapter.measure(s, context);
-    expect(options[0]).toEqual(jasmine.objectContaining({ lodMetric: 'stretch', views: ['pole-200m'], matrix: true, controls: false, diagnosePole: true }));
+    expect(options[0]).toEqual(expect.objectContaining({ lodMetric: 'stretch', views: ['pole-200m'], matrix: true, controls: false, diagnosePole: true }));
     expect(observation.checks!.map((c) => c.name)).toContain('WebGPU backend in use');
-    expect(observation.checks!.every((c) => c.passed)).toBeTrue();
+    expect(observation.checks!.every((c) => c.passed)).toBe(true);
     await adapter.restore(snapshot, context);
-    expect(applied[0]).toEqual(jasmine.objectContaining({ lodMetric: 'stretch' }));
+    expect(applied[0]).toEqual(expect.objectContaining({ lodMetric: 'stretch' }));
     expect(applied[applied.length - 1]).toEqual(state);
     expect(adapter.environment!()).toEqual({ backend: 'webgpu' });
   });
@@ -322,7 +322,7 @@ describe('morph spike test adapter', () => {
     const adapter = createMorphSpikeTestAdapter(host);
     await adapter.apply(s, context);
     await adapter.measure(s, context);
-    expect(options[0]).toEqual(jasmine.objectContaining({ leafCap: 16_384, lodMetric: 'stretch' }));
+    expect(options[0]).toEqual(expect.objectContaining({ leafCap: 16_384, lodMetric: 'stretch' }));
   });
 
   it('passes the fan type of a vertex-stage crack scenario to the crack probe', async () => {
@@ -331,7 +331,7 @@ describe('morph spike test adapter', () => {
     const adapter = createMorphSpikeTestAdapter(host);
     await adapter.apply(s, context);
     await adapter.measure(s, context);
-    expect(options[0]).toEqual(jasmine.objectContaining({ poleFan: true, fanRays: 1024, fanMode: 'vertex' }));
+    expect(options[0]).toEqual(expect.objectContaining({ poleFan: true, fanRays: 1024, fanMode: 'vertex' }));
   });
 
   it('runs the fan probe and the rebuild run for their kinds and judges them', async () => {
@@ -340,15 +340,15 @@ describe('morph spike test adapter', () => {
     const adapterA = createMorphSpikeTestAdapter(a.host);
     await adapterA.apply(precision, context);
     const observationA = await adapterA.measure(precision, context);
-    expect(a.options[0]).toEqual(jasmine.objectContaining({ radii: [600_000, 6_371_000], morphs: [0.5, 1], rays: 1024 }));
+    expect(a.options[0]).toEqual(expect.objectContaining({ radii: [600_000, 6_371_000], morphs: [0.5, 1], rays: 1024 }));
     expect(observationA.checks!.map((c) => c.name)).toContain('WebGPU backend in use');
-    expect(observationA.checks!.some((c) => !c.passed)).toBeTrue();
+    expect(observationA.checks!.some((c) => !c.passed)).toBe(true);
     const rebuild = scenario('fan-vertex-rebuilds');
     const b = fakeHost([]);
     const adapterB = createMorphSpikeTestAdapter(b.host);
     await adapterB.apply(rebuild, context);
     await adapterB.measure(rebuild, context);
-    expect(b.options[0]).toEqual(jasmine.objectContaining({ radii: [6_371_000], modes: ['vertex', 'cpu'], rays: 1024, frames: 60 }));
+    expect(b.options[0]).toEqual(expect.objectContaining({ radii: [6_371_000], modes: ['vertex', 'cpu'], rays: 1024, frames: 60 }));
   });
 
   it('picks the pole edge at morph 0.5 for the thumbnail', () => {
@@ -384,7 +384,7 @@ describe('suite v6: the vertex-stage pole fan', () => {
     for (const [vertex, cpu] of pairs) {
       expect(scenario(vertex).settings).toEqual({ ...scenario(cpu).settings, fanMode: 'vertex' });
       expect(scenario(vertex).settings.fanRays).toBe(1024);
-      expect(scenario(vertex).settings.rimCheck).toBeTrue();
+      expect(scenario(vertex).settings.rimCheck).toBe(true);
       expect(scenario(cpu).settings.fanMode).toBeUndefined();
     }
   });
@@ -409,7 +409,7 @@ describe('suite v6: the vertex-stage pole fan', () => {
 
   it('leaves the older suites without any v6 field', () => {
     for (const old of MORPH_SPIKE_TEST_HISTORY.slice(0, 5)) {
-      expect(old.scenarios.some((s) => s.settings.fanMode !== undefined || s.settings.kind === 'fan-precision' || s.settings.kind === 'fan-rebuild')).toBeFalse();
+      expect(old.scenarios.some((s) => s.settings.fanMode !== undefined || s.settings.kind === 'fan-precision' || s.settings.kind === 'fan-rebuild')).toBe(false);
     }
   });
 });
@@ -429,7 +429,7 @@ describe('fan precision observation', () => {
 
   it('passes a complete run that covers the corner and the interior pole under the limit', () => {
     const o = fanPrecisionObservation(fullRows(), settings);
-    expect(o.checks!.every((c) => c.passed)).toBeTrue();
+    expect(o.checks!.every((c) => c.passed)).toBe(true);
     expect(o.metrics.find((m) => m.name === 'maxErrPx')!.samples.length).toBe(fullRows().length);
     expect(fanProbeRowText(fanRow())).toContain('case');
   });
@@ -437,19 +437,19 @@ describe('fan precision observation', () => {
   it('fails a vertex over the limit, a missing case, a non-finite result and a probe that never saw an interior pole', () => {
     const over = fullRows();
     over[3] = fanRow({ judged: stats(1.5) });
-    expect(check(fanPrecisionObservation(over, settings), 'Every polar vertex').passed).toBeFalse();
+    expect(check(fanPrecisionObservation(over, settings), 'Every polar vertex').passed).toBe(false);
     const zoneOnly = fullRows();
     zoneOnly[3] = fanRow({ all: stats(900), poleZone: stats(900) });
     const zoneObs = fanPrecisionObservation(zoneOnly, settings);
-    expect(check(zoneObs, 'Every polar vertex').passed).toBeTrue();
+    expect(check(zoneObs, 'Every polar vertex').passed).toBe(true);
     expect(zoneObs.metrics.find((m) => m.name === 'poleZoneMaxErrPx')!.samples[3]).toBe(900);
-    expect(check(fanPrecisionObservation(fullRows().slice(1), settings), 'The probe ran every case').passed).toBeFalse();
+    expect(check(fanPrecisionObservation(fullRows().slice(1), settings), 'The probe ran every case').passed).toBe(false);
     const bad = fullRows();
     bad[0] = fanRow({ nonFinite: 3 });
-    expect(check(fanPrecisionObservation(bad, settings), 'Every case built a fan').passed).toBeFalse();
+    expect(check(fanPrecisionObservation(bad, settings), 'Every case built a fan').passed).toBe(false);
     const corners = Array.from({ length: expectedFanProbeCases(settings) }, () => fanRow());
-    expect(check(fanPrecisionObservation(corners, settings), 'The cases cover').passed).toBeFalse();
-    expect(check(fanPrecisionObservation([], settings), 'The probe ran every case').passed).toBeFalse();
+    expect(check(fanPrecisionObservation(corners, settings), 'The cases cover').passed).toBe(false);
+    expect(check(fanPrecisionObservation([], settings), 'The probe ran every case').passed).toBe(false);
   });
 });
 
@@ -469,7 +469,7 @@ describe('fan rebuild observation', () => {
 
   it('passes when the vertex-stage fan builds once, never rebuilds while moving, and the CPU control does', () => {
     const o = fanRebuildObservation(rows(), settings);
-    expect(o.checks!.every((c) => c.passed)).toBeTrue();
+    expect(o.checks!.every((c) => c.passed)).toBe(true);
     expect(o.metrics.find((m) => m.name === 'vertexFanMoveRebuilds')!.samples).toEqual([0, 0]);
     expect(o.metrics.find((m) => m.name === 'cpuFanMoveRebuilds')!.samples).toEqual([90, 90]);
   });
@@ -477,17 +477,17 @@ describe('fan rebuild observation', () => {
   it('fails a vertex-stage fan that rebuilt, a script that changed the leaf set, a fan never built and a counter that never counts', () => {
     const rebuilt = rows();
     rebuilt[0] = rebuildRow('vertex', 0, { moveRebuilds: 2 });
-    expect(check(fanRebuildObservation(rebuilt, settings), 'The vertex-stage fan was not rebuilt').passed).toBeFalse();
+    expect(check(fanRebuildObservation(rebuilt, settings), 'The vertex-stage fan was not rebuilt').passed).toBe(false);
     const moved = rows();
     moved[1] = rebuildRow('vertex', 20, { moveLeafSetChanges: 1 });
-    expect(check(fanRebuildObservation(moved, settings), 'The scripted camera move').passed).toBeFalse();
+    expect(check(fanRebuildObservation(moved, settings), 'The scripted camera move').passed).toBe(false);
     const unbuilt = rows();
     unbuilt[2] = rebuildRow('cpu', 0, { initial: phase(0) });
-    expect(check(fanRebuildObservation(unbuilt, settings), 'Every fan was built once').passed).toBeFalse();
+    expect(check(fanRebuildObservation(unbuilt, settings), 'Every fan was built once').passed).toBe(false);
     const silent = rows();
     silent[3] = rebuildRow('cpu', 20, { moveRebuilds: 0 });
-    expect(check(fanRebuildObservation(silent, settings), 'Control').passed).toBeFalse();
-    expect(check(fanRebuildObservation(rows().slice(1), settings), 'The run covered every mode').passed).toBeFalse();
+    expect(check(fanRebuildObservation(silent, settings), 'Control').passed).toBe(false);
+    expect(check(fanRebuildObservation(rows().slice(1), settings), 'The run covered every mode').passed).toBe(false);
   });
 
 });

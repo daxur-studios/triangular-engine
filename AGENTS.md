@@ -5,7 +5,7 @@
 - `projects/triangular-engine/` — the published Angular library.
 - `projects/demo-app/` - the local demo application.
 - `projects/brep-poc/` - POC app: brepjs exact geometry rendered by the engine ([ER 089](docs/engineering-records/089_brepjs_poc.md)).
-- **brepjs parts:** a part is a `.brep.ts` file whose default export returns a shape, with `params` from `defineParams` and an `expected` block. `projects/brep-poc/src/app/part/bracket.brep.ts` is the example. After editing any `.brep.ts`, run `npm run verify:brep-poc` (or `npx brep verify <file> --check`) and treat a report that is not `ok` as a failure, even if the app still renders. API reference: `node_modules/brepjs-cad/reference/llms-full.txt`; where the upstream authoring skills live and how to enable them per provider: [`projects/brep-poc/README.md`](projects/brep-poc/README.md).
+- **brepjs parts:** a part is a `.brep.ts` file whose default export returns a shape, with `params` from `defineParams` and an `expected` block. `projects/brep-poc/src/app/part/bracket.brep.ts` is the example. After editing any `.brep.ts`, run `pnpm run verify:brep-poc` (or `pnpm exec brep verify <file> --check`) and treat a report that is not `ok` as a failure, even if the app still renders. API reference: `node_modules/brepjs-cad/reference/llms-full.txt`; where the upstream authoring skills live and how to enable them per provider: [`projects/brep-poc/README.md`](projects/brep-poc/README.md).
 - `projects/triangular-engine/docs/` — cross-cutting library guides; they ship in the npm package. Each secondary entry point's guide is `projects/triangular-engine/<entry>/README.md`, next to its code, and ships with it.
 - `docs/engineering-records/` — Engineering Records: design notes and implementation history for larger features.
 - `docs/plans/` — current and preserved historical work plans linked to their Engineering Records; [convention](docs/plans-and-runbooks.md).
@@ -28,21 +28,23 @@
 ## Common commands
 
 ```powershell
-npm install
-npm run build:triangular-engine
-npm test                                # unit tests (headless, single-run)
-npm run test:triangular-engine:worldgen
-npm run test:triangular-engine:testing  # testing entry specs (headless)
-npm run test:triangular-engine:sink     # result receiver and summary (node --test)
-npm run test:summary -- --suite <id> --last 3 --metric <text>  # read saved browser test results
-npm run test:receiver                   # save browser test results to artifacts/test-runs/
-npx ng serve demo-app                   # owner only; agents use the server already running (see Browser tests)
-npm run serve:demo-map                  # refresh the records manifest, then serve the development map
+pnpm install --frozen-lockfile
+pnpm run build:triangular-engine
+pnpm test                               # type check, Node Vitest and headless Chromium Vitest
+pnpm run test:logic <file>              # focus a *.test.ts file
+pnpm exec ng test triangular-engine --watch=false --include="../**/name.spec.ts"
+pnpm run test:triangular-engine:worldgen
+pnpm run test:triangular-engine:testing  # testing entry specs (headless)
+pnpm run test:triangular-engine:sink     # result receiver and summary (node --test)
+pnpm run test:summary --suite <id> --last 3 --metric <text>  # read saved browser test results
+pnpm run test:receiver                   # save browser test results to artifacts/test-runs/
+pnpm exec ng serve demo-app                   # owner only; agents use the server already running (see Browser tests)
+pnpm run serve:demo-map                  # refresh the records manifest, then serve the development map
 daxur tokens map --floor 50000
 daxur tokens map status
 ```
 
-For a library-only edit loop, use `npm run watch`. `npm run start` prepares a linked library and starts its watch build; it does not serve the demo app.
+For a library-only edit loop, use `pnpm run watch`. `pnpm run start` prepares a linked library and starts its watch build; it does not serve the demo app.
 
 ## Change conventions
 
@@ -74,12 +76,11 @@ For a library-only edit loop, use `npm run watch`. `npm run start` prepares a li
   This is a repository-local skill; it may not appear in the agent's installed skill
   catalog. Open the file at that path directly. For consumer apps outside this repo,
   the package includes it at `node_modules/triangular-engine/skills/triangular-engine-testing/`.
-- Read results with `npm run test:summary` first; it reads `artifacts/test-runs/index.jsonl`
+- Read results with `pnpm run test:summary` first; it reads `artifacts/test-runs/index.jsonl`
   and run-adjacent `.reviews.json` metadata without opening media. Open a full result JSON
-  only for a failing case. In PowerShell quote the separator
-  (`npm run test:summary '--' --suite <id>`), or npm swallows the flags and prints every suite.
+  only for a failing case.
 - **The demo app is already served.** The owner keeps it running at `http://triangular-demo.localhost:4200`, with the
-  result receiver. Never start `ng serve` or another dev server; point browser runs and `npm run test:run --url` at
+  result receiver. Never start `ng serve` or another dev server; point browser runs and `pnpm run test:run --url` at
   that address. Open it in a browser before concluding that it is unavailable: on Windows, PowerShell/.NET DNS
   lookups and `Invoke-WebRequest` can fail for `triangular-demo.localhost` even when Chromium opens it successfully.
   For a shell-only connectivity check, `http://127.0.0.1:4200/characters-lab` can confirm an HTTP response; that
@@ -88,13 +89,13 @@ For a library-only edit loop, use `npm run watch`. `npm run start` prepares a li
   a server.
 - Timings from SwiftShader runs are not hardware numbers. Runs with `--profile headless-hardware` use the real GPU,
   but compare them only with other headless runs. Check which GPU adapter a run recorded.
-- For functional checks and quick iterations, start the unattended launcher with `--noisy` (add it to `npm run test:run`).
+- For functional checks and quick iterations, start the unattended launcher with `--noisy` (add it to `pnpm run test:run`).
   Without it the launcher waits for a quiet GPU and can sit for a long time while another app uses it. Keep runs
   without `--noisy` for timing evidence only.
 
 ## Verification checklist
 
-- Run the narrowest relevant tests, then the library build. Tests must always run headless and non-watching (`npm test` / `--browsers=ChromeHeadless --watch=false`). Never run tests with a browser popup or in interactive watch mode.
+- Run the narrowest relevant tests, then the library build. Tests must always run headless and non-watching (`pnpm test` / `--watch=false`). Never run tests with a browser popup or in interactive watch mode.
 - Confirm imports use the intended public entry point.
 - Check documentation links and examples against current symbols/selectors.
 - For rendering changes, verify the demo app and asset paths when practical.

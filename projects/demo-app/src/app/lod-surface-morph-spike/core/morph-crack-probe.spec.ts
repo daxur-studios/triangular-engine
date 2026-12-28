@@ -165,15 +165,15 @@ describe('morph crack probe: the outline model and the analytic mask', () => {
 
   it('insideOutline follows the row half-width and the half-height', () => {
     const model = createOutlineModel(1, 1000);
-    expect(insideOutline(model, 0, 0)).toBeTrue();
+    expect(insideOutline(model, 0, 0)).toBe(true);
     const equator = model.halfWidthAtLat(0);
-    expect(insideOutline(model, equator * 0.999, 0)).toBeTrue();
-    expect(insideOutline(model, equator * 1.001, 0)).toBeFalse();
+    expect(insideOutline(model, equator * 0.999, 0)).toBe(true);
+    expect(insideOutline(model, equator * 1.001, 0)).toBe(false);
     // Equal Earth is narrower at the poles: the equator's half-width is outside near the top.
-    expect(insideOutline(model, equator * 0.99, model.halfHeight * 0.98)).toBeFalse();
-    expect(insideOutline(model, 0, model.halfHeight * 1.001)).toBeFalse();
+    expect(insideOutline(model, equator * 0.99, model.halfHeight * 0.98)).toBe(false);
+    expect(insideOutline(model, 0, model.halfHeight * 1.001)).toBe(false);
     const globe = createOutlineModel(0, 1000);
-    expect(insideOutline(globe, Math.PI * 1000 * 0.999, globe.halfHeight * 0.999)).toBeTrue();
+    expect(insideOutline(globe, Math.PI * 1000 * 0.999, globe.halfHeight * 0.999)).toBe(true);
   });
 
   it('a ray down from above a point of the bent ground hits that map point (flat and bent)', () => {
@@ -244,10 +244,10 @@ describe('morph crack probe: the outline model and the analytic mask', () => {
     expect(clean.holes).toBe(0);
     expect(clean.leakPx).toBe(0);
     expect(clean.agreement).toBeCloseTo(1, 12);
-    expect(clean.flipY).toBeFalse();
+    expect(clean.flipY).toBe(false);
 
     const flipped = classifyCracks(image(covered, true), width, height, model, rig, {}, covered);
-    expect(flipped.flipY).toBeTrue();
+    expect(flipped.flipY).toBe(true);
     expect(flipped.holes).toBe(0);
 
     const dist = distanceToOutside(covered, width, height);
@@ -312,7 +312,7 @@ describe('morph crack probe: the outline model and the analytic mask', () => {
       return rimAnalysis(mask, drawn, cracks, w, h);
     };
     const clean = build(0);
-    expect(clean).toEqual(jasmine.objectContaining({ holesRim: 0, holesInterior: 0, rimOffsetMaxPx: 0, rimOffsetP95Px: 0, rimColumns: w }));
+    expect(clean).toEqual(expect.objectContaining({ holesRim: 0, holesInterior: 0, rimOffsetMaxPx: 0, rimOffsetP95Px: 0, rimColumns: w }));
     const strip = build(4);
     expect(strip.rimOffsetMaxPx).toBe(4);
     expect(strip.rimOffsetP95Px).toBe(4);
@@ -449,8 +449,8 @@ describe('morph crack probe: leaf-centred placement, poses on the map, the relie
     const cap = reliefLambdaCap(200, unitM);
     expect(2 * RELIEF_KAPPA * cap * unitM).toBeCloseTo(0.4 * 200, 9);
     expect(controlExpectsHoles(undefined)).toBeUndefined();
-    expect(controlExpectsHoles('gap')).toBeTrue();
-    expect(controlExpectsHoles('folding-off')).toBeTrue();
-    expect(controlExpectsHoles('relief')).toBeFalse();
+    expect(controlExpectsHoles('gap')).toBe(true);
+    expect(controlExpectsHoles('folding-off')).toBe(true);
+    expect(controlExpectsHoles('relief')).toBe(false);
   });
 });

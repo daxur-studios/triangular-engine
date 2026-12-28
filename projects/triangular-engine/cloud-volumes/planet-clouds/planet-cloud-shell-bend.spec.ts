@@ -119,7 +119,7 @@ describe('cloudShellBendPosition: the shell vertex stage against the CPU referen
         let worstError = 0;
         dirs.forEach((dir, k) => {
           const got: V3 = [out[k * 4], out[k * 4 + 1], out[k * 4 + 2]];
-          expect(got.every(Number.isFinite)).toBeTrue();
+          expect(got.every(Number.isFinite)).toBe(true);
           const cpu = cpuBent(dir, morph, centre);
           worstError = Math.max(worstError, Math.hypot(got[0] - cpu[0], got[1] - cpu[1], got[2] - cpu[2]));
           if (morph === 0) {
@@ -162,7 +162,7 @@ describe('cloudShellBendPosition: the shell vertex stage against the CPU referen
     for (const centre of CENTRES) {
       for (const morph of MORPHS) {
         const out = await gpuBent(dirs, uniformsFor(morph, centre));
-        for (let i = 0; i < out.length; i++) expect(Number.isFinite(out[i])).toBeTrue();
+        for (let i = 0; i < out.length; i++) expect(Number.isFinite(out[i])).toBe(true);
       }
     }
   });

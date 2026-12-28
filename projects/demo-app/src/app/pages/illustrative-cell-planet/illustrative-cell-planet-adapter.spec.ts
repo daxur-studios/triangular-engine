@@ -21,8 +21,8 @@ describe('illustrative frame adapter', () => {
     };
     const host: IllustrativeTestHost<string> = {
       capture: () => 'original',
-      apply: jasmine.createSpy('apply'),
-      restore: jasmine.createSpy('restore'),
+      apply: vi.fn(),
+      restore: vi.fn(),
       onBeforeFrame: (callback) => {
         before.add(callback);
         return () => before.delete(callback);
@@ -31,7 +31,7 @@ describe('illustrative frame adapter', () => {
         rendered.add(callback);
         return () => rendered.delete(callback);
       },
-      move: jasmine.createSpy('move'),
+      move: vi.fn(),
       observe: () => ({ metrics: [] }),
       environment: () => ({}),
     };
@@ -62,13 +62,13 @@ describe('illustrative frame adapter', () => {
     );
     s.frame(10);
     s.controller.abort(new Error('cancelled during sweep'));
-    await expectAsync(promise).toBeRejectedWithError('cancelled during sweep');
+    await expect(promise).rejects.toThrow('cancelled during sweep');
     expect(s.before.size + s.rendered.size).toBe(0);
   });
 
   it('renders each flyover keyframe even if the first slow frame reaches the end', async () => {
     const s = setup();
-    spyOn(performance, 'now').and.returnValues(0, 10_000, 10_001, 10_002);
+    vi.spyOn(performance, 'now').mockReturnValueOnce(0).mockReturnValueOnce(10_000).mockReturnValueOnce(10_001).mockReturnValueOnce(10_002);
     const settings = ILLUSTRATIVE_TEST_HISTORY[1].scenarios[0].settings;
     const promise = collectIllustrativeFrames(
       s.host,
@@ -82,7 +82,7 @@ describe('illustrative frame adapter', () => {
     s.frame(10_002);
     await promise;
     expect(
-      (s.host.move as jasmine.Spy).calls.allArgs().map((a) => a[1]),
+      vi.mocked(s.host.move).mock.calls.map((a) => a[1]),
     ).toEqual([0, 1 / 3, 2 / 3, 1]);
   });
 

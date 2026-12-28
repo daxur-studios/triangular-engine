@@ -23,11 +23,11 @@ describe('behindGlobe', () => {
   const eye = new Vector3(0, 0, 300);
 
   it('hides only the far side', () => {
-    expect(behindGlobe(eye, new Vector3(0, 0, 100), globe)).toBeFalse();
-    expect(behindGlobe(eye, new Vector3(60, 0, 80), globe)).toBeFalse();
-    expect(behindGlobe(eye, new Vector3(0, 0, -100), globe)).toBeTrue();
-    expect(behindGlobe(eye, new Vector3(0, 0, -500), globe)).toBeTrue();
-    expect(behindGlobe(eye, new Vector3(200, 0, -100), globe)).toBeFalse();
+    expect(behindGlobe(eye, new Vector3(0, 0, 100), globe)).toBe(false);
+    expect(behindGlobe(eye, new Vector3(60, 0, 80), globe)).toBe(false);
+    expect(behindGlobe(eye, new Vector3(0, 0, -100), globe)).toBe(true);
+    expect(behindGlobe(eye, new Vector3(0, 0, -500), globe)).toBe(true);
+    expect(behindGlobe(eye, new Vector3(200, 0, -100), globe)).toBe(false);
   });
 });
 

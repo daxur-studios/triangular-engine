@@ -129,13 +129,13 @@ describe('lod-morph pole zone: float32 emulation, a vertex 1 m to 1 km from the 
 
   it('picks the pole stage for a vertex nearer the pole than the anchor and the anchor stage otherwise', () => {
     const c: PoleCase = { radius: 6_371_000, morph: 0.5, centre: [20, 35] };
-    expect(measure(c, 1, 1000, 1, true).usedPole).toBeTrue();
-    expect(measure(c, 1000, 1, 1, true).usedPole).toBeFalse();
+    expect(measure(c, 1, 1000, 1, true).usedPole).toBe(true);
+    expect(measure(c, 1000, 1, 1, true).usedPole).toBe(false);
   });
 
   it('never uses the pole stage at morph 0 (poleOn is off)', () => {
     const c: PoleCase = { radius: 6_371_000, morph: 0, centre: [0, 0] };
-    for (const rho of RHOS) expect(measure(c, rho, 1000, 1, true).usedPole).toBeFalse();
+    for (const rho of RHOS) expect(measure(c, rho, 1000, 1, true).usedPole).toBe(false);
   });
 });
 
@@ -162,7 +162,7 @@ describe('lod-morph pole zone: a camera exactly over the pole', () => {
             const got = evaluateVertex(lib, frame, lifted, domain, t, sigma, 2, leafLon);
             const exact = exactRel(frame, domain, t, sigma, 2, leafLon);
             const error = Math.hypot(got.rel[0] - exact[0], got.rel[1] - exact[1], got.rel[2] - exact[2]);
-            expect(got.usedPole).toBeTrue();
+            expect(got.usedPole).toBe(true);
             expect(error).toBeLessThan(lib === DOUBLE_LIB ? 1e-5 + (3e-16 * c.radius * c.radius) / rho : 0.06 + 2e-6 * Math.hypot(...exact));
           }
         }

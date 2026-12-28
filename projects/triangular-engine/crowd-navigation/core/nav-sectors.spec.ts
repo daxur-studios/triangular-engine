@@ -34,7 +34,7 @@ function expectContiguous(graph: NavSectorGraph, sectors: readonly number[]): vo
     const b = sectors[i];
     const dx = Math.abs((a % graph.sectorsX) - (b % graph.sectorsX));
     const dy = Math.abs(Math.floor(a / graph.sectorsX) - Math.floor(b / graph.sectorsX));
-    expect(dx + dy).withContext(`sectors ${a} and ${b} are neighbours`).toBe(1);
+    expect(dx + dy, `sectors ${a} and ${b} are neighbours`).toBe(1);
   }
 }
 
@@ -53,7 +53,7 @@ describe('NavSectorGraph portal extraction', () => {
 
   it('gives a solid wall no portal', () => {
     const graph = NavSectorGraph.build(wallGrid(16, 8, 8, []), { sectorSize: 8 });
-    for (const c of NAV_UNIT_CLASSES) expect(graph.portalCount(c)).withContext(c).toBe(0);
+    for (const c of NAV_UNIT_CLASSES) expect(graph.portalCount(c), c).toBe(0);
   });
 
   it('gives a 2-cell gap a villager portal but no catapult or creature portal', () => {
@@ -65,7 +65,7 @@ describe('NavSectorGraph portal extraction', () => {
 
   it('gives an open edge a portal for every class and splits runs at blocked pairs', () => {
     const open = NavSectorGraph.build(NavGrid.fromHeightfield(flatField(64, 32)), { sectorSize: 32 });
-    for (const c of NAV_UNIT_CLASSES) expect(open.portalCount(c)).withContext(c).toBe(1);
+    for (const c of NAV_UNIT_CLASSES) expect(open.portalCount(c), c).toBe(1);
     const grid = wallGrid(64, 32, 32, [
       [2, 5],
       [10, 12],
@@ -87,12 +87,12 @@ describe('NavSectorGraph abstract query', () => {
     const grid = wallGrid(64, 32, 32, [[14, 15]]);
     const graph = NavSectorGraph.build(grid, { sectorSize: 32 });
     const villager = graph.findAbstractPath(20, 16, 44, 16, 'villager');
-    expect(villager.found).toBeTrue();
+    expect(villager.found).toBe(true);
     expect(villager.sectors).toEqual([0, 1]);
     expect(villager.portals.length).toBe(1);
     for (const c of ['catapult', 'creature'] as const) {
       const r = graph.findAbstractPath(20, 16, 44, 16, c);
-      expect(r.found).withContext(c).toBeFalse();
+      expect(r.found, c).toBe(false);
       expect(r.sectors.length).toBe(0);
     }
   });
@@ -101,8 +101,8 @@ describe('NavSectorGraph abstract query', () => {
     const graph = NavSectorGraph.build(wallWithBoth(), { sectorSize: 32 });
     const villager = graph.findAbstractPath(20, 16, 44, 16, 'villager');
     const creature = graph.findAbstractPath(20, 16, 44, 16, 'creature');
-    expect(villager.found).toBeTrue();
-    expect(creature.found).toBeTrue();
+    expect(villager.found).toBe(true);
+    expect(creature.found).toBe(true);
     expect(creature.cost).toBeGreaterThan(villager.cost);
     expect(creature.portals[0].ay).toBeGreaterThan(24);
     expect(villager.portals[0].ay).toBe(14);
@@ -111,7 +111,7 @@ describe('NavSectorGraph abstract query', () => {
   it('finds a villager route cost close to the straight line', () => {
     const graph = NavSectorGraph.build(NavGrid.fromHeightfield(flatField(64, 32)), { sectorSize: 32 });
     const r = graph.findAbstractPath(2, 16, 61, 16, 'villager');
-    expect(r.found).toBeTrue();
+    expect(r.found).toBe(true);
     // 59 orthogonal steps at 16 each; the portal sits on the same row here.
     expect(r.cost).toBeGreaterThanOrEqual(59 * 16 - 1);
     expect(r.cost).toBeLessThan(59 * 16 * 1.05);
@@ -121,7 +121,7 @@ describe('NavSectorGraph abstract query', () => {
     const graph = NavSectorGraph.build(NavGrid.fromHeightfield(flatField(20, 20)), { sectorSize: 64 });
     expect(graph.sectorCount).toBe(1);
     const r = graph.findAbstractPath(1, 1, 18, 18, 'villager');
-    expect(r.found).toBeTrue();
+    expect(r.found).toBe(true);
     expect(r.sectors).toEqual([0]);
     expect(r.portals.length).toBe(0);
   });
@@ -142,7 +142,7 @@ describe('NavSectorGraph abstract query', () => {
     expect(graph.sectorRect(2)).toEqual({ x: 64, y: 0, width: 6, height: 32 });
     expect(graph.sectorRect(5)).toEqual({ x: 64, y: 32, width: 6, height: 18 });
     const r = graph.findAbstractPath(2, 2, 68, 48, 'villager');
-    expect(r.found).toBeTrue();
+    expect(r.found).toBe(true);
     expect(r.sectors[0]).toBe(0);
     expect(r.sectors[r.sectors.length - 1]).toBe(5);
     expectContiguous(graph, r.sectors);
@@ -199,7 +199,7 @@ describe('NavSectorGraph abstract query', () => {
       graph.findAbstractPath(sx, sy, gx, gy, 'villager');
       console.log(`warm query ${(performance.now() - w0).toFixed(2)} ms`);
     }
-    expect(found).toBeTrue();
+    expect(found).toBe(true);
   }, 120000);
 });
 
@@ -207,14 +207,14 @@ describe('NavSectorGraph incremental rebuild', () => {
   it('rebuilds only the touched sector for an interior edit and equals a full rebuild', () => {
     const grid = NavGrid.fromHeightfield(flatField(128, 128), { maxClearance: 8 });
     const graph = NavSectorGraph.build(grid, { sectorSize: 32 });
-    expect(Array.from(graph.versions).every((v) => v === 1)).toBeTrue();
+    expect(Array.from(graph.versions).every((v) => v === 1)).toBe(true);
     const dirty = grid.stampStructure({ x: 46, y: 46, width: 4, height: 4 });
     const rebuilt = graph.rebuildSectors(dirty);
     expect(rebuilt).toEqual([5]);
     expect(graph.versions[5]).toBe(2);
     for (let s = 0; s < graph.sectorCount; s++) if (s !== 5) expect(graph.versions[s]).toBe(1);
     const fresh = NavSectorGraph.build(grid, { sectorSize: 32 });
-    for (const c of NAV_UNIT_CLASSES) expect(signature(graph, c)).withContext(c).toBe(signature(fresh, c));
+    for (const c of NAV_UNIT_CLASSES) expect(signature(graph, c), c).toBe(signature(fresh, c));
   });
 
   it('bumps neighbours only when their shared portals change, and equals a full rebuild', () => {
@@ -227,11 +227,11 @@ describe('NavSectorGraph incremental rebuild', () => {
     expect(rebuilt.length).toBeGreaterThan(0);
     expect(rebuilt.length).toBeLessThan(graph.sectorCount);
     for (let s = 0; s < graph.sectorCount; s++) {
-      expect(graph.versions[s]).withContext(`sector ${s}`).toBe(rebuilt.includes(s) ? 2 : 1);
+      expect(graph.versions[s], `sector ${s}`).toBe(rebuilt.includes(s) ? 2 : 1);
     }
     expect(graph.getEdgePortals('villager', 5, 'east').length).toBe(0);
     const fresh = NavSectorGraph.build(grid, { sectorSize: 32 });
-    for (const c of NAV_UNIT_CLASSES) expect(signature(graph, c)).withContext(c).toBe(signature(fresh, c));
+    for (const c of NAV_UNIT_CLASSES) expect(signature(graph, c), c).toBe(signature(fresh, c));
   });
 
   it('keeps matching a full rebuild over random structure edits, and queries agree', () => {
@@ -248,7 +248,7 @@ describe('NavSectorGraph incremental rebuild', () => {
       graph.rebuildSectors(dirty);
     }
     const fresh = NavSectorGraph.build(grid, { sectorSize: 16 });
-    for (const c of NAV_UNIT_CLASSES) expect(signature(graph, c)).withContext(c).toBe(signature(fresh, c));
+    for (const c of NAV_UNIT_CLASSES) expect(signature(graph, c), c).toBe(signature(fresh, c));
     for (let k = 0; k < 20; k++) {
       const a = [rnd(96), rnd(80)];
       const b = [rnd(96), rnd(80)];
@@ -265,10 +265,10 @@ describe('NavSectorGraph incremental rebuild', () => {
     const gate = { x: 32, y: 8, width: 1, height: 16 };
     grid.stampGate(gate, false);
     const graph = NavSectorGraph.build(grid, { sectorSize: 32 });
-    expect(graph.findAbstractPath(20, 16, 44, 16, 'creature').found).toBeFalse();
+    expect(graph.findAbstractPath(20, 16, 44, 16, 'creature').found).toBe(false);
     graph.rebuildSectors(grid.setGateOpen(gate, true));
-    expect(graph.findAbstractPath(20, 16, 44, 16, 'creature').found).toBeTrue();
+    expect(graph.findAbstractPath(20, 16, 44, 16, 'creature').found).toBe(true);
     graph.rebuildSectors(grid.setGateOpen(gate, false));
-    expect(graph.findAbstractPath(20, 16, 44, 16, 'creature').found).toBeFalse();
+    expect(graph.findAbstractPath(20, 16, 44, 16, 'creature').found).toBe(false);
   });
 });

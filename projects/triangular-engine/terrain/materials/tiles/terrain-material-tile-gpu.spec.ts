@@ -51,7 +51,7 @@ describe('streamed material mapping and storage', () => {
       expect(a[(y * 132 + 129) * 4]).toBe(b[(y * 132 + 1) * 4]);
       expect(a[(y * 132 + 130) * 4]).toBe(b[(y * 132 + 2) * 4]);
     }
-    expect(gpu.pages.generateMipmaps).toBeFalse();
+    expect(gpu.pages.generateMipmaps).toBe(false);
     expect(gpu.allocatedBytes).toBeLessThan(64 * 1024 * 1024);
     gpu.dispose();
   });

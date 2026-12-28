@@ -17,8 +17,8 @@ describe('blendedProjection vs the planet material map', () => {
     for (const [lon, lat] of pts) {
       const atmosphere = blendedProjection(lon, lat, 1, R);
       const material = planetMapXY(lon, lat, 1, 'equal-earth', R);
-      expect(material[0] / atmosphere[0]).withContext(`x @ ${lon},${lat}`).toBeCloseTo(PLANET_MAP_EQUAL_EARTH_SCALE, 9);
-      expect(material[1] / atmosphere[1]).withContext(`y @ ${lon},${lat}`).toBeCloseTo(PLANET_MAP_EQUAL_EARTH_SCALE, 9);
+      expect(material[0] / atmosphere[0], `x @ ${lon},${lat}`).toBeCloseTo(PLANET_MAP_EQUAL_EARTH_SCALE, 9);
+      expect(material[1] / atmosphere[1], `y @ ${lon},${lat}`).toBeCloseTo(PLANET_MAP_EQUAL_EARTH_SCALE, 9);
     }
   });
 

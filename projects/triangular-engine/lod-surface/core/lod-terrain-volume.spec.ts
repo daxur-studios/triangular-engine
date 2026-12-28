@@ -76,7 +76,7 @@ describe('LodTerrainBody local volume', () => {
     const { body, camera, volume, local, dispose } = setup('plane');
     const previous = local();
     const version = body.surface.material.version;
-    const release = spyOn(volume.geometry, 'dispose').and.callThrough();
+    const release = vi.spyOn(volume.geometry, 'dispose');
     for (const invalid of [{ rangeM: NaN }, { overlapM: -1 }, { overlapM: 2 }]) {
       expect(() => body.setVolume({ ...volume, ...invalid })).toThrowError(RangeError);
     }

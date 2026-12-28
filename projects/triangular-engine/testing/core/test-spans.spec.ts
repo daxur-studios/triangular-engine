@@ -34,7 +34,7 @@ describe('createSpanRecorder', () => {
     }
     const metrics = spans.metrics();
     expect(metrics.map((m) => m.name)).toEqual(['fast', 'slow', 'unattributed', 'total']);
-    expect(metrics.every((m) => m.unit === 'µs' && m.group === 'spans' && m.samples.length === 5)).toBeTrue();
+    expect(metrics.every((m) => m.unit === 'µs' && m.group === 'spans' && m.samples.length === 5)).toBe(true);
     const share = (name: string) => metrics.find((m) => m.name === name)!.share!;
     expect(share('total')).toBe(1);
     expect(share('slow')).toBeGreaterThan(share('fast'));
@@ -94,7 +94,7 @@ describe('helpers', () => {
     await waitFor(context, () => ++n >= 3);
     expect(n).toBe(3);
     controller.abort(new Error('stop'));
-    await expectAsync(waitFor(context, () => false)).toBeRejectedWithError('stop');
+    await expect(waitFor(context, () => false)).rejects.toThrow('stop');
   });
 });
 
@@ -105,7 +105,7 @@ describe('cpu measurement', () => {
     expect(sink).toBeGreaterThan(0);
     expect(result.samples.length).toBe(8);
     expect(result.batch).toBeGreaterThan(1);
-    expect(result.samples.every((s) => s > 0 && s < 0.1)).toBeTrue();
+    expect(result.samples.every((s) => s > 0 && s < 0.1)).toBe(true);
     expect(result.samples[0] * result.batch).toBeGreaterThan(0.5);
   });
 
@@ -122,7 +122,7 @@ describe('cpu measurement', () => {
     const controller = new AbortController();
     let samples = 0;
     const run = measureCpuCase({ body: () => { if (++samples === 40) controller.abort(new Error('cancelled')); busy(0.2); }, minSamples: 1000, maxSamples: 1000, signal: controller.signal });
-    await expectAsync(run).toBeRejectedWithError('cancelled');
+    await expect(run).rejects.toThrow('cancelled');
   });
 
   it('flags IQR outliers without removing them', () => {

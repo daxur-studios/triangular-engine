@@ -126,7 +126,7 @@ describe('evaluateAtDistance / evaluateAtT', () => {
     const def = bezierCurve();
     const length = getSplineLength(def);
     const midSample = evaluateAtDistance(def, length / 2);
-    expect(Number.isFinite(midSample.position[0])).toBeTrue();
+    expect(Number.isFinite(midSample.position[0])).toBe(true);
     expect(midSample.position[0]).toBeGreaterThan(0);
     expect(midSample.position[0]).toBeLessThan(30);
   });

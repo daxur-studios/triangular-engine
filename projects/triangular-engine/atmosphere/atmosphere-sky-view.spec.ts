@@ -44,7 +44,7 @@ describe('AtmosphereSkyViewLut', () => {
       const sun = sunFrom(scenario.sunElevation, scenario.sunAzimuth);
       model.setSunDirection(...sun);
       const lut = new AtmosphereSkyViewLut(model, { width: scenario.size?.[0] ?? 96, height: scenario.size?.[1] ?? 54, steps: scenario.steps ?? STEPS });
-      expect(lut.update(renderer, scenario.altitude)).toBeTrue();
+      expect(lut.update(renderer, scenario.altitude)).toBe(true);
 
       // Directions on a grid of elevation x azimuth, skipping the horizon band where the table is discontinuous.
       const dirs: [number, number, number][] = [];
@@ -77,8 +77,7 @@ describe('AtmosphereSkyViewLut', () => {
           for (let c = 0; c < 3; c++) {
             const expected = direct[i * 4 + c];
             const actual = fromLut[i * 4 + c];
-            expect(Math.abs(actual - expected))
-              .withContext(`${scenario.name} ${pick} dir ${d.map((v) => v.toFixed(3))} channel ${c}: lut ${actual} vs march ${expected}`)
+            expect(Math.abs(actual - expected), `${scenario.name} ${pick} dir ${d.map((v) => v.toFixed(3))} channel ${c}: lut ${actual} vs march ${expected}`)
               .toBeLessThan(0.06 * Math.abs(expected) + 1e-4);
           }
         });
@@ -93,16 +92,16 @@ describe('AtmosphereSkyViewLut', () => {
     const model = new AtmosphereGpuModel(earthAtmosphereProfile(), SMALL);
     model.setSunDirection(...sunFrom(30, 0));
     const lut = new AtmosphereSkyViewLut(model, { width: 32, height: 16, steps: 8 });
-    expect(lut.update(renderer, 100)).toBeTrue();
-    expect(lut.update(renderer, 100)).toBeFalse();
-    expect(lut.update(renderer, 100.2)).toBeFalse();
-    expect(lut.update(renderer, 120)).toBeTrue();
+    expect(lut.update(renderer, 100)).toBe(true);
+    expect(lut.update(renderer, 100)).toBe(false);
+    expect(lut.update(renderer, 100.2)).toBe(false);
+    expect(lut.update(renderer, 120)).toBe(true);
     model.setSunDirection(...sunFrom(30.01, 10));
-    expect(lut.update(renderer, 120)).toBeFalse();
+    expect(lut.update(renderer, 120)).toBe(false);
     model.setSunDirection(...sunFrom(31, 10));
-    expect(lut.update(renderer, 120)).toBeTrue();
+    expect(lut.update(renderer, 120)).toBe(true);
     model.setProfile(earthAtmosphereProfile());
-    expect(lut.update(renderer, 120)).toBeTrue();
+    expect(lut.update(renderer, 120)).toBe(true);
     expect(lut.renderCount).toBe(4);
     lut.dispose();
     model.dispose();
@@ -114,12 +113,12 @@ describe('AtmosphereSkyViewLut', () => {
     const options = { width: 64, height: 36, steps: 16 };
     model.setSunDirection(...sunFrom(20, 0));
     const stale = new AtmosphereSkyViewLut(model, options);
-    expect(stale.update(renderer, 2)).toBeTrue();
+    expect(stale.update(renderer, 2)).toBe(true);
     model.setSunDirection(...sunFrom(20, 120));
-    expect(stale.update(renderer, 2)).toBeFalse();
+    expect(stale.update(renderer, 2)).toBe(false);
     // Reference: a table baked for the new azimuth.
     const fresh = new AtmosphereSkyViewLut(model, options);
-    expect(fresh.update(renderer, 2)).toBeTrue();
+    expect(fresh.update(renderer, 2)).toBe(true);
 
     const rows = [sunFrom(25, 120), sunFrom(10, 100), sunFrom(30, 0)].map((d) => [[d[0], d[1], d[2], 0]]);
     const read = (lut: AtmosphereSkyViewLut) =>
@@ -133,7 +132,7 @@ describe('AtmosphereSkyViewLut', () => {
     const expected = await read(fresh);
     for (let i = 0; i < actual.length; i++) {
       if (i % 4 === 3) continue;
-      expect(Math.abs(actual[i] - expected[i])).withContext(`value ${i}: stale ${actual[i]} vs fresh ${expected[i]}`).toBeLessThan(0.03 * Math.abs(expected[i]) + 1e-4);
+      expect(Math.abs(actual[i] - expected[i]), `value ${i}: stale ${actual[i]} vs fresh ${expected[i]}`).toBeLessThan(0.03 * Math.abs(expected[i]) + 1e-4);
     }
     stale.dispose();
     fresh.dispose();

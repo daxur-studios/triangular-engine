@@ -23,8 +23,8 @@ describe('ScreenshotService', () => {
     };
 
     mockRenderer = {
-      setSize: jasmine.createSpy('setSize'),
-      setPixelRatio: jasmine.createSpy('setPixelRatio'),
+      setSize: vi.fn(),
+      setPixelRatio: vi.fn(),
     };
 
     mockCamera = new PerspectiveCamera(75, 800 / 600, 0.1, 1000);
@@ -39,8 +39,8 @@ describe('ScreenshotService', () => {
       pixelRatio: 1,
       speedFactor$: mockSpeedFactor$,
       fpsController: { lastRenderTime: 100, fpsLimitInterval: 16 } as any,
-      render: jasmine.createSpy('render'),
-      setSpeedFactor: jasmine.createSpy('setSpeedFactor').and.callFake((val: number) => {
+      render: vi.fn(),
+      setSpeedFactor: vi.fn().mockImplementation((val: number) => {
         mockSpeedFactor$.next(val);
       }),
       CSS2DRenderer: {
@@ -83,8 +83,8 @@ describe('ScreenshotService', () => {
 
   it('should handle progressive multi-sample capture and report progress', async () => {
     const progressValues: number[] = [];
-    const cleanupSpy = jasmine.createSpy('cleanupSpy');
-    const prepareSpy = jasmine.createSpy('prepareSpy').and.resolveTo(cleanupSpy);
+    const cleanupSpy = vi.fn();
+    const prepareSpy = vi.fn().mockResolvedValue(cleanupSpy);
 
     const blob = await service.capture({
       multiplier: 2,
@@ -103,7 +103,7 @@ describe('ScreenshotService', () => {
   });
 
   it('should trigger browser download helper', () => {
-    const createElementSpy = spyOn(document, 'createElement').and.callThrough();
+    const createElementSpy = vi.spyOn(document, 'createElement');
     const mockBlob = new Blob(['data'], { type: 'image/png' });
 
     service.download(mockBlob, 'test-capture.png');
@@ -122,7 +122,7 @@ describe('ScreenshotService', () => {
     EngineService.activeInstance = undefined;
     const detachedService = TestBed.inject(ScreenshotService);
 
-    await expectAsync(detachedService.capture()).toBeRejectedWithError(/No active EngineService instance found/);
+    await expect(detachedService.capture()).rejects.toThrow(/No active EngineService instance found/);
   });
 
   it('should gracefully handle compress option without errors', async () => {

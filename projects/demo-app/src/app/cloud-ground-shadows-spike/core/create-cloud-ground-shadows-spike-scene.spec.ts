@@ -11,15 +11,15 @@ describe('cloud ground shadow spike', () => {
         return () => undefined;
       } },
     } as unknown as PlanetAtmosphere;
-    const groundShadowAt = jasmine.createSpy('groundShadowAt');
+    const groundShadowAt = vi.fn();
     const shell = { groundShadowAt } as unknown as PlanetCloudShell;
-    const surface = { setLightingStage: jasmine.createSpy('setLightingStage') };
+    const surface = { setLightingStage: vi.fn() };
     const handle = createCloudGroundShadowsSpikeScene({ atmosphere, shell, surface });
     const radialDirection = {};
 
     shadowAt!({ radialDirection, sphereNormal: {} });
 
-    expect(groundShadowAt.calls.mostRecent().args[0]).toBe(radialDirection);
+    expect(groundShadowAt.mock.lastCall![0]).toBe(radialDirection);
     handle.dispose();
     expect(surface.setLightingStage).toHaveBeenCalledWith(null);
   });

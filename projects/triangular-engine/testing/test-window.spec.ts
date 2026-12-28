@@ -27,12 +27,12 @@ describe('test measurement window', () => {
   });
 
   it('calls a series settled when its halves agree, within tolerance or the timer step', () => {
-    expect(seriesSettled(Array(100).fill(1))).toBeTrue();
-    expect(seriesSettled(Array(10).fill(1))).toBeFalse();
-    expect(seriesSettled([...Array(50).fill(1), ...Array(50).fill(2)])).toBeFalse();
+    expect(seriesSettled(Array(100).fill(1))).toBe(true);
+    expect(seriesSettled(Array(10).fill(1))).toBe(false);
+    expect(seriesSettled([...Array(50).fill(1), ...Array(50).fill(2)])).toBe(false);
     // 0.3 vs 0.4 ms is one 0.1 ms timer step: not a real change.
-    expect(seriesSettled([...Array(50).fill(0.3), ...Array(50).fill(0.4)], 0.1)).toBeTrue();
-    expect(seriesSettled([...Array(100).fill(1), NaN])).toBeTrue();
+    expect(seriesSettled([...Array(50).fill(0.3), ...Array(50).fill(0.4)], 0.1)).toBe(true);
+    expect(seriesSettled([...Array(100).fill(1), NaN])).toBe(true);
   });
 
   it('measures drift from the first to the last quarter', () => {
@@ -84,7 +84,7 @@ describe('test measurement window', () => {
     expect((await runMeasureWindow({ durationMs: 5000, quickMs: 700 }, 'quick', [], unwatched.wait, unwatched.now)).elapsedMs).toBe(700);
     const ramp = clock((t) => t);
     const capped = await runMeasureWindow(scenario, 'quick', [{ name: 'ramp', samples: () => ramp.samples }], ramp.wait, ramp.now);
-    expect(capped).toEqual(jasmine.objectContaining({ stoppedBy: 'capped', elapsedMs: 1500 }));
+    expect(capped).toEqual(expect.objectContaining({ stoppedBy: 'capped', elapsedMs: 1500 }));
     const standard = clock(() => 1);
     expect((await runMeasureWindow(scenario, 'standard', [], standard.wait, standard.now)).elapsedMs).toBe(8000);
   });
@@ -109,18 +109,18 @@ describe('createSettleChecker', () => {
     }
     // One poll per sample would be 20 000 evaluations; geometric growth needs about a hundred.
     expect(checker.evaluations).toBeLessThan(120);
-    expect(checker.settled({ samples: () => samples, resolution: 0.01 }, 'a')).toBeTrue();
+    expect(checker.settled({ samples: () => samples, resolution: 0.01 }, 'a')).toBe(true);
   });
 
   it('answers false below the minimum and keeps series apart', () => {
     const checker = createSettleChecker();
     const flat = Array.from({ length: 100 }, () => 1);
     const ramp = Array.from({ length: 100 }, (_, i) => i);
-    expect(checker.settled({ samples: () => flat.slice(0, 10) }, 'a')).toBeFalse();
+    expect(checker.settled({ samples: () => flat.slice(0, 10) }, 'a')).toBe(false);
     // One passing look is not enough; the next look (after 10 % more samples) is the second in a row.
-    expect(checker.settled({ samples: () => flat }, 'a')).toBeFalse();
-    expect(checker.settled({ samples: () => [...flat, ...flat.slice(0, 20)] }, 'a')).toBeTrue();
-    expect(checker.settled({ samples: () => ramp }, 'b')).toBeFalse();
+    expect(checker.settled({ samples: () => flat }, 'a')).toBe(false);
+    expect(checker.settled({ samples: () => [...flat, ...flat.slice(0, 20)] }, 'a')).toBe(true);
+    expect(checker.settled({ samples: () => ramp }, 'b')).toBe(false);
   });
 });
 
@@ -129,19 +129,19 @@ describe('block stop rule', () => {
 
   it('settles a steady series', () => {
     const look = analyzeSeries(noise(200, 16, 0.3), 0.1);
-    expect(look.settled).toBeTrue();
+    expect(look.settled).toBe(true);
     expect(look.warmupDropped).toBe(0);
   });
 
   it('does not settle a ramp', () => {
-    expect(analyzeSeries(Array.from({ length: 200 }, (_, i) => 10 + i * 0.1)).settled).toBeFalse();
+    expect(analyzeSeries(Array.from({ length: 200 }, (_, i) => 10 + i * 0.1)).settled).toBe(false);
   });
 
   it('settles a spike train and reports the hitches without stopping on them', () => {
     // A 5x spike every 10th frame (offset, so the first frame is no warm-up): the same in every block.
     const train = Array.from({ length: 200 }, (_, i) => (i % 10 === 5 ? 5 : 1));
     const look = analyzeSeries(train);
-    expect(look.settled).toBeTrue();
+    expect(look.settled).toBe(true);
     expect(look.hitches).toBe(20);
   });
 
@@ -152,14 +152,14 @@ describe('block stop rule', () => {
     const second = wave.slice(100).sort((a, b) => a - b);
     expect(first[49]).toBe(second[49]);
     expect(first[94]).toBe(second[94]);
-    expect(analyzeSeries(wave).settled).toBeFalse();
+    expect(analyzeSeries(wave).settled).toBe(false);
   });
 
   it('drops leading frames still over 2x the later median and records how many', () => {
     const series = [60, 40, 25, 22, ...Array.from({ length: 196 }, (_, i) => 10 + 0.2 * Math.sin(i * 12.9898))];
     const look = analyzeSeries(series, 0.1);
     expect(look.warmupDropped).toBe(4);
-    expect(look.settled).toBeTrue();
+    expect(look.settled).toBe(true);
     // Never drops more than a quarter of the series.
     expect(analyzeSeries([...Array(30).fill(100), ...Array(70).fill(1)]).warmupDropped).toBeLessThanOrEqual(25);
   });
@@ -167,10 +167,10 @@ describe('block stop rule', () => {
   it('needs two passing checks in a row, and a failing one resets the streak', () => {
     const checker = createSettleChecker();
     const good = Array(100).fill(1);
-    expect(checker.settled({ samples: () => good }, 'a')).toBeFalse();
-    expect(checker.settled({ samples: () => [...good, ...Array(20).fill(1)] }, 'a')).toBeTrue();
+    expect(checker.settled({ samples: () => good }, 'a')).toBe(false);
+    expect(checker.settled({ samples: () => [...good, ...Array(20).fill(1)] }, 'a')).toBe(true);
     const bad = [...good, ...Array(20).fill(1), ...Array(100).fill(5)];
-    expect(checker.settled({ samples: () => bad }, 'a')).toBeFalse();
+    expect(checker.settled({ samples: () => bad }, 'a')).toBe(false);
   });
 
   it('caps a series that never settles, at the cap and never earlier', async () => {
@@ -198,7 +198,7 @@ describe('block stop rule', () => {
     const fake = clock(() => 1);
     const scripted = await runMeasureWindow({ durationMs: 800, quickMs: 300, phases: { window: { kind: 'scripted' } } }, 'quick',
       [{ name: 's', samples: () => fake.samples }], fake.wait, fake.now);
-    expect(scripted).toEqual(jasmine.objectContaining({ stoppedBy: 'fixed', elapsedMs: 300 }));
+    expect(scripted).toEqual(expect.objectContaining({ stoppedBy: 'fixed', elapsedMs: 300 }));
     const counted = await runMeasureWindow({ durationMs: 800, phases: { window: { kind: 'counted' } } }, 'standard', [], fake.wait, fake.now);
     expect(counted).toEqual({ mode: 'standard', elapsedMs: 0, stoppedBy: 'fixed', samples: undefined });
   });
@@ -210,9 +210,9 @@ describe('waitForSettled', () => {
     const wait = async (ms: number) => { t += ms; };
     const now = () => t;
     const answers = [true, false, true, true];
-    expect(await waitForSettled(() => answers.shift() ?? true, 5000, wait, now)).toBeTrue();
+    expect(await waitForSettled(() => answers.shift() ?? true, 5000, wait, now)).toBe(true);
     expect(answers.length).toBe(0);
-    expect(await waitForSettled(() => false, 500, wait, now)).toBeFalse();
+    expect(await waitForSettled(() => false, 500, wait, now)).toBe(false);
     expect(t).toBeGreaterThanOrEqual(500);
   });
 });

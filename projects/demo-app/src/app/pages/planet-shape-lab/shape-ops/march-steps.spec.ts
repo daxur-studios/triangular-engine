@@ -128,8 +128,8 @@ describe('planet shape ops: march steps', () => {
       const rows = measure(shapeOpPreset(preset, RADIUS), 3);
       console.log(report(preset, rows));
       for (const row of rows) {
-        expect(row.steps).withContext(`${row.id}: air points sampled`).toBeGreaterThan(150);
-        expect(row.worstM / UNIT).withContext(`${row.id}: most rock one step crosses, units`).toBeLessThan(MAX_ROCK_U);
+        expect(row.steps, `${row.id}: air points sampled`).toBeGreaterThan(150);
+        expect(row.worstM / UNIT, `${row.id}: most rock one step crosses, units`).toBeLessThan(MAX_ROCK_U);
       }
     });
   }

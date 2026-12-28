@@ -49,7 +49,7 @@ describe('WaterShore', () => {
 
   it('leaves the deep sea alone and stays calm without waves', () => {
     const point: ShorePoint = { bed: -40, delay: 3, exposure: 1, climb: 0.6, weight: 1, x: 0, z: 0 };
-    expect(breakerAt(point, 12, 1.6)).toEqual(jasmine.objectContaining({ open: 1, broken: 0 }));
+    expect(breakerAt(point, 12, 1.6)).toEqual(expect.objectContaining({ open: 1, broken: 0 }));
     expect(Math.abs(breakerAt(point, 12, 1.6).level)).toBe(0);
     expect(Math.abs(breakerAt({ ...point, bed: -1 }, 12, 0).level)).toBe(0);
   });
@@ -62,7 +62,7 @@ describe('WaterShore', () => {
         for (let t = 0; t < 70 * SHORE_PERIOD; t += 0.02) {
           const { level } = breakerAt(point, t, wave);
           // The steepest front rises its whole height in half a second.
-          expect(Math.abs(level - last)).withContext(`${wave} m sea over ${bed} m at ${t}`).toBeLessThan(0.16 * wave + 0.002);
+          expect(Math.abs(level - last), `${wave} m sea over ${bed} m at ${t}`).toBeLessThan(0.16 * wave + 0.002);
           last = level;
         }
       }
@@ -93,12 +93,12 @@ describe('dry spaces', () => {
     boat.position.set(100, 0, 0);
     boat.rotation.y = Math.PI / 2;
     const fill = water.addDry({ kind: 'box', object: boat, size: [2, 2, 8] });
-    expect(water.isDry([103, 0.5, 0.5])).toBeTrue();
-    expect(water.isDry([100, 0.5, 3])).toBeFalse();
+    expect(water.isDry([103, 0.5, 0.5])).toBe(true);
+    expect(water.isDry([100, 0.5, 3])).toBe(false);
     boat.position.x = 0;
-    expect(water.isDry([103, 0.5, 0.5])).toBeFalse();
+    expect(water.isDry([103, 0.5, 0.5])).toBe(false);
     fill();
-    expect(water.isDry([0, 0, 0])).toBeFalse();
+    expect(water.isDry([0, 0, 0])).toBe(false);
     water.dispose();
   });
 
@@ -106,8 +106,8 @@ describe('dry spaces', () => {
     const water = new LodWater({ kind: 'plane' });
     const object = new Object3D();
     water.addDry({ kind: 'cylinder', object, size: [4, 4, 20] });
-    expect(water.isDry([1.3, 1.3, 9])).toBeTrue();
-    expect(water.isDry([1.6, 1.6, 9])).toBeFalse();
+    expect(water.isDry([1.3, 1.3, 9])).toBe(true);
+    expect(water.isDry([1.6, 1.6, 9])).toBe(false);
     water.dispose();
   });
 });
@@ -136,7 +136,7 @@ describe('WaterWake', () => {
   });
 
   it('stays asleep for something at rest', () => {
-    expect(sail(0).awake).toBeFalse();
+    expect(sail(0).awake).toBe(false);
   });
 
   it('keeps its place when the square follows the viewer, and settles', () => {
@@ -145,6 +145,6 @@ describe('WaterWake', () => {
     wake.follow(14, -9);
     expect(wake.heightAt(9, 0)).toBeCloseTo(before, 6);
     for (let i = 0; i < 1200; i++) wake.step(0.1);
-    expect(wake.awake).toBeFalse();
+    expect(wake.awake).toBe(false);
   });
 });

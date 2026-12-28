@@ -142,7 +142,7 @@ describe('createLodSurfaceMesh morph option', () => {
     // The anchor is the lattice point of the unbent camera.
     const unbent = mesh.unbend(bent);
     expect(mesh.morphFrame?.selectorCamera[0]).toBeCloseTo(unbent[0], 6);
-    expect(mesh.morphFrame?.anchor.t.some((x) => Math.abs(x) === STEPS)).toBeTrue();
+    expect(mesh.morphFrame?.anchor.t.some((x) => Math.abs(x) === STEPS)).toBe(true);
 
     // Leaving the pole fan leaves out drops the pole leaves only.
     mesh.setSkipPoleLeaves(true);

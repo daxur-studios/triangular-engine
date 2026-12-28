@@ -91,7 +91,7 @@ describe('FPSController', () => {
   describe('frame window', () => {
     it('skips the once-a-second scene walk while a window is open', () => {
       const { controller, engine } = createController();
-      const traverse = spyOn(engine.scene, 'traverse');
+      const traverse = vi.spyOn(engine.scene, 'traverse').mockImplementation(() => undefined);
       controller.frameSampler.start();
       controller.previousSecond = performance.now() - 1001;
       controller.recordFrame(16);
@@ -326,7 +326,7 @@ describe('FPSController', () => {
 
       const output = controller.formatTelemetryForAgent();
       expect(output).toContain('  cam: [-]\nplanet:\n  patches: 140\n  morph: 0\n```');
-      expect(output.endsWith('```')).toBeTrue();
+      expect(output.endsWith('```')).toBe(true);
     });
 
     it('keeps the page sections read when a drop was detected, not when copied', () => {

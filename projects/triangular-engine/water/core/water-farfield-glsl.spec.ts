@@ -8,7 +8,7 @@ describe('water far-field math', () => {
   it('keeps cascade weights non-negative and partitioned to unity', () => {
     for (const distance of [0, 1, 4, 8, 64, 512, 1_000_000]) {
       const weights = waterDetailCascadeWeights(distance, 8, 3);
-      expect(weights.every((weight) => weight >= 0 && weight <= 1)).toBeTrue();
+      expect(weights.every((weight) => weight >= 0 && weight <= 1)).toBe(true);
       expect(weights.reduce((sum, weight) => sum + weight, 0)).toBeCloseTo(1, 10);
     }
   });

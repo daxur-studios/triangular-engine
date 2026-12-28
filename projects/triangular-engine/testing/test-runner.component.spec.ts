@@ -1,3 +1,4 @@
+import type { MockInstance } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { digestTestRun, findTestScenarios, TestRunnerComponent, testRunAgentText } from './test-runner.component';
 import type { TestRunAdapter, TestRunResult, TestSuite } from './test-contracts';
@@ -47,12 +48,13 @@ describe('TestRunnerComponent', () => {
     const finished = new Promise<void>((resolve) => {
       component.completed.subscribe(() => resolve());
     });
+    fixture.detectChanges();
     const menu = fixture.nativeElement.querySelector('.run-menu') as HTMLDetailsElement;
     menu.open = true;
     (menu.querySelector('button') as HTMLButtonElement).click();
     await finished;
     fixture.detectChanges();
-    expect(menu.open).toBeFalse();
+    expect(menu.open).toBe(false);
     expect(completed.length).toBe(1);
     expect(component.result()?.cases.length).toBe(4);
     expect(measured).toEqual(suite.scenarios.map((scenario) => scenario.id));
@@ -85,7 +87,7 @@ describe('TestRunnerComponent', () => {
     expect(component.result()?.suite.version).toBe(2);
     expect(component.result()?.visualReview).toBe('pending');
     expect(applied).toBe(0);
-    expect(component.form.enabled).toBeTrue();
+    expect(component.form.enabled).toBe(true);
     expect((fixture.nativeElement.querySelector('.result-json') as HTMLTextAreaElement).value).toContain('"schemaVersion": 1');
     component.reviewNotes.setValue('Observed both checkpoints');
     component.review('accepted');
@@ -186,16 +188,16 @@ describe('TestRunnerComponent', () => {
     }
 
     it('posts the finished run to the default same-origin path and shows the stored file', async () => {
-      const spy = spyOn(window, 'fetch').and.resolveTo(new Response(JSON.stringify({ ok: true, file: 'ui-test@v2/a.json' })));
+      const spy = vi.spyOn(window, 'fetch').mockResolvedValue(new Response(JSON.stringify({ ok: true, file: 'ui-test@v2/a.json' })));
       const fixture = await runWith(true);
-      expect(spy.calls.mostRecent().args[0]).toBe('/__triangular-test-sink');
-      expect(JSON.parse(spy.calls.mostRecent().args[1]?.body as string).suite.id).toBe('ui-test');
+      expect(spy.mock.lastCall![0]).toBe('/__triangular-test-sink');
+      expect(JSON.parse(spy.mock.lastCall![1]?.body as string).suite.id).toBe('ui-test');
       expect(fixture.componentInstance.saveStatus()).toBe('Result saved: ui-test@v2/a.json');
       fixture.destroy();
     });
 
     it('says the result was not saved when the receiver is unreachable', async () => {
-      spyOn(window, 'fetch').and.rejectWith(new TypeError('Failed to fetch'));
+      vi.spyOn(window, 'fetch').mockRejectedValue(new TypeError('Failed to fetch'));
       const fixture = await runWith(true);
       expect(fixture.componentInstance.saveStatus()).toContain('Result not saved');
       expect((fixture.nativeElement as HTMLElement).textContent).toContain('use Download JSON');
@@ -203,7 +205,7 @@ describe('TestRunnerComponent', () => {
     });
 
     it('does not count a dev server answering with its app HTML as a save', async () => {
-      spyOn(window, 'fetch').and.resolveTo(new Response('<!DOCTYPE html><title>Demo App</title>', { headers: { 'content-type': 'text/html' } }));
+      vi.spyOn(window, 'fetch').mockResolvedValue(new Response('<!DOCTYPE html><title>Demo App</title>', { headers: { 'content-type': 'text/html' } }));
       const fixture = await runWith(true);
       expect(fixture.componentInstance.saveStatus()).toContain('Result not saved: /__triangular-test-sink is not the test receiver');
       expect(fixture.componentInstance.savedFile()).toBeUndefined();
@@ -211,7 +213,7 @@ describe('TestRunnerComponent', () => {
     });
 
     it('does nothing when opted out', async () => {
-      const spy = spyOn(window, 'fetch');
+      const spy = vi.spyOn(window, 'fetch').mockResolvedValue(new Response());
       const fixture = await runWith(false);
       expect(spy).not.toHaveBeenCalled();
       expect(fixture.componentInstance.saveStatus()).toBe('');
@@ -219,9 +221,9 @@ describe('TestRunnerComponent', () => {
     });
 
     describe('thumbnails', () => {
-      const thumbnail = jasmine.createSpy('thumbnail').and.callFake(async () => [new Blob([new Uint8Array([1, 2, 3])], { type: 'image/webp' })]);
+      const thumbnail = vi.fn().mockImplementation(async () => [new Blob([new Uint8Array([1, 2, 3])], { type: 'image/webp' })]);
       const withPicture: TestRunAdapter<Settings, number> = { ...adapter, thumbnail };
-      beforeEach(() => thumbnail.calls.reset());
+      beforeEach(() => thumbnail.mockClear());
       async function runPictures(thumbnails: boolean) {
         await TestBed.configureTestingModule({ imports: [TestRunnerComponent] }).compileComponents();
         const fixture = TestBed.createComponent<TestRunnerComponent<Settings, number>>(TestRunnerComponent);
@@ -236,9 +238,9 @@ describe('TestRunnerComponent', () => {
       }
 
       it('posts the pictures with the result, and keeps them out of the copied JSON', async () => {
-        const spy = spyOn(window, 'fetch').and.resolveTo(new Response(JSON.stringify({ ok: true, file: 'ui-test@v2/a.json', thumbnails: ['ui-test@v2/a/x-r1-0.webp'], dropped: [] })));
+        const spy = vi.spyOn(window, 'fetch').mockResolvedValue(new Response(JSON.stringify({ ok: true, file: 'ui-test@v2/a.json', thumbnails: ['ui-test@v2/a/x-r1-0.webp'], dropped: [] })));
         const fixture = await runPictures(true);
-        const body = JSON.parse(spy.calls.mostRecent().args[1]?.body as string);
+        const body = JSON.parse(spy.mock.lastCall![1]?.body as string);
         expect(body.thumbnailUploads).toEqual([{ case: 'check', repetition: 1, index: 0, type: 'image/webp', data: 'AQID' }]);
         expect(fixture.componentInstance.saveStatus()).toBe('Result saved: ui-test@v2/a.json with 1 thumbnail');
         expect(fixture.componentInstance.resultText()).not.toContain('thumbnailUploads');
@@ -247,24 +249,24 @@ describe('TestRunnerComponent', () => {
       });
 
       it('says which pictures the receiver dropped', async () => {
-        spyOn(window, 'fetch').and.resolveTo(new Response(JSON.stringify({ ok: true, file: 'f.json', thumbnails: [], dropped: ['check: thumbnail dropped, over 64 KB'] })));
+        vi.spyOn(window, 'fetch').mockResolvedValue(new Response(JSON.stringify({ ok: true, file: 'f.json', thumbnails: [], dropped: ['check: thumbnail dropped, over 64 KB'] })));
         const fixture = await runPictures(true);
         expect(fixture.componentInstance.saveStatus()).toContain('1 artifact dropped (check: thumbnail dropped, over 64 KB)');
         fixture.destroy();
       });
 
       it('takes none when switched off, and the launch link remembers it', async () => {
-        const spy = spyOn(window, 'fetch').and.resolveTo(new Response(JSON.stringify({ ok: true })));
+        const spy = vi.spyOn(window, 'fetch').mockResolvedValue(new Response(JSON.stringify({ ok: true })));
         const fixture = await runPictures(false);
         expect(thumbnail).not.toHaveBeenCalled();
-        expect(JSON.parse(spy.calls.mostRecent().args[1]?.body as string).thumbnailUploads).toBeUndefined();
+        expect(JSON.parse(spy.mock.lastCall![1]?.body as string).thumbnailUploads).toBeUndefined();
         expect(new URL(fixture.componentInstance.result()?.rerunUrl ?? '').searchParams.get('testThumbnails')).toBe('0');
         fixture.destroy();
       });
     });
 
     it('saves by default in a dev build', async () => {
-      const spy = spyOn(window, 'fetch').and.resolveTo(new Response(JSON.stringify({ ok: true })));
+      const spy = vi.spyOn(window, 'fetch').mockResolvedValue(new Response(JSON.stringify({ ok: true })));
       await TestBed.configureTestingModule({ imports: [TestRunnerComponent] }).compileComponents();
       const fixture = TestBed.createComponent<TestRunnerComponent<Settings, number>>(TestRunnerComponent);
       fixture.componentRef.setInput('suites', history);
@@ -273,7 +275,7 @@ describe('TestRunnerComponent', () => {
       fixture.componentInstance.form.controls.profile.setValue('headless-hardware');
       await fixture.componentInstance.runLatest();
       for (let i = 0; i < 50 && !fixture.componentInstance.saveStatus(); i++) await new Promise((r) => setTimeout(r, 5));
-      expect(spy.calls.mostRecent().args[0]).toBe('/__triangular-test-sink');
+      expect(spy.mock.lastCall![0]).toBe('/__triangular-test-sink');
       fixture.destroy();
     });
   });
@@ -284,15 +286,15 @@ describe('TestRunnerComponent copy for agent when done', () => {
   const adapter: TestRunAdapter<Settings, number> = {
     capture: () => 0, apply: () => {}, ready: async () => {}, measure: async () => ({ metrics: [] }), restore: () => {},
   };
-  let write: jasmine.Spy;
+  let write: MockInstance;
   let focused: boolean;
   const clearStored = () => { try { localStorage.removeItem(KEY); } catch { /* storage unavailable */ } };
   beforeEach(() => {
     clearStored();
     focused = true;
-    spyOn(document, 'hasFocus').and.callFake(() => focused);
-    write = spyOn(navigator.clipboard, 'writeText').and.resolveTo();
-    spyOn(window, 'fetch').and.resolveTo(new Response(JSON.stringify({ ok: true, file: 'ui-test@v2/a.json' })));
+    vi.spyOn(document, 'hasFocus').mockImplementation(() => focused);
+    write = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
+    vi.spyOn(window, 'fetch').mockResolvedValue(new Response(JSON.stringify({ ok: true, file: 'ui-test@v2/a.json' })));
   });
   afterEach(clearStored);
 
@@ -316,18 +318,18 @@ describe('TestRunnerComponent copy for agent when done', () => {
     await fixture.componentInstance.runLatest();
     await settled(fixture);
     expect(write).toHaveBeenCalledTimes(1);
-    expect(write.calls.mostRecent().args[0]).toContain('Result file: ui-test@v2/a.json');
+    expect(write.mock.lastCall![0]).toContain('Result file: ui-test@v2/a.json');
     expect(fixture.componentInstance.message()).toBe('Copied for the agent');
     fixture.destroy();
   });
 
   it('still copies when the save failed, saying the file was not saved', async () => {
-    (window.fetch as jasmine.Spy).and.rejectWith(new TypeError('Failed to fetch'));
+    vi.mocked(window.fetch).mockRejectedValue(new TypeError('Failed to fetch'));
     const fixture = await create();
     await fixture.componentInstance.runLatest();
     await settled(fixture);
     expect(write).toHaveBeenCalledTimes(1);
-    expect(write.calls.mostRecent().args[0]).toContain('Result file: not saved');
+    expect(write.mock.lastCall![0]).toContain('Result file: not saved');
     fixture.destroy();
   });
 
@@ -350,7 +352,7 @@ describe('TestRunnerComponent copy for agent when done', () => {
     fixture.destroy();
     TestBed.resetTestingModule();
     const next = await create();
-    expect(next.componentInstance.copyWhenDone.value).toBeFalse();
+    expect(next.componentInstance.copyWhenDone.value).toBe(false);
     next.destroy();
   });
 
@@ -380,7 +382,7 @@ describe('TestRunnerComponent copy for agent when done', () => {
   });
 
   it('reports a refused clipboard write instead of throwing', async () => {
-    write.and.rejectWith(new DOMException('Document is not focused', 'NotAllowedError'));
+    write.mockRejectedValue(new DOMException('Document is not focused', 'NotAllowedError'));
     const fixture = await create();
     await fixture.componentInstance.runLatest();
     await settled(fixture);
@@ -399,10 +401,10 @@ describe('TestRunnerComponent copy for agent when done', () => {
   });
 
   it('works when storage throws', async () => {
-    spyOn(Storage.prototype, 'getItem').and.throwError('blocked');
-    spyOn(Storage.prototype, 'setItem').and.throwError('blocked');
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('blocked'); });
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('blocked'); });
     const fixture = await create();
-    expect(fixture.componentInstance.copyWhenDone.value).toBeTrue();
+    expect(fixture.componentInstance.copyWhenDone.value).toBe(true);
     fixture.componentInstance.copyWhenDone.setValue(false);
     await fixture.componentInstance.runLatest();
     await settled(fixture);
@@ -453,7 +455,7 @@ describe('TestRunnerComponent testCases launch links', () => {
   it('runs only the pinned default, then the new pick, keeping manual review and clipboard control', async () => {
     const { fixture, measured, root, run, component } = await compact();
     fixture.componentRef.setInput('suites', [{ ...suite, requiresVisualReview: true }]);
-    const write = spyOn(navigator.clipboard, 'writeText').and.resolveTo();
+    const write = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
     fixture.detectChanges();
     expect(root.querySelector('[data-test-catalog]')).toBeNull();
     expect(root.querySelector('form')).toBeNull();
@@ -481,16 +483,16 @@ describe('TestRunnerComponent testCases launch links', () => {
 
   it('shares and replays the ordered selection even when autostart is blocked', async () => {
     const { fixture, measured, component, run } = await compact(link + '&testAutoStart=1&backend=gpu&token=secret&testJob=' + 'a'.repeat(32));
-    const write = spyOn(navigator.clipboard, 'writeText').and.resolveTo();
+    const write = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
     fixture.detectChanges();
     expect(measured).toEqual([]);
     await component.copySelectionLink();
-    const url = new URL(write.calls.mostRecent().args[0]);
+    const url = new URL(write.mock.lastCall![0]);
     expect(url.searchParams.get('testAutoStart')).toBe('0');
     expect(url.searchParams.get('testCases')).toBe('c,a');
     expect(url.searchParams.get('backend')).toBe('gpu');
-    expect(url.searchParams.has('testJob')).toBeFalse();
-    expect(url.searchParams.has('token')).toBeFalse();
+    expect(url.searchParams.has('testJob')).toBe(false);
+    expect(url.searchParams.has('token')).toBe(false);
     for (let i = 0; i < 2; i++) {
       run().click();
       await until(() => !component.running());
@@ -519,7 +521,7 @@ describe('TestRunnerComponent testCases launch links', () => {
     const { fixture, measured, root, run } = await compact(link + ',missing&testAutoStart=1', true);
     fixture.detectChanges();
     expect(root.textContent).toContain('unknown case');
-    expect(run().disabled).toBeTrue();
+    expect(run().disabled).toBe(true);
     run().click();
     expect(measured).toEqual([]);
     fixture.destroy();
@@ -528,7 +530,7 @@ describe('TestRunnerComponent testCases launch links', () => {
   it('shows suppressed survey failures and missing saves before opening details', async () => {
     const { fixture, root, run, component } = await compact(link.replace('c,a', 'a'));
     fixture.componentRef.setInput('resultSink', true);
-    spyOn(globalThis, 'fetch').and.rejectWith(new Error('offline'));
+    vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline'));
     fixture.componentRef.setInput('adapter', { ...component.adapter(), measure: async () => ({
       metrics: [{ name: 'checksWouldFail', unit: 'checks', source: 'survey', samples: [1] }],
       checks: [{ name: 'landing', passed: true, detail: 'WOULD FAIL: off target' }],
@@ -574,7 +576,7 @@ describe('TestRunnerComponent testCases launch links', () => {
     expect(runs.map(r => r.jobId)).toEqual([jobId, jobId]);
     expect(runs[0].runId).not.toBe(runs[1].runId);
     expect(runs.map(r => new URL(r.rerunUrl!).searchParams.get('testCases'))).toEqual(['c', 'a']);
-    expect(runs.every(r => r.load === 'noisy' && !r.rerunUrl!.includes('testLoad') && !r.rerunUrl!.includes('testJob'))).toBeTrue();
+    expect(runs.every(r => r.load === 'noisy' && !r.rerunUrl!.includes('testLoad') && !r.rerunUrl!.includes('testJob'))).toBe(true);
     fixture.destroy();
   });
 
@@ -599,18 +601,18 @@ describe('TestRunnerComponent testCases launch links', () => {
 
   it('copies a batch link for the current batch and disables the button when empty', async () => {
     const { fixture } = await create(link, false);
-    const write = spyOn(navigator.clipboard, 'writeText').and.resolveTo();
+    const write = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
     fixture.detectChanges();
     const component = fixture.componentInstance;
     const button = () => Array.from(fixture.nativeElement.querySelectorAll('button') as NodeListOf<HTMLButtonElement>).find((item) => item.textContent?.includes('Copy batch link'))!;
-    expect(button().disabled).toBeFalse();
+    expect(button().disabled).toBe(false);
     await component.copyBatchLink();
-    const copied = new URL(write.calls.mostRecent().args[0]);
+    const copied = new URL(write.mock.lastCall![0]);
     expect(copied.searchParams.get('testCases')).toBe('c,a');
     expect(copied.searchParams.get('testSuite')).toBe('batch-suite');
     component.clearBatch();
     fixture.detectChanges();
-    expect(button().disabled).toBeTrue();
+    expect(button().disabled).toBe(true);
     fixture.destroy();
   });
 });

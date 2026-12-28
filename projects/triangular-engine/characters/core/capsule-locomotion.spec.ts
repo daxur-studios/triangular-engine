@@ -14,7 +14,7 @@ describe('capsule-locomotion', () => {
     const target = { x: 0, y: 0.55, z: 0.1 };
     const solved = solveRubberHoseLimb(p0, target, 0.6, { x: 0, y: 0, z: 1 });
 
-    expect(solved.reached).toBeTrue();
+    expect(solved.reached).toBe(true);
     expect(solved.p2.x).toBeCloseTo(target.x, 4);
     expect(solved.p2.y).toBeCloseTo(target.y, 4);
     expect(solved.p2.z).toBeCloseTo(target.z, 4);
@@ -28,7 +28,7 @@ describe('capsule-locomotion', () => {
     const farTarget = { x: 0, y: -2.0, z: 0 };
     const solved = solveRubberHoseLimb(p0, farTarget, 0.5, { x: 0, y: 0, z: 1 });
 
-    expect(solved.reached).toBeFalse();
+    expect(solved.reached).toBe(false);
     expect(characterVectorDistance(p0, solved.p2)).toBeLessThanOrEqual(0.5);
   });
 

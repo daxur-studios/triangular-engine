@@ -107,18 +107,18 @@ describe('capsule ID colours', () => {
     const shadedPupil = pupil.material;
 
     actor.setIdColourMode(true);
-    expect(actor.idColourModeEnabled).toBeTrue();
-    expect(body.material as unknown).toEqual(jasmine.any(ShaderMaterial));
+    expect(actor.idColourModeEnabled).toBe(true);
+    expect(body.material as unknown).toEqual(expect.any(ShaderMaterial));
     const pupilId = pupil.material as MeshBasicMaterial;
-    expect(pupilId).toEqual(jasmine.any(MeshBasicMaterial));
-    expect(pupilId.color.equals(new Color(...CAPSULE_ID_COLOURS.pupil))).toBeTrue();
-    expect(pupilId.toneMapped).toBeFalse();
+    expect(pupilId).toEqual(expect.any(MeshBasicMaterial));
+    expect(pupilId.color.equals(new Color(...CAPSULE_ID_COLOURS.pupil))).toBe(true);
+    expect(pupilId.toneMapped).toBe(false);
 
     let hairMeshes = 0;
     actor.capsuleHairKit.root.traverse((o) => {
       if ((o as Mesh).isMesh) {
         hairMeshes++;
-        expect(((o as Mesh).material as MeshBasicMaterial).color.equals(new Color(...CAPSULE_ID_COLOURS.hair))).toBeTrue();
+        expect(((o as Mesh).material as MeshBasicMaterial).color.equals(new Color(...CAPSULE_ID_COLOURS.hair))).toBe(true);
       }
     });
     expect(hairMeshes).toBeGreaterThan(0);
@@ -137,12 +137,12 @@ describe('capsule ID colours', () => {
     const rebuiltSclera = actor.capsuleFaceRig.leftEye.root.children.find(
       (c) => resolveCapsulePart(c) === 'eyeWhite',
     ) as Mesh;
-    expect((rebuiltSclera.material as MeshBasicMaterial).color.equals(new Color(...CAPSULE_ID_COLOURS.eyeWhite))).toBeTrue();
+    expect((rebuiltSclera.material as MeshBasicMaterial).color.equals(new Color(...CAPSULE_ID_COLOURS.eyeWhite))).toBe(true);
 
     actor.setIdColourMode(false);
     expect(body.material).toBe(shadedBody);
-    expect(actor.capsuleFaceRig.rightEye.pupilMesh.material).toEqual(jasmine.any(MeshStandardMaterial));
-    expect(shadedPupil).toEqual(jasmine.any(MeshStandardMaterial));
+    expect(actor.capsuleFaceRig.rightEye.pupilMesh.material).toEqual(expect.any(MeshStandardMaterial));
+    expect(shadedPupil).toEqual(expect.any(MeshStandardMaterial));
     actor.dispose();
   });
 });

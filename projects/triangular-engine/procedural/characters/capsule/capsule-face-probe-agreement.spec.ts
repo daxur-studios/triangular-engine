@@ -188,7 +188,7 @@ describe('capsule face probes against the ID-colour render', () => {
   for (const view of VIEWS) {
     it(`agrees within one pixel at ${WIDTH}x${HEIGHT}, ${view.name} view`, () => {
       if (!renderer) {
-        fail('WebGL is unavailable in this browser, so the ID-colour render cannot run.');
+        throw new Error('WebGL is unavailable in this browser, so the ID-colour render cannot run.');
         return;
       }
       const { position, target } = frameHead(actor, view.azimuth);
@@ -421,11 +421,11 @@ describe('capsule face probes against the ID-colour render', () => {
             ];
       for (const group of required) {
         const samples = report.filter((x) => group.includes(x.label)).reduce((sum, x) => sum + x.samples, 0);
-        expect(samples).withContext(`${view.name}: ${group.join(' or ')} samples`).toBeGreaterThan(0);
+        expect(samples, `${view.name}: ${group.join(' or ')} samples`).toBeGreaterThan(0);
       }
       for (const r of report) {
         if (r.samples > 0) {
-          expect(r.max).withContext(`${view.name}: ${r.label} max residual (px)`).toBeLessThanOrEqual(1);
+          expect(r.max, `${view.name}: ${r.label} max residual (px)`).toBeLessThanOrEqual(1);
         }
       }
     });

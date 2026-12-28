@@ -145,7 +145,7 @@ describe('water LOD spike w2: land under the water', () => {
     let controlWrong = 0;
     for (const [name, landView] of Object.entries(views)) {
       const { cull } = leavesFor(landView);
-      expect(cull.conservativeWrongCalls).withContext(name).toBe(0);
+      expect(cull.conservativeWrongCalls, name).toBe(0);
       controlWrong += cull.centreWrongCalls;
     }
     expect(controlWrong).toBeGreaterThan(0);
@@ -281,9 +281,9 @@ describe('water LOD spike w2: the selector cover hook on the water body', () => 
   it('covers leaves in every shore view, draws none that lies entirely under land, and calls no wet leaf covered', () => {
     for (const [name, landView] of Object.entries(SHORE_VIEWS)) {
       const { cull, audit } = leavesFor(landView, 4, 4096, true, COVER_CEILING_M);
-      expect(cull.covered).withContext(name).toBeGreaterThan(0);
-      expect(cull.dryDrawn).withContext(name).toBe(0);
-      expect(audit.conservativeWrongCalls).withContext(name).toBe(0);
+      expect(cull.covered, name).toBeGreaterThan(0);
+      expect(cull.dryDrawn, name).toBe(0);
+      expect(audit.conservativeWrongCalls, name).toBe(0);
     }
   });
 
@@ -303,8 +303,8 @@ describe('water LOD spike w2: the selector cover hook on the water body', () => 
     for (const [name, landView] of Object.entries(SHORE_VIEWS)) {
       const off = leavesFor(landView, 4, 4096, false, COVER_CEILING_M).cull;
       const on = leavesFor(landView, 4, 4096, true, COVER_CEILING_M).cull;
-      expect(on.unmet).withContext(name).toBeLessThanOrEqual(off.unmet);
-      expect(on.wetEdgeMeanM).withContext(name).toBeLessThanOrEqual(off.wetEdgeMeanM * 1.0001);
+      expect(on.unmet, name).toBeLessThanOrEqual(off.unmet);
+      expect(on.wetEdgeMeanM, name).toBeLessThanOrEqual(off.wetEdgeMeanM * 1.0001);
       if (on.wetEdgeMeanM < off.wetEdgeMeanM * 0.99) improved++;
     }
     expect(improved).toBeGreaterThan(0);

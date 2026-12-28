@@ -106,12 +106,12 @@ describe('Cloud Puff Domains', () => {
       expect(ids).toContain('box');
       expect(ids).toContain('sphere-shell');
       expect(ids).toContain('cylinder-interior');
-      expect(DEFAULT_CLOUD_PUFF_DOMAIN_ID).toBe('box');
+      expect(DEFAULT_CLOUD_PUFF_DOMAIN_ID).toBe('sphere-shell');
     });
 
-    it('falls back to default box domain for unknown IDs', () => {
+    it('falls back to default sphere shell domain for unknown IDs', () => {
       const domain = getCloudPuffDomainById('unknown-domain-id');
-      expect(domain.id).toBe('box');
+      expect(domain.id).toBe('sphere-shell');
     });
   });
 
@@ -188,6 +188,7 @@ describe('Cloud Puff Domains', () => {
         radiusM: 60,
       });
 
+      const version = mesh.instanceMatrix.version;
       controller.advanceWind(5.0, {
         speed: 8,
         curlTurbulence: 0.5,
@@ -195,7 +196,7 @@ describe('Cloud Puff Domains', () => {
         zonalFrequency: 4.0,
       });
 
-      expect(mesh.instanceMatrix.needsUpdate).toBeTrue();
+      expect(mesh.instanceMatrix.version).toBeGreaterThan(version);
     });
   });
 
@@ -242,12 +243,13 @@ describe('Cloud Puff Domains', () => {
         lengthM: 200,
       });
 
+      const version = mesh.instanceMatrix.version;
       controller.advanceWind(5.0, {
         speed: 6,
         curlTurbulence: 0.4,
       });
 
-      expect(mesh.instanceMatrix.needsUpdate).toBeTrue();
+      expect(mesh.instanceMatrix.version).toBeGreaterThan(version);
     });
   });
 });

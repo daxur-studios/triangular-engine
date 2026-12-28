@@ -153,23 +153,23 @@ describe('PlanetCloudShell', () => {
 
     shell.morph = 0;
     shell.update(camera, 0);
-    expect(shell.object.visible).toBeTrue();
+    expect(shell.object.visible).toBe(true);
 
     shell.morph = 1;
     shell.update(camera, 0);
-    expect(shell.object.visible).toBeFalse();
+    expect(shell.object.visible).toBe(false);
 
     shell.morph = 0;
     camera.position.set(0, 0, 101);
     camera.updateMatrixWorld();
     shell.update(camera, 0);
-    expect(shell.object.visible).toBeFalse();
+    expect(shell.object.visible).toBe(false);
 
     shell.enabled = false;
     camera.position.set(0, 0, 1000);
     camera.updateMatrixWorld();
     shell.update(camera, 0);
-    expect(shell.object.visible).toBeFalse();
+    expect(shell.object.visible).toBe(false);
     shell.dispose();
   });
 
@@ -253,7 +253,7 @@ describe('PlanetCloudShell', () => {
     uniforms.uMorph.value = 1;
     shell.morph = 1;
     shell.update(camera, 0);
-    expect(shell.object.visible).toBeTrue();
+    expect(shell.object.visible).toBe(true);
     expect((shell as any).uOpacity.value).toBe(1);
     shell.dispose();
   });
@@ -261,7 +261,7 @@ describe('PlanetCloudShell', () => {
   it('draws after the terrain and is never frustum culled', () => {
     const shell = new PlanetCloudShell({ radiusUnits: 1 });
     expect(shell.object.renderOrder).toBe(10);
-    expect((shell.object as Mesh).frustumCulled).toBeFalse();
+    expect((shell.object as Mesh).frustumCulled).toBe(false);
     shell.dispose();
   });
 });

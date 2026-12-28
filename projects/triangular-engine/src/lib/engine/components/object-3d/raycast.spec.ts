@@ -82,7 +82,7 @@ describe('RaycastDirective', () => {
   });
 
   it('routes a left mouse-up to rayClick, leaving right-click outputs untouched', () => {
-    spyOn(raycastService.raycaster, 'intersectObject').and.returnValue([
+    vi.spyOn(raycastService.raycaster, 'intersectObject').mockReturnValue([
       { distance: 5 } as any,
     ]);
 
@@ -95,7 +95,7 @@ describe('RaycastDirective', () => {
   });
 
   it('routes a right mouse-up to rayRightClick, leaving left-click outputs untouched', () => {
-    spyOn(raycastService.raycaster, 'intersectObject').and.returnValue([
+    vi.spyOn(raycastService.raycaster, 'intersectObject').mockReturnValue([
       { distance: 5 } as any,
     ]);
 
@@ -108,7 +108,7 @@ describe('RaycastDirective', () => {
   });
 
   it('emits rayRightClickOutside when the right-click misses', () => {
-    spyOn(raycastService.raycaster, 'intersectObject').and.returnValue([]);
+    vi.spyOn(raycastService.raycaster, 'intersectObject').mockReturnValue([]);
 
     mouseup$.next(makeMouseEvent(2));
 
@@ -117,7 +117,7 @@ describe('RaycastDirective', () => {
   });
 
   it('ignores middle-click mouse-up events entirely', () => {
-    spyOn(raycastService.raycaster, 'intersectObject').and.returnValue([
+    vi.spyOn(raycastService.raycaster, 'intersectObject').mockReturnValue([
       { distance: 5 } as any,
     ]);
 
@@ -128,21 +128,23 @@ describe('RaycastDirective', () => {
   });
 
   it('applies the configured raycastFar to the raycaster on every click', () => {
-    spyOn(raycastService.raycaster, 'intersectObject').and.returnValue([]);
+    vi.spyOn(raycastService.raycaster, 'intersectObject').mockReturnValue([]);
 
     host.far = 750;
+    fixture.changeDetectorRef.markForCheck();
     fixture.detectChanges();
     mouseup$.next(makeMouseEvent(0));
     expect(raycastService.raycaster.far).toBe(750);
 
     host.far = 250;
+    fixture.changeDetectorRef.markForCheck();
     fixture.detectChanges();
     mouseup$.next(makeMouseEvent(2));
     expect(raycastService.raycaster.far).toBe(250);
   });
 
   it('defaults raycastFar to Infinity when unset', () => {
-    spyOn(raycastService.raycaster, 'intersectObject').and.returnValue([]);
+    vi.spyOn(raycastService.raycaster, 'intersectObject').mockReturnValue([]);
 
     mouseup$.next(makeMouseEvent(0));
     expect(raycastService.raycaster.far).toBe(Infinity);

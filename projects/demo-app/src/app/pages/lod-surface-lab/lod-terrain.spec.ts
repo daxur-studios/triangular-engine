@@ -62,7 +62,7 @@ function expectSeamIdentical(baked: BakedHeights, k: number): void {
   const sizes = [...groups.values()].map((values) => values.length);
   expect(sizes.filter((n) => n === 2).length).toBe(12 * (2 ** k - 1));
   expect(sizes.filter((n) => n === 3).length).toBe(8);
-  for (const values of groups.values()) expect(values.every((value) => value === values[0])).toBeTrue();
+  for (const values of groups.values()) expect(values.every((value) => value === values[0])).toBe(true);
 }
 
 describe('Plan 059 bake speed-up: allocation-free noise and texel positions', () => {
@@ -117,7 +117,7 @@ describe('Plan 059 bake speed-up: allocation-free noise and texel positions', ()
     const sampler = noiseSampler(layout);
     const a = bakeHeights(layout, sampler);
     const b = bakeHeights(layout, noiseSampler(layout));
-    expect(a.texels.every((value, n) => Object.is(value, b.texels[n]))).toBeTrue();
+    expect(a.texels.every((value, n) => Object.is(value, b.texels[n]))).toBe(true);
     const side = bakeSide(6);
     const unit = texelLattice(6);
     for (const face of [0, 3]) {
@@ -188,15 +188,15 @@ describe('Plan 059 cell planet source', () => {
     const baked = bakeHeights(layout, bakeSourceFor('cell-planet', layout, SMALL_PLANET).sampler);
     expectSeamIdentical(baked, 4);
     const again = bakeHeights(layout, bakeSourceFor('cell-planet', layout, SMALL_PLANET).sampler);
-    expect(baked.texels.every((value, n) => Object.is(value, again.texels[n]))).toBeTrue();
+    expect(baked.texels.every((value, n) => Object.is(value, again.texels[n]))).toBe(true);
     expect(baked.maxM - baked.minM).toBeGreaterThan(1);
   });
 
   it('is a sphere source: the plane is refused, the world build is reported', () => {
     expect(() => samplerFor('cell-planet', layoutFor('plane', 4), SMALL_PLANET)).toThrowError(/sphere/);
-    expect(sourceSupports('cell-planet', 'plane')).toBeFalse();
-    expect(sourceSupports('cell-planet', 'sphere')).toBeTrue();
-    expect(sourceSupports('cliff', 'plane')).toBeTrue();
+    expect(sourceSupports('cell-planet', 'plane')).toBe(false);
+    expect(sourceSupports('cell-planet', 'sphere')).toBe(true);
+    expect(sourceSupports('cliff', 'plane')).toBe(true);
     const output = runBake('cell-planet', layoutFor('sphere', 3), SMALL_PLANET);
     expect(output.worldBuildMs).toBeGreaterThanOrEqual(0);
     expect(output.probes.direct.length).toBe(PROBE_COUNT);
@@ -294,7 +294,7 @@ describe('Plan 059 cliff source', () => {
         for (const pose of POSES) {
           const camera = resolveCamera(poseView(pose, domain), domain, height);
           expect(camera.clearanceM).toBeGreaterThanOrEqual(poseView(pose, domain).altitudeM - 1e-6);
-          expect(Number.isFinite(camera.position[0] + camera.position[1] + camera.position[2])).toBeTrue();
+          expect(Number.isFinite(camera.position[0] + camera.position[1] + camera.position[2])).toBe(true);
         }
       }
     }
@@ -317,7 +317,7 @@ describe('Plan 059 biome mix', () => {
       const layout = layoutFor(kind, 6);
       const a = runBake('biome-mix', layout).baked;
       const b = runBake('biome-mix', layout).baked;
-      expect(a.texels.every((h, i) => h === b.texels[i] && Number.isFinite(h))).toBeTrue();
+      expect(a.texels.every((h, i) => h === b.texels[i] && Number.isFinite(h))).toBe(true);
       expect(a.minM).toBeGreaterThanOrEqual(-3);
       expect(a.maxM).toBeLessThanOrEqual(kind === 'plane' ? 2000 : 600);
       expect(a.boundM).toBeGreaterThanOrEqual(Math.max(Math.abs(a.minM), Math.abs(a.maxM)));
@@ -412,13 +412,13 @@ describe('Plan 059 biome mix', () => {
     const suite = LOD_SURFACE_TEST_HISTORY.find((item) => item.id === 'lod-surface-terrain' && item.version === 5)!;
     expect(suite.scenarios.filter((item) => item.id.startsWith('biome-cap-')).map((item) => item.settings.leafCap)).toEqual([1024, 512, 1024, 512]);
     expect(suite.scenarios.filter((item) => item.id.startsWith('biome-cells-')).map((item) => item.settings.patchCells)).toEqual([32, 16, 32, 16]);
-    expect(suite.scenarios.some((item) => item.id.startsWith('biome-mix-floor-'))).toBeFalse();
+    expect(suite.scenarios.some((item) => item.id.startsWith('biome-mix-floor-'))).toBe(false);
   });
 
   it('lists both domains, all baseline poses, traversals, targets and the alternating floor cases in v4', () => {
     const suite = LOD_SURFACE_TEST_HISTORY.find((item) => item.id === 'lod-surface-terrain' && item.version === 4)!;
     for (const domain of ['plane-100km', 'sphere-10km']) {
-      for (const pose of [...POSES, 'biome-mountain', 'biome-canyon']) expect(suite.scenarios.some((item) => item.id === `biome-mix-${domain}-${pose}`)).toBeTrue();
+      for (const pose of [...POSES, 'biome-mountain', 'biome-canyon']) expect(suite.scenarios.some((item) => item.id === `biome-mix-${domain}-${pose}`)).toBe(true);
       expect(suite.scenarios.find((item) => item.id === `biome-mix-${domain}-traverse`)?.settings.motion).toBe('biome-sweep');
     }
     expect(suite.scenarios.filter((item) => item.id.startsWith('biome-mix-floor-')).map((item) => item.settings.cellPixels)).toEqual([2, 4, 2, 4]);
@@ -481,7 +481,7 @@ describe('Plan 059 CPU twin error metric', () => {
     const probes = sampleProbes(layout, sampler);
     const errors = twinErrors(probes, (face, u, v) => latticeHeightF32(baked, face, u, v));
     expect(errors.length).toBe(PROBE_COUNT);
-    expect(errors.every(Number.isFinite)).toBeTrue();
+    expect(errors.every(Number.isFinite)).toBe(true);
     expect(Math.max(...errors)).toBeGreaterThan(0);
     expect(percentile(errors, 0.95)).toBeLessThan(0.25 * 300);
   });
@@ -527,7 +527,7 @@ describe('Plan 059 suite lod-surface-terrain', () => {
     expect(new Set(runs).size).toBe(runs.length);
     expect(v3.scenarios.length).toBe(terrain.scenarios.length + 2);
     for (const scenario of v3.scenarios.filter((item) => item.settings.motion === 'sweep')) {
-      expect(sourceSupports(scenario.settings.source as HeightSourceId, domainPreset(scenario.settings.domain as DomainPresetId).kind)).toBeTrue();
+      expect(sourceSupports(scenario.settings.source as HeightSourceId, domainPreset(scenario.settings.domain as DomainPresetId).kind)).toBe(true);
     }
   });
 
@@ -545,7 +545,7 @@ describe('Plan 059 suite lod-surface-terrain', () => {
       expect(JSON.parse(JSON.stringify(scenario.settings))).toEqual(scenario.settings);
       expect(['cell-planet', 'noise', 'cliff']).toContain(scenario.settings.source);
       const kind = domainPreset(scenario.settings.domain as DomainPresetId).kind;
-      expect(sourceSupports(scenario.settings.source as HeightSourceId, kind)).toBeTrue();
+      expect(sourceSupports(scenario.settings.source as HeightSourceId, kind)).toBe(true);
     }
   });
 

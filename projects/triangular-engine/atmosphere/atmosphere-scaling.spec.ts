@@ -54,7 +54,7 @@ describe('atmosphere similarity scaling', () => {
       for (const cosZenith of [1, 0.5, 0]) {
         const a = opticalDepthFromAltitude(p, 0, cosZenith);
         const b = opticalDepthFromAltitude(earth, 0, cosZenith);
-        for (let c = 0; c < 3; c++) expect(relDiff(a[c], b[c])).withContext(`R=${radius} cos=${cosZenith}`).toBeLessThan(1e-9);
+        for (let c = 0; c < 3; c++) expect(relDiff(a[c], b[c]), `R=${radius} cos=${cosZenith}`).toBeLessThan(1e-9);
       }
     }
   });
@@ -76,7 +76,7 @@ describe('atmosphere similarity scaling', () => {
           const k = radius / earth.planetRadiusM;
           const r = integrateRadiance(p, [0, R(p, v.altitudeM * k), 0], elevation(v.viewDeg), elevation(v.sunDeg), { steps: 64 });
           for (let c = 0; c < 3; c++) {
-            expect(relDiff(r.radiance[c], reference.radiance[c])).withContext(`R=${radius} c=${c}`).toBeLessThan(1e-6);
+            expect(relDiff(r.radiance[c], reference.radiance[c]), `R=${radius} c=${c}`).toBeLessThan(1e-6);
             expect(relDiff(r.transmittance[c], reference.transmittance[c])).toBeLessThan(1e-6);
           }
         }
@@ -157,7 +157,7 @@ describe('atmosphere similarity scaling', () => {
         for (const target of [0.05, 0.3, 0.8]) {
           const p = scale(radius, { hazeAtHorizon: target });
           const t = transmittanceToTop(p, [0, p.planetRadiusM, 0], [1, 0, 0], 512)[1];
-          expect(Math.abs(t - target)).withContext(`R=${radius} target=${target}`).toBeLessThan(1e-9);
+          expect(Math.abs(t - target), `R=${radius} target=${target}`).toBeLessThan(1e-9);
         }
       }
     });

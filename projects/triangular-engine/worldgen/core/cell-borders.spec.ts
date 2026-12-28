@@ -25,7 +25,7 @@ describe('cell-borders', () => {
     const pairs = new Set<string>();
     for (const edge of edges) {
       const key = `${edge.cellA}:${edge.cellB}`;
-      expect(pairs.has(key)).toBeFalse();
+      expect(pairs.has(key)).toBe(false);
       pairs.add(key);
     }
   });

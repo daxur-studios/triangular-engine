@@ -197,7 +197,7 @@ describe('DevelopmentMapComponent', () => {
     fixture.detectChanges();
 
     const dialog = page.querySelector<HTMLDialogElement>('dialog.graph-dialog');
-    expect(dialog?.open).toBeTrue();
+    expect(dialog?.open).toBe(true);
     expect(page.querySelector('mr-task-graph')).not.toBeNull();
     expect(page.textContent).toContain('Select a node to inspect its status');
     expect(
@@ -215,7 +215,7 @@ describe('DevelopmentMapComponent', () => {
 
     fixture.componentInstance.closeGraph();
     fixture.detectChanges();
-    expect(dialog?.open).toBeFalse();
+    expect(dialog?.open).toBe(false);
     expect(page.querySelector('mr-task-graph')).toBeNull();
   });
 });

@@ -36,7 +36,7 @@ describe('demo framing', () => {
     eye.coordinateSystem = WebGPUCoordinateSystem;
     eye.updateProjectionMatrix();
     expect(projectDemoBoundsPx(near, eye, 100, 100)).toBeUndefined();
-    expect(projectDemoBoundsPx(box, eye, 100, 100)?.inside).toBeTrue();
+    expect(projectDemoBoundsPx(box, eye, 100, 100)?.inside).toBe(true);
   });
 
   it('uses a solid attached name tag and removes it on disposal', () => {

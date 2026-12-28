@@ -1,3 +1,4 @@
+import type { MockInstance } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { Color, Vector2, WebGLRenderer } from 'three';
 import { pass } from 'three/tsl';
@@ -6,29 +7,30 @@ import { EngineService, provideTriangularEngine } from './engine.service';
 
 describe('EngineService WebGPU startup rendering', () => {
   let service: EngineService;
-  let safeEmit: jasmine.Spy;
-  let createGl: jasmine.Spy;
+  let safeEmit: MockInstance;
+  let createGl: MockInstance;
 
   beforeEach(() => {
     // Don't allocate a real WebGL context just to replace it with a stub.
     // Its delayed context-loss event would reach the replacement renderer.
-    const initial = jasmine.createSpyObj<WebGLRenderer>('WebGLRenderer',
-      ['dispose', 'setSize', 'setPixelRatio', 'getDrawingBufferSize']);
-    initial.getDrawingBufferSize.and.callFake(target => target.set(0, 0));
-    createGl = spyOn(EngineService.prototype, 'createWebGlRenderer').and.returnValue(initial);
+    const initial = {
+      dispose: vi.fn(), setSize: vi.fn(), setPixelRatio: vi.fn(),
+      getDrawingBufferSize: vi.fn((target: Vector2) => target.set(0, 0)),
+    } as unknown as WebGLRenderer;
+    createGl = vi.spyOn(EngineService.prototype, 'createWebGlRenderer').mockReturnValue(initial);
     TestBed.configureTestingModule({ providers: [provideTriangularEngine()] });
     // A real instance is needed: render() calls the private #collectGpuTiming(), which
     // a plain object cannot provide.
     service = TestBed.inject(EngineService);
-    safeEmit = spyOn<any>(service, 'safeEmit');
+    safeEmit = vi.spyOn(service as any, 'safeEmit').mockImplementation(() => undefined);
   });
 
   function useRenderer(initialized: boolean) {
     // No GPU needed: stub the renderer and exercise early camera/resize render calls.
     const renderer = Object.create(WebGPURenderer.prototype);
     Object.defineProperty(renderer, 'initialized', { value: initialized, configurable: true });
-    renderer.info = { reset: jasmine.createSpy('reset') };
-    renderer.render = jasmine.createSpy('render');
+    renderer.info = { reset: vi.fn() };
+    renderer.render = vi.fn();
     renderer.getDrawingBufferSize = (target: Vector2) => target.set(300, 150);
     service.renderer = renderer;
     return renderer;
@@ -36,8 +38,8 @@ describe('EngineService WebGPU startup rendering', () => {
 
   it('keeps WebGPURenderer when requested even without a native GPU check', () => {
     const gpu = {} as WebGPURenderer;
-    const createGpu = spyOn(service, 'createWebGpuRenderer').and.returnValue(gpu);
-    createGl.calls.reset();
+    const createGpu = vi.spyOn(service, 'createWebGpuRenderer').mockReturnValue(gpu);
+    createGl.mockClear();
     expect((service as any).initRenderer({ preferredRenderer: 'webgpu' })).toBe(gpu);
     expect(createGpu).toHaveBeenCalled();
     expect(createGl).not.toHaveBeenCalled();
@@ -46,9 +48,9 @@ describe('EngineService WebGPU startup rendering', () => {
   it('reports a failed initialization and does not start a blank render loop', async () => {
     const renderer = useRenderer(false);
     const error = new Error('adapter unavailable');
-    renderer.init = jasmine.createSpy('init').and.rejectWith(error);
-    const startLoop = spyOn(service, 'startLoop');
-    spyOn(console, 'error');
+    renderer.init = vi.fn().mockRejectedValue(error);
+    const startLoop = vi.spyOn(service, 'startLoop').mockResolvedValue(undefined);
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const errors: unknown[] = [];
     service.error$.subscribe((event) => errors.push(event));
     service.onComponentInit();
@@ -59,13 +61,13 @@ describe('EngineService WebGPU startup rendering', () => {
 
   describe('createWebGpuRenderer', () => {
     it('initializes the recreated renderer and reuses the init for onComponentInit', async () => {
-      const init = spyOn(WebGPURenderer.prototype, 'init').and.resolveTo(undefined as any);
+      const init = vi.spyOn(WebGPURenderer.prototype, 'init').mockResolvedValue(undefined as any);
       const first = service.createWebGpuRenderer();
       const second = service.createWebGpuRenderer();
       expect(init).toHaveBeenCalledTimes(2);
-      expect(init.calls.mostRecent().object).toBe(second);
-      expect(init.calls.first().object).toBe(first);
-      const startLoop = spyOn(service, 'startLoop');
+      expect(init.mock.contexts.at(-1)).toBe(second);
+      expect(init.mock.contexts[0]).toBe(first);
+      const startLoop = vi.spyOn(service, 'startLoop').mockResolvedValue(undefined);
       service.onComponentInit();
       await new Promise((resolve) => setTimeout(resolve));
       expect(init).toHaveBeenCalledTimes(2);
@@ -74,8 +76,8 @@ describe('EngineService WebGPU startup rendering', () => {
 
     it('reports a rejected init on error$ with phase renderer-init', async () => {
       const error = new Error('adapter unavailable');
-      spyOn(WebGPURenderer.prototype, 'init').and.rejectWith(error);
-      spyOn(console, 'error');
+      vi.spyOn(WebGPURenderer.prototype, 'init').mockRejectedValue(error);
+      vi.spyOn(console, 'error').mockImplementation(() => undefined);
       const errors: unknown[] = [];
       service.error$.subscribe((event) => errors.push(event));
       service.createWebGpuRenderer();
@@ -84,7 +86,7 @@ describe('EngineService WebGPU startup rendering', () => {
     });
 
     it('keeps a single resolution$ subscription across recreations', () => {
-      spyOn(WebGPURenderer.prototype, 'init').and.resolveTo(undefined as any);
+      vi.spyOn(WebGPURenderer.prototype, 'init').mockResolvedValue(undefined as any);
       const before = service.resolution$.observers.length;
       service.createWebGpuRenderer();
       service.createWebGpuRenderer();
@@ -110,10 +112,10 @@ describe('EngineService WebGPU startup rendering', () => {
   });
 
   describe('offline steps', () => {
-    it('renders new scene pixels through a real PassNode within one browser task', async () => {
+    it('renders new scene pixels through a real PassNode within one browser task', async ({ skip }) => {
       // Exercise the same node cache on the WebGL backend in headless browsers.
       const gl = service.canvas.getContext('webgl2');
-      if (!gl) return pending('WebGL2 unavailable');
+      if (!gl) return skip('WebGL2 unavailable');
       const renderer = new WebGPURenderer({ canvas: service.canvas, forceWebGL: true });
       await renderer.init();
       renderer.setSize(8, 8);
@@ -139,7 +141,7 @@ describe('EngineService WebGPU startup rendering', () => {
 
     it('refreshes frame-cached passes before each tick, even without browser frames', () => {
       const renderer = useRenderer(true);
-      renderer.setAnimationLoop = jasmine.createSpy('setAnimationLoop');
+      renderer.setAnimationLoop = vi.fn();
       const frame = { frameId: 7, time: 45, deltaTime: 0, lastTime: 45000 };
       renderer._nodes = { nodeFrame: frame };
       let started = false;
@@ -148,7 +150,7 @@ describe('EngineService WebGPU startup rendering', () => {
         started = true;
       } };
       const views: number[][] = [];
-      renderer.render.and.callFake(() => {
+      renderer.render.mockImplementation(() => {
         expect(renderer.info.frame).toBe(frame.frameId);
         views.push([frame.frameId, frame.time, frame.deltaTime]);
       });
@@ -163,13 +165,13 @@ describe('EngineService WebGPU startup rendering', () => {
       expect(views).toEqual([[8, 1.04, 0.04], [9, 1.04, 0], [11, 1.05, 0.01]]);
       expect(frame.lastTime).toBeUndefined();
       service.startAnimationLoop();
-      expect(service.isStepping).toBeFalse();
+      expect(service.isStepping).toBe(false);
       expect(service.fpsController.lastRenderTime).toBe(-1);
     });
 
     it('fails loudly on an incompatible Three.js clock instead of reusing a stale frame', () => {
       const renderer = useRenderer(true);
-      renderer.setAnimationLoop = jasmine.createSpy('setAnimationLoop');
+      renderer.setAnimationLoop = vi.fn();
       expect(() => service.stepFrame(10)).toThrowError(/Three.js frame clock/);
       expect(renderer.render).not.toHaveBeenCalled();
     });
@@ -179,11 +181,10 @@ describe('EngineService WebGPU startup rendering', () => {
     function useSizedRenderer(proto: object, size: { width: number; height: number }) {
       const renderer = Object.create(proto);
       Object.defineProperty(renderer, 'initialized', { value: true, configurable: true });
-      renderer.info = { reset: jasmine.createSpy('reset') };
-      renderer.render = jasmine.createSpy('render');
-      renderer.resolveTimestampsAsync = jasmine
-        .createSpy('resolveTimestampsAsync')
-        .and.resolveTo(1);
+      renderer.info = { reset: vi.fn() };
+      renderer.render = vi.fn();
+      renderer.resolveTimestampsAsync = vi.fn()
+        .mockResolvedValue(1);
       renderer.getDrawingBufferSize = (target: Vector2) => target.set(size.width, size.height);
       service.renderer = renderer;
       return renderer;
@@ -199,7 +200,7 @@ describe('EngineService WebGPU startup rendering', () => {
           providers: [provideTriangularEngine({ gpuTiming: true })],
         });
         service = TestBed.inject(EngineService);
-        safeEmit = spyOn<any>(service, 'safeEmit');
+        safeEmit = vi.spyOn(service as any, 'safeEmit').mockImplementation(() => undefined);
         const size = { width: 0, height: 0 };
         const renderer = useSizedRenderer(proto, size);
 

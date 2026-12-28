@@ -67,11 +67,11 @@ describe('FlatFeaturePageWindow', () => {
     window.update(site, 300);
     const first = window.stats.pagesSelected;
     expect(first).toBe(16 * 16);
-    expect(window.update(at(200, 0), 300)).toBeFalse();
+    expect(window.update(at(200, 0), 300)).toBe(false);
     expect(window.stats.pagesSelected).toBe(first);
     // Moving several pages re-centres; pages still in the window keep their lists.
     const pageM = Math.PI * R / window.rows;
-    expect(window.update(flatFeatureOffset(site, flatFeatureFrame(site, 0), pageM * 4, 0, R), 300)).toBeTrue();
+    expect(window.update(flatFeatureOffset(site, flatFeatureFrame(site, 0), pageM * 4, 0, R), 300)).toBe(true);
     const added = window.stats.pagesSelected - first;
     expect(added).toBeGreaterThan(0);
     expect(added).toBeLessThan(16 * 16);

@@ -110,10 +110,10 @@ describe('AtmosphereBackdrop bounded space mode', () => {
   it('draws a premultiplied-alpha quad in the opaque pass', () => {
     const { model, backdrop } = setup();
     const m = backdrop.material;
-    expect(m.transparent).toBeFalse();
+    expect(m.transparent).toBe(false);
     expect(m.blending).toBe(CustomBlending);
     expect(m.blendDst).toBe(OneMinusSrcAlphaFactor);
-    expect(m.depthTest).toBeFalse();
+    expect(m.depthTest).toBe(false);
     backdrop.dispose();
     model.dispose();
   });
@@ -121,7 +121,7 @@ describe('AtmosphereBackdrop bounded space mode', () => {
   it('stays a full-screen opaque quad by default, owning the sky at any distance', async () => {
     const renderer = await getEvalRenderer();
     const { model, backdrop, camera, place } = setup();
-    expect(backdrop.ownsSky).toBeTrue();
+    expect(backdrop.ownsSky).toBe(true);
     place(0, 0, 500);
     backdrop.update(renderer, camera);
     expect(backdrop.coverage).toBe('full');
@@ -144,7 +144,7 @@ describe('AtmosphereBackdrop bounded space mode', () => {
     expect(near).toBeGreaterThan(0);
     expect(near).toBeLessThan(0.1);
     expect(backdrop.mesh.renderOrder).toBeGreaterThan(-1000);
-    expect(backdrop.mesh.visible).toBeTrue();
+    expect(backdrop.mesh.visible).toBe(true);
     backdrop.dispose();
     model.dispose();
   });
@@ -161,7 +161,7 @@ describe('AtmosphereBackdrop bounded space mode', () => {
     backdrop.update(renderer, camera);
     const closeCoverage = screenRectCoverage(backdrop.screenBounds);
     const closeArea = scissorArea();
-    expect((backdrop as any).spaceTarget.scissorTest).toBeTrue();
+    expect((backdrop as any).spaceTarget.scissorTest).toBe(true);
 
     place(0, 0, 40);
     backdrop.update(renderer, camera);
@@ -182,13 +182,13 @@ describe('AtmosphereBackdrop bounded space mode', () => {
     place(0, 0, 400);
     backdrop.update(renderer, camera);
     expect(backdrop.coverage).toBe('culled');
-    expect(backdrop.mesh.visible).toBeFalse();
+    expect(backdrop.mesh.visible).toBe(false);
     expect(backdrop.spaceRenderCount).toBe(0);
 
     place(0, 0, 100);
     backdrop.update(renderer, camera);
     expect(backdrop.coverage).toBe('bounded');
-    expect(backdrop.mesh.visible).toBeTrue();
+    expect(backdrop.mesh.visible).toBe(true);
     expect(backdrop.spaceRenderCount).toBe(1);
 
     // A consumer's own threshold wins.
@@ -249,7 +249,7 @@ describe('AtmosphereBackdrop bounded space mode', () => {
     camera.updateMatrixWorld();
     backdrop.update(renderer, camera);
     expect(backdrop.coverage).toBe('full');
-    expect(Number.isNaN(backdrop.apparentAngularRadius)).toBeTrue();
+    expect(Number.isNaN(backdrop.apparentAngularRadius)).toBe(true);
     backdrop.dispose();
     model.dispose();
   });

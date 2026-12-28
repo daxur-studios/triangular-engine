@@ -10,9 +10,9 @@ describe('plane terrain selection', () => {
   it('selects a bounded square around the world-space camera position', () => {
     const addresses = selectPlaneTerrainPatches(domain, 700, 0, 1);
 
-    expect(addresses).toHaveSize(9);
-    expect(addresses).toContain({ level: 0, x: 0, z: -1 });
-    expect(addresses).toContain({ level: 0, x: 2, z: 1 });
+    expect(addresses).toHaveLength(9);
+    expect(addresses).toContainEqual({ level: 0, x: 0, z: -1 });
+    expect(addresses).toContainEqual({ level: 0, x: 2, z: 1 });
   });
 
   it('moves only after crossing a patch boundary, including negative Z', () => {

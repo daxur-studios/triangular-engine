@@ -55,7 +55,7 @@ function islandScenario(): Scenario {
     for (let dy = 0; dy < 9 && open; dy++) for (let x = wallX - 8; x <= wallX + 9 && open; x++) open = ground(x, y + dy);
     if (open) gapY = y;
   }
-  expect(gapY).withContext('a land opening near the middle').toBeGreaterThan(0);
+  expect(gapY, 'a land opening near the middle').toBeGreaterThan(0);
   grid.clearStructure({ x: wallX, y: gapY, width: 2, height: 9 });
   const graph = NavSectorGraph.build(grid);
   return {
@@ -116,7 +116,7 @@ describe('NavCrowd', () => {
     for (let i = 0; i < 20; i++) crowd.step();
     for (const [a, b] of [[0, 1], [0, 2], [1, 2]]) {
       const d = Math.hypot(crowd.posX[a] - crowd.posX[b], crowd.posY[a] - crowd.posY[b]);
-      expect(d).withContext(`agents ${a},${b}`).toBeGreaterThan(0.2);
+      expect(d, `agents ${a},${b}`).toBeGreaterThan(0.2);
     }
   });
 
@@ -166,7 +166,7 @@ describe('NavCrowd', () => {
   it('moves 1,000 villagers to one goal across the island, through the wall opening', () => {
     const { graph, spawn, goal } = islandScenario();
     const abstract = graph.findAbstractPath(spawn.x, spawn.y, goal.x, goal.y, 'villager');
-    expect(abstract.found).withContext('spawn and goal are connected').toBeTrue();
+    expect(abstract.found, 'spawn and goal are connected').toBe(true);
 
     const crowd = new NavCrowd(graph, { capacity: 1000, seed: 7 });
     const id = crowd.addGoal(goal.x, goal.y);
@@ -184,7 +184,7 @@ describe('NavCrowd', () => {
       maxStepMs = Math.max(maxStepMs, crowd.stats.lastStepMs);
       if (steps % 10 === 0 || crowd.stats.arrived === 1000) {
         const bad = inBlockedCell(crowd);
-        if (bad >= 0) fail(`agent ${bad} is in a blocked cell at step ${steps}`);
+        if (bad >= 0) throw new Error(`agent ${bad} is in a blocked cell at step ${steps}`);
       }
     }
     const cache = crowd.cache;
@@ -203,7 +203,7 @@ describe('NavCrowd', () => {
     expect(inBlockedCell(crowd)).toBe(-1);
     expect(cache.stats.builds).toBeGreaterThan(0);
     expect(perSector.length).toBe(cache.stats.builds);
-    expect(perSector.every((ms) => ms >= 0)).toBeTrue();
+    expect(perSector.every((ms) => ms >= 0)).toBe(true);
     expect(cache.stats.totalBuildMs).toBeGreaterThan(0);
     // Only sectors near the route are built, not the whole island.
     expect(cache.stats.builds).toBeLessThan(graph.sectorCount / 2);

@@ -10,7 +10,7 @@ describe('synchronous orbits', () => {
     };
     expect(synchronousOrbitRadiusM(nonRotatingBody)).toBeNull();
     const status = synchronousOrbitStatus(nonRotatingBody);
-    expect(status.isValid).toBeFalse();
+    expect(status.isValid).toBe(false);
     expect(status.reason).toBe('no-rotation');
   });
 
@@ -21,7 +21,7 @@ describe('synchronous orbits', () => {
     expect(rSync!).toBeCloseTo(8_740_704, 0);
 
     const status = synchronousOrbitStatus(HOME_PLANET, SUN);
-    expect(status.isValid).toBeTrue();
+    expect(status.isValid).toBe(true);
     expect(status.radiusM).toBeCloseTo(8_740_704, 0);
     expect(status.altitudeM).toBeCloseTo(8_740_704 - HOME_PLANET.radiusM, 0);
   });
@@ -35,7 +35,7 @@ describe('synchronous orbits', () => {
       rotationPeriodS: 10,
     };
     const status = synchronousOrbitStatus(fastRotator);
-    expect(status.isValid).toBeFalse();
+    expect(status.isValid).toBe(false);
     expect(status.reason).toBe('inside-body');
   });
 
@@ -53,7 +53,7 @@ describe('synchronous orbits', () => {
       },
     };
     const status = synchronousOrbitStatus(atmoPlanet);
-    expect(status.isValid).toBeFalse();
+    expect(status.isValid).toBe(false);
     expect(status.reason).toBe('inside-atmosphere');
   });
 
@@ -63,7 +63,7 @@ describe('synchronous orbits', () => {
       rotationPeriodS: 500_000, // Very slow rotation -> huge r_sync outside SOI
     };
     const status = synchronousOrbitStatus(slowMoon, HOME_PLANET);
-    expect(status.isValid).toBeFalse();
+    expect(status.isValid).toBe(false);
     expect(status.reason).toBe('outside-soi');
   });
 });

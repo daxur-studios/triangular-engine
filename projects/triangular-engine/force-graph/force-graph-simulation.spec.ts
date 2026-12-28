@@ -55,7 +55,7 @@ describe('ForceGraphSimulation', () => {
         const dy = Math.abs(a.y - b.y);
         const overlapX = (a.width + b.width) * 0.5 - dx;
         const overlapY = (a.height + b.height) * 0.5 - dy;
-        expect(overlapX > 0 && overlapY > 0).toBeFalse();
+        expect(overlapX > 0 && overlapY > 0).toBe(false);
       }
     }
   });
@@ -83,7 +83,7 @@ describe('ForceGraphSimulation', () => {
     const tri = sim.getNode('repo:tri')!;
     const myc = sim.getNode('repo:mycelia')!;
 
-    expect(Number.isFinite(tri.x)).toBeTrue();
+    expect(Number.isFinite(tri.x)).toBe(true);
     const distBspTri = Math.hypot(bsp.x - tri.x, bsp.y - tri.y);
     const distMycTri = Math.hypot(myc.x - tri.x, myc.y - tri.y);
     const distOuter = Math.hypot(bsp.x - myc.x, bsp.y - myc.y);
@@ -149,7 +149,7 @@ describe('ForceGraphSimulation', () => {
     sim.syncGraph(nodes, links);
     for (let i = 0; i < 450; i += 1) sim.step(1);
 
-    expect(sim.isSettled()).toBeTrue();
+    expect(sim.isSettled()).toBe(true);
 
     const startPos = new Map(sim.getNodes().map((n) => [n.id, { x: n.x, y: n.y }]));
     for (let i = 0; i < 120; i += 1) sim.step(1);
@@ -166,7 +166,7 @@ describe('ForceGraphSimulation', () => {
         const b = placed[j]!;
         const overlapX = (a.width + b.width) * 0.5 - Math.abs(a.x - b.x);
         const overlapY = (a.height + b.height) * 0.5 - Math.abs(a.y - b.y);
-        expect(overlapX > 0 && overlapY > 0).toBeFalse();
+        expect(overlapX > 0 && overlapY > 0).toBe(false);
       }
     }
   });
@@ -197,13 +197,13 @@ describe('ForceGraphSimulation', () => {
     sim.syncGraph(nodes, links);
     for (let i = 0; i < 550; i += 1) sim.step(1);
 
-    expect(sim.isSettled()).toBeTrue();
+    expect(sim.isSettled()).toBe(true);
 
     const startPos = new Map(sim.getNodes().map((n) => [n.id, { x: n.x, y: n.y }]));
     for (let i = 0; i < 120; i += 1) sim.step(1);
 
     for (const node of sim.getNodes()) {
-      expect(Number.isFinite(node.x) && Number.isFinite(node.y)).toBeTrue();
+      expect(Number.isFinite(node.x) && Number.isFinite(node.y)).toBe(true);
       const prev = startPos.get(node.id)!;
       expect(Math.hypot(node.x - prev.x, node.y - prev.y)).toBeLessThan(0.5);
     }
@@ -221,7 +221,7 @@ describe('ForceGraphSimulation', () => {
 
     sim.syncGraph(baseNodes, baseLinks);
     for (let i = 0; i < 450; i += 1) sim.step(1);
-    expect(sim.isSettled()).toBeTrue();
+    expect(sim.isSettled()).toBe(true);
 
     // Counter/text/weight-only update should keep simulation settled.
     sim.syncGraph(
@@ -231,7 +231,7 @@ describe('ForceGraphSimulation', () => {
       ],
       [{ ...baseLinks[0]!, weight: 8 }],
     );
-    expect(sim.isSettled()).toBeTrue();
+    expect(sim.isSettled()).toBe(true);
 
     // Adding a node should reheat and then settle again.
     sim.syncGraph(
@@ -246,7 +246,7 @@ describe('ForceGraphSimulation', () => {
     );
     expect(sim.getAlpha()).toBeGreaterThan(0.2);
     for (let i = 0; i < 450; i += 1) sim.step(1);
-    expect(sim.isSettled()).toBeTrue();
+    expect(sim.isSettled()).toBe(true);
 
     // Moving via pinNode should reheat.
     const pos = sim.getNode('sess:1')!;
@@ -285,7 +285,7 @@ describe('ForceGraphSimulation', () => {
     sim.syncGraph(nodes, links, clusters);
     for (let i = 0; i < 480; i += 1) sim.step(1);
 
-    expect(sim.isSettled()).toBeTrue();
+    expect(sim.isSettled()).toBe(true);
     const halo = sim.getClusterBounds(clusters[0]!);
     expect(halo).not.toBeNull();
     expect(halo!.radius).toBeGreaterThan(80);
@@ -303,7 +303,7 @@ describe('ForceGraphSimulation', () => {
         const b = placed[j]!;
         const overlapX = (a.width + b.width) * 0.5 - Math.abs(a.x - b.x);
         const overlapY = (a.height + b.height) * 0.5 - Math.abs(a.y - b.y);
-        expect(overlapX > 0 && overlapY > 0).toBeFalse();
+        expect(overlapX > 0 && overlapY > 0).toBe(false);
       }
     }
   });

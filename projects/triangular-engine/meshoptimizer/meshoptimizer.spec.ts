@@ -32,7 +32,7 @@ describe('simplifyIndexedGeometry', () => {
     const geometry = new BufferGeometry();
     geometry.setAttribute('position', new Float32BufferAttribute([0, 0, 0], 3));
 
-    await expectAsync(simplifyIndexedGeometry(geometry)).toBeRejectedWithError(/indexed geometry/);
+    await expect(simplifyIndexedGeometry(geometry)).rejects.toThrow(/indexed geometry/);
     geometry.dispose();
   });
 

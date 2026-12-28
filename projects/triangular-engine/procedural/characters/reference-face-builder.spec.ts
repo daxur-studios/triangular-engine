@@ -17,11 +17,11 @@ describe('reference-face-builder', () => {
 
   it('exposes all 17 target morph names in dictionary and geometry', () => {
     const face = buildReferenceFaceMesh();
-    expect(REFERENCE_FACE_MORPH_NAMES).toHaveSize(17);
+    expect(REFERENCE_FACE_MORPH_NAMES).toHaveLength(17);
     for (const name of REFERENCE_FACE_MORPH_NAMES) {
       expect(face.morphTargetDictionary[name]).toBeDefined();
     }
-    expect(face.headMesh.geometry.morphAttributes.position).toHaveSize(17);
+    expect(face.headMesh.geometry.morphAttributes.position).toHaveLength(17);
   });
 
   it('applies expressions, speech visemes, and gaze rotations cleanly via applyPose', () => {

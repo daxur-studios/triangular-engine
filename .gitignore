@@ -36,6 +36,7 @@ yarn-error.log
 /playwright-report/
 /test-results/
 /artifacts/
+/.vitest/
 debug.log
 /libpeerconnection.log
 testem.log

@@ -4,9 +4,9 @@ import { createHeightSource } from './lod-height';
 import { LodTerrainBody, TERRAIN_DEFAULTS } from './lod-terrain-body';
 
 describe('Local ground coverage', () => {
-  it('reveals a recessed floor without exposing sky around its rim', async () => {
+  it('reveals a recessed floor without exposing sky around its rim', async ({ skip }) => {
     const { gpu } = navigator as Navigator & { gpu?: { requestAdapter(): Promise<unknown> } };
-    if (!await gpu?.requestAdapter()) return pending('A WebGPU adapter is required');
+    if (!await gpu?.requestAdapter()) return skip('A WebGPU adapter is required');
     const renderer = new WebGPURenderer({ antialias: false, reversedDepthBuffer: true });
     renderer.highPrecision = true;
     await renderer.init();
@@ -54,7 +54,7 @@ describe('Local ground coverage', () => {
           expect(frame(0)).toEqual(sealed);
           expect(frame(1e9)).toEqual(sealed);
           body.setVolume({ ...site, geometry: undersized });
-          expect(frame(0).gap).toBeTrue();
+          expect(frame(0).gap).toBe(true);
           body.setVolume(undefined);
           expect(frame(0)).toEqual({ floor: 0, ground: 255, gap: false });
         } finally {

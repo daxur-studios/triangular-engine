@@ -111,10 +111,10 @@ describe('WaterSurfaceRenderer', () => {
     renderer.addTo(scene);
     renderer.update(camera, 1);
 
-    expect(renderer.meshes.every((mesh) => mesh.count > 0)).toBeTrue();
+    expect(renderer.meshes.every((mesh) => mesh.count > 0)).toBe(true);
     expect(
       scene.children.some((child) => child.name.startsWith('water-view-lod-')),
-    ).toBeFalse();
+    ).toBe(false);
     const material = renderer.meshes[0].material as ShaderMaterial;
     const ray = visiblePoint.clone().sub(camera.position).normalize();
     const relative = camera.position.clone();
@@ -150,7 +150,7 @@ describe('WaterSurfaceRenderer', () => {
     expect(material.uniforms['uLodCameraXZ'].value.y).toBeCloseTo(50);
     expect(
       scene.children.some((child) => child.name.startsWith('water-view-lod-')),
-    ).toBeFalse();
+    ).toBe(false);
     // The renderer adds enough cheap coarse rings that the ordinary plane
     // view cannot expose the former 1 km square boundary.
     expect(renderer.meshes.length).toBeGreaterThan(
@@ -165,7 +165,7 @@ describe('WaterSurfaceRenderer', () => {
       preset: WATER_RENDER_PRESETS.balanced,
     });
 
-    expect(renderer.farSurfaceMesh?.material.depthWrite).toBeFalse();
+    expect(renderer.farSurfaceMesh?.material.depthWrite).toBe(false);
     expect(renderer.farSurfaceMesh!.renderOrder).toBeLessThan(
       renderer.meshes[0].renderOrder,
     );
@@ -293,7 +293,7 @@ describe('WaterSurfaceRenderer', () => {
       ...(material.uniforms['uWavePhaseOffset'].value as number[]),
     ];
     expect(material.uniforms['uTime'].value).toBe(0);
-    expect(firstPhases.every((phase) => Math.abs(phase) <= Math.PI)).toBeTrue();
+    expect(firstPhases.every((phase) => Math.abs(phase) <= Math.PI)).toBe(true);
     expect(material.vertexShader).toContain(
       'gerstnerDisplacePhaseAnchored(base, phaseDeltaXZ)',
     );
@@ -307,7 +307,7 @@ describe('WaterSurfaceRenderer', () => {
     expect(material.uniforms['uTime'].value).toBeCloseTo(1 / 60, 6);
     expect(
       secondPhases.some((phase, index) => phase !== firstPhases[index]),
-    ).toBeTrue();
+    ).toBe(true);
     renderer.dispose();
   });
 

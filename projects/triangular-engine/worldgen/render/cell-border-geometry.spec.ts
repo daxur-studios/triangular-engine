@@ -84,8 +84,8 @@ describe('cell-border-geometry', () => {
       if (distAttr.getX(i) === 0) hasZero = true;
       if (distAttr.getX(i) === 1) hasOne = true;
     }
-    expect(hasZero).toBeTrue();
-    expect(hasOne).toBeTrue();
+    expect(hasZero).toBe(true);
+    expect(hasOne).toBe(true);
 
     geo.dispose();
   });
@@ -164,7 +164,7 @@ describe('cell-border-geometry', () => {
         break;
       }
     }
-    expect(foundNegative).toBeTrue();
+    expect(foundNegative).toBe(true);
     geoUnclamped.dispose();
   });
 
@@ -204,7 +204,7 @@ describe('cell-border-geometry', () => {
         break;
       }
     }
-    expect(foundNegative).toBeTrue();
+    expect(foundNegative).toBe(true);
     geoUnclamped.dispose();
   });
 
@@ -324,9 +324,9 @@ describe('cell-border-geometry', () => {
       if (Math.abs(d - 0.5) < 1e-4) hasHalf = true;
       if (Math.abs(d - 1.0) < 1e-4) hasOne = true;
     }
-    expect(hasZero).toBeTrue();
-    expect(hasHalf).toBeTrue();
-    expect(hasOne).toBeTrue();
+    expect(hasZero).toBe(true);
+    expect(hasHalf).toBe(true);
+    expect(hasOne).toBe(true);
 
     geoSubdivided.dispose();
     geoUnsubdivided.dispose();

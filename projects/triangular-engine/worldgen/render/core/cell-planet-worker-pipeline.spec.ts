@@ -62,7 +62,7 @@ describe('cell-planet-worker-pipeline', () => {
 
     const { response, transfer } = await handleCellPlanetWorkerMessage(request, { worldCache: cache });
     expect(response.id).toBe(101);
-    expect('materialTile' in response).toBeTrue();
+    expect('materialTile' in response).toBe(true);
     if ('materialTile' in response && response.materialTile) {
       expect(response.materialTile.width).toBeGreaterThan(0);
       expect(response.materialTile.mipData.length).toBeGreaterThan(0);
@@ -87,7 +87,7 @@ describe('cell-planet-worker-pipeline', () => {
       };
       const { response } = await handleCellPlanetWorkerMessage(request, { worldCache: cache });
       expect(response.id).toBe(110);
-      expect('materialTile' in response && !!response.materialTile).toBeTrue();
+      expect('materialTile' in response && !!response.materialTile).toBe(true);
     }
   });
 

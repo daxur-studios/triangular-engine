@@ -62,8 +62,8 @@ describe('stepped capture adapter', () => {
     });
 
     const started = adapter.begin(0);
-    expect(started.stepping).toBeTrue();
-    expect(fake.engine.isLoopRunning).toBeFalse();
+    expect(started.stepping).toBe(true);
+    expect(fake.engine.isLoopRunning).toBe(false);
 
     const f1 = adapter.step(1000 / 30);
     const f2 = adapter.step(1000 / 30);
@@ -73,8 +73,8 @@ describe('stepped capture adapter', () => {
     expect(seenFrames).toEqual([1, 2]);
 
     adapter.end();
-    expect(fake.engine.isStepping).toBeFalse();
-    expect(fake.engine.isLoopRunning).toBeTrue();
+    expect(fake.engine.isStepping).toBe(false);
+    expect(fake.engine.isLoopRunning).toBe(true);
   });
 
   it('leaves the loop stopped on end() when the engine was not running before begin()', () => {
@@ -85,8 +85,8 @@ describe('stepped capture adapter', () => {
     adapter.step(16);
     adapter.end();
 
-    expect(fake.engine.isStepping).toBeFalse();
-    expect(fake.engine.isLoopRunning).toBeFalse();
+    expect(fake.engine.isStepping).toBe(false);
+    expect(fake.engine.isLoopRunning).toBe(false);
   });
 
   it('throws on WebGL context loss and on uncaught engine phase errors', () => {
@@ -120,6 +120,6 @@ describe('stepped capture adapter', () => {
 
     dispose();
     expect(host[STEPPED_CAPTURE_GLOBAL_KEY]).toBeUndefined();
-    expect(fake.engine.isLoopRunning).toBeTrue();
+    expect(fake.engine.isLoopRunning).toBe(true);
   });
 });

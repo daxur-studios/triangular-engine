@@ -966,7 +966,7 @@ describe('createWaterLodSpikeTestAdapter', () => {
       expect(observation.metrics?.find((metric) => metric.name === 'longest frame')?.samples).toEqual([16.7]);
       expect((observation.checks ?? []).filter((check) => !check.passed).map((check) => check.name)).toEqual([
         'land drawn after the path',
-        jasmine.stringContaining('the page kept rendering'),
+        expect.stringContaining('the page kept rendering'),
       ]);
     });
 
@@ -974,7 +974,7 @@ describe('createWaterLodSpikeTestAdapter', () => {
       const host = makeHost({ endFrameSampling: () => [16.7, 2400] });
       const observation = await createWaterLodSpikeTestAdapter(host).measure({ ...scenarioOf('low-orbit'), durationMs: 20 }, makeContext(host.calls));
 
-      expect((observation.checks ?? []).filter((check) => !check.passed).map((check) => check.name)).toEqual([jasmine.stringContaining('the page kept rendering')]);
+      expect((observation.checks ?? []).filter((check) => !check.passed).map((check) => check.name)).toEqual([expect.stringContaining('the page kept rendering')]);
     });
   });
 

@@ -27,7 +27,7 @@ describe('independent material streaming', () => {
     expect(requests).toEqual(['0/0/0', '1/0/0']);
     stream.update([root, child, other]);
     await settle();
-    expect(stream.resident.has('1/0/0')).toBeTrue();
+    expect(stream.resident.has('1/0/0')).toBe(true);
     expect(stream.inFlight).toBe(1);
     finish!(payload(other));
     await settle();
@@ -37,7 +37,7 @@ describe('independent material streaming', () => {
 
   it('discards stale worlds and offscreen in-flight results', async () => {
     const completions: ((p: ITerrainMaterialTilePayload) => void)[] = [];
-    const publish = jasmine.createSpy('publish');
+    const publish = vi.fn();
     const stream = new TerrainMaterialTileStream({ capacity: 4,
       request: () => new Promise(resolve => completions.push(resolve)), publish });
     stream.update([root]);
@@ -67,15 +67,15 @@ describe('independent material streaming', () => {
       stream.update([root, { level: 4, x, y: 0 }]);
       await settle();
       expect(stream.resident.size).toBeLessThanOrEqual(3);
-      expect(stream.resident.has('0/0/0')).toBeTrue();
+      expect(stream.resident.has('0/0/0')).toBe(true);
       expect(new Set([...stream.resident.values()].map(p => p.slot)).size).toBe(stream.resident.size);
     }
-    expect(stream.resident.has('4/0/0')).toBeFalse();
+    expect(stream.resident.has('4/0/0')).toBe(false);
     stream.dispose();
   });
 
   it('surfaces a provider error once, without a retry storm', async () => {
-    const request = jasmine.createSpy('request').and.callFake(() => Promise.reject(new Error('worker failed')));
+    const request = vi.fn().mockImplementation(() => Promise.reject(new Error('worker failed')));
     const stream = new TerrainMaterialTileStream({ capacity: 4, request, publish: () => undefined });
     stream.update([root]);
     await settle();
@@ -95,8 +95,8 @@ describe('independent material streaming', () => {
       await settle();
     }
     expect(stream.resident.size).toBe(3);
-    expect(stream.resident.has('2/1/0')).toBeTrue();
-    expect(stream.resident.has('2/3/0')).toBeFalse();
+    expect(stream.resident.has('2/1/0')).toBe(true);
+    expect(stream.resident.has('2/3/0')).toBe(false);
     expect(stream.lastError).toContain('upload rejected');
     stream.dispose();
   });
@@ -107,12 +107,12 @@ describe('independent material streaming', () => {
       measure: a => a.x === 0 && a.y === 0 ? 2000 / 2 ** a.level : 0 });
     expect(far.addresses.length).toBe(1);
     expect(near.addresses.length).toBeGreaterThan(1);
-    expect(near.addresses.every(a => a.x === 0 && a.y === 0)).toBeTrue();
+    expect(near.addresses.every(a => a.x === 0 && a.y === 0)).toBe(true);
     const bounded = selectTerrainMaterialTiles({ targetTilePixels: 128, maxTiles: 32, measure: () => 10000 });
     expect(bounded.addresses.length).toBeLessThanOrEqual(32);
     const keys = new Set(bounded.addresses.map(materialTileAddressKey));
     for (const a of bounded.addresses.filter(a => a.level > 0)) {
-      expect(keys.has(`${a.level - 1}/${a.x >> 1}/${a.y >> 1}`)).toBeTrue();
+      expect(keys.has(`${a.level - 1}/${a.x >> 1}/${a.y >> 1}`)).toBe(true);
     }
   });
 
@@ -183,7 +183,7 @@ describe('parallel material streaming', () => {
 
   it('discards parallel results that finish after the world was invalidated', async () => {
     const resolvers: ((p: ITerrainMaterialTilePayload) => void)[] = [];
-    const publish = jasmine.createSpy('publish');
+    const publish = vi.fn();
     const stream = new TerrainMaterialTileStream({ capacity: 8, maxInFlight: 2,
       request: () => new Promise(resolve => resolvers.push(resolve)), publish });
     stream.update([root, child]);

@@ -11,20 +11,20 @@ describe('Capsule crowd comparison', () => {
     expect(motion.x.length).toBe(CROWD_COUNT);
     expect(motion.moving).toBeGreaterThan(200);
     expect(motion.x.filter((x, index) => Math.abs(x - start[index]) > .5).length).toBeGreaterThan(200);
-    expect(motion.phase.some((value, index) => value !== phase[index])).toBeTrue();
+    expect(motion.phase.some((value, index) => value !== phase[index])).toBe(true);
     expect(motion.x.some((x, index) => PLANTERS.some(rect => {
       const px = x + PLAZA_SIZE / 2;
       const pz = motion.z[index] + PLAZA_SIZE / 2;
       return px > rect.x + .1 && px < rect.x + rect.width - .1 &&
         pz > rect.y + .1 && pz < rect.y + rect.height - .1;
-    }))).toBeFalse();
+    }))).toBe(false);
   });
 
   it('uses the same topology and different vertex positions for each baked pose', () => {
     const poses = buildCrowdWalkPoses();
     try {
       expect(poses.length).toBe(WALK_FRAMES);
-      expect(poses.every(pose => pose.index?.count === poses[0].index?.count)).toBeTrue();
+      expect(poses.every(pose => pose.index?.count === poses[0].index?.count)).toBe(true);
       const first = poses[0].getAttribute('position').array;
       const quarter = poses[WALK_FRAMES / 4].getAttribute('position').array;
       expect(first).not.toEqual(quarter);

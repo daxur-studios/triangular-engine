@@ -98,7 +98,7 @@ describe('terrain material tile atlas adapter', () => {
     const texture = uniforms.texture.value;
     // Three uploads image.data only when explicit mipmaps are empty.
     expect(texture.mipmaps.length).toBe(0);
-    expect(texture.generateMipmaps).toBeTrue();
+    expect(texture.generateMipmaps).toBe(true);
     expect(texture.image.width).toBe(132);
     expect(texture.image.height).toBe(132);
     const data = texture.image.data as Uint8Array;

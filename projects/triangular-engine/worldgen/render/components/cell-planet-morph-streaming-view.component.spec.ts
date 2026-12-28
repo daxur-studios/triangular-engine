@@ -1,4 +1,4 @@
-import { fakeAsync, TestBed, tick } from '@angular/core/testing';
+import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { Subject } from 'rxjs';
 import { PerspectiveCamera, Scene } from 'three';
@@ -7,6 +7,7 @@ import { TerrainSurfaceComponent } from 'triangular-engine/terrain';
 import { CellPlanetMorphStreamingViewComponent } from './cell-planet-morph-streaming-view.component';
 
 describe('CellPlanetMorphStreamingViewComponent selection invalidation', () => {
+  afterEach(() => { vi.useRealTimers(); });
   beforeEach(() => TestBed.configureTestingModule({
     imports: [CellPlanetMorphStreamingViewComponent],
     providers: [{
@@ -18,14 +19,15 @@ describe('CellPlanetMorphStreamingViewComponent selection invalidation', () => {
   function createFixture() {
     const fixture = TestBed.createComponent(CellPlanetMorphStreamingViewComponent);
     fixture.componentRef.setInput('radiusM', 1_000);
-    fixture.componentRef.setInput('meshGenerator', jasmine.createSpy('unused generator'));
+    fixture.componentRef.setInput('meshGenerator', vi.fn());
     fixture.detectChanges();
     const surface = fixture.debugElement.query(By.directive(TerrainSurfaceComponent))
       .componentInstance as TerrainSurfaceComponent;
     return { fixture, surface };
   }
 
-  it('updates the selection revision for culling, relief, and caller settings', fakeAsync(() => {
+  it('updates the selection revision for culling, relief, and caller settings', () => {
+    vi.useFakeTimers();
     const { fixture, surface } = createFixture();
     let revision = surface.selectionRevision();
     for (const [name, value] of [
@@ -38,25 +40,26 @@ describe('CellPlanetMorphStreamingViewComponent selection invalidation', () => {
       revision = surface.selectionRevision();
     }
     expect(JSON.parse(String(revision))).toContain(2_000);
-    tick(200);
+    vi.advanceTimersByTime(200);
     fixture.destroy();
-  }));
+  });
 
-  it('invalidates selection after the morph debounce without changing the selector reference', fakeAsync(() => {
+  it('invalidates selection after the morph debounce without changing the selector reference', () => {
+    vi.useFakeTimers();
     const { fixture, surface } = createFixture();
-    tick(200);
+    vi.advanceTimersByTime(200);
     fixture.detectChanges();
     const selector = surface.patchSelector();
     const revision = surface.selectionRevision();
     fixture.componentRef.setInput('morphProgress', 0.5);
     fixture.detectChanges();
-    tick(199);
+    vi.advanceTimersByTime(199);
     fixture.detectChanges();
     expect(surface.selectionRevision()).toBe(revision);
-    tick(1);
+    vi.advanceTimersByTime(1);
     fixture.detectChanges();
     expect(surface.selectionRevision()).not.toBe(revision);
     expect(surface.patchSelector()).toBe(selector);
     fixture.destroy();
-  }));
+  });
 });

@@ -75,10 +75,10 @@ describe('cellPlanetHeights', () => {
 
   it('rejects invalid parameters before any bake starts', async () => {
     const { bake, calls } = recordingBake();
-    await expectAsync(cellPlanetHeights(bake, { ...SMALL, cellCount: 3 })).toBeRejectedWithError(/cell planet description/);
-    await expectAsync(cellPlanetHeights(bake, { ...SMALL, seed: -1 })).toBeRejectedWithError(/cell planet description/);
-    await expectAsync(cellPlanetHeights(bake, { ...SMALL, heightScaleM: 0 })).toBeRejectedWithError(/cell planet description/);
-    await expectAsync(cellPlanetHeights(bake, { ...SMALL, radius: 0 })).toBeRejectedWithError(/radius/);
+    await expect(cellPlanetHeights(bake, { ...SMALL, cellCount: 3 })).rejects.toThrow(/cell planet description/);
+    await expect(cellPlanetHeights(bake, { ...SMALL, seed: -1 })).rejects.toThrow(/cell planet description/);
+    await expect(cellPlanetHeights(bake, { ...SMALL, heightScaleM: 0 })).rejects.toThrow(/cell planet description/);
+    await expect(cellPlanetHeights(bake, { ...SMALL, radius: 0 })).rejects.toThrow(/radius/);
     expect(calls.length).toBe(0);
   });
 });

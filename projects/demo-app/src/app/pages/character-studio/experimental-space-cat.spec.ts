@@ -35,7 +35,7 @@ describe('Character Studio concept-fit cat', () => {
       cat.selectPreset(EXPERIMENTAL_SPACE_CAT.id);
       expect(cat.root.getObjectByName('concept-cat-head')).toBeDefined();
       cat.setControl('helmet', 'false');
-      expect(cat.root.getObjectByName('concept-cat-helmet-dome')!.visible).toBeFalse();
+      expect(cat.root.getObjectByName('concept-cat-helmet-dome')!.visible).toBe(false);
 
       cat.selectPreset(cat.defaultPresetId);
       expect(cat.root.children).toEqual([standard]);
@@ -43,7 +43,7 @@ describe('Character Studio concept-fit cat', () => {
       expect(helmet?.value).toBe('true');
 
       cat.selectPreset(EXPERIMENTAL_SPACE_CAT.id);
-      expect(cat.root.getObjectByName('concept-cat-helmet-dome')!.visible).toBeTrue();
+      expect(cat.root.getObjectByName('concept-cat-helmet-dome')!.visible).toBe(true);
     } finally {
       cat.dispose();
       human.dispose();
@@ -69,9 +69,9 @@ describe('Character Studio concept-fit cat', () => {
       fit.setDna({ helmet: false, pack: 'jetpack', harness: true, suitBooties: false, furColor: '#b86e3a' });
       expect(actor.root.getObjectByName('capsule-cat-pet-jetpack')).toBeDefined();
       expect(actor.root.getObjectByName('capsule-cat-harness')).toBeDefined();
-      expect(actor.root.getObjectByName('concept-cat-helmet')!.visible).toBeTrue();
-      expect(actor.root.getObjectByName('concept-cat-helmet-dome')!.visible).toBeFalse();
-      expect(actor.frontLeftPaw.root.children.at(-1)!.visible).toBeFalse();
+      expect(actor.root.getObjectByName('concept-cat-helmet')!.visible).toBe(true);
+      expect(actor.root.getObjectByName('concept-cat-helmet-dome')!.visible).toBe(false);
+      expect(actor.frontLeftPaw.root.children.at(-1)!.visible).toBe(false);
       expect(actor.catBody.mesh.geometry).toBe(headGeometry);
       expect(tail.geometry.getAttribute('position').array).toBe(tailPositions);
     } finally {

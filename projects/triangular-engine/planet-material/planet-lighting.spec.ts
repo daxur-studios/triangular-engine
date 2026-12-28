@@ -205,7 +205,7 @@ describe('planet lighting inputs (normal and direct shadow) on the GPU', () => {
     const rows = spheres.map((s) => [s, [1, 1, 1, 1], [...s, 1]]);
     const plain = await evaluate(dayNight(), rows);
     spheres.forEach((s, i) => {
-      expect(plain[i]).withContext(`sphere ${s}`).toBeCloseTo(dayNightRed(smooth(-0.12, 0.12, s[2]), rimAt(s[2])), 4);
+      expect(plain[i], `sphere ${s}`).toBeCloseTo(dayNightRed(smooth(-0.12, 0.12, s[2]), rimAt(s[2])), 4);
     });
     const neutral = await evaluate(dayNight({ normal, directShadow }), rows);
     neutral.forEach((v, i) => expect(v).toBeCloseTo(plain[i], 5));
@@ -217,7 +217,7 @@ describe('planet lighting inputs (normal and direct shadow) on the GPU', () => {
     const out = await evaluate(dayNight({ normal }), tilts.map((n) => [[0, 0, 1], [1, 1, 1, 1], [...n, 1]]));
     tilts.forEach((n, i) => {
       const day = 0.35 + 0.65 * smooth(-0.12, 0.12, n[2]);
-      expect(out[i]).withContext(`normal ${n}`).toBeCloseTo(dayNightRed(day, rimAt(1)), 4);
+      expect(out[i], `normal ${n}`).toBeCloseTo(dayNightRed(day, rimAt(1)), 4);
     });
     // Turned fully away, the pixel keeps the sky share of the day light, far above the night floor.
     expect(out[0]).toBeGreaterThan(0.3);
@@ -228,7 +228,7 @@ describe('planet lighting inputs (normal and direct shadow) on the GPU', () => {
     const rows = shadows.map((shadow) => [[0, 0, 1], [1, 1, 1, 1], [0, 0, 1, shadow]]);
     const out = await evaluate(dayNight({ directShadow }), rows);
     shadows.forEach((shadow, i) => {
-      expect(out[i]).withContext(`shadow ${shadow}`).toBeCloseTo(dayNightRed(0.35 + 0.65 * shadow, rimAt(1)), 4);
+      expect(out[i], `shadow ${shadow}`).toBeCloseTo(dayNightRed(0.35 + 0.65 * shadow, rimAt(1)), 4);
     });
     const half = await evaluate(dayNight({ directShadow, skyShare: 0.5 }), rows.slice(0, 1));
     expect(half[0]).toBeCloseTo(dayNightRed(0.5, rimAt(1)), 4);

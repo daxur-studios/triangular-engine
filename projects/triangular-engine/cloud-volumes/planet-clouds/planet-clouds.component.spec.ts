@@ -42,13 +42,13 @@ describe('PlanetCloudsComponent', () => {
 
     beforeRender$.next();
     expect(shell.coverage).toBe(0.3);
-    expect(shell.object.visible).toBeTrue();
+    expect(shell.object.visible).toBe(true);
 
     fixture.componentRef.setInput('enabled', false);
     beforeRender$.next();
-    expect(shell.object.visible).toBeFalse();
+    expect(shell.object.visible).toBe(false);
 
-    const dispose = spyOn(shell, 'dispose').and.callThrough();
+    const dispose = vi.spyOn(shell, 'dispose');
     fixture.destroy();
     expect(dispose).toHaveBeenCalled();
     expect(scene.children).not.toContain(shell.object);
@@ -62,7 +62,7 @@ describe('PlanetCloudsComponent', () => {
     fixture.detectChanges();
     const shell = fixture.componentInstance.shell()!;
     expect(() => beforeRender$.next()).not.toThrow();
-    expect(shell.object.visible).toBeFalse();
+    expect(shell.object.visible).toBe(false);
     expect(shell.morph).toBe(0);
     fixture.destroy();
   });
@@ -100,11 +100,11 @@ describe('PlanetCloudsComponent', () => {
 
       const shell = fixture.componentInstance.shell()!;
       beforeRender$.next();
-      expect(shell.object.visible).toBeTrue();
+      expect(shell.object.visible).toBe(true);
       morphUniforms.uMorph.value = 0.8;
       beforeRender$.next();
       expect(shell.morph).toBe(0.8);
-      expect(shell.object.visible).toBeTrue();
+      expect(shell.object.visible).toBe(true);
       expect((shell as any).uOpacity.value).toBe(1);
       fixture.destroy();
     });
@@ -126,7 +126,7 @@ describe('PlanetCloudsComponent', () => {
       const shell = fixture.componentInstance.shell()!;
       beforeRender$.next();
       expect(shell.morph).toBe(0.8);
-      expect(shell.object.visible).toBeFalse();
+      expect(shell.object.visible).toBe(false);
       fixture.destroy();
     });
 
@@ -145,7 +145,7 @@ describe('PlanetCloudsComponent', () => {
       morphUniform.value = 0.9;
       beforeRender$.next();
       expect(shell.morph).toBe(0.9);
-      expect(shell.object.visible).toBeFalse();
+      expect(shell.object.visible).toBe(false);
       fixture.destroy();
     });
 

@@ -26,7 +26,7 @@ describe('Character Body Mesh Builder', () => {
     const mesh = buildCharacterBodyMesh(rig, skeleton);
 
     expect(mesh).toBeDefined();
-    expect(mesh.isSkinnedMesh).toBeTrue();
+    expect(mesh.isSkinnedMesh).toBe(true);
     expect(mesh.skeleton).toBe(skeleton);
     expect(mesh.geometry).toBeDefined();
 
@@ -60,10 +60,10 @@ describe('Character Body Mesh Builder', () => {
       const idx2 = skinIndexAttr.getZ(i);
       const idx3 = skinIndexAttr.getW(i);
 
-      expect(Number.isInteger(idx0)).toBeTrue();
-      expect(Number.isInteger(idx1)).toBeTrue();
-      expect(Number.isInteger(idx2)).toBeTrue();
-      expect(Number.isInteger(idx3)).toBeTrue();
+      expect(Number.isInteger(idx0)).toBe(true);
+      expect(Number.isInteger(idx1)).toBe(true);
+      expect(Number.isInteger(idx2)).toBe(true);
+      expect(Number.isInteger(idx3)).toBe(true);
 
       expect(idx0).toBeGreaterThanOrEqual(0);
       expect(idx0).toBeLessThan(boneCount);
@@ -109,7 +109,7 @@ describe('Character Body Mesh Builder', () => {
     // Expand by 0.25m margin for mesh thickness (head radius, limb radius, feet)
     rigBox.expandByScalar(0.25);
 
-    expect(rigBox.containsBox(meshBox)).toBeTrue();
+    expect(rigBox.containsBox(meshBox)).toBe(true);
   });
 
   it('throws RangeError when skeleton is missing a required humanoid bone', () => {
@@ -117,10 +117,7 @@ describe('Character Body Mesh Builder', () => {
     const incompleteBones = skeleton.bones.filter((b) => b.name !== HUMAN_BONE_NAMES.head);
     const incompleteSkeleton = new Skeleton(incompleteBones);
 
-    expect(() => buildCharacterBodyMesh(rig, incompleteSkeleton)).toThrowError(
-      RangeError,
-      /Unresolved bone in skeleton/,
-    );
+    expect(() => buildCharacterBodyMesh(rig, incompleteSkeleton)).toThrow(expect.objectContaining({ name: 'RangeError', message: expect.stringMatching(/Unresolved bone in skeleton/) }));
   });
 
   it('generates deterministic geometry and colors for identical seeds', () => {
@@ -153,7 +150,7 @@ describe('Character Body Mesh Builder', () => {
         break;
       }
     }
-    expect(hasDifference).toBeTrue();
+    expect(hasDifference).toBe(true);
   });
 
   it('supports finger count LOD options (0 mitten, 1 finger, 5 fingers)', () => {
@@ -187,7 +184,7 @@ describe('Character Body Mesh Builder', () => {
     const morphAttrs = mesh.geometry.morphAttributes['position'];
     expect(morphAttrs).toBeDefined();
     expect(morphAttrs?.length).toBe(7);
-    expect(mesh.geometry.morphTargetsRelative).toBeTrue();
+    expect(mesh.geometry.morphTargetsRelative).toBe(true);
   });
 
   it('omits morph targets when includeFaceMorphs is false or omitted', () => {
@@ -202,7 +199,7 @@ describe('Character Body Mesh Builder', () => {
       buildCharacterBodyMesh(rig, skeleton, {
         maxTriangles: 10,
       }),
-    ).toThrowError(RangeError, /triangle count/);
+    ).toThrow(expect.objectContaining({ name: 'RangeError', message: expect.stringMatching(/triangle count/) }));
   });
 
   it('builds villager style with sculpted facial features and morph targets', () => {
@@ -211,7 +208,7 @@ describe('Character Body Mesh Builder', () => {
       includeFaceMorphs: true,
     });
     expect(mesh.name).toBe('villager-body-mesh');
-    expect(mesh.isSkinnedMesh).toBeTrue();
+    expect(mesh.isSkinnedMesh).toBe(true);
     expect(mesh.morphTargetDictionary!['jawOpen']).toBeDefined();
 
     const skinIndexAttr = mesh.geometry.getAttribute('skinIndex');
@@ -231,7 +228,7 @@ describe('Character Body Mesh Builder', () => {
       includeFaceMorphs: true,
     });
     expect(mesh.name).toBe('faceted-vector-mesh');
-    expect(mesh.isSkinnedMesh).toBeTrue();
+    expect(mesh.isSkinnedMesh).toBe(true);
     expect(typeof mesh.userData['vectorFace']).toBe('function');
 
     // Verify calling vectorFace does not throw
@@ -250,7 +247,7 @@ describe('Character Body Mesh Builder', () => {
       includeFaceMorphs: true,
     });
     expect(mesh.name).toBe('extruded-silhouette-mesh');
-    expect(mesh.isSkinnedMesh).toBeTrue();
+    expect(mesh.isSkinnedMesh).toBe(true);
 
     const skinWeightAttr = mesh.geometry.getAttribute('skinWeight');
     for (let i = 0; i < skinWeightAttr.count; i++) {
@@ -264,7 +261,7 @@ describe('Character Body Mesh Builder', () => {
       style: 'mannequin',
       includeFaceMorphs: true,
     });
-    expect(mesh.isSkinnedMesh).toBeTrue();
+    expect(mesh.isSkinnedMesh).toBe(true);
     expect(mesh.geometry.getAttribute('position').count).toBeGreaterThan(0);
   });
 });

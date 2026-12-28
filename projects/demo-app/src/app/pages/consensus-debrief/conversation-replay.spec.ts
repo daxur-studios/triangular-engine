@@ -49,11 +49,11 @@ describe('conversation replay', () => {
 
   it('walks toward a destination and becomes idle after arriving', () => {
     const walking = replayWalkStep(0, 0, [1, 0], 0.5);
-    expect(walking.walking).toBeTrue();
+    expect(walking.walking).toBe(true);
     expect(walking.x).toBeCloseTo(0.5);
     expect(walking.heading).toBeCloseTo(Math.PI / 2);
     const arriving = replayWalkStep(walking.x, walking.z, [1, 0], 1);
     expect(arriving.x).toBe(1);
-    expect(replayWalkStep(arriving.x, arriving.z, [1, 0], 0.1).walking).toBeFalse();
+    expect(replayWalkStep(arriving.x, arriving.z, [1, 0], 0.1).walking).toBe(false);
   });
 });

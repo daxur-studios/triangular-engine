@@ -64,7 +64,7 @@ describe('Local volume ground', () => {
     for (let i = 0; i < indices.length; i += 3) {
       const a = indices[i], b = indices[i + 1], c = indices[i + 2];
       const point = (id: number) => new Vector3().fromArray(p, id * 3);
-      if (!point(b).sub(point(a)).cross(point(c).sub(point(a))).lengthSq()) fail('Degenerate face');
+      if (!point(b).sub(point(a)).cross(point(c).sub(point(a))).lengthSq()) throw new Error('Degenerate face');
       for (const [u, v] of [[a, b], [b, c], [c, a]]) {
         const key = [Math.min(u, v), Math.max(u, v)].join(',');
         edges.set(key, (edges.get(key) ?? 0) + 1);
@@ -75,7 +75,7 @@ describe('Local volume ground', () => {
       const [a, b] = key.split(',').map(Number);
       const boundary = [0, 1, 2].some(i => p[3 * a + i] === p[3 * b + i] &&
         (p[3 * a + i] === site.minM[i] || p[3 * a + i] === site.maxM[i]));
-      if (!boundary || count !== 1) fail('Unmatched interior edge ' + key);
+      if (!boundary || count !== 1) throw new Error('Unmatched interior edge ' + key);
     }
   });
 

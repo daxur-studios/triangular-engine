@@ -14,7 +14,7 @@ describe('PlanetTerrainField', () => {
       const first = field.features(direction);
       const second = field.features(direction);
       expect(first).toEqual(second);
-      expect(Number.isFinite(first.elevationM)).toBeTrue();
+      expect(Number.isFinite(first.elevationM)).toBe(true);
       expect(first.elevationM).toBeGreaterThanOrEqual(field.minElevationM);
       expect(first.elevationM).toBeLessThanOrEqual(field.maxElevationM);
     }
@@ -40,8 +40,8 @@ describe('PlanetTerrainField', () => {
       field.features([0.68, 0.5, -0.53]),
       field.features([-0.44, 0.24, -0.86]),
     ];
-    expect(samples.some((sample) => sample.volcano > 0.1)).toBeTrue();
-    expect(samples.some((sample) => sample.crater > 0.1)).toBeTrue();
-    expect(samples.some((sample) => sample.mesa > 0.1)).toBeTrue();
+    expect(samples.some((sample) => sample.volcano > 0.1)).toBe(true);
+    expect(samples.some((sample) => sample.crater > 0.1)).toBe(true);
+    expect(samples.some((sample) => sample.mesa > 0.1)).toBe(true);
   });
 });

@@ -23,7 +23,7 @@ describe('lod-surface-mesh: wireframe', () => {
     expect(material.version).toBe(version);
 
     surface.setWireframe(true);
-    expect(material.wireframe).toBeTrue();
+    expect(material.wireframe).toBe(true);
     expect(material.version).toBe(version + 1);
 
     surface.setWireframe(true);

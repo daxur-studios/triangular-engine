@@ -1,3 +1,4 @@
+import type { MockInstance } from 'vitest';
 import { MAX_FOCUS_RETRIES, nearestRankPercentile, summarizeTestSamples, TestSession, waitForTest } from './test-session';
 import type { TestCaseRecording, TestCaseThumbnails, TestObservation, TestRunAdapter, TestRunOptions, TestSuite } from './test-contracts';
 import { MAX_CASE_THUMBNAILS, MAX_RUN_THUMBNAIL_BYTES, MAX_THUMBNAIL_BYTES } from './test-thumbnails';
@@ -19,7 +20,7 @@ describe('TestSession', () => {
       apply: (scenario) => { state = scenario.settings.value; },
       ready: async () => {},
       measure: async () => ({ metrics: [], checks: [{ name: 'Applied state', passed: state === 7 }] }),
-      restore: (snapshot, context) => { expect(context.signal.aborted).toBeFalse(); state = snapshot; },
+      restore: (snapshot, context) => { expect(context.signal.aborted).toBe(false); state = snapshot; },
     };
   });
 
@@ -105,8 +106,8 @@ describe('TestSession', () => {
     const noisy = await new TestSession<Settings, number>().run(suite, adapter, { repetitions: 1, profile: 'visible-browser', load: 'noisy' });
     expect(noisy.load).toBe('noisy');
     const plain = await new TestSession<Settings, number>().run(suite, adapter, { repetitions: 1, profile: 'visible-browser' });
-    expect('load' in plain).toBeFalse();
-    await expectAsync(new TestSession<Settings, number>().run(suite, adapter, { repetitions: 1, profile: 'visible-browser', load: 'loud' as never })).toBeRejected();
+    expect('load' in plain).toBe(false);
+    await expect(new TestSession<Settings, number>().run(suite, adapter, { repetitions: 1, profile: 'visible-browser', load: 'loud' as never })).rejects.toBeDefined();
   });
 
   it('lists an unavailable optional metric without making the performance case inconclusive', async () => {
@@ -159,8 +160,8 @@ describe('TestSession', () => {
   });
 
   it('refuses quick and soak modes for an adapter with fixed-length windows', async () => {
-    await expectAsync(new TestSession<Settings, number>().run(suite, adapter, { repetitions: 1, profile: 'headless-hardware', mode: 'quick' }))
-      .toBeRejectedWithError(/use standard mode/);
+    await expect(new TestSession<Settings, number>().run(suite, adapter, { repetitions: 1, profile: 'headless-hardware', mode: 'quick' }))
+      .rejects.toThrow(/use standard mode/);
   });
 
   it('ends a quick window once its series settle, cuts the warmup and records the window on the case', async () => {
@@ -188,8 +189,8 @@ describe('TestSession', () => {
     let focused: boolean;
     beforeEach(() => {
       focused = true;
-      spyOn(document, 'hasFocus').and.callFake(() => focused);
-      spyOnProperty(document, 'visibilityState').and.returnValue('visible');
+      vi.spyOn(document, 'hasFocus').mockImplementation(() => focused);
+      vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
     });
 
     it('stops a case that loses focus, pauses until the page is back, and redoes it', async () => {
@@ -269,7 +270,7 @@ describe('TestSession', () => {
     expect(result.status).toBe('failed');
     expect(result.automatedVerdict).toBe('fail');
     expect(result.cases.length).toBe(3);
-    expect(result.cases.every((item) => !item.checks[0].passed && item.stopReason === 'failed')).toBeTrue();
+    expect(result.cases.every((item) => !item.checks[0].passed && item.stopReason === 'failed')).toBe(true);
   });
 
   it('continues after a failed middle test, restoring after each of the three', async () => {
@@ -324,7 +325,7 @@ describe('TestSession', () => {
     let release!: () => void;
     adapter.ready = () => new Promise<void>((resolve) => { release = resolve; });
     const first = session.run(suite, adapter, { repetitions: 1, profile: 'headless-hardware' });
-    await expectAsync(session.run(suite, adapter, { repetitions: 1, profile: 'headless-hardware' })).toBeRejectedWithError('A test is already running');
+    await expect(session.run(suite, adapter, { repetitions: 1, profile: 'headless-hardware' })).rejects.toThrow('A test is already running');
     await new Promise((resolve) => setTimeout(resolve, 0));
     release();
     await first;
@@ -333,7 +334,7 @@ describe('TestSession', () => {
   it('rejects an already aborted wait immediately', async () => {
     const controller = new AbortController();
     controller.abort(new Error('stopped'));
-    await expectAsync(waitForTest(1000, controller.signal)).toBeRejectedWithError('stopped');
+    await expect(waitForTest(1000, controller.signal)).rejects.toThrow('stopped');
   });
 
   describe('thumbnails', () => {
@@ -410,8 +411,8 @@ describe('TestSession', () => {
     });
 
     it('keeps the picture off the page-focus watch: a blur while it is taken is neither a redo nor a validity issue', async () => {
-      spyOn(document, 'hasFocus').and.returnValue(true);
-      spyOnProperty(document, 'visibilityState').and.returnValue('visible');
+      vi.spyOn(document, 'hasFocus').mockReturnValue(true);
+      vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
       adapter.thumbnail = async () => { order.push('thumbnail'); window.dispatchEvent(new Event('blur')); return [image(10)]; };
       const result = await run({ profile: 'visible-browser' });
       expect(order).toEqual(['measure', 'thumbnail']);
@@ -422,8 +423,8 @@ describe('TestSession', () => {
 
     it('takes no picture of an attempt that is redone after focus loss', async () => {
       let focused = true;
-      spyOn(document, 'hasFocus').and.callFake(() => focused);
-      spyOnProperty(document, 'visibilityState').and.returnValue('visible');
+      vi.spyOn(document, 'hasFocus').mockImplementation(() => focused);
+      vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
       let attempts = 0;
       adapter.measure = async (_, context) => {
         order.push('measure');
@@ -443,7 +444,7 @@ describe('TestSession', () => {
 
     it('closes the machine sampling window before the picture is taken', async () => {
       const urls: string[] = [];
-      spyOn(globalThis, 'fetch').and.callFake((async (url: RequestInfo | URL) => { urls.push(String(url)); return new Response('{}'); }) as typeof fetch);
+      vi.spyOn(globalThis, 'fetch').mockImplementation((async (url: RequestInfo | URL) => { urls.push(String(url)); return new Response('{}'); }) as typeof fetch);
       adapter.measure = async () => ({ metrics: [{ name: 'interval', unit: 'ms', source: 's', samples: [16, 17] }] });
       let atThumbnail: string[] = [];
       adapter.thumbnail = async () => { await new Promise((resolve) => setTimeout(resolve, 20)); atThumbnail = [...urls]; return [image(10)]; };
@@ -493,11 +494,11 @@ describe('TestSession', () => {
     });
 
     it('rejects recording performance evidence and runs without a sink callback', async () => {
-      await expectAsync(new TestSession<Settings, number>().run({ ...suite, purpose: 'performance' }, adapter,
+      await expect(new TestSession<Settings, number>().run({ ...suite, purpose: 'performance' }, adapter,
         { repetitions: 1, profile: 'headless-hardware', recordings: true, onRecordings: () => {} }))
-        .toBeRejectedWithError(/unavailable for performance/);
-      await expectAsync(new TestSession<Settings, number>().run(suite, adapter,
-        { repetitions: 1, profile: 'headless-hardware', recordings: true })).toBeRejectedWithError(/result sink is required/);
+        .rejects.toThrow(/unavailable for performance/);
+      await expect(new TestSession<Settings, number>().run(suite, adapter,
+        { repetitions: 1, profile: 'headless-hardware', recordings: true })).rejects.toThrow(/result sink is required/);
       expect(stopped).toBe(0);
     });
   });
@@ -507,10 +508,10 @@ describe('TestSession', () => {
     const timing = () => ({ metrics: [{ name: 'interval', unit: 'ms', source: 's', samples: [16, 17] }] });
     const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
     let sent: { url: string; body: Record<string, unknown> }[];
-    let fetchSpy: jasmine.Spy;
+    let fetchSpy: MockInstance;
     beforeEach(() => {
       sent = [];
-      fetchSpy = spyOn(globalThis, 'fetch').and.callFake((async (url: RequestInfo | URL, init?: RequestInit) => {
+      fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation((async (url: RequestInfo | URL, init?: RequestInit) => {
         sent.push({ url: String(url), body: JSON.parse(String(init?.body)) });
         return new Response('{}');
       }) as typeof fetch);
@@ -530,7 +531,7 @@ describe('TestSession', () => {
 
     it('waits for the receiver to answer prepare before the first case starts', async () => {
       let answerPrepare!: () => void;
-      fetchSpy.and.callFake((async (url: RequestInfo | URL, init?: RequestInit) => {
+      fetchSpy.mockImplementation((async (url: RequestInfo | URL, init?: RequestInit) => {
         sent.push({ url: String(url), body: JSON.parse(String(init?.body)) });
         if (String(url).endsWith('/prepare')) await new Promise<void>((resolve) => { answerPrepare = resolve; });
         return new Response('{}');
@@ -550,10 +551,10 @@ describe('TestSession', () => {
     });
 
     it('does not fail the run when the receiver never answers prepare', async () => {
-      jasmine.clock().install();
+      vi.useFakeTimers();
       try {
         // Like a real fetch, a hung request rejects once its abort signal fires.
-        fetchSpy.and.callFake(((url: RequestInfo | URL, init?: RequestInit) => {
+        fetchSpy.mockImplementation(((url: RequestInfo | URL, init?: RequestInit) => {
           sent.push({ url: String(url), body: JSON.parse(String(init?.body)) });
           return new Promise<Response>((_, reject) => init?.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError'))));
         }) as typeof fetch);
@@ -563,14 +564,14 @@ describe('TestSession', () => {
         for (let i = 0; i < 20 && !done; i++) {
           await Promise.resolve();
           await Promise.resolve();
-          jasmine.clock().tick(MACHINE_PREPARE_TIMEOUT_MS);
+          vi.advanceTimersByTime(MACHINE_PREPARE_TIMEOUT_MS);
         }
         const result = await running;
         expect(result.cases[0].status).toBe('completed');
         expect(result.errors).toEqual([]);
         expect(sent[0].url).toBe('/sink/machine/prepare');
       } finally {
-        jasmine.clock().uninstall();
+        vi.useRealTimers();
       }
     });
 
@@ -588,7 +589,7 @@ describe('TestSession', () => {
       expect(failed.cases[0].error).toContain('measure failure');
       expect(sent.map((message) => message.url).slice(-2)).toEqual(['/sink/machine/start', '/sink/machine/stop']);
 
-      fetchSpy.and.rejectWith(new TypeError('Failed to fetch'));
+      fetchSpy.mockRejectedValue(new TypeError('Failed to fetch'));
       adapter.measure = async () => timing();
       const ok = await new TestSession<Settings, number>().run(perf, adapter, { repetitions: 1, profile: 'visible-browser', machineSink: '/sink' });
       expect(ok.cases[0].status).toBe('completed');

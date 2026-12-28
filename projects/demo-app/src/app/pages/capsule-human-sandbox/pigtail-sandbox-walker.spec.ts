@@ -70,8 +70,8 @@ describe('Capsule spacesuit pose rig & locomotion plugins', () => {
       const head = (root: typeof shaggy.root) => new Box3().setFromObject(skin(root), true);
       const pack = (root: typeof shaggy.root) => new Box3().setFromObject(root.getObjectByName('pigtail-backpack')!, true);
       const size = (bounds: Box3) => bounds.getSize(new Vector3());
-      expect(shaggy.root.getObjectByName('shaggy-ears')?.visible).toBeTrue();
-      expect(orange.root.getObjectByName('shaggy-ears')?.visible).toBeFalse();
+      expect(shaggy.root.getObjectByName('shaggy-ears')?.visible).toBe(true);
+      expect(orange.root.getObjectByName('shaggy-ears')?.visible).toBe(false);
       expect(size(head(shaggy.root)).y / size(head(orange.root)).y).toBeCloseTo(.91 * 1.20, 5);
       expect(size(head(shaggy.root)).x / size(head(orange.root)).x).toBeCloseTo(1.075, 5);
       expect(size(pack(shaggy.root)).x / size(pack(orange.root)).x).toBeCloseTo(1.32, 5);
@@ -92,7 +92,7 @@ describe('Capsule spacesuit pose rig & locomotion plugins', () => {
 
       walker.startComparisonCourse();
       for (let frame = 0; frame < 30; frame++) walker.update(1 / 60);
-      expect(walker.walking).toBeTrue();
+      expect(walker.walking).toBe(true);
 
       const bodyParts = ['torso', 'collar', 'skin', 'hand-left', 'hand-right', 'boot-left', 'boot-right']
         .map(part => walker.root.getObjectByName(`pigtail-${part}`)!);
@@ -106,7 +106,7 @@ describe('Capsule spacesuit pose rig & locomotion plugins', () => {
       walker.root.updateMatrixWorld(true);
       expect(bodyParts.map(part => part.matrixWorld)).toEqual(bodyMatrices);
       expect(walker.courseStage).toEqual(courseStage);
-      expect(walker.walking).toBeTrue();
+      expect(walker.walking).toBe(true);
 
       walker.setJetpack(true);
       walker.setJetpack(true);
@@ -182,7 +182,7 @@ describe('Capsule spacesuit pose rig & locomotion plugins', () => {
         let plantedSamples = 0;
 
         const target = new Vector3(1.8, 0, 2.4);
-        expect(walker.walkTo(target)).toBeTrue();
+        expect(walker.walkTo(target)).toBe(true);
 
         for (let frame = 0; frame < maxFrames && walker.walking; frame++) {
           walker.update(1 / 90);
@@ -203,7 +203,7 @@ describe('Capsule spacesuit pose rig & locomotion plugins', () => {
 
         expect(plantedSamples).toBeGreaterThan(20);
         lift.forEach((height) => expect(height).toBeGreaterThan(0.07));
-        expect(walker.walking).toBeFalse();
+        expect(walker.walking).toBe(false);
         expect(walker.root.position.distanceTo(target)).toBeLessThan(0.06);
         expect(Math.abs(walker.root.position.y)).toBeLessThan(1e-4);
         expect(walker.metrics.peakSpeedMps).toBeLessThanOrEqual(1.44);
@@ -261,8 +261,8 @@ describe('Capsule spacesuit pose rig & locomotion plugins', () => {
             );
           }
 
-          expect(redirected).toBeTrue();
-          expect(walker.walking).toBeFalse();
+          expect(redirected).toBe(true);
+          expect(walker.walking).toBe(false);
           expect(walker.root.position.distanceTo(leg2)).toBeLessThan(0.04);
           expect(maxYawDelta).toBeLessThan(0.2);
           expect(maxBootPitch).toBeGreaterThan(0.12);
@@ -298,7 +298,7 @@ describe('Capsule spacesuit pose rig & locomotion plugins', () => {
             instance.update(1 / 60);
           }
 
-          expect(instance.walking).toBeFalse();
+          expect(instance.walking).toBe(false);
           expect(instance.courseStage).toBeNull();
           expect(Math.abs(instance.root.position.y)).toBeLessThan(1e-4);
           expect(instance.root.position.distanceTo(new Vector3(0, 0, 0.35))).toBeLessThan(0.06);
@@ -315,7 +315,7 @@ describe('Capsule spacesuit pose rig & locomotion plugins', () => {
     try {
       const first = new Vector3(0, 0, 1);
       const last = new Vector3(-1, 0, 1);
-      expect(walker.walkTo(walker.root.position)).toBeFalse();
+      expect(walker.walkTo(walker.root.position)).toBe(false);
       walker.walkTo(first);
       walker.update(0.1);
       walker.walkTo(new Vector3(1, 0, 1));
@@ -323,10 +323,10 @@ describe('Capsule spacesuit pose rig & locomotion plugins', () => {
 
       walker.update(2);
       expect(walker.root.position).toEqual(first);
-      expect(walker.walking).toBeTrue();
+      expect(walker.walking).toBe(true);
       walker.update(2);
       expect(walker.root.position).toEqual(last);
-      expect(walker.walking).toBeFalse();
+      expect(walker.walking).toBe(false);
     } finally {
       walker.dispose();
     }
@@ -347,10 +347,10 @@ describe('Capsule spacesuit pose rig & locomotion plugins', () => {
         walker.update(1 / 60);
       }
 
-      expect(walker.walking).toBeFalse();
+      expect(walker.walking).toBe(false);
       expect(walker.courseStage).toBeNull();
-      expect(Number.isFinite(walker.root.position.x)).toBeTrue();
-      expect(Number.isFinite(walker.root.position.z)).toBeTrue();
+      expect(Number.isFinite(walker.root.position.x)).toBe(true);
+      expect(Number.isFinite(walker.root.position.z)).toBe(true);
       expect(walker.root.position.distanceTo(new Vector3(0, 0, 0.35))).toBeLessThan(0.06);
       expect(walker.metrics.stepCount).toBeGreaterThan(4);
     } finally {

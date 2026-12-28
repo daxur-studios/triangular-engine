@@ -19,10 +19,10 @@ describe('planetOceanMaterial', () => {
   it('is a translucent PlanetSurfaceMaterial with a solid base layer and the shared morph', () => {
     const morph = createPlanetMorphUniforms();
     const { material } = planetOceanMaterial({ morph });
-    expect(material instanceof PlanetSurfaceMaterial).toBeTrue();
-    expect(material.transparent).toBeTrue();
+    expect(material instanceof PlanetSurfaceMaterial).toBe(true);
+    expect(material.transparent).toBe(true);
     expect(material.opacity).toBe(0.68);
-    expect(material.depthWrite).toBeFalse();
+    expect(material.depthWrite).toBe(false);
     expect(material.morph).toBe(morph);
     expect(material.stackKey).toContain('layers:base');
     expect(material.stackKey).not.toContain('vertexColor');

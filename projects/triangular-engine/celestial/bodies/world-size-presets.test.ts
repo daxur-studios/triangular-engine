@@ -149,7 +149,7 @@ describe('createStockBodiesForTier', () => {
 
       const planetSampler = createSurfaceSampler(planet);
       const planetElevationM = planetSampler.sample([1, 0.3, -0.4]).elevationM;
-      expect(Number.isFinite(planetElevationM)).toBeTrue();
+      expect(Number.isFinite(planetElevationM)).toBe(true);
       expect(planetElevationM).toBeGreaterThanOrEqual(
         planetSampler.minElevationM,
       );
@@ -157,7 +157,7 @@ describe('createStockBodiesForTier', () => {
 
       const moonSampler = createSurfaceSampler(moon);
       const moonElevationM = moonSampler.sample([1, 0.3, -0.4]).elevationM;
-      expect(Number.isFinite(moonElevationM)).toBeTrue();
+      expect(Number.isFinite(moonElevationM)).toBe(true);
       expect(moonElevationM).toBeGreaterThanOrEqual(moonSampler.minElevationM);
       expect(moonElevationM).toBeLessThanOrEqual(moonSampler.maxElevationM);
 
@@ -165,7 +165,7 @@ describe('createStockBodiesForTier', () => {
       const farMoonElevationM = farMoonSampler.sample([
         1, 0.3, -0.4,
       ]).elevationM;
-      expect(Number.isFinite(farMoonElevationM)).toBeTrue();
+      expect(Number.isFinite(farMoonElevationM)).toBe(true);
       expect(farMoonElevationM).toBeGreaterThanOrEqual(
         farMoonSampler.minElevationM,
       );

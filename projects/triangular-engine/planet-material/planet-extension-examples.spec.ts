@@ -118,7 +118,7 @@ describe('planet extension examples on the GPU', () => {
       expect(samples[0]).toBeLessThan(0.1);
       expect(samples[samples.length - 1]).toBeGreaterThan(0.95);
       // Somewhere in the transition it is neither shadowed nor lit.
-      expect(samples.some((v) => v > 0.15 && v < 0.85)).toBeTrue();
+      expect(samples.some((v) => v > 0.15 && v < 0.85)).toBe(true);
     });
 
     it('does not shade a point when the moon is on the far side of the planet from the sun', async () => {

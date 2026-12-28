@@ -160,7 +160,7 @@ describe('multi-surface terrain foundation', () => {
     });
 
     expect(mesh.skirt).toBeDefined();
-    expect(mesh.surface.positions).toHaveSize(25 * 3);
+    expect(mesh.surface.positions).toHaveLength(25 * 3);
     expect(mesh.skirt!.positions.length).toBeGreaterThan(0);
     expect(mesh.skirt!.indices.length).toBeGreaterThan(0);
   });

@@ -39,9 +39,9 @@ describe('sendMachineMessage', () => {
   const message = { runId: 'r', suiteId: 's', suiteVersion: 1, scenarioId: 'a', repetition: 1 };
 
   it('posts text/plain JSON to <sink>/machine/<kind>', async () => {
-    const fetchSpy = spyOn(globalThis, 'fetch').and.resolveTo(new Response('{}'));
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('{}'));
     await sendMachineMessage('/sink/', 'start', message);
-    const [url, init] = fetchSpy.calls.mostRecent().args as [string, RequestInit];
+    const [url, init] = fetchSpy.mock.lastCall! as [string, RequestInit];
     expect(url).toBe('/sink/machine/start');
     expect(init.method).toBe('POST');
     expect((init.headers as Record<string, string>)['content-type']).toContain('text/plain');
@@ -49,11 +49,11 @@ describe('sendMachineMessage', () => {
   });
 
   it('resolves when the receiver is absent, errors, or hangs past the timeout', async () => {
-    const fetchSpy = spyOn(globalThis, 'fetch').and.rejectWith(new TypeError('Failed to fetch'));
-    await expectAsync(sendMachineMessage('/sink', 'stop', message)).toBeResolved();
-    fetchSpy.and.callFake(((_url: string, init: RequestInit) => new Promise((_, reject) => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('Failed to fetch'));
+    await expect(sendMachineMessage('/sink', 'stop', message)).resolves.toBeUndefined();
+    fetchSpy.mockImplementation(((_url: string, init: RequestInit) => new Promise((_, reject) => {
       init.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')));
     })) as unknown as typeof fetch);
-    await expectAsync(sendMachineMessage('/sink', 'stop', message, 10)).toBeResolved();
+    await expect(sendMachineMessage('/sink', 'stop', message, 10)).resolves.toBeUndefined();
   });
 });

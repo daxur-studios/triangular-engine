@@ -207,18 +207,18 @@ describe('createCellPlanetMorphSurfaceSelector', () => {
       return dx * target[0] + dy * target[1] + dz * target[2] > 0.99;
     });
     expect(ahead.length).toBeGreaterThan(0);
-    expect(ahead.every(isDrawn)).toBeTrue();
+    expect(ahead.every(isDrawn)).toBe(true);
     // The far side of the planet, behind the horizon: hidden.
     const farSide = patches.filter((address) => centreDirection(address)[2] < -0.5);
     expect(farSide.length).toBeGreaterThan(0);
-    expect(farSide.some(isDrawn)).toBeFalse();
+    expect(farSide.some(isDrawn)).toBe(false);
     // Behind the camera, still on the near side: outside the view.
     const behind = patches.filter((address) => {
       const [dx, , dz] = centreDirection(address);
       return dx < -0.4 && dz > 0.6;
     });
     expect(behind.length).toBeGreaterThan(0);
-    expect(behind.some(isDrawn)).toBeFalse();
+    expect(behind.some(isDrawn)).toBe(false);
   });
 
   it('estimates a patch is hidden before it is meshed when it is behind the camera or the horizon', () => {
@@ -252,16 +252,16 @@ describe('createCellPlanetMorphSurfaceSelector', () => {
       return dx * target[0] + dy * target[1] + dz * target[2] > 0.99;
     });
     expect(ahead.length).toBeGreaterThan(0);
-    expect(ahead.every(estimate)).toBeTrue();
+    expect(ahead.every(estimate)).toBe(true);
     const farSide = patches.filter((address) => centreDirection(address)[2] < -0.5);
     expect(farSide.length).toBeGreaterThan(0);
-    expect(farSide.some(estimate)).toBeFalse();
+    expect(farSide.some(estimate)).toBe(false);
     const behind = patches.filter((address) => {
       const [dx, , dz] = centreDirection(address);
       return dx < -0.4 && dz > 0.6;
     });
     expect(behind.length).toBeGreaterThan(0);
-    expect(behind.some(estimate)).toBeFalse();
+    expect(behind.some(estimate)).toBe(false);
 
     // Never stricter than the draw test on the mesh that follows.
     for (const address of patches) {
@@ -269,10 +269,10 @@ describe('createCellPlanetMorphSurfaceSelector', () => {
         address,
         selector.patchVisibility.measure(address, meshPatch(address)),
       );
-      expect(!drawn || estimate(address)).toBeTrue();
+      expect(!drawn || estimate(address)).toBe(true);
     }
     // Coarser patches that cover the view are estimated visible too.
-    expect(roots.some(estimate)).toBeTrue();
+    expect(roots.some(estimate)).toBe(true);
   });
 
   it('estimates every patch may be visible when frustum culling is off', () => {
@@ -289,7 +289,7 @@ describe('createCellPlanetMorphSurfaceSelector', () => {
       frustumCulling: () => false,
     });
     selector.select(createRequest([0, 0, RADIUS_M * 1.1], { maxLevel: 3 }));
-    for (const root of roots) expect(selector.patchVisibility.estimate!(root)).toBeTrue();
+    for (const root of roots) expect(selector.patchVisibility.estimate!(root)).toBe(true);
   });
 
   it('draws every patch when frustum culling is off', () => {
@@ -308,7 +308,7 @@ describe('createCellPlanetMorphSurfaceSelector', () => {
     selector.select(createRequest([0, 0, RADIUS_M * 1.1], { maxLevel: 3 }));
     for (const root of roots) {
       const bounds = selector.patchVisibility.measure(root, meshPatch(root));
-      expect(selector.patchVisibility.isVisible(root, bounds)).toBeTrue();
+      expect(selector.patchVisibility.isVisible(root, bounds)).toBe(true);
     }
   });
 
@@ -332,7 +332,7 @@ describe('createCellPlanetMorphSurfaceSelector', () => {
       createRequest([0, 0, RADIUS_M * 50], { maxLevel: 1, maxPatches: roots.length }),
     );
 
-    expect(result.filter(insideTarget).every((address) => address.level === 3)).toBeTrue();
+    expect(result.filter(insideTarget).every((address) => address.level === 3)).toBe(true);
     expect(result.filter(insideTarget).length).toBe(64);
     expect(result.length).toBe(roots.length - 1 + 64);
   });

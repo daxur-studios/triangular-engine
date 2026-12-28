@@ -95,14 +95,14 @@ describe('atmosphere lab tests', () => {
       expect(ATMOSPHERE_LAB_TEST_HISTORY.map((suite) => `${suite.id}@${suite.version}:${suite.purpose}`)).toEqual([
         'bent-atmosphere-look@1:functional', 'bent-atmosphere-cost@1:performance', 'bent-atmosphere-cost@2:performance',
         'bent-atmosphere-look@2:functional', 'bent-atmosphere-look@3:functional']);
-      expect(LOOK.requiresVisualReview).toBeTrue();
-      expect(LOOK2.requiresVisualReview).toBeTrue();
-      expect(LOOK3.requiresVisualReview).toBeTrue();
+      expect(LOOK.requiresVisualReview).toBe(true);
+      expect(LOOK2.requiresVisualReview).toBe(true);
+      expect(LOOK3.requiresVisualReview).toBe(true);
     });
 
     it('makes look v3 a survey of the v2 views plus three altitudes under a kilometre, and keeps v1 and v2 gating', () => {
-      expect(LOOK3.scenarios.every((item) => item.settings.reportOnly === true)).toBeTrue();
-      expect(LOOK.scenarios.concat(LOOK2.scenarios).some((item) => item.settings.reportOnly)).toBeFalse();
+      expect(LOOK3.scenarios.every((item) => item.settings.reportOnly === true)).toBe(true);
+      expect(LOOK.scenarios.concat(LOOK2.scenarios).some((item) => item.settings.reportOnly)).toBe(false);
       const ids = LOOK3.scenarios.map((item) => item.id);
       expect(ids.slice(0, 5)).toEqual(['horizon-ground-noon-m0', 'horizon-ground-85m-m0', 'horizon-ground-381m-m0',
         'horizon-ground-1700m-m0', 'horizon-ground-noon-m0_5']);
@@ -110,7 +110,7 @@ describe('atmosphere lab tests', () => {
       const v2 = new Map(LOOK2.scenarios.map((item) => [item.id, item.settings]));
       for (const item of LOOK3.scenarios.filter((entry) => v2.has(entry.id))) {
         const { reportOnly: _report, ...rest } = item.settings;
-        expect(rest).withContext(item.id).toEqual(v2.get(item.id)!);
+        expect(rest, item.id).toEqual(v2.get(item.id)!);
       }
     });
 
@@ -123,19 +123,19 @@ describe('atmosphere lab tests', () => {
       for (const suite of ATMOSPHERE_LAB_TEST_HISTORY) for (const scenario of suite.scenarios) {
         const s = scenario.settings;
         for (const value of [s.altitudeM, s.yawDeg, s.pitchDeg, s.sunElevationDeg, s.sunAzimuthDeg, s.exposure, ...s.anchor, ...s.morphKeys]) {
-          expect(Number.isFinite(value)).withContext(scenario.id).toBeTrue();
+          expect(Number.isFinite(value), scenario.id).toBe(true);
         }
-        expect(s.morphKeys.length).withContext(scenario.id).toBe(s.kind === 'sweep' ? 3 : 1);
+        expect(s.morphKeys.length, scenario.id).toBe(s.kind === 'sweep' ? 3 : 1);
       }
     });
 
     it('keeps look v1 free of image checks and gives every look v2 scenario expectations', () => {
-      expect(LOOK.scenarios.some((item) => item.settings.imageChecks !== undefined)).toBeFalse();
-      expect(LOOK2.scenarios.every((item) => item.settings.imageChecks !== undefined)).toBeTrue();
+      expect(LOOK.scenarios.some((item) => item.settings.imageChecks !== undefined)).toBe(false);
+      expect(LOOK2.scenarios.every((item) => item.settings.imageChecks !== undefined)).toBe(true);
       const v1 = new Map(LOOK.scenarios.map((item) => [item.id, item.settings]));
       for (const item of LOOK2.scenarios.filter((entry) => v1.has(entry.id))) {
         const { imageChecks: _checks, ...rest } = item.settings;
-        expect(rest).withContext(item.id).toEqual(v1.get(item.id)!);
+        expect(rest, item.id).toEqual(v1.get(item.id)!);
       }
       expect(LOOK2.scenarios.filter((item) => item.settings.imageChecks?.horizon).length).toBeGreaterThanOrEqual(5);
     });
@@ -194,7 +194,7 @@ describe('atmosphere lab tests', () => {
       expect(host.state).toEqual(before);
       expect(host.before.size).toBe(0);
       expect(host.render.size).toBe(0);
-      expect(host.sampling).toBeFalse();
+      expect(host.sampling).toBe(false);
     }, 20_000);
 
     it('fails when the masked pass is off where the camera is above the air', async () => {
@@ -202,7 +202,7 @@ describe('atmosphere lab tests', () => {
       const result = await new TestSession<AtmosphereLabTestSettings, AtmosphereLabSnapshot>().run(
         quick(LOOK, 'rim-glow-equirect'), createAtmosphereLabTestAdapter(host), { repetitions: 1, profile: 'headless-hardware' });
       const check = result.cases[0].checks.find((item) => item.name === 'Masked pass active as expected');
-      expect(check?.passed).toBeFalse();
+      expect(check?.passed).toBe(false);
       expect(result.status).toBe('failed');
     }, 20_000);
 
@@ -211,7 +211,7 @@ describe('atmosphere lab tests', () => {
       const result = await new TestSession<AtmosphereLabTestSettings, AtmosphereLabSnapshot>().run(
         quick(COST, 'auto-m0-space'), createAtmosphereLabTestAdapter(host), { repetitions: 1, profile: 'visible-browser' });
       const gpu = result.cases[0].metrics.find((metric) => metric.name === 'gpuPassTotal');
-      expect(gpu?.optional).toBeTrue();
+      expect(gpu?.optional).toBe(true);
       expect(gpu?.unavailableReason).toBe('This backend has no GPU timestamp query');
     }, 20_000);
 
@@ -239,7 +239,7 @@ describe('atmosphere lab tests', () => {
       expect(host.state).toEqual(before);
       expect(host.before.size).toBe(0);
       expect(host.render.size).toBe(0);
-      expect(host.sampling).toBeFalse();
+      expect(host.sampling).toBe(false);
     }, 20_000);
 
     it('labels a software renderer as invalid performance evidence and never as a pass', async () => {
@@ -252,10 +252,10 @@ describe('atmosphere lab tests', () => {
 
     describe('quick mode', () => {
       it('gives every sweep a quick length and leaves standard windows as they were', () => {
-        expect(createAtmosphereLabTestAdapter(host).windowModes).toBeTrue();
+        expect(createAtmosphereLabTestAdapter(host).windowModes).toBe(true);
         for (const suite of ATMOSPHERE_LAB_TEST_HISTORY) for (const item of suite.scenarios) {
-          if (item.settings.kind === 'sweep') expect(item.quickMs).withContext(item.id).toBeLessThan(item.durationMs);
-          else expect(item.quickMs).withContext(item.id).toBeUndefined();
+          if (item.settings.kind === 'sweep') expect(item.quickMs, item.id).toBeLessThan(item.durationMs);
+          else expect(item.quickMs, item.id).toBeUndefined();
         }
         expect(LOOK.scenarios.find((item) => item.id === 'scrub-equirect')?.durationMs).toBe(8000);
       });
@@ -268,7 +268,7 @@ describe('atmosphere lab tests', () => {
           suite, createAtmosphereLabTestAdapter(host), { repetitions: 1, profile: 'headless-hardware', mode: 'quick' });
         expect(result.status).toBe('completed');
         expect(result.mode).toBe('quick');
-        expect(result.cases[0].checks.find((check) => check.name === 'Morph reached its final state')?.passed).toBeTrue();
+        expect(result.cases[0].checks.find((check) => check.name === 'Morph reached its final state')?.passed).toBe(true);
         expect(performance.now() - began).toBeLessThan(3000);
       }, 20_000);
 
@@ -301,18 +301,18 @@ describe('atmosphere lab tests', () => {
         expect(result.errors).toEqual([]);
         expect(result.status).toBe('completed');
         expect(host.checkFrameReads).toBe(1);
-        expect(result.cases[0].checks.map((item) => item.name)).toEqual(jasmine.arrayContaining([
+        expect(result.cases[0].checks.map((item) => item.name)).toEqual(expect.arrayContaining([
           COVERAGE_CHECK, 'Sky is lit', 'No dark band at the horizon']));
         expect(metric(result, 'uncoveredPixels')?.samples).toEqual([0]);
         expect(metric(result, 'skyMedianLuma')?.samples[0]).toBeCloseTo(0.6, 5);
         expect(metric(result, 'horizonBandPixels')?.samples).toEqual([0]);
-        expect(host.sampling).toBeFalse();
+        expect(host.sampling).toBe(false);
       }, 20_000);
 
       it('fails a black sky, naming the median it measured', async () => {
         host.checkFrames = () => syntheticFrames(host.state.state, { sky: 0 });
         const result = await run(['horizon-air-high-m0']);
-        expect(check(result, 'Sky is lit')?.passed).toBeFalse();
+        expect(check(result, 'Sky is lit')?.passed).toBe(false);
         expect(check(result, 'Sky is lit')?.detail).toContain('median luma 0.000');
         expect(result.status).toBe('failed');
       }, 20_000);
@@ -320,15 +320,15 @@ describe('atmosphere lab tests', () => {
       it('fails a black band under the horizon and counts it', async () => {
         host.checkFrames = () => syntheticFrames(host.state.state, { bandRows: 2 });
         const result = await run(['horizon-air-high-m0']);
-        expect(check(result, 'No dark band at the horizon')?.passed).toBeFalse();
+        expect(check(result, 'No dark band at the horizon')?.passed).toBe(false);
         expect(metric(result, 'horizonBandPixels')?.samples[0]).toBeGreaterThan(0);
-        expect(check(result, 'Sky is lit')?.passed).toBeTrue();
+        expect(check(result, 'Sky is lit')?.passed).toBe(true);
       }, 20_000);
 
       it('fails ground the atmosphere expects and the mesh does not cover', async () => {
         host.checkFrames = () => syntheticFrames(host.state.state, { uncoveredCells: 12 });
         const result = await run(['horizon-air-high-m0']);
-        expect(check(result, COVERAGE_CHECK)?.passed).toBeFalse();
+        expect(check(result, COVERAGE_CHECK)?.passed).toBe(false);
         expect(metric(result, 'uncoveredPixels')?.samples).toEqual([12]);
       }, 20_000);
 
@@ -339,7 +339,7 @@ describe('atmosphere lab tests', () => {
         const result = await new TestSession<AtmosphereLabTestSettings, AtmosphereLabSnapshot>().run(
           { ...suite, scenarios: suite.scenarios.map((item) => ({ ...item, settings: { ...item.settings, altitudeM: 3_000_000 } })) },
           createAtmosphereLabTestAdapter(host), { repetitions: 1, profile: 'headless-hardware' });
-        expect(check(result, 'Sky is lit')?.passed).toBeFalse();
+        expect(check(result, 'Sky is lit')?.passed).toBe(false);
         expect(check(result, 'Sky is lit')?.detail).toContain('the camera is above the air');
         expect(metric(result, 'skyMedianLuma')?.unavailableReason).toContain('Not applicable');
       }, 20_000);
@@ -388,7 +388,7 @@ describe('atmosphere lab tests', () => {
         expect(result.cases.map((item) => item.scenario.id)).toEqual(['horizon-ground-noon-m0', 'horizon-air-high-m0']);
         for (const item of result.cases) {
           expect(item.status).toBe('completed');
-          expect(item.checks.every((entry) => entry.passed)).toBeTrue();
+          expect(item.checks.every((entry) => entry.passed)).toBe(true);
           const lit = item.checks.find((entry) => entry.name === 'Sky is lit');
           expect(lit?.detail).toContain('WOULD FAIL: median luma 0.000');
           expect(item.checks.find((entry) => entry.name === COVERAGE_CHECK)?.detail).toContain('WOULD FAIL');
@@ -401,7 +401,7 @@ describe('atmosphere lab tests', () => {
       it('counts none and notes nothing on a healthy view, and the same defect still fails look v2', async () => {
         const healthy = await survey(['horizon-air-high-m0']);
         expect(healthy.cases[0].metrics.find((entry) => entry.name === 'checksWouldFail')?.samples).toEqual([0]);
-        expect(healthy.cases[0].checks.some((entry) => entry.detail?.includes('WOULD FAIL'))).toBeFalse();
+        expect(healthy.cases[0].checks.some((entry) => entry.detail?.includes('WOULD FAIL'))).toBe(false);
         host.checkFrames = () => syntheticFrames(host.state.state, { sky: 0 });
         const gate = await new TestSession<AtmosphereLabTestSettings, AtmosphereLabSnapshot>().run(
           quick(LOOK2, 'horizon-air-high-m0'), createAtmosphereLabTestAdapter(host), { repetitions: 1, profile: 'headless-hardware' });

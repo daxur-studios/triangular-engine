@@ -201,8 +201,8 @@ describe('shape ops on the GPU', () => {
     );
     const cpu = compileShapeOps(ops, radiusM);
     points.forEach((p, i) => {
-      expect(Math.abs(result[i * 4] - exact(p))).withContext(`point ${i}`).toBeLessThan(u * 1e-3);
-      expect(cpu.reach(p)).withContext(`CPU, point ${i}`).toBeCloseTo(exact(p), 6);
+      expect(Math.abs(result[i * 4] - exact(p)), `point ${i}`).toBeLessThan(u * 1e-3);
+      expect(cpu.reach(p), `CPU, point ${i}`).toBeCloseTo(exact(p), 6);
     });
     gpu.dispose();
   });

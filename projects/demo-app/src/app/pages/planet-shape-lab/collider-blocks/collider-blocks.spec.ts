@@ -65,11 +65,11 @@ describe('collider blocks: surface nets', () => {
   const expectWatertight = (mesh: SurfaceNetsMesh, genus: number): void => {
     const { edges, directed, used } = topology(mesh);
     // Every edge is shared by exactly two triangles, once in each direction: closed, manifold and consistently wound.
-    for (const [key, count] of edges) expect(count).withContext(`edge ${key}`).toBe(2);
-    for (const [key, count] of directed) expect(count).withContext(`directed ${key}`).toBe(1);
+    for (const [key, count] of edges) expect(count, `edge ${key}`).toBe(2);
+    for (const [key, count] of directed) expect(count, `directed ${key}`).toBe(1);
     expect(used).toBe(mesh.positions.length / 3);
     const faces = mesh.indices.length / 3;
-    expect(used - edges.size + faces).withContext('Euler characteristic').toBe(2 - 2 * genus);
+    expect(used - edges.size + faces, 'Euler characteristic').toBe(2 - 2 * genus);
   };
 
   it('meshes an analytic sphere watertight, on the sphere, with outward normals', () => {
@@ -117,7 +117,7 @@ describe('collider blocks: CPU density in workers', () => {
   it('gives the same grid as the main thread, and the same mesh from sample+mesh as from the two steps', async () => {
     const spec = surfaceBlock(DIRECTIONS[0]);
     const reference = cpuGrid(spec);
-    expect(crossesSurface(reference)).toBeTrue();
+    expect(crossesSurface(reference)).toBe(true);
     const { grid } = await sampleDensityBlockInWorker(pool, spec);
     expect(grid.length).toBe(BLOCK_SAMPLES);
     expect(grid).toEqual(reference);
@@ -142,7 +142,7 @@ describe('collider blocks: GPU density against the CPU twin', () => {
   afterAll(() => generator?.dispose());
 
   async function fetchOne(spec: DensityBlockSpec, frame: number): Promise<{ grid: Float32Array; roundTripMs: number }> {
-    expect(generator!.request(frame, spec, frame)).toBeTrue();
+    expect(generator!.request(frame, spec, frame)).toBe(true);
     for (let wait = 0; wait < 2000; wait++) {
       const [result] = generator!.poll(frame + 1);
       if (result) return result;
@@ -151,9 +151,9 @@ describe('collider blocks: GPU density against the CPU twin', () => {
     throw new Error('GPU block did not arrive');
   }
 
-  it('matches the CPU twin block for block, with and without an edit', async () => {
+  it('matches the CPU twin block for block, with and without an edit', async ({ skip }) => {
     if (!generator) {
-      pending('WebGPU is not available in this browser');
+      skip('WebGPU is not available in this browser');
       return;
     }
     console.log(`D2 gpu adapter: ${generator.adapter}`);
@@ -165,7 +165,7 @@ describe('collider blocks: GPU density against the CPU twin', () => {
     let worst = 0;
     for (const spec of cases) {
       const cpu = cpuGrid(spec);
-      expect(crossesSurface(cpu)).toBeTrue();
+      expect(crossesSurface(cpu)).toBe(true);
       const { grid } = await fetchOne(spec, frame++);
       expect(grid.length).toBe(BLOCK_SAMPLES);
       let blockWorst = 0;
@@ -181,13 +181,13 @@ describe('collider blocks: GPU density against the CPU twin', () => {
     // The edit block differs from the plain one, so the edit path ran on the GPU.
     const plain = (await fetchOne(base, frame++)).grid;
     const edited = (await fetchOne(cases[cases.length - 1], frame++)).grid;
-    expect(plain.some((d, i) => Math.abs(d - edited[i]) > 1)).toBeTrue();
+    expect(plain.some((d, i) => Math.abs(d - edited[i]) > 1)).toBe(true);
     expect(worst).toBeLessThan(DENSITY_TOLERANCE_M);
   }, 120_000);
 
-  it('meshes the GPU block to the same surface as the CPU block', async () => {
+  it('meshes the GPU block to the same surface as the CPU block', async ({ skip }) => {
     if (!generator) {
-      pending('WebGPU is not available in this browser');
+      skip('WebGPU is not available in this browser');
       return;
     }
     const spec = surfaceBlock(DIRECTIONS[2]);
@@ -206,10 +206,10 @@ describe('collider blocks: timings (indicative only: headless, possibly a softwa
     return `mean ${mean.toFixed(2)} p50 ${sorted[Math.floor(sorted.length / 2)].toFixed(2)} max ${sorted[sorted.length - 1].toFixed(2)} ms (n=${values.length})`;
   };
 
-  it('GPU dispatch + readback per block', async () => {
+  it('GPU dispatch + readback per block', async ({ skip }) => {
     const generator = await createGpuDensityBlockGenerator(RADIUS_M, { slots: 8 });
     if (!generator) {
-      pending('WebGPU is not available in this browser');
+      skip('WebGPU is not available in this browser');
       return;
     }
     try {

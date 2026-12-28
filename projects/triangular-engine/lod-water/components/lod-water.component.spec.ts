@@ -67,7 +67,7 @@ describe('LodWaterComponent', () => {
   });
 
   it('draws nothing on the classic renderer and says so once', () => {
-    const warn = spyOn(console, 'warn');
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const { engine, frame } = setup({ isWebGLRenderer: true });
     frame();
     expect(frame()).toBeUndefined();

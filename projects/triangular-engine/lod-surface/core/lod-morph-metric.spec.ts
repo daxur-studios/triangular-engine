@@ -272,7 +272,7 @@ describe('Plan 059 G6c stretch metric: refresh policy', () => {
     const version = selector.version;
     const camera = metric.selectionPoint(directionOf(stretchProjectionBasis(0, 0), POSES['pole-2m'].lonDeg, POSES['pole-2m'].latDeg), 2);
     for (const morph of [0.503, 0.497, 0.505, 0.4951, 0.5049, 0.5]) {
-      expect(metric.update({ morph })).toBeFalse();
+      expect(metric.update({ morph })).toBe(false);
       // The selection frame is the measured one: the camera does not move below the step, so nothing is rebuilt either.
       selector.select({ camera, pixelAngle: PIXEL_ANGLE, frustum: ZERO_FRUSTUM });
     }
@@ -280,7 +280,7 @@ describe('Plan 059 G6c stretch metric: refresh policy', () => {
     expect(metric.stats.invalidations).toBe(0);
     expect(metric.stats.measured).toBe(measured);
     expect(selector.geometryRefreshes).toBe(refreshes);
-    expect(metric.update({ morph: 0.5 + DEFAULT_STRETCH_MORPH_STEP * 1.01 })).toBeTrue();
+    expect(metric.update({ morph: 0.5 + DEFAULT_STRETCH_MORPH_STEP * 1.01 })).toBe(true);
     expect(metric.stats.invalidations).toBe(1);
     expect(metric.measuredMorph).toBeCloseTo(0.5101, 6);
   });
@@ -300,18 +300,18 @@ describe('Plan 059 G6c stretch metric: refresh policy', () => {
   it('crossing 0 installs and removes the hook; projection, radius and basis changes refresh only above 0', () => {
     const selector = selectorOf(R, 256);
     const metric = new StretchMetric(selector, { radiusM: R });
-    expect(metric.update({ projection: 'equirectangular' })).toBeFalse();
-    expect(metric.update({ basis: stretchProjectionBasis(30, 10) })).toBeFalse();
+    expect(metric.update({ projection: 'equirectangular' })).toBe(false);
+    expect(metric.update({ basis: stretchProjectionBasis(30, 10) })).toBe(false);
     expect(selector.hook).toBeUndefined();
-    expect(metric.update({ morph: 0.0001 })).toBeTrue();
+    expect(metric.update({ morph: 0.0001 })).toBe(true);
     expect(selector.hook).toBe(metric);
-    expect(metric.update({ projection: 'equal-earth' })).toBeTrue();
-    expect(metric.update({ basis: stretchProjectionBasis(31, 10) })).toBeTrue();
-    expect(metric.update({ radiusM: R * 2 })).toBeTrue();
-    expect(metric.update({ morph: 0.0002 })).toBeFalse();
-    expect(metric.update({ morph: 0 })).toBeTrue();
+    expect(metric.update({ projection: 'equal-earth' })).toBe(true);
+    expect(metric.update({ basis: stretchProjectionBasis(31, 10) })).toBe(true);
+    expect(metric.update({ radiusM: R * 2 })).toBe(true);
+    expect(metric.update({ morph: 0.0002 })).toBe(false);
+    expect(metric.update({ morph: 0 })).toBe(true);
     expect(selector.hook).toBeUndefined();
-    expect(metric.update({ projection: 'equirectangular' })).toBeFalse();
+    expect(metric.update({ projection: 'equirectangular' })).toBe(false);
     metric.update({ morph: 0.5 });
     metric.dispose();
     expect(selector.hook).toBeUndefined();
@@ -464,7 +464,7 @@ describe('Plan 059 G6c stretch metric: bent culling bounds', () => {
                   const r = worstOutside(metric, basis, { root, level, i, j }, -300, 900);
                   worst = Math.max(worst, r.sphere / R, r.across / R, r.along / R);
                   if (r.sphere > 1e-6 || r.across > 1e-6 || r.along > 1e-6) {
-                    fail(`${projection} centre ${centre} morph ${morph} node ${root}:${level}:${i}:${j} sample outside: sphere ${r.sphere.toFixed(1)} m, across ${r.across.toFixed(1)} m, along ${r.along.toFixed(1)} m`);
+                    throw new Error(`${projection} centre ${centre} morph ${morph} node ${root}:${level}:${i}:${j} sample outside: sphere ${r.sphere.toFixed(1)} m, across ${r.across.toFixed(1)} m, along ${r.along.toFixed(1)} m`);
                   }
                   nodes++;
                 }
@@ -488,7 +488,7 @@ describe('Plan 059 G6c stretch metric: bent culling bounds', () => {
       for (const node of leavesOf(selector)) {
         const r = worstOutside(metric, basis, node, -50, 400);
         if (r.sphere > 1e-6 || r.across > 1e-6 || r.along > 1e-6) {
-          fail(`${id} node ${node.root}:${node.level}:${node.i}:${node.j} sample outside: sphere ${r.sphere} across ${r.across} along ${r.along}`);
+          throw new Error(`${id} node ${node.root}:${node.level}:${node.i}:${node.j} sample outside: sphere ${r.sphere} across ${r.across} along ${r.along}`);
         }
         nodes++;
       }
@@ -531,7 +531,7 @@ describe('Plan 059 G6c stretch metric: bent culling bounds', () => {
       const d = Math.hypot(under[0] - selector.center[node * 3], under[1] - selector.center[node * 3 + 1], under[2] - selector.center[node * 3 + 2]);
       if (d <= selector.radius[node]) covered = true;
     }
-    expect(covered).toBeTrue();
+    expect(covered).toBe(true);
   });
 });
 

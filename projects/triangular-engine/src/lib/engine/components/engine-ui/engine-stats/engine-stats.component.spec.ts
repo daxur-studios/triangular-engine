@@ -22,15 +22,15 @@ describe('EngineStatsComponent', () => {
 
   it('creates the component and starts collapsed', () => {
     expect(component).toBeTruthy();
-    expect(component.expanded()).toBeFalse();
+    expect(component.expanded()).toBe(false);
   });
 
   it('toggles expanded state', () => {
     component.toggleExpanded();
-    expect(component.expanded()).toBeTrue();
+    expect(component.expanded()).toBe(true);
 
     component.toggleExpanded();
-    expect(component.expanded()).toBeFalse();
+    expect(component.expanded()).toBe(false);
   });
 
   it('renders telemetry-sparkline and copy button when expanded', () => {
@@ -46,7 +46,7 @@ describe('EngineStatsComponent', () => {
   });
 
   it('copies telemetry for agent and triggers visual feedback', async () => {
-    const clipboardSpy = spyOn(navigator.clipboard, 'writeText').and.returnValue(Promise.resolve());
+    const clipboardSpy = vi.spyOn(navigator.clipboard, 'writeText').mockReturnValue(Promise.resolve());
 
     await component.copyTelemetryForAgent();
 
@@ -55,9 +55,9 @@ describe('EngineStatsComponent', () => {
   });
 
   it('reports failure instead of "copied" when no clipboard path works', async () => {
-    spyOn(navigator.clipboard, 'writeText').and.returnValue(Promise.reject(new Error('denied')));
-    spyOn(document, 'execCommand').and.returnValue(false);
-    spyOn(console, 'warn');
+    vi.spyOn(navigator.clipboard, 'writeText').mockReturnValue(Promise.reject(new Error('denied')));
+    vi.spyOn(document, 'execCommand').mockReturnValue(false);
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
 
     await component.copyTelemetryForAgent();
 
@@ -65,9 +65,9 @@ describe('EngineStatsComponent', () => {
   });
 
   it('falls back to execCommand when the Clipboard API rejects', async () => {
-    spyOn(navigator.clipboard, 'writeText').and.returnValue(Promise.reject(new Error('denied')));
-    const execSpy = spyOn(document, 'execCommand').and.returnValue(true);
-    spyOn(console, 'warn');
+    vi.spyOn(navigator.clipboard, 'writeText').mockReturnValue(Promise.reject(new Error('denied')));
+    const execSpy = vi.spyOn(document, 'execCommand').mockReturnValue(true);
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
 
     await component.copyTelemetryForAgent();
 

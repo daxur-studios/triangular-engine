@@ -133,7 +133,7 @@ describe('baked atmosphere LUTs', () => {
       const looked = sampleIrradianceLut(luts, 0, muSun);
       for (let c = 0; c < 3; c++) {
         const reference = (e[c] * 2 * Math.PI) / directions;
-        expect(Math.abs(looked[c] - reference)).withContext(`muSun ${muSun} channel ${c}: lut ${looked[c]} vs integral ${reference}`).toBeLessThan(0.04 * reference + 1e-4);
+        expect(Math.abs(looked[c] - reference), `muSun ${muSun} channel ${c}: lut ${looked[c]} vs integral ${reference}`).toBeLessThan(0.04 * reference + 1e-4);
       }
     }
   });
@@ -158,7 +158,7 @@ describe('baked atmosphere LUTs', () => {
   it('bakes the Mars preset without NaNs', () => {
     const mars = bakeAtmosphereLuts(marsAtmosphereProfile(), { transmittanceSize: [64, 16], multiScatterSize: [16, 8], irradianceSize: [16, 8] });
     for (const image of [mars.transmittance, mars.multiScatter, mars.irradiance]) {
-      expect(image.data.every((v) => Number.isFinite(v))).toBeTrue();
+      expect(image.data.every((v) => Number.isFinite(v))).toBe(true);
     }
   });
 });

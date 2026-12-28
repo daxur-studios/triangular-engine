@@ -117,7 +117,7 @@ describe('Plan 059 G6c selector geometry hook', () => {
     selector.setGeometryHook(mirrorHook(16, () => 1e12));
     selector.select(view(5_000));
     expect(selector.stats.deepestLevel).toBeLessThanOrEqual(selector.maxLevel);
-    expect(selector.stats.capHit).toBeTrue();
+    expect(selector.stats.capHit).toBe(true);
   });
 
   it('invalidateGeometry rebuilds an unchanged view, and measures again only the nodes that join the tree', () => {

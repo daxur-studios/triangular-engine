@@ -199,7 +199,7 @@ describe('PlanetComponent', () => {
       fixture.detectChanges();
       expect(manual.calls.map((call) => call.radius)).toEqual([10_000, 12_000]);
 
-      const dispose = spyOn(Texture.prototype, 'dispose').and.callThrough();
+      const dispose = vi.spyOn(Texture.prototype, 'dispose');
       manual.calls[1].resolve();
       await flush();
       const newest = planet.heights() as any;
@@ -221,7 +221,7 @@ describe('PlanetComponent', () => {
       await flush();
       expect(planet.heights()).toBeDefined();
 
-      const dispose = spyOn(Texture.prototype, 'dispose').and.callThrough();
+      const dispose = vi.spyOn(Texture.prototype, 'dispose');
       host.world.set({ ...world, seed: 4 });
       fixture.detectChanges();
       expect(planet.heights()).toBeUndefined();
@@ -264,7 +264,7 @@ describe('PlanetComponent', () => {
       host.bake.set(manual.client);
       host.world.set(world);
       fixture.detectChanges();
-      const dispose = spyOn(Texture.prototype, 'dispose').and.callThrough();
+      const dispose = vi.spyOn(Texture.prototype, 'dispose');
       fixture.destroy();
       manual.calls[0].resolve();
       await flush();
@@ -281,7 +281,7 @@ describe('PlanetComponent', () => {
       manual.calls[0].resolve();
       await flush();
       expect(planet.heights()).toBeDefined();
-      const dispose = spyOn(Texture.prototype, 'dispose').and.callThrough();
+      const dispose = vi.spyOn(Texture.prototype, 'dispose');
       fixture.destroy();
       expect(dispose).toHaveBeenCalledTimes(1);
     });

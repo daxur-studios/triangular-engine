@@ -47,7 +47,7 @@ describe('capsule-cat-locomotion', () => {
     expect(bound.bodyTiltX).toBeGreaterThan(walk.bodyTiltX);
     expect(bound.bodyBounceY).toBeGreaterThan(walk.bodyBounceY);
     for (const leg of [bound.frontLeft, bound.frontRight, bound.backLeft, bound.backRight]) {
-      expect(leg.reached).toBeTrue();
+      expect(leg.reached).toBe(true);
       expect(characterVectorLength(leg.endTangent)).toBeCloseTo(1, 4);
     }
   });

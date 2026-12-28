@@ -210,21 +210,21 @@ describe('PlanetAtmosphereBinding.update', () => {
     binding.setSunBody(0, 0, 1);
 
     binding.sync(camera, planet);
-    expect(binding.update(renderer)).toBeTrue();
+    expect(binding.update(renderer)).toBe(true);
     binding.sync(camera, planet);
-    expect(binding.update(renderer)).toBeFalse();
+    expect(binding.update(renderer)).toBe(false);
 
     camera.position.set(0, 0, 2.5);
     binding.sync(camera, planet);
-    expect(binding.update(renderer)).toBeTrue();
+    expect(binding.update(renderer)).toBe(true);
 
     camera.lookAt(0.3, 0, 0);
     binding.sync(camera, planet);
-    expect(binding.update(renderer)).toBeTrue();
+    expect(binding.update(renderer)).toBe(true);
 
     binding.setSunBody(1, 0, 1);
     binding.sync(camera, planet);
-    expect(binding.update(renderer)).toBeTrue();
+    expect(binding.update(renderer)).toBe(true);
     expect(binding.aerialPerspective?.renderCount).toBe(4);
 
     binding.dispose();
@@ -242,17 +242,17 @@ describe('PlanetAtmosphereBinding.update', () => {
     const camera = new PerspectiveCamera();
     camera.position.set(0, 0, 3);
     binding.sync(camera, planet);
-    expect(binding.update(renderer)).toBeTrue();
+    expect(binding.update(renderer)).toBe(true);
 
     binding.morph.value = 1;
     camera.position.set(0, 0, 2.5);
     binding.sync(camera, planet);
-    expect(binding.update(renderer)).toBeFalse();
+    expect(binding.update(renderer)).toBe(false);
     expect(binding.aerialPerspective?.renderCount).toBe(1);
 
     // Rolling back up picks the table up again, for the camera it has now.
     binding.morph.value = 0.5;
-    expect(binding.update(renderer)).toBeTrue();
+    expect(binding.update(renderer)).toBe(true);
     expect(binding.aerialPerspective?.renderCount).toBe(2);
     binding.dispose();
     model.dispose();
@@ -263,7 +263,7 @@ describe('PlanetAtmosphereBinding.update', () => {
     const model = smallPlanetModel();
     const binding = new PlanetAtmosphereBinding(model, { radiusUnits: 1 });
     expect(binding.aerialPerspective).toBeUndefined();
-    expect(binding.update(renderer)).toBeFalse();
+    expect(binding.update(renderer)).toBe(false);
     model.dispose();
   });
 });
@@ -431,7 +431,7 @@ describe('PlanetAtmosphereBinding.lighting inputs (normal and direct shadow) on 
     cosines.forEach((mu, i) => {
       for (let c = 0; c < 3; c++) {
         const expected = shadowed[c] + Math.max(mu, 0) * (full[c] - shadowed[c]);
-        expect(out[i][c]).withContext(`N.L ${mu}, channel ${c}`).toBeCloseTo(expected, 4);
+        expect(out[i][c], `N.L ${mu}, channel ${c}`).toBeCloseTo(expected, 4);
       }
     });
     // With the sun low on the sphere, a normal turned towards it gets more direct light, through the same (low-sun) air.

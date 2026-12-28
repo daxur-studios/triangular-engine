@@ -70,9 +70,9 @@ describe('Atmosphere columns', () => {
 
   it('contains the bore and excludes the shell, axial ends, unrolled cut and space above the map', () => {
     const air = new HabitatAirVolume(100, 500);
-    expect(air.contains({ x: 0, y: 100, z: 0 })).toBeTrue();
-    expect(air.contains({ x: 501, y: 100, z: 0 })).toBeFalse();
-    expect(air.contains({ x: 0, y: 100, z: 101 })).toBeFalse();
+    expect(air.contains({ x: 0, y: 100, z: 0 })).toBe(true);
+    expect(air.contains({ x: 501, y: 100, z: 0 })).toBe(false);
+    expect(air.contains({ x: 0, y: 100, z: 101 })).toBe(false);
     for (const f of [0.001, 0.25, 0.5, 0.85, 0.999999, 1]) {
       air.setUnroll(f);
       const k = (1 - f) / 100;
@@ -82,10 +82,10 @@ describe('Atmosphere columns', () => {
           y: k === 0 ? h : (2 * Math.sin((k * s) / 2) ** 2) / k + h * Math.cos(k * s),
           z: side * (k === 0 ? s : (1 / k - h) * Math.sin(k * s)),
         });
-        expect(air.contains(point(100 * Math.PI - 1, 50))).toBeTrue();
-        expect(air.contains(point(100 * Math.PI + 0.1, 50))).toBeFalse();
-        expect(air.contains(point(80, 100.01))).toBeFalse();
-        expect(air.contains(point(20, -0.01))).toBeFalse();
+        expect(air.contains(point(100 * Math.PI - 1, 50))).toBe(true);
+        expect(air.contains(point(100 * Math.PI + 0.1, 50))).toBe(false);
+        expect(air.contains(point(80, 100.01))).toBe(false);
+        expect(air.contains(point(20, -0.01))).toBe(false);
       }
     }
     expect(() => air.setUnroll(-1)).toThrow();

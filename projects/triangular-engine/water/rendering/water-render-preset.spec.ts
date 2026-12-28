@@ -33,7 +33,7 @@ describe('water render presets', () => {
   });
 
   it('ships wave sets accepted by GerstnerSurface without warnings', () => {
-    const warn = spyOn(console, 'warn');
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
 
     for (const preset of Object.values(WATER_RENDER_PRESETS)) {
       expect(() => new GerstnerSurface(preset.waves.waves)).not.toThrow();

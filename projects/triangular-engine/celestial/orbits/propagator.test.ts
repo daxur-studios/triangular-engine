@@ -89,7 +89,7 @@ describe('KeplerianOrbitPropagator', () => {
     const propagator = new KeplerianOrbitPropagator();
 
     const before = propagator.stateAt(elements, mu, -500);
-    expect(Number.isFinite(vec3Length(before.positionM))).toBeTrue();
+    expect(Number.isFinite(vec3Length(before.positionM))).toBe(true);
 
     const back = propagator.stateAt(elements, mu, 1000);
     expect(

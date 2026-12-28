@@ -39,8 +39,8 @@ describe('parts-sockets', () => {
 
     // +Y
     const qY = quaternionFromUnitZ([0, 1, 0]);
-    expect(Number.isFinite(qY[0])).toBeTrue();
-    expect(Number.isFinite(qY[3])).toBeTrue();
+    expect(Number.isFinite(qY[0])).toBe(true);
+    expect(Number.isFinite(qY[3])).toBe(true);
   });
 
   it('derives stable socket IDs across seeds', () => {

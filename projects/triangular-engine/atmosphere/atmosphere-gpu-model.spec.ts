@@ -74,8 +74,7 @@ function cpuMarch(model: AtmosphereGpuModel, c: Case) {
 function expectClose(actual: ArrayLike<number>, offset: number, expected: readonly number[], label: string) {
   for (let c = 0; c < 3; c++) {
     const tolerance = 0.02 * Math.abs(expected[c]) + 2e-5;
-    expect(Math.abs(actual[offset + c] - expected[c]))
-      .withContext(`${label} channel ${c}: gpu ${actual[offset + c]} vs cpu ${expected[c]}`)
+    expect(Math.abs(actual[offset + c] - expected[c]), `${label} channel ${c}: gpu ${actual[offset + c]} vs cpu ${expected[c]}`)
       .toBeLessThan(tolerance);
   }
 }
@@ -154,8 +153,8 @@ describe('AtmosphereGpuModel.march vs the CPU reference', () => {
       const cpu = sampleIrradianceLut(model.luts, 0, mu);
       const cpuPsi = sampleMultiScatterLut(model.luts, 0, mu);
       for (let c = 0; c < 3; c++) {
-        expect(Math.abs(irradiance[i * 4 + c] - cpu[c])).withContext(`irradiance mu ${mu} channel ${c}`).toBeLessThan(0.01 * cpu[c] + 1e-4);
-        expect(Math.abs(psi[i * 4 + c] - cpuPsi[c])).withContext(`psi mu ${mu} channel ${c}`).toBeLessThan(0.01 * cpuPsi[c] + 1e-4);
+        expect(Math.abs(irradiance[i * 4 + c] - cpu[c]), `irradiance mu ${mu} channel ${c}`).toBeLessThan(0.01 * cpu[c] + 1e-4);
+        expect(Math.abs(psi[i * 4 + c] - cpuPsi[c]), `psi mu ${mu} channel ${c}`).toBeLessThan(0.01 * cpuPsi[c] + 1e-4);
       }
     });
     model.dispose();
@@ -188,14 +187,14 @@ describe('AtmosphereGpuModel.march vs the CPU reference', () => {
       const tGround = reaches ? -b - Math.sqrt(disc) : Infinity;
       const hits = reaches && tGround < c.maxDistance;
       const label = `case ${i}`;
-      expect(out[i * 4]).withContext(`${label} hitsGround`).toBe(hits ? 1 : 0);
-      if (reaches) expect(Math.abs(out[i * 4 + 1] - tGround)).withContext(`${label} groundDistance`).toBeLessThan(1e-3 * tGround + 1e-3);
+      expect(out[i * 4], `${label} hitsGround`).toBe(hits ? 1 : 0);
+      if (reaches) expect(Math.abs(out[i * 4 + 1] - tGround), `${label} groundDistance`).toBeLessThan(1e-3 * tGround + 1e-3);
       const cTop = (c.altitude - top) * (c.altitude + top + 2 * R);
       const discTop = b * b - cTop;
       const tEnd = Math.min(reaches ? tGround : -b + Math.sqrt(discTop), c.maxDistance);
       const tStart = Math.max(-b - Math.sqrt(discTop), 0);
       const span = Math.max(tEnd - tStart, 0);
-      expect(Math.abs(out[i * 4 + 2] - span)).withContext(`${label} span`).toBeLessThan(2e-3 * span + 1);
+      expect(Math.abs(out[i * 4 + 2] - span), `${label} span`).toBeLessThan(2e-3 * span + 1);
     });
     model.dispose();
   });

@@ -26,9 +26,9 @@ describe('planet shape terrain quality', () => {
     expect(read.field[0]).toBe(0.5);
     expect(read.distance[1]).toBe(7);
     expect(read.field[1]).toBe(-2);
-    expect(Number.isNaN(read.distance[2])).toBeTrue();
-    expect(Number.isNaN(read.field[2])).toBeTrue();
-    expect(Number.isNaN(read.distance[3])).toBeTrue();
+    expect(Number.isNaN(read.distance[2])).toBe(true);
+    expect(Number.isNaN(read.field[2])).toBe(true);
+    expect(Number.isNaN(read.distance[3])).toBe(true);
     expect(read.ranOut).toBe(1);
   });
 
@@ -80,16 +80,16 @@ describe('planet shape terrain quality', () => {
       const origin: [number, number, number] = [up[0] * (radiusM + above), up[1] * (radiusM + above), up[2] * (radiusM + above)];
       const down = referenceMarchCpu(field, origin, [-up[0], -up[1], -up[2]], pixelAngle, 1e7);
       // Straight down, the first rock is the outermost surface `groundHeightAt` finds.
-      expect(Math.abs(down - (above - ground))).withContext(`column ${i}`).toBeLessThan(u * 0.01);
+      expect(Math.abs(down - (above - ground)), `column ${i}`).toBeLessThan(u * 0.01);
       // Slanted, the hit is ground: the field is zero there and rock just past it.
       const s = 0.6;
       const east: [number, number, number] = [Math.cos(a), 0, -Math.sin(a)];
       const d: [number, number, number] = [0, 1, 2].map((k) => east[k] * s - up[k] * Math.sqrt(1 - s * s)) as [number, number, number];
       const t = referenceMarchCpu(field, origin, d, pixelAngle, 1e7);
-      expect(Number.isNaN(t)).withContext(`slanted ${i}`).toBeFalse();
+      expect(Number.isNaN(t), `slanted ${i}`).toBe(false);
       const at = (distance: number): [number, number, number] => [origin[0] + d[0] * distance, origin[1] + d[1] * distance, origin[2] + d[2] * distance];
-      expect(field.density(at(t * 0.999), t * pixelAngle)).withContext(`air before, ${i}`).toBeGreaterThan(-u * 0.01);
-      expect(field.density(at(t + u * 0.02), t * pixelAngle)).withContext(`rock after, ${i}`).toBeLessThan(u * 0.01);
+      expect(field.density(at(t * 0.999), t * pixelAngle), `air before, ${i}`).toBeGreaterThan(-u * 0.01);
+      expect(field.density(at(t + u * 0.02), t * pixelAngle), `rock after, ${i}`).toBeLessThan(u * 0.01);
       checked++;
     }
     expect(checked).toBe(12);

@@ -13,7 +13,7 @@ describe('hashScatterKey', () => {
 
   it('always returns an unsigned 32-bit integer', () => {
     const hash = hashScatterKey('anything');
-    expect(Number.isInteger(hash)).toBeTrue();
+    expect(Number.isInteger(hash)).toBe(true);
     expect(hash).toBeGreaterThanOrEqual(0);
     expect(hash).toBeLessThanOrEqual(0xffffffff);
   });

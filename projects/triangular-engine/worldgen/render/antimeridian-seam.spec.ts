@@ -32,10 +32,10 @@ describe('antimeridian-seam', () => {
   });
 
   it('detects an edge crossing the antimeridian and ignores a nearby one', () => {
-    expect(edgeCrossesAntimeridian(dirAt(179), dirAt(-179))).toBeTrue();
-    expect(edgeCrossesAntimeridian(dirAt(-179), dirAt(179))).toBeTrue();
-    expect(edgeCrossesAntimeridian(dirAt(170), dirAt(179))).toBeFalse();
-    expect(edgeCrossesAntimeridian(dirAt(-179), dirAt(-170))).toBeFalse();
+    expect(edgeCrossesAntimeridian(dirAt(179), dirAt(-179))).toBe(true);
+    expect(edgeCrossesAntimeridian(dirAt(-179), dirAt(179))).toBe(true);
+    expect(edgeCrossesAntimeridian(dirAt(170), dirAt(179))).toBe(false);
+    expect(edgeCrossesAntimeridian(dirAt(-179), dirAt(-170))).toBe(false);
   });
 
   it('flags a triangle only when one of its three edges crosses', () => {
@@ -43,12 +43,12 @@ describe('antimeridian-seam', () => {
     // exact cell-fan shape that a single-counterpart test missed.
     expect(
       triangleCrossesAntimeridian(dirAt(0), dirAt(179), dirAt(-179)),
-    ).toBeTrue();
+    ).toBe(true);
 
     // Fully on one side of the seam.
     expect(
       triangleCrossesAntimeridian(dirAt(0), dirAt(10), dirAt(-10)),
-    ).toBeFalse();
+    ).toBe(false);
   });
 
   it('respects a rotated tracking basis', () => {
@@ -72,11 +72,11 @@ describe('antimeridian-seam', () => {
         { x: -1, y: 0, z: -0.1 },
         basis,
       ),
-    ).toBeTrue();
+    ).toBe(true);
 
     // ...while the identity-frame seam (z = 0, x < 0) is no longer a seam in this frame.
     expect(
       edgeCrossesAntimeridian(dirAt(90), dirAt(90.001), basis),
-    ).toBeFalse();
+    ).toBe(false);
   });
 });

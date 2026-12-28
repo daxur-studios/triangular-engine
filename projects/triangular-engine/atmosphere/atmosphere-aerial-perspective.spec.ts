@@ -92,7 +92,7 @@ describe('AtmosphereAerialPerspectiveLut', () => {
       const sun = sunFrom(scenario.sunElevation, scenario.sunAzimuth);
       model.setSunDirection(sun.x, sun.y, sun.z);
       const lut = new AtmosphereAerialPerspectiveLut(model, { steps: STEPS });
-      expect(lut.update(renderer, { altitude: scenario.altitude, projectionInverse, viewToLocal: scenario.looking, sunLocal: sun })).toBeTrue();
+      expect(lut.update(renderer, { altitude: scenario.altitude, projectionInverse, viewToLocal: scenario.looking, sunLocal: sun })).toBe(true);
 
       const R = model.profile.planetRadiusM;
       const h = scenario.altitude;
@@ -129,8 +129,7 @@ describe('AtmosphereAerialPerspectiveLut', () => {
           for (let ch = 0; ch < 3; ch++) {
             const expected = direct[i * 4 + ch];
             const actual = fromLut[i * 4 + ch];
-            expect(Math.abs(actual - expected))
-              .withContext(`${scenario.name} ${pick} ndc ${s.ndc} d ${s.distance.toFixed(0)} channel ${ch}: table ${actual} vs march ${expected}`)
+            expect(Math.abs(actual - expected), `${scenario.name} ${pick} ndc ${s.ndc} d ${s.distance.toFixed(0)} channel ${ch}: table ${actual} vs march ${expected}`)
               .toBeLessThan(0.08 * Math.abs(expected) + 2e-3);
           }
         });
@@ -146,14 +145,14 @@ describe('AtmosphereAerialPerspectiveLut', () => {
     const lut = new AtmosphereAerialPerspectiveLut(model, { width: 8, height: 8, slices: 4, steps: 4 });
     const sun = sunFrom(30, 0);
     const view = { altitude: 100, projectionInverse, viewToLocal: new Matrix3().identity(), sunLocal: sun.clone() };
-    expect(lut.update(renderer, view)).toBeTrue();
-    expect(lut.update(renderer, view)).toBeFalse();
-    expect(lut.update(renderer, { ...view, altitude: 100.1 })).toBeFalse();
-    expect(lut.update(renderer, { ...view, altitude: 400 })).toBeTrue();
-    expect(lut.update(renderer, { ...view, altitude: 400, sunLocal: sunFrom(40, 0) })).toBeTrue();
-    expect(lut.update(renderer, { ...view, altitude: 400, sunLocal: sunFrom(40, 0), viewToLocal: DOWN })).toBeTrue();
+    expect(lut.update(renderer, view)).toBe(true);
+    expect(lut.update(renderer, view)).toBe(false);
+    expect(lut.update(renderer, { ...view, altitude: 100.1 })).toBe(false);
+    expect(lut.update(renderer, { ...view, altitude: 400 })).toBe(true);
+    expect(lut.update(renderer, { ...view, altitude: 400, sunLocal: sunFrom(40, 0) })).toBe(true);
+    expect(lut.update(renderer, { ...view, altitude: 400, sunLocal: sunFrom(40, 0), viewToLocal: DOWN })).toBe(true);
     model.setProfile(earthAtmosphereProfile());
-    expect(lut.update(renderer, { ...view, altitude: 400, sunLocal: sunFrom(40, 0), viewToLocal: DOWN })).toBeTrue();
+    expect(lut.update(renderer, { ...view, altitude: 400, sunLocal: sunFrom(40, 0), viewToLocal: DOWN })).toBe(true);
     expect(lut.renderCount).toBe(5);
     lut.dispose();
     model.dispose();
@@ -189,8 +188,7 @@ describe('AtmosphereAerialPerspectiveLut', () => {
           const slab = await run(pick, true);
           const march = await run(pick, false);
           for (let ch = 0; ch < 3; ch++) {
-            expect(Math.abs(slab[ch] - march[ch]))
-              .withContext(`${c.name} ${pick} channel ${ch}: slab ${slab[ch]} vs march ${march[ch]}`)
+            expect(Math.abs(slab[ch] - march[ch]), `${c.name} ${pick} channel ${ch}: slab ${slab[ch]} vs march ${march[ch]}`)
               .toBeLessThan(0.15 * Math.abs(march[ch]) + 2e-3);
           }
         }

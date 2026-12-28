@@ -65,7 +65,7 @@ describe('macro variation maths on the GPU', () => {
         lerp(lerp(h(4), h(5), tx), lerp(h(6), h(7), tx), ty),
         tz,
       );
-      expect(noise[i * 4]).withContext(`cell ${cells[i]}`).toBeCloseTo(expected, 4);
+      expect(noise[i * 4], `cell ${cells[i]}`).toBeCloseTo(expected, 4);
     });
   });
 
@@ -189,7 +189,7 @@ describe('macroVariationLayer in a PlanetSurfaceMaterial', () => {
     const viaModel = await pixels(translatedMesh(), [13.7, -4.2]);
     const viaBatch = await pixels(batched(offset), [13.7, -4.2]);
     viaModel.forEach((rgb, i) =>
-      rgb.forEach((v, c) => expect(viaBatch[i][c]).withContext(`pixel ${i} channel ${c}`).toBeCloseTo(v, 3)),
+      rgb.forEach((v, c) => expect(viaBatch[i][c], `pixel ${i} channel ${c}`).toBeCloseTo(v, 3)),
     );
   });
 

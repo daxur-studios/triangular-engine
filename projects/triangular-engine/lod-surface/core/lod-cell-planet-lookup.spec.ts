@@ -28,7 +28,7 @@ describe('cell planet lookup', () => {
       const lat = -Math.PI / 2 + ((y + 0.5) / 32) * Math.PI;
       const direction = { x: Math.cos(lat) * Math.sin(lon), y: Math.sin(lat), z: Math.cos(lat) * Math.cos(lon) };
       const o = (y * 64 + x) * 4;
-      expect(lookup.cellIdData[o] | (lookup.cellIdData[o + 1] << 8)).withContext(`texel ${x},${y}`).toBe(findCellAt(world.graph, direction).id);
+      expect(lookup.cellIdData[o] | (lookup.cellIdData[o + 1] << 8), `texel ${x},${y}`).toBe(findCellAt(world.graph, direction).id);
       expect(lookup.cellIdData[o + 3]).toBe(255);
     }
   });

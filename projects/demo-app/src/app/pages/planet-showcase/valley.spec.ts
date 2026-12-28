@@ -37,7 +37,7 @@ describe('First valley', () => {
     expect({...tree.settings,rings:true}).toEqual(rings.settings);
     expect([0,180,360,540,720].map(flightZoom)).toEqual([1,0,1,0,1]);
     const tick$ = new Subject<number>(), renderComplete$ = new Subject<{renderedAt:number}>();
-    const stop = jasmine.createSpy().and.returnValue({gpuSamples:0,invalidReasons:[]});
+    const stop = vi.fn().mockReturnValue({gpuSamples:0,invalidReasons:[]});
     const engine = {tick$,renderComplete$,fpsController:{frameSampler:{start:()=>{},stop}}} as unknown as EngineService;
     const host = {engine,seek:()=>{},visible:()=>true,selection:()=>0.3,error:()=>'',timingError:()=>''};
     const controller = new AbortController();
@@ -45,9 +45,9 @@ describe('First valley', () => {
       controller.abort();
       controller.signal.throwIfAborted();
     }} as unknown as TestContext;
-    await expectAsync(measureFlight(host,720,context)).toBeRejected();
+    await expect(measureFlight(host,720,context)).rejects.toBeDefined();
     expect(stop).toHaveBeenCalledTimes(1);
-    expect(tick$.observed || renderComplete$.observed).toBeFalse();
+    expect(tick$.observed || renderComplete$.observed).toBe(false);
   });
 
   it('sits two towns on dry banks and keeps both approaches clear',()=>{
@@ -61,7 +61,7 @@ describe('First valley', () => {
       const road = plot.roads[0];
       expect(road[4]).toEqual(deckPoint(deck,-deck.width/2));
       expect(road[5]).toEqual(deckPoint(deck,deck.width/2));
-      expect(plot.features.slice(1).every(f=>river(f.x,f.z)===0)).toBeTrue();
+      expect(plot.features.slice(1).every(f=>river(f.x,f.z)===0)).toBe(true);
       expect(settle(river,x=>x>35?-100:200,seed)).toBeUndefined();
       // A tributary intersects only the edge of the approach.
       expect(settle((x,z)=>x>15 && x<17 && z>2.5?1:river(x,z),()=>240,seed)).toBeUndefined();
@@ -103,7 +103,7 @@ describe('First valley', () => {
       lots.forEach((f,i)=>{
         if (f.landmark) landmarks.add(f.landmark);
         expect(lots.slice(i+1).every(g=>Math.abs(f.x-g.x)>(f.width+g.width)/2 ||
-          Math.abs(f.z-g.z)>(f.depth+g.depth)/2)).toBeTrue();
+          Math.abs(f.z-g.z)>(f.depth+g.depth)/2)).toBe(true);
       });
     }
     expect(landmarks.size).toBe(3);
@@ -125,12 +125,12 @@ describe('First valley', () => {
     expect(roads.length).toBe(1);
     expect(roads).toEqual(highways(sites));
     const line=approaches(sites[1],roads)[0];
-    expect(line.some(p=>Math.abs(p[1])>42)).toBeTrue();
+    expect(line.some(p=>Math.abs(p[1])>42)).toBe(true);
     expect(Math.abs(line[0][1])).toBeCloseTo(12);
     expect(Math.abs(approaches(sites[0],roads)[0].at(-1)![1])).toBeCloseTo(12);
     const reserved=roadReserve(roads);
-    expect(roads[0].line.every(p=>reserved(p))).toBeTrue();
-    expect(reserved(plain(110).origin)).toBeFalse();
+    expect(roads[0].line.every(p=>reserved(p))).toBe(true);
+    expect(reserved(plain(110).origin)).toBe(false);
     sites[1].river=x=>Number(Math.abs(x-110)<32);
     expect(highways(sites)).toEqual([]);
   });
@@ -238,7 +238,7 @@ describe('First valley', () => {
     expect(roads[0][0]).toEqual([halls[0].streetX!,halls[0].z]);
     expect(roads[0].at(-1)).toEqual([halls[1].streetX!,halls[1].z]);
     for (const f of features) {
-      if (f.kind!=='bridge') expect(river(f.x,f.z)).withContext(f.id).toBe(0);
+      if (f.kind!=='bridge') expect(river(f.x,f.z), f.id).toBe(0);
       expect(Math.hypot(f.x,f.z)+Math.hypot(f.width,f.depth)/2).toBeLessThan(118);
     }
   });
@@ -249,7 +249,7 @@ describe('First valley', () => {
     expect(new Set(features.map(f => f.id)).size).toBe(features.length);
     expect(features.filter(f => f.kind === 'hall').length).toBe(1);
     expect(features.filter(f => f.kind === 'house').length).toBeGreaterThan(8);
-    expect(features.some(f => f.kind === 'pine')).toBeTrue();
+    expect(features.some(f => f.kind === 'pine')).toBe(true);
     for (const f of features) {
       expect(Math.hypot(f.x,f.z)+Math.hypot(f.width,f.depth)/2).toBeLessThan(118);
       if (f.kind !== 'rock') expect(Math.abs(f.x-lane(f.z))-f.width/2).toBeGreaterThan(2.8);
@@ -274,7 +274,7 @@ describe('First valley', () => {
         for (const home of buildings) {
           if (home===f) continue;
           expect(Math.abs(home.x-f.x)>(home.width+f.width)/2 ||
-            Math.abs(home.z-f.z)>(home.depth+f.depth)/2).withContext(home.id+' '+f.id).toBeTrue();
+            Math.abs(home.z-f.z)>(home.depth+f.depth)/2, home.id+' '+f.id).toBe(true);
         }
       }
     }
@@ -292,9 +292,9 @@ describe('First valley', () => {
       };
       at(1440000);
       expect(site.scale.x).toBe(miniatureScale);
-      expect(floor.origin.value.equals(site.position)).toBeTrue();
+      expect(floor.origin.value.equals(site.position)).toBe(true);
       expect(site.bands[5].opacity.value).toBe(1);
-      expect(site.bands[0].group.visible).toBeFalse();
+      expect(site.bands[0].group.visible).toBe(false);
       expect(floor.marks[2].strength.value).toBe(1);
       const far = site.instances;
       at(90*miniatureScale);

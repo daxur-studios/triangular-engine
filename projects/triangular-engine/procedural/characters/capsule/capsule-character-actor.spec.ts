@@ -23,7 +23,7 @@ describe('CapsuleCharacterActor', () => {
 
     expect(actor.root.children.length).toBe(2);
     expect(actor.dna.hairStyleId).toBe('pigtails');
-    expect(actor.dna.buckTeeth).toBeTrue();
+    expect(actor.dna.buckTeeth).toBe(true);
 
     // Capture geometry reference before multiple animation steps to verify zero re-allocation
     const leftLegGeoBefore = actor.leftLegMesh.geometry;
@@ -75,13 +75,13 @@ describe('CapsuleCharacterActor', () => {
       },
     });
 
-    expect(actor.capsuleFaceRig.noseMesh.visible).toBeTrue();
+    expect(actor.capsuleFaceRig.noseMesh.visible).toBe(true);
     expect(actor.capsuleFaceRig.rightEye.root.position.y).toBeGreaterThan(
       actor.capsuleFaceRig.leftEye.root.position.y,
     );
 
     actor.setDna({ noseScale: 0 });
-    expect(actor.capsuleFaceRig.noseMesh.visible).toBeFalse();
+    expect(actor.capsuleFaceRig.noseMesh.visible).toBe(false);
 
     actor.dispose();
   });
@@ -126,13 +126,11 @@ describe('CapsuleCharacterActor', () => {
       actor.setDna({ hairStyleId: style, helmet: true });
       actor.root.updateMatrixWorld(true);
       const hairBounds = new Box3().setFromObject(actor.capsuleHairKit.crownSocket);
-      expect(hairBounds.max.y)
-        .withContext(`${style} should stay inside bubble helmet ceiling`)
+      expect(hairBounds.max.y, `${style} should stay inside bubble helmet ceiling`)
         .toBeLessThanOrEqual(domeCeilingWorldY - 0.01);
 
       if (style !== 'sprout') {
-        expect(hairBounds.min.z)
-          .withContext(`${style} should cover rear of skull`)
+        expect(hairBounds.min.z, `${style} should cover rear of skull`)
           .toBeLessThan(-r * 0.5);
       }
     }

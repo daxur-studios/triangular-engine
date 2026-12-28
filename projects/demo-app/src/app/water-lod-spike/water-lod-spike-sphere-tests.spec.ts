@@ -166,9 +166,9 @@ describe('water-lod-spike sphere cost suite', () => {
     const host = makeHost({ land: 2, water: 0.3, atmosphere: 0.8 });
     // The water never shows, whatever is asked; shorten the wait so the test does not take a minute.
     const never = { ...host, drawn: () => ({ land: true, water: false, atmosphere: false }), waitFrames: async () => { await new Promise((r) => setTimeout(r, 0)); } };
-    const spy = spyOn(performance, 'now');
+    const spy = vi.spyOn(performance, 'now');
     let now = 0;
-    spy.and.callFake(() => (now += 20_000));
+    spy.mockImplementation(() => (now += 20_000));
     const observation = await createWaterLodSpikeSphereTestAdapter(never as WaterLodSpikeSphereTestHost).measure(SCENARIO, makeContext());
     expect(check(observation, 'every layer draws')?.passed).toBe(false);
   });
@@ -271,7 +271,7 @@ describe('water-lod-spike sphere cost suite', () => {
     it('starts with the empty frame, then the ultra tier as shipped without the cull, and every other arm has it', () => {
       expect(SPHERE_HORIZON_ARMS[0].variant).toBeNull();
       expect(SPHERE_HORIZON_ARMS[1].variant?.horizon).toBeUndefined();
-      for (const arm of SPHERE_HORIZON_ARMS.slice(2)) expect(arm.variant?.horizon).withContext(arm.id).toBe(true);
+      for (const arm of SPHERE_HORIZON_ARMS.slice(2)) expect(arm.variant?.horizon, arm.id).toBe(true);
       const order = sphereSplitOrder(SPHERE_HORIZON_ARMS).map((arm) => arm.id);
       expect(order.slice(SPHERE_HORIZON_ARMS.length)).toEqual([...SPHERE_HORIZON_ARMS].reverse().map((arm) => arm.id));
     });

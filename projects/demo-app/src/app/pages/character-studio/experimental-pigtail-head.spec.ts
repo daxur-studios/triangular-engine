@@ -39,13 +39,13 @@ describe('Character Studio experimental pigtail preset', () => {
     const swatch = buildExperimentalHairPreview();
 
     try {
-      expect(ears.visible).toBeFalse();
+      expect(ears.visible).toBe(false);
       human.setExpression('neutral');
       human.update(.3);
       const restingOpen = mouth.uMouthOpen.value;
       human.speechPreview!.play([{ time: 0, viseme: 'A', duration: .4 }]);
       human.setExperimentalHair('shaggy', 1.12);
-      expect(ears.visible).toBeTrue();
+      expect(ears.visible).toBe(true);
       swatch.setHair('shaggy', 1.12);
       for (let frame = 0; frame < 12; frame++) human.update(1 / 60);
 
@@ -59,7 +59,7 @@ describe('Character Studio experimental pigtail preset', () => {
       expect(mouth.uMouthOpen.value).toBeGreaterThan(restingOpen);
 
       human.setExperimentalHair('pigtails', 1);
-      expect(ears.visible).toBeFalse();
+      expect(ears.visible).toBe(false);
       expect(human.root.getObjectByName('capsule-hair-shaggy')).toBeUndefined();
       expect(human.root.getObjectByName('pigtail-tuft-left')).toBeDefined();
     } finally {
@@ -129,10 +129,10 @@ describe('Character Studio experimental pigtail preset', () => {
       expect(tip(left)).toEqual(rightTip.clone().multiply(new Vector3(-1, 1, 1)));
 
       human.setExperimentalHair('classic-stache', 1, edit, false);
-      expect(accessory.visible).toBeFalse();
+      expect(accessory.visible).toBe(false);
       expect(tip(fringe(human.root))).toEqual(editedFringe);
       human.setExperimentalHair('classic-stache', 1, DEFAULT_STACHE_SHAPE);
-      expect(accessory.visible).toBeTrue();
+      expect(accessory.visible).toBe(true);
       expect(tip(fringe(human.root))).toEqual(oldFringe);
     } finally {
       swatch.dispose();
@@ -152,12 +152,12 @@ describe('Character Studio experimental pigtail preset', () => {
     for (const hair of ['pigtails', 'classic-stache'] as const) {
       human.setExperimentalHair(hair, 1, DEFAULT_STACHE_SHAPE, true, true);
       expect(human.root.getObjectByName('short-beard')).toBe(beard);
-      expect(beard.visible).toBeTrue();
-      expect(mustache.visible).toBeFalse();
+      expect(beard.visible).toBe(true);
+      expect(mustache.visible).toBe(false);
     }
     human.setExperimentalHair('classic-stache', 1);
-    expect(beard.visible).toBeFalse();
-    expect(mustache.visible).toBeTrue();
+    expect(beard.visible).toBe(false);
+    expect(mustache.visible).toBe(true);
   });
 
   it('shares the natural color with the beard and hair swatch while reusing the beard geometry', () => {
@@ -170,7 +170,7 @@ describe('Character Studio experimental pigtail preset', () => {
       human.setExperimentalHair('shaggy', 1, DEFAULT_STACHE_SHAPE, true, true);
       const beard = surface(human.root, 'short-beard');
       const geometry = beard.geometry;
-      expect(beard.material.color.equals(surface(human.root, 'capsule-hair-shaggy').material.color)).toBeTrue();
+      expect(beard.material.color.equals(surface(human.root, 'capsule-hair-shaggy').material.color)).toBe(true);
 
       const color = 0x87543a;
       for (const style of ['shaggy', 'pigtails', 'classic-stache'] as const) {
@@ -228,7 +228,7 @@ describe('Character Studio experimental pigtail preset', () => {
             // The face material is projected onto the capsule, so its depth curves across the mouth.
             ray.set(faceHit.point.clone().addScaledVector(direction, -4), direction);
             const hairHit = ray.intersectObject(beard, true)[0];
-            expect(hairHit?.distance ?? Infinity).withContext(`${viseme}, ${yaw}°, ${xFraction}, ${yFraction}`).toBeGreaterThan(3.998);
+            expect(hairHit?.distance ?? Infinity, `${viseme}, ${yaw}°, ${xFraction}, ${yFraction}`).toBeGreaterThan(3.998);
           }
         }
       }
@@ -261,7 +261,7 @@ describe('Character Studio experimental pigtail preset', () => {
               }
             }
           }
-          expect(clearance).withContext(`mustache offset [${x}, ${y}]`).toBeGreaterThan(1.035);
+          expect(clearance, `mustache offset [${x}, ${y}]`).toBeGreaterThan(1.035);
         }
       }
     } finally {
@@ -283,7 +283,7 @@ describe('Character Studio experimental pigtail preset', () => {
           for (const z of [-.8, -.4, 0, .4, .8]) {
             ray.set(swatch.root.localToWorld(new Vector3(x, 5, z)), down);
             const [visible] = ray.intersectObjects([scalp, crown], false);
-            expect(visible?.object).withContext(`crown at [${x}, ${z}]`).toBe(crown);
+            expect(visible?.object, `crown at [${x}, ${z}]`).toBe(crown);
           }
         }
 
@@ -353,7 +353,7 @@ describe('Character Studio experimental pigtail preset', () => {
             const origin = new Vector3(x, 3.8, 1.25).addScaledVector(direction, -4);
             ray.set(swatch.root.localToWorld(origin), direction);
             const [visible] = ray.intersectObjects([scalp, hair], true);
-            expect(visible?.object.parent).withContext(`length=${length}, yaw=${azimuth}, x=${x}`).toBe(hair.children[0]);
+            expect(visible?.object.parent, `length=${length}, yaw=${azimuth}, x=${x}`).toBe(hair.children[0]);
           }
         }
       }
@@ -375,7 +375,7 @@ describe('Character Studio experimental pigtail preset', () => {
           for (const x of [-.65, 0, .65]) {
             ray.set(swatch.root.localToWorld(new Vector3(x, height, -4)), rear);
             const [visible] = ray.intersectObjects([scalp, hair], true);
-            expect(visible?.object.parent).withContext(`length=${length}, height=${height}, x=${x}`).toBe(hair.children[0]);
+            expect(visible?.object.parent, `length=${length}, height=${height}, x=${x}`).toBe(hair.children[0]);
           }
         }
       }
@@ -537,7 +537,7 @@ describe('Character Studio experimental pigtail preset', () => {
       human.selectPreset(value);
       expect(human.root.getObjectByName('pigtail-standing-body')).toBe(standingBody);
       const head = standingBody.getObjectByName(EXPERIMENTAL_PIGTAIL_HEAD_ID)!;
-      expect(new Box3().setFromObject(collar, true).intersectsBox(new Box3().setFromObject(head, true))).toBeTrue();
+      expect(new Box3().setFromObject(collar, true).intersectsBox(new Box3().setFromObject(head, true))).toBe(true);
       for (const side of ['left', 'right']) {
         const boot = standingBody.getObjectByName(`pigtail-boot-${side}`)!;
         expect(new Box3().setFromObject(boot, true).min.y).toBeCloseTo(0, 6);
@@ -550,24 +550,24 @@ describe('Character Studio experimental pigtail preset', () => {
     const original = human.root.children[0];
     human.selectPreset(EXPERIMENTAL_PIGTAIL_HEAD_ID);
 
-    expect(original.visible).toBeFalse();
+    expect(original.visible).toBe(false);
     expect(human.controlGroups()).toEqual([]);
     expect(human.motions).toEqual([]);
     for (const azimuthRadians of [0, -Math.PI / 4, -Math.PI / 2]) {
       const options = { azimuthRadians, aspect: .8 };
       const whole = human.resolveFocusFraming('human-full-body', options);
       const head = human.resolveFocusFraming('human-head-hair', options);
-      expect(whole.inFrame).toBeTrue();
+      expect(whole.inFrame).toBe(true);
       expect(whole.worldMin[1]).toBeCloseTo(0, 3);
-      expect(head.inFrame).toBeTrue();
+      expect(head.inFrame).toBe(true);
       expect(head.worldMin[1]).toBeGreaterThan(.8);
       expect(head.worldMax[1]).toEqual(whole.worldMax[1]);
       expect(head.cameraDistance).toBeLessThan(whole.cameraDistance);
     }
 
     human.selectPreset(human.defaultPresetId);
-    expect(original.visible).toBeTrue();
-    expect(human.root.getObjectByName('pigtail-standing-body')?.visible).toBeFalse();
+    expect(original.visible).toBe(true);
+    expect(human.root.getObjectByName('pigtail-standing-body')?.visible).toBe(false);
     expect(human.controlGroups().length).toBeGreaterThan(0);
     expect(human.motions.length).toBeGreaterThan(0);
   });

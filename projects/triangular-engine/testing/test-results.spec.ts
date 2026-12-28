@@ -71,8 +71,8 @@ describe('test results model', () => {
     const cleanNew = run('lab@v1/t.json', '2026-10-20T11:00:00Z', { profile: 'headless-hardware', load: 'clean' });
     const pool = [clean, noisyOld, headed, noisyNew, cleanNew];
     expect(runLoad(clean)).toBe('unknown');
-    expect(sameCondition(clean, cleanNew)).toBeFalse();
-    expect(sameCondition(clean, headed)).toBeFalse();
+    expect(sameCondition(clean, cleanNew)).toBe(false);
+    expect(sameCondition(clean, headed)).toBe(false);
     // Same condition first, then the rest newest first; nothing is dropped.
     expect(baselineCandidates(pool, noisyNew).map((item) => item.file)).toEqual([noisyOld.file, cleanNew.file, headed.file, clean.file]);
     expect(defaultBaseline(pool, noisyNew)).toBeUndefined();
@@ -86,7 +86,7 @@ describe('test results model', () => {
     expect(Object.keys(changes)).toEqual(['orbit', 'ground']);
     expect(changes['orbit']['frameInterval (ms)'].change).toBeCloseTo(0.1, 6);
     expect(changes['ground']['frameInterval (ms)'].change).toBeCloseTo(-0.05, 6);
-    expect(changes['orbit']['frameInterval (ms)']).toEqual(jasmine.objectContaining({ median: 6.6, baseMedian: 6 }));
+    expect(changes['orbit']['frameInterval (ms)']).toEqual(expect.objectContaining({ median: 6.6, baseMedian: 6 }));
     expect(changes['orbit']['drawCalls (count)'].change).toBe(0);
     const zero = compareToBaseline({ cases: { orbit: scenario(1) } }, { cases: { orbit: { metrics: { 'frameInterval (ms)': metric(0, 0) }, failed: [], invalid: [] } } });
     expect(zero['orbit']['frameInterval (ms)'].change).toBeUndefined();

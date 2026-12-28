@@ -20,7 +20,7 @@ describe('AudioService', () => {
         {
           provide: LoaderService,
           useValue: {
-            loadAndCacheAudio: jasmine.createSpy('loadAndCacheAudio'),
+            loadAndCacheAudio: vi.fn(),
           },
         },
         AudioCacheService,
@@ -40,9 +40,9 @@ describe('AudioService', () => {
       expect(service.getBusVolume('voice')).toBe(1);
       expect(service.getBusVolume('ui')).toBe(1);
 
-      expect(service.isBusMuted('master')).toBeFalse();
-      expect(service.isBusMuted('music')).toBeFalse();
-      expect(service.isBusMuted('sfx')).toBeFalse();
+      expect(service.isBusMuted('master')).toBe(false);
+      expect(service.isBusMuted('music')).toBe(false);
+      expect(service.isBusMuted('sfx')).toBe(false);
     });
 
     it('sets and gets bus volume', () => {
@@ -55,10 +55,10 @@ describe('AudioService', () => {
 
     it('sets and gets bus mute state', () => {
       service.setBusMuted('music', true);
-      expect(service.isBusMuted('music')).toBeTrue();
+      expect(service.isBusMuted('music')).toBe(true);
 
       service.setBusMuted('music', false);
-      expect(service.isBusMuted('music')).toBeFalse();
+      expect(service.isBusMuted('music')).toBe(false);
     });
 
     it('computes effective volume based on bus and master multipliers', () => {

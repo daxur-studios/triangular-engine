@@ -50,12 +50,12 @@ describe('selector horizon cull', () => {
       const view = viewAt(altitude);
       on.select(view);
       off.select(view);
-      expect(on.stats.leaves).withContext(`${altitude} m`).toBe(off.stats.leaves);
+      expect(on.stats.leaves, `${altitude} m`).toBe(off.stats.leaves);
       expect(off.stats.horizonHidden).toBe(0);
       expect(off.stats.drawn).toBe(off.stats.leaves);
       const keyOf = (s: LodSelector, k: number): string => `${s.root[s.leaves[k]]}:${s.level[s.leaves[k]]}:${s.i[s.leaves[k]]}:${s.j[s.leaves[k]]}`;
       const set = (s: LodSelector): string => Array.from({ length: s.stats.leaves }, (_, k) => keyOf(s, k)).sort().join(' ');
-      expect(set(on)).withContext(`${altitude} m`).toBe(set(off));
+      expect(set(on), `${altitude} m`).toBe(set(off));
     }
   });
 
@@ -85,7 +85,7 @@ describe('selector horizon cull', () => {
               }
             }
           }
-          expect(visibleHidden).withContext(`bound ${heightBoundM} altitude ${altitude} direction ${direction}`).toBe(0);
+          expect(visibleHidden, `bound ${heightBoundM} altitude ${altitude} direction ${direction}`).toBe(0);
         }
       }
     }
@@ -97,7 +97,7 @@ describe('selector horizon cull', () => {
       const selector = new LodSelector(settings({ domain: small }));
       const r = 600_000 + altitude;
       selector.select({ camera: [0.3 * r, 0.9 * r, 0.31 * r].map((v) => (v * r) / Math.hypot(0.3 * r, 0.9 * r, 0.31 * r)) as Vec3, pixelAngle: PIXEL, frustum: new Float64Array(12) });
-      expect(selector.stats.horizonHidden / selector.stats.leaves).withContext(`${altitude} m`).toBeGreaterThan(0.1);
+      expect(selector.stats.horizonHidden / selector.stats.leaves, `${altitude} m`).toBeGreaterThan(0.1);
     }
   });
 

@@ -60,16 +60,16 @@ describe('AgentToolRegistry', () => {
     const { modelContext, registry } = setup();
     const remove = registry.register(echoTool());
 
-    expect(registry.hasModelContext).toBeTrue();
-    expect(modelContext.tools.has('echo')).toBeTrue();
+    expect(registry.hasModelContext).toBe(true);
+    expect(modelContext.tools.has('echo')).toBe(true);
     expect(registry.list().map((tool) => tool.name)).toEqual(['echo']);
 
     const result = await registry.call('echo', { a: 1 });
     expect(result.content[0]).toEqual({ type: 'text', text: '{"a":1}' });
 
     remove();
-    expect(registry.has('echo')).toBeFalse();
-    expect(modelContext.tools.has('echo')).toBeFalse();
+    expect(registry.has('echo')).toBe(false);
+    expect(modelContext.tools.has('echo')).toBe(false);
   });
 
   it('rejects duplicate names and returns error results instead of throwing', async () => {
@@ -79,11 +79,11 @@ describe('AgentToolRegistry', () => {
 
     registry.register({ ...echoTool('boom'), execute: () => { throw new Error('bad input'); } });
     const failed = await registry.call('boom');
-    expect(failed.isError).toBeTrue();
+    expect(failed.isError).toBe(true);
     expect(failed.content[0]).toEqual({ type: 'text', text: 'Tool "boom" failed: bad input' });
 
     const unknown = await registry.call('missing');
-    expect(unknown.isError).toBeTrue();
+    expect(unknown.isError).toBe(true);
     expect((unknown.content[0] as { text: string }).text).toContain('echo, boom');
   });
 
@@ -99,15 +99,15 @@ describe('AgentToolRegistry', () => {
     const forwarded = modelContext.tools.get('forward-boom');
     expect(forwarded).toBeDefined();
     const result = await forwarded!.execute({});
-    expect(result.isError).toBeTrue();
+    expect(result.isError).toBe(true);
     expect((result.content[0] as { text: string }).text).toContain('runtime boom');
   });
 
   it('works without a WebMCP runtime', () => {
     const { registry } = setup({ modelContext: false });
     registry.register(echoTool());
-    expect(registry.hasModelContext).toBeFalse();
-    expect(registry.has('echo')).toBeTrue();
+    expect(registry.hasModelContext).toBe(false);
+    expect(registry.has('echo')).toBe(true);
   });
 
   it('exposes a window handle when asked and removes it on destroy', async () => {
@@ -135,10 +135,10 @@ describe('EngineAgentToolHost', () => {
     const removeB = host.add(fakeTarget('b', 'cube-b'));
     expect(registry.list().map((tool) => tool.name)).toEqual([...ENGINE_AGENT_TOOL_NAMES]);
     expect([...modelContext.tools.keys()]).toEqual([...ENGINE_AGENT_TOOL_NAMES]);
-    for (const tool of registry.list()) expect(tool.annotations?.readOnlyHint).toBeTrue();
+    for (const tool of registry.list()) expect(tool.annotations?.readOnlyHint).toBe(true);
 
     removeA();
-    expect(registry.has('scene_inspect')).toBeTrue();
+    expect(registry.has('scene_inspect')).toBe(true);
     removeB();
     expect(registry.list()).toEqual([]);
     expect(modelContext.tools.size).toBe(0);
@@ -158,7 +158,7 @@ describe('EngineAgentToolHost', () => {
     expect(snapshot.objects.find((object) => object.name === 'cube-a')?.bounds).toBeDefined();
 
     const missing = await registry.call('engine_telemetry', { engine: 'c' });
-    expect(missing.isError).toBeTrue();
+    expect(missing.isError).toBe(true);
     expect((missing.content[0] as { text: string }).text).toContain('a, b');
 
     const telemetry = await registry.call('engine_telemetry', { engine: 'a' });
@@ -174,7 +174,7 @@ describe('EngineAgentToolHost', () => {
 
     const camera = await registry.call('camera_get');
     expect(camera.structuredContent).toEqual(
-      jasmine.objectContaining({ type: 'PerspectiveCamera', position: { x: 0, y: 2, z: 10 }, fov: 50 }),
+      expect.objectContaining({ type: 'PerspectiveCamera', position: { x: 0, y: 2, z: 10 }, fov: 50 }),
     );
 
     const shot = await registry.call('scene_screenshot', { format: 'image/png' });
@@ -188,7 +188,7 @@ describe('EngineAgentToolHost', () => {
     TestBed.inject(EngineAgentToolHost).add(target);
 
     const shot = await registry.call('scene_screenshot');
-    expect(shot.isError).toBeTrue();
+    expect(shot.isError).toBe(true);
   });
 
   it('bounds a large scene by default and through maxObjects', async () => {
@@ -214,7 +214,7 @@ describe('EngineAgentToolHost', () => {
     };
     expect(snapshot.objects.length).toBe(24);
     expect(snapshot.scene.totalObjectCount).toBe(300);
-    expect(snapshot.scene.truncated).toBeTrue();
+    expect(snapshot.scene.truncated).toBe(true);
 
     const capped = await registry.call('scene_inspect', { detail: 'deep', maxObjects: 40 });
     expect((capped.structuredContent as { objects: unknown[] }).objects.length).toBe(40);
@@ -245,9 +245,8 @@ describe('injectEngineAgentTools', () => {
       height: 600,
       fpsController: { formatTelemetryForAgent: () => 'wired telemetry' },
     } as unknown as EngineService;
-    const capture = jasmine
-      .createSpy('capture')
-      .and.resolveTo(new Blob([new Uint8Array([9])], { type: 'image/png' }));
+    const capture = vi.fn()
+      .mockResolvedValue(new Blob([new Uint8Array([9])], { type: 'image/png' }));
 
     TestBed.configureTestingModule({
       providers: [
@@ -267,8 +266,9 @@ describe('injectEngineAgentTools', () => {
     expect((await registry.call('engine_telemetry')).content[0]).toEqual({ type: 'text', text: 'wired telemetry' });
 
     await registry.call('scene_screenshot', { maxSize: 400, format: 'image/png' });
-    expect(capture).toHaveBeenCalledOnceWith(
-      jasmine.objectContaining({ engine: fakeEngine, resolution: { width: 400, height: 300 } }),
+    expect(capture).toHaveBeenCalledTimes(1);
+    expect(capture).toHaveBeenCalledWith(
+      expect.objectContaining({ engine: fakeEngine, resolution: { width: 400, height: 300 } }),
     );
 
     TestBed.resetTestingModule();

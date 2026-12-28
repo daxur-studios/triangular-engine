@@ -35,7 +35,7 @@ describe('capsule-dna', () => {
     expect(normalized.gazeAsymmetryYaw).toBe(1.2);
     expect(normalized.gazeAsymmetryPitch).toBe(-0.35);
     expect(normalized.noseScale).toBe(1.4);
-    expect(normalized.buckTeeth).toBeTrue();
+    expect(normalized.buckTeeth).toBe(true);
     expect(normalized.suitColor).toBe(DEFAULT_CAPSULE_DNA.suitColor);
   });
 

@@ -68,7 +68,7 @@ describe('contender B cube-sphere', () => {
     expect(-0.62).toBeGreaterThanOrEqual(t0);
     expect(-0.62).toBeLessThan(t1);
     const child = leafAt(d, 6);
-    expect(children(leaf).some(({ i, j }) => i === child.i && j === child.j)).toBeTrue();
+    expect(children(leaf).some(({ i, j }) => i === child.i && j === child.j)).toBe(true);
     // The east edge of face 0's east-most leaf is face 0's s = 1 edge: beyond it lies another face.
     const east = beyondEdge({ face: 0, level: 3, i: 7, j: 3 }, 1, 2);
     for (const point of east) expect(faceOf(point)).not.toBe(0);
@@ -97,7 +97,7 @@ describe('contender B leaf selection', () => {
         const neighbours = beyondEdge(leaf.key, edge, 4).map(holding);
         for (const neighbour of neighbours) expect(Math.abs(neighbour.key.level - leaf.key.level)).toBeLessThanOrEqual(1);
         const coarser = neighbours.some((neighbour) => neighbour.key.level < leaf.key.level);
-        expect(((leaf.coarserEdges >> edge) & 1) === 1).withContext(`${leaf.id} edge ${edge}`).toBe(coarser);
+        expect(((leaf.coarserEdges >> edge) & 1) === 1, `${leaf.id} edge ${edge}`).toBe(coarser);
       }
     }
   });
@@ -117,7 +117,7 @@ describe('contender B leaf selection', () => {
     expect(under?.key.level).toBe(deepest);
     expect(deepest).toBeGreaterThan(8);
     // The far side of the planet and the sky behind the camera are culled.
-    expect(selection.drawn.some((leaf) => leaf.key.face === 5)).toBeFalse();
+    expect(selection.drawn.some((leaf) => leaf.key.face === 5)).toBe(false);
     expect(selection.leaves.size).toBeGreaterThan(selection.drawn.length);
   });
 });
@@ -138,7 +138,7 @@ describe('contender B shell mesh', () => {
     const directed = new Map<string, number>();
     for (let t = 0; t < mesh.indices.length; t += 3) {
       const [a, b, c] = [vertex(mesh.indices[t]), vertex(mesh.indices[t + 1]), vertex(mesh.indices[t + 2])];
-      expect(a !== b && b !== c && a !== c).toBeTrue();
+      expect(a !== b && b !== c && a !== c).toBe(true);
       for (const [p, q] of [[a, b], [b, c], [c, a]]) directed.set(`${p}>${q}`, (directed.get(`${p}>${q}`) ?? 0) + 1);
     }
     let open = 0;

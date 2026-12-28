@@ -46,7 +46,7 @@ describe('WaterSurfaceComponent', () => {
     expect(scene.children.length).toBeGreaterThan(0);
     expect(
       scene.children.every((child) => child.name.startsWith('water-camera-lod-')),
-    ).toBeTrue();
+    ).toBe(true);
     expect(() => beforeRender$.next()).not.toThrow();
 
     fixture.destroy();
@@ -73,25 +73,25 @@ describe('WaterSurfaceComponent', () => {
         (child) =>
           (child as { material?: { wireframe?: boolean } }).material?.wireframe,
       ),
-    ).toBeTrue();
+    ).toBe(true);
 
     fixture.componentRef.setInput('domain', new SphereWaterDomain(100));
     fixture.detectChanges();
     expect(
       scene.children.some((child) => child.name === 'water-planetary-far-surface'),
-    ).toBeTrue();
+    ).toBe(true);
     expect(
       scene.children.filter((child) => child.name.startsWith('water-camera-lod-')),
-    ).toHaveSize(planeDetailMeshes.length);
+    ).toHaveLength(planeDetailMeshes.length);
 
     fixture.componentRef.setInput('domain', new PlaneWaterDomain());
     fixture.detectChanges();
     expect(
       scene.children.some((child) => child.name === 'water-planetary-far-surface'),
-    ).toBeFalse();
+    ).toBe(false);
     expect(
       scene.children.filter((child) => child.name.startsWith('water-camera-lod-')),
-    ).toHaveSize(planeDetailMeshes.length);
+    ).toHaveLength(planeDetailMeshes.length);
   });
 
   it('can render without replacing a simulation-owned water body', () => {

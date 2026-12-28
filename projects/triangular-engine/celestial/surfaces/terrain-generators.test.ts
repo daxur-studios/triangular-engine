@@ -129,7 +129,7 @@ describe('ridged-fractal-3d generator', () => {
           sampleSurface(RIDGED_BODY, direction).elevationM !==
           sampleSurface(otherBody, direction).elevationM,
       ),
-    ).toBeTrue();
+    ).toBe(true);
   });
 
   it('rejects an invalid ridgeExponent', () => {
@@ -151,8 +151,8 @@ describe('continental-3d generator', () => {
         (direction) => sampler.sample(direction).elevationM,
       ),
     );
-    expect([...output].some((elevationM) => elevationM < 0)).toBeTrue();
-    expect([...output].some((elevationM) => elevationM > 0)).toBeTrue();
+    expect([...output].some((elevationM) => elevationM < 0)).toBe(true);
+    expect([...output].some((elevationM) => elevationM > 0)).toBe(true);
     expect(
       sampleSurface(structuredClone(CONTINENTAL_BODY), SAMPLE_DIRECTIONS[0]),
     ).toEqual(sampleSurface(CONTINENTAL_BODY, SAMPLE_DIRECTIONS[0]));
@@ -185,10 +185,10 @@ describe('continental-3d generator', () => {
       pairs.every(
         ([varied, uniform]) => Math.sign(varied) === Math.sign(uniform),
       ),
-    ).toBeTrue();
+    ).toBe(true);
     expect(
       pairs.some(([varied, uniform]) => Math.abs(varied - uniform) > 1),
-    ).toBeTrue();
+    ).toBe(true);
   });
 
   it('validates malformed continental parameters', () => {
@@ -228,7 +228,7 @@ describe('crater-field-3d generator', () => {
     for (let index = 0; index < SAMPLE_DIRECTIONS.length; index += 1) {
       const scalar = sampler.sample(SAMPLE_DIRECTIONS[index]).elevationM;
       expect(output[index]).toBe(scalar);
-      expect(Number.isFinite(scalar)).toBeTrue();
+      expect(Number.isFinite(scalar)).toBe(true);
     }
   });
 
@@ -383,7 +383,7 @@ describe('terrace-fractal-3d generator', () => {
     const sampler = createSurfaceSampler(TERRACE_BODY);
     for (const direction of SAMPLE_DIRECTIONS) {
       const elevationM = sampler.sample(direction).elevationM;
-      expect(Number.isFinite(elevationM)).toBeTrue();
+      expect(Number.isFinite(elevationM)).toBe(true);
       expect(elevationM).toBeGreaterThanOrEqual(0);
       expect(elevationM).toBeLessThanOrEqual(1_200);
     }
@@ -442,7 +442,7 @@ describe('canyon-3d generator', () => {
     const sampler = createSurfaceSampler(CANYON_BODY);
     for (const direction of SAMPLE_DIRECTIONS) {
       const elevationM = sampler.sample(direction).elevationM;
-      expect(Number.isFinite(elevationM)).toBeTrue();
+      expect(Number.isFinite(elevationM)).toBe(true);
       expect(elevationM).toBeLessThanOrEqual(0);
       expect(elevationM).toBeGreaterThanOrEqual(-800);
     }
@@ -498,7 +498,7 @@ describe('dunes-3d generator', () => {
     const sampler = createSurfaceSampler(DUNES_BODY);
     for (const direction of SAMPLE_DIRECTIONS) {
       const elevationM = sampler.sample(direction).elevationM;
-      expect(Number.isFinite(elevationM)).toBeTrue();
+      expect(Number.isFinite(elevationM)).toBe(true);
       expect(elevationM).toBeGreaterThanOrEqual(0);
       expect(elevationM).toBeLessThanOrEqual(75);
     }
@@ -565,7 +565,7 @@ describe('domain warp support', () => {
           unwarpedSampler.sample(dir).elevationM !==
           warpedSampler.sample(dir).elevationM,
       ),
-    ).toBeTrue();
+    ).toBe(true);
   });
 });
 

@@ -163,7 +163,7 @@ describe('development-map app adapter', () => {
     });
     expect(document.scope?.current).toEqual({ done: 1, total: 2, percent: 50 });
     expect(document.scope?.acceptedGrowth).toBe(1);
-    expect(example.evidence[0].stale).toBeTrue();
+    expect(example.evidence[0].stale).toBe(true);
     expect(example.evidence[0].performanceVerdict).toBe('unassessed');
     expect(example.evidence[0].metrics[0]).toEqual({
       name: 'shoreline · frameInterval',

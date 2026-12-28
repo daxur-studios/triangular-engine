@@ -66,10 +66,7 @@ describe('RubberHoseLimbMesh geometry', () => {
     limb.dispose();
 
     expect(report.total).toBeGreaterThan(0);
-    expect(report.inward)
-      .withContext(
-        `${report.inward}/${report.total} inside-out triangles: ${report.offenders.join(', ')}`,
-      )
+    expect(report.inward, `${report.inward}/${report.total} inside-out triangles: ${report.offenders.join(', ')}`)
       .toBe(0);
   });
 
@@ -87,10 +84,7 @@ describe('RubberHoseLimbMesh geometry', () => {
     limb.dispose();
 
     expect(report.total).toBeGreaterThan(0);
-    expect(report.inward)
-      .withContext(
-        `${report.inward}/${report.total} inside-out triangles: ${report.offenders.join(', ')}`,
-      )
+    expect(report.inward, `${report.inward}/${report.total} inside-out triangles: ${report.offenders.join(', ')}`)
       .toBe(0);
   });
 });

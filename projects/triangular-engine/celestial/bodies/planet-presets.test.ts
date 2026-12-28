@@ -57,7 +57,7 @@ describe('Planet Presets catalog', () => {
       const sampler = createSurfaceSampler(CANYON_PLANET);
       for (const dir of SAMPLE_DIRECTIONS) {
         const elev = sampler.sample(dir).elevationM;
-        expect(Number.isFinite(elev)).toBeTrue();
+        expect(Number.isFinite(elev)).toBe(true);
       }
     });
 
@@ -71,7 +71,7 @@ describe('Planet Presets catalog', () => {
       expect(ARCHIPELAGO_PLANET.terrain?.ocean?.depthFalloffM).toBe(800);
       const sampler = createSurfaceSampler(ARCHIPELAGO_PLANET);
       const sample = sampler.sample([1, 0, 0]);
-      expect(Number.isFinite(sample.elevationM)).toBeTrue();
+      expect(Number.isFinite(sample.elevationM)).toBe(true);
     });
   });
 

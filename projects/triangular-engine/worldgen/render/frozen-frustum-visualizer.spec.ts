@@ -43,8 +43,8 @@ describe('createFrozenFrustumVisualizer', () => {
     camera.updateMatrixWorld(true);
     helper.update();
     expect(helper.camera).not.toBe(camera);
-    expect(helper.camera.matrixWorld.equals(matrix)).toBeTrue();
-    expect(helper.camera.projectionMatrix.equals(projection)).toBeTrue();
+    expect(helper.camera.matrixWorld.equals(matrix)).toBe(true);
+    expect(helper.camera.projectionMatrix.equals(projection)).toBe(true);
     expect(Array.from(volume.geometry.getAttribute('position').array)).toEqual(vertices);
     expect((helper.camera as PerspectiveCamera).near).toBe(0.5);
     expect((helper.camera as PerspectiveCamera).far).toBeLessThan(camera.far);
@@ -82,10 +82,10 @@ describe('createFrozenFrustumVisualizer', () => {
     const disposals = visualizer.group.children.flatMap((child) => {
       const object = child as Mesh | LineSegments;
       const materials = Array.isArray(object.material) ? object.material : [object.material];
-      for (const material of materials) expect(material.depthWrite).toBeFalse();
+      for (const material of materials) expect(material.depthWrite).toBe(false);
       return [
-        spyOn(object.geometry, 'dispose').and.callThrough(),
-        ...materials.map((material) => spyOn(material, 'dispose').and.callThrough()),
+        vi.spyOn(object.geometry, 'dispose'),
+        ...materials.map((material) => vi.spyOn(material, 'dispose')),
       ];
     });
     visualizer.dispose();

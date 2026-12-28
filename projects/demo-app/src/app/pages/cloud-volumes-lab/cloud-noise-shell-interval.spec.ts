@@ -56,7 +56,7 @@ describe('shellIntervals', () => {
         const current = length(interval(altitude, pitch));
         // A metre of altitude may only change the visible length by a bounded amount (near-tangent rays are steep but smooth;
         // the original bug jumped by 1000+ m).
-        expect(Math.abs(current - previous)).toBeLessThan(150, `pitch ${pitch} altitude ${altitude}`);
+        expect(Math.abs(current - previous), `pitch ${pitch} altitude ${altitude}`).toBeLessThan(150);
         previous = current;
       }
     }
@@ -64,7 +64,7 @@ describe('shellIntervals', () => {
 
   it('shows the same shell just under and just over the cloud floor', () => {
     for (let pitch = -10; pitch <= 40; pitch += 2) {
-      expect(Math.abs(length(interval(149.9, pitch)) - length(interval(150.1, pitch)))).toBeLessThan(60, `pitch ${pitch}`);
+      expect(Math.abs(length(interval(149.9, pitch)) - length(interval(150.1, pitch))), `pitch ${pitch}`).toBeLessThan(60);
     }
   });
 

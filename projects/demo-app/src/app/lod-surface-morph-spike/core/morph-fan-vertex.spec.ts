@@ -130,7 +130,7 @@ describe('morph-fan-vertex: the polar vertex through P2 (the CPU twin of the ver
     const f32 = polarError(FLOAT32_LIB, s, 3);
     // The camera is 2 m up and 55 km from the pole: the polar vertices near it are far in metres, the error stays a small share of the distance.
     expect(f32.pixels).toBeLessThan(0.5);
-    expect(Number.isFinite(f32.metres)).toBeTrue();
+    expect(Number.isFinite(f32.metres)).toBe(true);
   });
 });
 

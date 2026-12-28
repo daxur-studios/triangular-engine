@@ -40,7 +40,7 @@ describe('star field', () => {
     expect(starHash(1)).toBe(starHash(1));
     expect(starHash(1)).not.toBe(starHash(2));
     for (const x of [1, 12345, 0x7fffffff, 0xffffffff]) {
-      expect(Number.isInteger(starHash(x))).toBeTrue();
+      expect(Number.isInteger(starHash(x))).toBe(true);
       expect(starHash(x)).toBeGreaterThanOrEqual(0);
       expect(starHash(x)).toBeLessThan(2 ** 32);
     }
@@ -104,7 +104,7 @@ describe('star field', () => {
       if (expected[1] > 1e-3) lit++;
       for (let ch = 0; ch < 3; ch++) {
         const got = out[k * 4 + ch];
-        expect(Math.abs(got - expected[ch])).withContext(`case ${k} channel ${ch}`).toBeLessThan(1e-3 + 0.01 * expected[ch]);
+        expect(Math.abs(got - expected[ch]), `case ${k} channel ${ch}`).toBeLessThan(1e-3 + 0.01 * expected[ch]);
       }
     });
     // The centres and near flanks are lit, so the comparison is not of zeros alone.

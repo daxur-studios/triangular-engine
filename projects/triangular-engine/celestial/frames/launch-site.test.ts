@@ -105,7 +105,7 @@ describe('launchSitePose', () => {
       Math.abs(baseForward[0] - yawedForward[0]) > 1e-6 ||
       Math.abs(baseForward[1] - yawedForward[1]) > 1e-6 ||
       Math.abs(baseForward[2] - yawedForward[2]) > 1e-6;
-    expect(differs).toBeTrue();
+    expect(differs).toBe(true);
   });
 
   it('keeps local up radial at an arbitrary latitude and longitude', () => {

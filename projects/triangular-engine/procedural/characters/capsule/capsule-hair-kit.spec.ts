@@ -94,13 +94,9 @@ describe('Capsule facial hair geometry', () => {
       const report = measureTree(kit.facialHairGroup);
       kit.dispose();
 
-      expect(report.total)
-        .withContext(`${facialHairId} produced no triangles`)
+      expect(report.total, `${facialHairId} produced no triangles`)
         .toBeGreaterThan(0);
-      expect(report.inward)
-        .withContext(
-          `${facialHairId} has ${report.inward}/${report.total} inside-out triangles: ${report.offenders.join(', ')}`,
-        )
+      expect(report.inward, `${facialHairId} has ${report.inward}/${report.total} inside-out triangles: ${report.offenders.join(', ')}`)
         .toBe(0);
     }
   });

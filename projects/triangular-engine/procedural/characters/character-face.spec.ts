@@ -53,6 +53,6 @@ describe('character-face', () => {
   });
 
   it('covers exactly the names the body mesh authorizes', () => {
-    expect(CHARACTER_FACE_MORPH_NAMES).toHaveSize(7);
+    expect(CHARACTER_FACE_MORPH_NAMES).toHaveLength(7);
   });
 });

@@ -44,7 +44,7 @@ function makeHost(override: Partial<PlanetSceneTestHost> = {}, state: { read?: (
     environment: () => ({ 'gpu.description': 'test adapter', 'gpu.vendor': 'test', 'planet.radiusM': 600_000 }),
     ...override,
   } as unknown as PlanetSceneTestHost;
-  spyOn(performance, 'now').and.callFake(() => now);
+  vi.spyOn(performance, 'now').mockImplementation(() => now);
   const context = {
     mode: 'quick', repetition: 1, signal: new AbortController().signal,
     wait: (ms: number) => {
@@ -66,15 +66,15 @@ describe('planet-scene visual suite', () => {
     expect(() => validateTestHistory(PLANET_SCENE_RUNNER_SUITES)).not.toThrow();
     expect(PLANET_SCENE_VISUAL_V1.purpose).toBe('functional');
     expect(PLANET_SCENE_VISUAL_V1.scenarios.map((scenario) => scenario.id)).toEqual(['descent-full-stack', 'morph-sweep-full-stack']);
-    expect(PLANET_SCENE_VISUAL_V1.scenarios.every((scenario) => scenario.settings.motion !== undefined && !scenario.budgets)).toBeTrue();
+    expect(PLANET_SCENE_VISUAL_V1.scenarios.every((scenario) => scenario.settings.motion !== undefined && !scenario.budgets)).toBe(true);
     expect(PLANET_SCENE_RUNNER_SUITES.at(-1)).toBe(PLANET_SCENE_TEST_HISTORY[4]);
   });
 
   it('v5 sweeps the morph at each pose with the cubes in and the camera on the bend, and the older cases have neither', () => {
     const sweeps = PLANET_SCENE_VISUAL_V5.scenarios.filter((scenario) => scenario.settings.motion === 'morphSweep');
     expect(sweeps.map((scenario) => scenario.settings.pose)).toEqual(['orbit', 'mid-20km', 'ground']);
-    expect(PLANET_SCENE_VISUAL_V5.scenarios.every((scenario) => scenario.settings.followBend && scenario.settings.references)).toBeTrue();
-    expect(PLANET_SCENE_VISUAL_V1.scenarios.some((scenario) => scenario.settings.followBend || scenario.settings.references)).toBeFalse();
+    expect(PLANET_SCENE_VISUAL_V5.scenarios.every((scenario) => scenario.settings.followBend && scenario.settings.references)).toBe(true);
+    expect(PLANET_SCENE_VISUAL_V1.scenarios.some((scenario) => scenario.settings.followBend || scenario.settings.references)).toBe(false);
     expect(settingsMismatches({ ...DEFAULT_PLANET_SCENE_SETTINGS, followBend: false }, DEFAULT_PLANET_SCENE_SETTINGS)).toEqual([]);
     expect(settingsMismatches({ ...DEFAULT_PLANET_SCENE_SETTINGS, references: true }, DEFAULT_PLANET_SCENE_SETTINGS)).toEqual([
       'references: expected false, found true',
@@ -102,11 +102,11 @@ describe('Plan 059 G5 planet-scene suite', () => {
     expect(new Set(ids).size).toBe(ids.length);
     for (const scenario of SUITE.scenarios) {
       expect(JSON.parse(JSON.stringify(scenario.settings))).toEqual(scenario.settings);
-      expect(scenario.settings.terrain).withContext(scenario.id).toBeTrue();
-      expect(scenario.settings.atmosphere).withContext(scenario.id).toBe(!scenario.id.endsWith('atmosphere-off'));
+      expect(scenario.settings.terrain, scenario.id).toBe(true);
+      expect(scenario.settings.atmosphere, scenario.id).toBe(!scenario.id.endsWith('atmosphere-off'));
     }
     expect(SUITE.purpose).toBe('performance');
-    expect(SUITE.requiresVisualReview).toBeTrue();
+    expect(SUITE.requiresVisualReview).toBe(true);
   });
 
   it('keeps v1 as it was shared: the same seven cases with the same settings, all at morph 0', () => {
@@ -114,8 +114,8 @@ describe('Plan 059 G5 planet-scene suite', () => {
     expect(v1.title).toContain('G5');
     expect(v1.scenarios.map((scenario) => scenario.id)).toEqual(V1_IDS);
     for (const scenario of v1.scenarios) {
-      expect(scenario.settings.morph).withContext(scenario.id).toBe(0);
-      expect(SUITE.scenarios.find((item) => item.id === scenario.id)?.settings).withContext(scenario.id).toEqual(scenario.settings);
+      expect(scenario.settings.morph, scenario.id).toBe(0);
+      expect(SUITE.scenarios.find((item) => item.id === scenario.id)?.settings, scenario.id).toEqual(scenario.settings);
     }
   });
 
@@ -126,9 +126,9 @@ describe('Plan 059 G5 planet-scene suite', () => {
     ];
     for (const [id, pose, morph] of morphs) {
       const scenario = scenarioOf(id);
-      expect(scenario.settings).withContext(id).toEqual({ ...DEFAULT_PLANET_SCENE_SETTINGS, pose: pose as PlanetSceneTestSettings['pose'], morph });
-      expect(scenario.settings.motion).withContext(id).toBeUndefined();
-      expect(scenario.label).withContext(id).toMatch(/morph/);
+      expect(scenario.settings, id).toEqual({ ...DEFAULT_PLANET_SCENE_SETTINGS, pose: pose as PlanetSceneTestSettings['pose'], morph });
+      expect(scenario.settings.motion, id).toBeUndefined();
+      expect(scenario.label, id).toMatch(/morph/);
       expect(scenario.durationMs).toBe(scenarioOf('orbit').durationMs);
     }
     expect(scenarioOf('orbit-morph-0.5').label).toBe('orbit · morph 0.5');
@@ -162,12 +162,12 @@ describe('Plan 059 G5 planet-scene suite', () => {
       ['orbit-plain', 'orbit-atmosphere-off'], ['orbit-morph-0.5-plain', 'orbit-morph-0.5-atmosphere-off'],
       ['orbit-morph-1-plain', 'orbit-morph-1-atmosphere-off'], ['ground-morph-1-plain', 'ground-morph-1-atmosphere-off'],
     ] as const) {
-      expect(of(plain).settings).withContext(plain).toEqual({ ...of(partner).settings, plainMaterial: true });
-      expect(of(partner).settings.plainMaterial).withContext(partner).toBeUndefined();
+      expect(of(plain).settings, plain).toEqual({ ...of(partner).settings, plainMaterial: true });
+      expect(of(partner).settings.plainMaterial, partner).toBeUndefined();
       expect(of(plain).durationMs).toBe(of(partner).durationMs);
     }
     // The older suites are unchanged: none of their cases names the plain material.
-    for (const scenario of SUITE.scenarios) expect(scenario.settings.plainMaterial).withContext(scenario.id).toBeUndefined();
+    for (const scenario of SUITE.scenarios) expect(scenario.settings.plainMaterial, scenario.id).toBeUndefined();
   });
 
   it('keeps v5 as v4 unchanged plus the layer ladder, the air pairs and two full-stack motion cases', () => {
@@ -175,10 +175,10 @@ describe('Plan 059 G5 planet-scene suite', () => {
     expect(() => validateTestHistory(PLANET_SCENE_TEST_HISTORY)).not.toThrow();
     const ids = V5.scenarios.map((scenario) => scenario.id);
     expect(ids.slice(0, V4.scenarios.length)).toEqual(V4.scenarios.map((scenario) => scenario.id));
-    for (const old of V4.scenarios) expect(V5.scenarios.find((item) => item.id === old.id)).withContext(old.id).toEqual(old);
+    for (const old of V4.scenarios) expect(V5.scenarios.find((item) => item.id === old.id), old.id).toEqual(old);
     expect(new Set(ids).size).toBe(ids.length);
     expect(V5.purpose).toBe('performance');
-    expect(V5.requiresVisualReview).toBeTrue();
+    expect(V5.requiresVisualReview).toBe(true);
     expect(V5.ablation?.metrics).toEqual(['gpuPassTotal']);
     expect(ids.slice(-2)).toEqual(['descent-full-stack', 'morph-sweep-full-stack']);
   });
@@ -189,13 +189,13 @@ describe('Plan 059 G5 planet-scene suite', () => {
       for (const step of ['air', 'clouds', 'water'] as const) {
         const group = `ladder-${view}-${step}`;
         const cases = V5.scenarios.filter((item) => item.ablation?.group === group);
-        expect(cases.map((item) => item.ablation?.arm)).withContext(group).toEqual(['A', 'B', 'A', 'B']);
+        expect(cases.map((item) => item.ablation?.arm), group).toEqual(['A', 'B', 'A', 'B']);
         const [a, b] = cases;
         expect(a.settings.morph).toBe(0);
         expect(a.settings.pose).toBe(b.settings.pose);
         const key = added[step];
-        expect(a.settings[key] ?? (key === 'clouds')).withContext(group).toBeFalse();
-        expect(b.settings[key] ?? (key === 'clouds')).withContext(group).toBeTrue();
+        expect(a.settings[key] ?? (key === 'clouds'), group).toBe(false);
+        expect(b.settings[key] ?? (key === 'clouds'), group).toBe(true);
       }
     }
     expect(V5.scenarios.find((item) => item.id === 'ladder-coast-air-A1')?.settings.pose).toBe('coast');
@@ -207,10 +207,10 @@ describe('Plan 059 G5 planet-scene suite', () => {
     expect(groups).toEqual(['air-orbit-morph-0', 'air-orbit-morph-0.25', 'air-orbit-morph-0.5', 'air-orbit-morph-1', 'air-20km-morph-0', 'air-20km-morph-0.5']);
     for (const group of groups) {
       const [a, b] = V5.scenarios.filter((item) => item.ablation?.group === group);
-      expect(a.settings.atmosphere).toBeFalse();
-      expect(b.settings.atmosphere).toBeTrue();
-      expect(a.settings.clouds).toBeTrue();
-      expect(b.settings.water ?? false).toBeFalse();
+      expect(a.settings.atmosphere).toBe(false);
+      expect(b.settings.atmosphere).toBe(true);
+      expect(a.settings.clouds).toBe(true);
+      expect(b.settings.water ?? false).toBe(false);
       expect(a.settings.morph).toBe(b.settings.morph);
     }
   });
@@ -222,17 +222,17 @@ describe('Plan 059 G5 planet-scene suite', () => {
     expect(median('ladder-orbit-water-A1')).toBeUndefined();
     for (const id of ['descent-full-stack', 'morph-sweep-full-stack']) {
       const scenario = V5.scenarios.find((item) => item.id === id);
-      expect(scenario?.budgets).withContext(id).toEqual({ gpuPassTotal: { p95: 7 }, selectionCpu: { p95: 4 } });
+      expect(scenario?.budgets, id).toEqual({ gpuPassTotal: { p95: 7 }, selectionCpu: { p95: 4 } });
     }
-    expect(V5.scenarios.find((item) => item.id === 'descent-full-stack')?.settings.water).toBeTrue();
-    expect(V5.scenarios.find((item) => item.id === 'morph-sweep-full-stack')?.settings.water).toBeFalse();
+    expect(V5.scenarios.find((item) => item.id === 'descent-full-stack')?.settings.water).toBe(true);
+    expect(V5.scenarios.find((item) => item.id === 'morph-sweep-full-stack')?.settings.water).toBe(false);
   });
 
   it('treats omitted clouds as on and omitted water as off, and names a mismatch', () => {
     expect(settingsMismatches(DEFAULT_PLANET_SCENE_SETTINGS, { ...DEFAULT_PLANET_SCENE_SETTINGS, clouds: true, water: false })).toEqual([]);
     expect(settingsMismatches(DEFAULT_PLANET_SCENE_SETTINGS, { ...DEFAULT_PLANET_SCENE_SETTINGS, clouds: false })).toEqual(['clouds: expected false, found true']);
     expect(settingsMismatches(DEFAULT_PLANET_SCENE_SETTINGS, { ...DEFAULT_PLANET_SCENE_SETTINGS, water: true })).toEqual(['water: expected true, found false']);
-    for (const scenario of SUITE.scenarios) expect(scenario.settings.clouds ?? scenario.settings.water).withContext(scenario.id).toBeUndefined();
+    for (const scenario of SUITE.scenarios) expect(scenario.settings.clouds ?? scenario.settings.water, scenario.id).toBeUndefined();
   });
 
   it('launches v5 by its exact version', () => {
@@ -252,7 +252,7 @@ describe('Plan 059 G5 planet-scene suite', () => {
     expect(scenarioOf('yaw-360').settings.motion).toBe('yaw360');
     expect(scenarioOf('morph-sweep').settings.motion).toBe('morphSweep');
     const still = ['orbit', 'mid-20km', 'ground', 'orbit-atmosphere-off', 'ground-atmosphere-off', 'orbit-morph-0.5', 'orbit-morph-1', 'ground-morph-0.5', 'ground-morph-1'];
-    for (const id of still) expect(scenarioOf(id).settings.motion).withContext(id).toBeUndefined();
+    for (const id of still) expect(scenarioOf(id).settings.motion, id).toBeUndefined();
     expect(scenarioOf('descent').quickMs).toBeLessThan(scenarioOf('descent').durationMs);
   });
 
@@ -271,7 +271,7 @@ describe('Plan 059 G5 planet-scene suite', () => {
     expect(parseTestLaunch(new URL(batch), PLANET_SCENE_TEST_HISTORY)?.cases).toEqual([{ suiteId: 'planet-scene', suiteVersion: 3, scenarioId: 'orbit' }]);
     for (const scenario of SUITE.scenarios) {
       const link = buildTestBatchLaunchUrl(BASE, [{ suiteId: 'planet-scene', suiteVersion: 3, scenarioId: scenario.id }], 'visible-browser', 1, 'quick');
-      expect(parseTestLaunch(new URL(link), PLANET_SCENE_TEST_HISTORY)?.cases?.length).withContext(scenario.id).toBe(1);
+      expect(parseTestLaunch(new URL(link), PLANET_SCENE_TEST_HISTORY)?.cases?.length, scenario.id).toBe(1);
     }
   });
 
@@ -291,7 +291,7 @@ describe('Plan 059 G5 planet-scene cameras', () => {
   it('stands the three poses on the planet at their altitudes', () => {
     for (const [id, altitude] of [['orbit', ORBIT_ALTITUDE_M], ['mid-20km', MID_ALTITUDE_M], ['ground', EYE_ALTITUDE_M]] as const) {
       const camera = resolvePlanetCamera(planetPoseView(id), PLANET_RADIUS_M, 0);
-      expect(Math.hypot(...camera.position)).withContext(id).toBeCloseTo(PLANET_RADIUS_M + altitude, 6);
+      expect(Math.hypot(...camera.position), id).toBeCloseTo(PLANET_RADIUS_M + altitude, 6);
       expect(camera.clearanceM).toBe(altitude);
     }
     expect(planetPoseView('orbit').pitchRad).toBe(ORBIT_PITCH_RAD);
@@ -440,12 +440,12 @@ describe('Plan 059 G5 planet-scene adapter', () => {
         if (queue.length && now() >= queue[0]) { queue.shift(); error = TIMEOUT; }
         return result;
       };
-      await expectAsync(createPlanetSceneTestAdapter(made.host).ready!(made.context, orbit)).toBeRejectedWithError(/at most 3 tolerated/);
+      await expect(createPlanetSceneTestAdapter(made.host).ready!(made.context, orbit)).rejects.toThrow(/at most 3 tolerated/);
     });
 
     it('still throws on any other engine error', async () => {
       const made = makeHost({ errors: () => 'render: boom' });
-      await expectAsync(createPlanetSceneTestAdapter(made.host).ready!(made.context, orbit)).toBeRejectedWithError('render: boom');
+      await expect(createPlanetSceneTestAdapter(made.host).ready!(made.context, orbit)).rejects.toThrow('render: boom');
     });
   });
 
@@ -454,18 +454,18 @@ describe('Plan 059 G5 planet-scene adapter', () => {
       const made = makeHost();
       const observation = await createPlanetSceneTestAdapter(made.host).measure(orbit, made.context);
       const names = observation.metrics?.map((metric) => metric.name);
-      expect(names).toEqual(jasmine.arrayContaining([
+      expect(names).toEqual(expect.arrayContaining([
         'selectionCpu', 'leaves', 'drawnLeaves', 'surfaceTriangles', 'rendererTriangles', 'drawCalls', 'frameInterval',
         'gpuScenePass', 'gpuOutputPass', 'gpuFullscreenPasses', 'gpuPassTotal',
       ]));
       expect(observation.metrics?.find((metric) => metric.name === 'drawCalls')?.samples).toEqual([2]);
       expect(observation.details?.['clouds']).toBe('shell');
       expect(observation.details?.['gpuAdapter']).toBe('test adapter');
-      expect(observation.checks?.every((check) => check.passed)).toBeTrue();
-      expect(observation.limitations?.some((line) => /far shell/.test(line))).toBeTrue();
-      expect(observation.limitations?.some((line) => /bends the terrain into the map/.test(line))).toBeTrue();
-      expect(observation.limitations?.some((line) => /sky is the globe/.test(line))).toBeTrue();
-      expect(observation.limitations?.some((line) => /morph is 0/.test(line))).toBeFalse();
+      expect(observation.checks?.every((check) => check.passed)).toBe(true);
+      expect(observation.limitations?.some((line) => /far shell/.test(line))).toBe(true);
+      expect(observation.limitations?.some((line) => /bends the terrain into the map/.test(line))).toBe(true);
+      expect(observation.limitations?.some((line) => /sky is the globe/.test(line))).toBe(true);
+      expect(observation.limitations?.some((line) => /morph is 0/.test(line))).toBe(false);
     });
 
     it('checks the morph of a morph case: a page that keeps the globe fails the state check', async () => {
@@ -473,7 +473,7 @@ describe('Plan 059 G5 planet-scene adapter', () => {
       const made = makeHost({}, { read: () => ({ ...DEFAULT_PLANET_SCENE_SETTINGS, morph: 0 }) });
       const observation = await createPlanetSceneTestAdapter(made.host).measure(morph1, made.context);
       const check = observation.checks?.find((item) => item.name === 'Scenario state applied as specified');
-      expect(check?.passed).toBeFalse();
+      expect(check?.passed).toBe(false);
       expect(check?.detail).toBe('morph: expected 1, found 0');
     });
 
@@ -481,7 +481,7 @@ describe('Plan 059 G5 planet-scene adapter', () => {
       const morph05 = scenarioOf('ground-morph-0.5');
       const made = makeHost({}, { read: () => morph05.settings });
       const observation = await createPlanetSceneTestAdapter(made.host).measure(morph05, made.context);
-      expect(observation.checks?.every((check) => check.passed)).toBeTrue();
+      expect(observation.checks?.every((check) => check.passed)).toBe(true);
       expect(observation.details?.['motionSeconds']).toBeUndefined();
     });
 
@@ -500,8 +500,8 @@ describe('Plan 059 G5 planet-scene adapter', () => {
       }, { read: () => ({ ...DEFAULT_PLANET_SCENE_SETTINGS, morph, ...(progress !== undefined ? { motion: 'morphSweep' as const } : {}) }) });
       const scenario = scenarioOf('morph-sweep');
       const observation = await createPlanetSceneTestAdapter(made.host).measure(scenario, made.context);
-      expect(observation.checks?.find((check) => check.name === 'Scenario state applied as specified')?.passed).toBeTrue();
-      expect(observation.checks?.find((check) => check.name.startsWith('No rebuild storm'))?.passed).toBeTrue();
+      expect(observation.checks?.find((check) => check.name === 'Scenario state applied as specified')?.passed).toBe(true);
+      expect(observation.checks?.find((check) => check.name.startsWith('No rebuild storm'))?.passed).toBe(true);
       expect(seen[0]).toBe(0);
       expect(seen[seen.length - 1]).toBe(0);
       expect(Math.max(...seen)).toBeGreaterThan(0.99);
@@ -525,27 +525,27 @@ describe('Plan 059 G5 planet-scene adapter', () => {
     it('fails the state check when the page shows other settings', async () => {
       const made = makeHost({}, { read: () => ({ ...DEFAULT_PLANET_SCENE_SETTINGS, atmosphere: false }) });
       const observation = await createPlanetSceneTestAdapter(made.host).measure(orbit, made.context);
-      expect(observation.checks?.find((check) => check.name === 'Scenario state applied as specified')?.passed).toBeFalse();
+      expect(observation.checks?.find((check) => check.name === 'Scenario state applied as specified')?.passed).toBe(false);
     });
 
     it('fails a readback timeout inside the measured window', async () => {
       const made = makeHost({ errors: () => TIMEOUT });
       const observation = await createPlanetSceneTestAdapter(made.host).measure(orbit, made.context);
-      expect(observation.checks?.find((check) => check.name === 'No engine or console error')?.passed).toBeFalse();
+      expect(observation.checks?.find((check) => check.name === 'No engine or console error')?.passed).toBe(false);
     });
 
     it('flags a software renderer as functional evidence only', async () => {
       const made = makeHost({ environment: () => ({ 'gpu.software': true }) });
       const observation = await createPlanetSceneTestAdapter(made.host).measure(orbit, made.context);
-      expect(observation.validityIssues?.some((line) => /Software renderer/.test(line))).toBeTrue();
+      expect(observation.validityIssues?.some((line) => /Software renderer/.test(line))).toBe(true);
     });
 
     it('does not ask for terrain figures when the terrain is off', async () => {
       const off: TestScenario<PlanetSceneTestSettings> = { ...orbit, settings: { ...orbit.settings, terrain: false } };
       const made = makeHost({ frame: () => ({ ...GOOD_FRAME, drawnLeaves: 0, leaves: 0 }), selectionSamples: () => [], leafSamples: () => [] }, { read: () => off.settings });
       const observation = await createPlanetSceneTestAdapter(made.host).measure(off, made.context);
-      expect(observation.checks?.find((check) => check.name === 'Terrain drawn in one draw call')?.passed).toBeTrue();
-      expect(observation.metrics?.find((metric) => metric.name === 'selectionCpu')?.optional).toBeTrue();
+      expect(observation.checks?.find((check) => check.name === 'Terrain drawn in one draw call')?.passed).toBe(true);
+      expect(observation.metrics?.find((metric) => metric.name === 'selectionCpu')?.optional).toBe(true);
     });
 
     it('checks the state of a scripted case while the move runs, steps the progress and ends on the named pose', async () => {
@@ -556,12 +556,12 @@ describe('Plan 059 G5 planet-scene adapter', () => {
       }, { read: () => ({ ...DEFAULT_PLANET_SCENE_SETTINGS, ...(progress !== undefined ? { motion: 'descent' as const } : {}) }) });
       const scenario = scenarioOf('descent');
       const observation = await createPlanetSceneTestAdapter(made.host).measure(scenario, made.context);
-      expect(observation.checks?.find((check) => check.name === 'Scenario state applied as specified')?.passed).toBeTrue();
+      expect(observation.checks?.find((check) => check.name === 'Scenario state applied as specified')?.passed).toBe(true);
       expect(progress).toBeUndefined();
       // Quick mode runs quickMs of the move, in 16 ms steps from 0, the last clamped to the end.
       expect(steps[0]).toBe(0);
       expect(steps[steps.length - 1]).toBe(1);
-      expect(steps.every((t, k) => k === 0 || t >= steps[k - 1])).toBeTrue();
+      expect(steps.every((t, k) => k === 0 || t >= steps[k - 1])).toBe(true);
       expect(made.now()).toBeGreaterThanOrEqual(scenario.quickMs!);
       expect(observation.details?.['motionSeconds']).toBeCloseTo(scenario.quickMs! / 1000, 1);
     });
@@ -573,12 +573,12 @@ describe('Plan 059 G5 planet-scene adapter', () => {
         selectionSamples: () => [0.2, 12],
       }, { read: () => ({ ...DEFAULT_PLANET_SCENE_SETTINGS, ...(progress !== undefined ? { motion: 'yaw360' as const } : {}) }) });
       const observation = await createPlanetSceneTestAdapter(made.host).measure(scenarioOf('yaw-360'), made.context);
-      expect(observation.checks?.find((check) => check.name.startsWith('No rebuild storm'))?.passed).toBeFalse();
+      expect(observation.checks?.find((check) => check.name.startsWith('No rebuild storm'))?.passed).toBe(false);
     });
 
     it('refuses to measure while another sampling window is open', async () => {
       const made = makeHost({ isSampling: () => true });
-      await expectAsync(createPlanetSceneTestAdapter(made.host).measure(orbit, made.context)).toBeRejectedWithError(/already active/);
+      await expect(createPlanetSceneTestAdapter(made.host).measure(orbit, made.context)).rejects.toThrow(/already active/);
     });
   });
 
@@ -601,7 +601,7 @@ describe('ground-only ladder, step 1 (world sizes)', () => {
     PLANET_GROUND_EARTH_SUITES.forEach((suite, i) => {
       expect(suite.version).toBe(1);
       expect(suite.purpose).toBe('functional');
-      expect(suite.requiresVisualReview).toBeTrue();
+      expect(suite.requiresVisualReview).toBe(true);
       expect(PLANET_SCENE_RUNNER_SUITES).toContain(suite);
       expect(suite.scenarios.length).toBe(9);
       const sweeps = suite.scenarios.filter((scenario) => scenario.settings.motion === 'morphSweep');
@@ -613,16 +613,16 @@ describe('ground-only ladder, step 1 (world sizes)', () => {
       for (const scenario of suite.scenarios) {
         const settings = scenario.settings;
         expect(settings.radiusM).toBeCloseTo(EARTH_SCALE_TIERS[i] * EARTH_RADIUS_M, 6);
-        expect(settings.terrain).toBeTrue();
-        expect(settings.atmosphere).toBeFalse();
-        expect(settings.water).toBeFalse();
-        expect(settings.clouds).toBeFalse();
-        expect(settings.sky).toBeFalse();
-        expect(settings.haze).toBeFalse();
-        expect(settings.shellFade).toBeFalse();
-        expect(settings.followBend).toBeTrue();
-        expect(settings.references).toBeTrue();
-        expect(settings.plainMaterial ?? false).toBeFalse();
+        expect(settings.terrain).toBe(true);
+        expect(settings.atmosphere).toBe(false);
+        expect(settings.water).toBe(false);
+        expect(settings.clouds).toBe(false);
+        expect(settings.sky).toBe(false);
+        expect(settings.haze).toBe(false);
+        expect(settings.shellFade).toBe(false);
+        expect(settings.followBend).toBe(true);
+        expect(settings.references).toBe(true);
+        expect(settings.plainMaterial ?? false).toBe(false);
       }
     });
   });
@@ -662,7 +662,7 @@ describe('ground cull A/B', () => {
     expect(suite.id).toBe('planet-ground-cull-ab');
     expect(suite.version).toBe(1);
     expect(suite.purpose).toBe('functional');
-    expect(suite.requiresVisualReview).toBeTrue();
+    expect(suite.requiresVisualReview).toBe(true);
     expect(PLANET_SCENE_RUNNER_SUITES).toContain(suite);
     expect(PLANET_SCENE_RUNNER_SUITES.indexOf(suite)).toBeGreaterThan(PLANET_SCENE_RUNNER_SUITES.indexOf(PLANET_GROUND_EARTH_SUITES[3]));
     expect(suite.scenarios.map((s) => s.id)).toEqual([
@@ -671,8 +671,8 @@ describe('ground cull A/B', () => {
     for (const scenario of suite.scenarios) {
       expect(scenario.settings.motion).toBe('morphSweep');
       expect(scenario.settings.radiusM).toBeCloseTo(0.1 * EARTH_RADIUS_M, 6);
-      expect(scenario.settings.atmosphere).toBeFalse();
-      expect(scenario.settings.references).toBeTrue();
+      expect(scenario.settings.atmosphere).toBe(false);
+      expect(scenario.settings.references).toBe(true);
       expect(scenario.settings.terrainCull).toBe(scenario.id.endsWith('off') ? false : undefined);
     }
   });

@@ -65,9 +65,9 @@ describe('Plan 059 baked height texture: layout and determinism', () => {
       const layout = layoutFor(kind, 5);
       const a = bakeHeights(layout, noiseSampler(layout));
       const b = bakeHeights(layout, noiseSampler(layout));
-      expect(a.texels.every((value, n) => Object.is(value, b.texels[n]))).toBeTrue();
-      a.pyramid.min.forEach((level, l) => expect(level.every((value, n) => Object.is(value, b.pyramid.min[l][n]))).toBeTrue());
-      a.pyramid.max.forEach((level, l) => expect(level.every((value, n) => Object.is(value, b.pyramid.max[l][n]))).toBeTrue());
+      expect(a.texels.every((value, n) => Object.is(value, b.texels[n]))).toBe(true);
+      a.pyramid.min.forEach((level, l) => expect(level.every((value, n) => Object.is(value, b.pyramid.min[l][n]))).toBe(true));
+      a.pyramid.max.forEach((level, l) => expect(level.every((value, n) => Object.is(value, b.pyramid.max[l][n]))).toBe(true));
       expect(a.boundM).toBe(b.boundM);
     }
   });
@@ -101,7 +101,7 @@ describe('Plan 059 baked height texture: layout and determinism', () => {
         expect(noise(x, y, z)).toBe(h);
         expect(Math.abs(h)).toBeLessThanOrEqual(noiseAmplitudeM(layout));
         spread = Math.max(spread, Math.abs(h));
-        expect(Number.isFinite(bumps(x, y, z))).toBeTrue();
+        expect(Number.isFinite(bumps(x, y, z))).toBe(true);
       }
       expect(spread).toBeGreaterThan(0.2 * noiseAmplitudeM(layout));
       expect(samplerFor('noise', layout)(1, 2, 3)).toBe(noise(1, 2, 3));
@@ -229,8 +229,8 @@ describe('Plan 059 baked height texture: canonical edges', () => {
       const sizes = [...groups.values()].map((values) => values.length);
       expect(sizes.filter((n) => n === 2).length).toBe(12 * (2 ** k - 1));
       expect(sizes.filter((n) => n === 3).length).toBe(8);
-      expect(sizes.every((n) => n === 2 || n === 3)).toBeTrue();
-      for (const values of groups.values()) expect(values.every((value) => value === values[0])).toBeTrue();
+      expect(sizes.every((n) => n === 2 || n === 3)).toBe(true);
+      for (const values of groups.values()) expect(values.every((value) => value === values[0])).toBe(true);
     });
   }
 
@@ -446,7 +446,7 @@ describe('Plan 059 baked height pyramid', () => {
           for (let gx = 0; gx <= PATCH; gx++) {
             const [u, v] = gridLattice(leaf, gx, gy);
             const h = latticeHeightF32(baked, root, u, v);
-            if (h < out[0] || h > out[1]) fail(`node ${root}/${level}/${i}/${j} vertex ${gx},${gy}: ${h} outside [${out[0]}, ${out[1]}]`);
+            if (h < out[0] || h > out[1]) throw new Error(`node ${root}/${level}/${i}/${j} vertex ${gx},${gy}: ${h} outside [${out[0]}, ${out[1]}]`);
             vertices++;
           }
         }

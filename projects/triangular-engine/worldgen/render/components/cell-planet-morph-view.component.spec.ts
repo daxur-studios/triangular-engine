@@ -129,11 +129,11 @@ describe('CellPlanetMorphViewComponent', () => {
 
     // Expected meshes: morph-terrain, morph-ocean, morph-cell-borders, morph-territory-ribbons, morph-cell-overlay
     expect(children.length).toBe(5);
-    expect(children.some((c) => c.name === 'morph-cell-borders')).toBeTrue();
+    expect(children.some((c) => c.name === 'morph-cell-borders')).toBe(true);
     expect(
       children.some((c) => c.name === 'morph-territory-ribbons'),
-    ).toBeTrue();
-    expect(children.some((c) => c.name === 'morph-cell-overlay')).toBeTrue();
+    ).toBe(true);
+    expect(children.some((c) => c.name === 'morph-cell-overlay')).toBe(true);
 
     // Check tactical overlay instance
     const overlay = comp.tacticalOverlay();
@@ -202,7 +202,7 @@ describe('CellPlanetMorphViewComponent', () => {
         break;
       }
     }
-    expect(foundNegative).toBeTrue();
+    expect(foundNegative).toBe(true);
 
     fixture.destroy();
   });
@@ -294,7 +294,7 @@ describe('CellPlanetMorphViewComponent', () => {
         break;
       }
     }
-    expect(differsFromSphere).toBeTrue();
+    expect(differsFromSphere).toBe(true);
 
     // At full morph the CPU positions should equal the flat positions exactly.
     for (let i = 0; i < position.count; i++) {
@@ -424,8 +424,8 @@ describe('CellPlanetMorphViewComponent', () => {
 
     expect(topKnob).toBeDefined();
     expect(leftKnob).toBeDefined();
-    expect(topKnob.visible).toBeTrue();
-    expect(leftKnob.visible).toBeTrue();
+    expect(topKnob.visible).toBe(true);
+    expect(leftKnob.visible).toBe(true);
 
     const basis = comp.computeActiveBasis();
     expect(basis).toBeDefined();
@@ -447,7 +447,7 @@ describe('CellPlanetMorphViewComponent', () => {
     fixture.detectChanges();
 
     const comp = fixture.componentInstance;
-    expect(comp.isDragging).toBeFalse();
+    expect(comp.isDragging).toBe(false);
 
     const viewport = {
       getBoundingClientRect: () => ({
@@ -460,12 +460,12 @@ describe('CellPlanetMorphViewComponent', () => {
 
     // When clicking outside knobs and borders, pointerdown returns false
     const missEvent = { clientX: 10, clientY: 10 } as MouseEvent;
-    expect(comp.onPointerDown(missEvent, viewport)).toBeFalse();
-    expect(comp.isDragging).toBeFalse();
+    expect(comp.onPointerDown(missEvent, viewport)).toBe(false);
+    expect(comp.isDragging).toBe(false);
 
     // Calling onPointerUp resets any drag state
     comp.onPointerUp();
-    expect(comp.isDragging).toBeFalse();
+    expect(comp.isDragging).toBe(false);
 
     fixture.destroy();
   });

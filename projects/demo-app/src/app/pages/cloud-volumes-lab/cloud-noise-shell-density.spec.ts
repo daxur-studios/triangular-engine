@@ -115,7 +115,7 @@ describe('cloud noise shell: what a ray sees', () => {
       for (const height of [0.4, 0.6]) {
         const r0 = LAB.innerRadius + height * (LAB.outerRadius - LAB.innerRadius);
         const a = limbRays(r0).map(({ o, d }) => labAlpha(o, d));
-        expect(spread(a)).toBeGreaterThan(0.1, `tangent height ${height}`);
+        expect(spread(a), `tangent height ${height}`).toBeGreaterThan(0.1);
       }
     });
 

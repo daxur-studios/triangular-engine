@@ -83,13 +83,13 @@ describe('morph streaming tests', () => {
       expect(MORPH_TEST_HISTORY.map((suite) => `${suite.id}@${suite.version}:${suite.purpose}`)).toEqual([
         'morph-streaming-smoke@1:functional', 'morph-streaming-morph-cost@1:performance']);
       const diagnostic = MORPH_TEST_HISTORY[1];
-      expect(diagnostic.requiresVisualReview).toBeTrue();
+      expect(diagnostic.requiresVisualReview).toBe(true);
       expect(diagnostic.scenarios.map((scenario) => scenario.settings.morphKeys)).toEqual([[0], [0.5], [1], [0, 1, 0]]);
     });
 
     it('resolves every world and camera input, with controls locked, in every scenario', () => {
       for (const suite of MORPH_TEST_HISTORY) for (const scenario of suite.scenarios) {
-        for (const key of Object.keys(MORPH_TEST_WORLD)) expect(key in scenario.settings).withContext(`${scenario.id}.${key}`).toBeTrue();
+        for (const key of Object.keys(MORPH_TEST_WORLD)) expect(key in scenario.settings, `${scenario.id}.${key}`).toBe(true);
         expect(scenario.settings.controls).toEqual({ enabled: false, damping: false });
         expect(expectedMorphPose(scenario.settings, 0)).toEqual([0, 0, 1_560_000]);
         expect(expectedMorphPose(scenario.settings, 1)).toEqual([0, 0, 2_160_000]);
@@ -100,7 +100,7 @@ describe('morph streaming tests', () => {
       const base = 'http://triangular-demo.localhost:4200/cell-planet-morph-streaming';
       const first = MORPH_TEST_HISTORY[0];
       const url = buildTestLaunchUrl(base, first, 'human-observed', 1);
-      expect(url).toBe(`${base}?testSuite=morph-streaming-smoke&testVersion=1&testProfile=human-observed&testRepetitions=1&testAutoStart=1`);
+      expect(url).toBe(`${base}?testSuite=morph-streaming-smoke&testVersion=1&testProfile=human-observed&testMode=standard&testRepetitions=1&testAutoStart=1`);
       expect(parseTestLaunch(new URL(url), MORPH_TEST_HISTORY)?.key).toBe('morph-streaming-smoke@1');
       expect(parseTestLaunch(new URL(`${base}?testSuite=latest&testAutoStart=1`), MORPH_TEST_HISTORY)?.key).toBe('morph-streaming-morph-cost@1');
       expect(() => parseTestLaunch(new URL(`${base}?testSuite=morph-streaming-smoke&testVersion=2`), MORPH_TEST_HISTORY)).toThrow();
@@ -118,17 +118,17 @@ describe('morph streaming tests', () => {
     });
     it('flags a sweep that never arrives, jumps back, or is empty', () => {
       expect(sweepTraceProblems(keys, [0, 0.2, 0.4])).toContain('final 0.4 is not 0');
-      expect(sweepTraceProblems(keys, [0, 0.5, 0.2, 0.6, 0])).toEqual(jasmine.arrayContaining([jasmine.stringMatching(/direction changes/)]));
+      expect(sweepTraceProblems(keys, [0, 0.5, 0.2, 0.6, 0])).toEqual(expect.arrayContaining([expect.stringMatching(/direction changes/)]));
       expect(sweepTraceProblems(keys, [])).toEqual(['no sweep frames recorded']);
     });
     it('requires meshes and, when enabled, texture tiles to be resident and idle', () => {
       const ok: MorphStreamingStatus = { patchesDesired: 4, patchesResident: 4, patchesQueued: 0, triangles: 1, drawCalls: 1,
         tilesEnabled: true, tilesResident: 1, tilesQueued: 0, tilesInFlight: 0, tilesCompleted: 1 };
-      expect(streamingSettled(ok)).toBeTrue();
-      expect(streamingSettled({ ...ok, tilesInFlight: 1 })).toBeFalse();
-      expect(streamingSettled({ ...ok, patchesQueued: 1 })).toBeFalse();
-      expect(streamingSettled({ ...ok, patchesResident: 0 })).toBeFalse();
-      expect(streamingSettled({ ...ok, tilesEnabled: false, tilesResident: 0, tilesInFlight: 3 })).toBeTrue();
+      expect(streamingSettled(ok)).toBe(true);
+      expect(streamingSettled({ ...ok, tilesInFlight: 1 })).toBe(false);
+      expect(streamingSettled({ ...ok, patchesQueued: 1 })).toBe(false);
+      expect(streamingSettled({ ...ok, patchesResident: 0 })).toBe(false);
+      expect(streamingSettled({ ...ok, tilesEnabled: false, tilesResident: 0, tilesInFlight: 3 })).toBe(true);
     });
   });
 
@@ -148,7 +148,7 @@ describe('morph streaming tests', () => {
       expect(host.state).toEqual(before);
       expect(host.before.size).toBe(0);
       expect(host.render.size).toBe(0);
-      expect(host.sampling).toBeFalse();
+      expect(host.sampling).toBe(false);
     }, 20_000);
 
     it('reports a setting the page did not honour, and keeps the other scenarios out of a false pass', async () => {
@@ -158,7 +158,7 @@ describe('morph streaming tests', () => {
       expect(result.status).toBe('failed');
       expect(result.automatedVerdict).toBe('fail');
       const check = result.cases[0].checks.find((item) => item.name === 'World settings applied as specified');
-      expect(check?.passed).toBeFalse();
+      expect(check?.passed).toBe(false);
       expect(check?.detail).toContain('heightScale: expected 4, found 99');
     }, 20_000);
 
@@ -168,7 +168,7 @@ describe('morph streaming tests', () => {
       adapter.measure = (scenario, context) => { host.emptyTerrainOnFrame = host.frames + 3; return original(scenario, context); };
       const result = await new TestSession<MorphTestSettings, MorphPageSnapshot>().run(
         quick(MORPH_TEST_HISTORY[0], 'morph-0'), adapter, { repetitions: 1, profile: 'headless-hardware' });
-      expect(result.cases[0].checks.find((item) => item.name === 'Terrain stayed resident throughout')?.passed).toBeFalse();
+      expect(result.cases[0].checks.find((item) => item.name === 'Terrain stayed resident throughout')?.passed).toBe(false);
       expect(result.status).toBe('failed');
     }, 20_000);
 
@@ -198,7 +198,7 @@ describe('morph streaming tests', () => {
       expect(host.state).toEqual(before);
       expect(host.before.size).toBe(0);
       expect(host.render.size).toBe(0);
-      expect(host.sampling).toBeFalse();
+      expect(host.sampling).toBe(false);
     }, 20_000);
 
     it('labels a software renderer as invalid performance evidence and never as a pass', async () => {

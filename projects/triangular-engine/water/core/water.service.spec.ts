@@ -81,6 +81,6 @@ describe('WaterService', () => {
     service.updateTracked(4);
 
     expect(events).toEqual(['enter', 'exit']);
-    expect(tracker.state$.value.underwater).toBeFalse();
+    expect(tracker.state$.value.underwater).toBe(false);
   });
 });

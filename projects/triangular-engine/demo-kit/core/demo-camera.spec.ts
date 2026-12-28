@@ -45,9 +45,9 @@ describe('demo kit', () => {
 
   it('trail only stores points once the subject has moved', () => {
     const trail = new DemoTrail({ minStepM: 5 });
-    expect(trail.record([0, 0, 0], 1, 0)).toBeTrue();
-    expect(trail.record([1, 0, 0], 1, 1)).toBeFalse();
-    expect(trail.record([6, 0, 0], 1, 2)).toBeTrue();
+    expect(trail.record([0, 0, 0], 1, 0)).toBe(true);
+    expect(trail.record([1, 0, 0], 1, 1)).toBe(false);
+    expect(trail.record([6, 0, 0], 1, 2)).toBe(true);
     expect(trail.tickPoints(1).length).toBe(2);
   });
 });

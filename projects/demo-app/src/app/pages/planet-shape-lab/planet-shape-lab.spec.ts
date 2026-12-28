@@ -126,7 +126,7 @@ describe('planet shape lab', () => {
         const view = resolveCameraPose(pose.id, body.id);
         const length = (v: readonly number[]) => Math.hypot(...v);
         const dot = (a: readonly number[], b: readonly number[]) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-        expect(length(view.forward)).withContext(`${pose.id} ${body.id}`).toBeCloseTo(1, 12);
+        expect(length(view.forward), `${pose.id} ${body.id}`).toBeCloseTo(1, 12);
         expect(length(view.up)).toBeCloseTo(1, 12);
         expect(dot(view.forward, view.up)).toBeCloseTo(0, 12);
         expect(length(view.position)).toBeCloseTo(body.radiusM + view.altitudeM, 4);
@@ -165,7 +165,7 @@ describe('planet shape lab', () => {
       expect(view.pitchDeg).toBe(30);
       view = panCameraView(start, 0, 100, '600km');
       expect(Math.abs(view.latDeg)).toBeLessThanOrEqual(89.9);
-      expect(Number.isFinite(resolveCameraView(view, '600km', 'free').forward[0])).toBeTrue();
+      expect(Number.isFinite(resolveCameraView(view, '600km', 'free').forward[0])).toBe(true);
     });
 
     it('free camera pans so the ground follows the pointer: dragging down looking north moves the camera north', () => {
@@ -225,10 +225,10 @@ describe('planet shape lab', () => {
 
     it('turns shadows off while morphed, and only then', () => {
       const on = withFeature(defaultFeatureState(), 'shadows', true);
-      expect(shadowsActive(on, 0)).toBeTrue();
-      expect(shadowsActive(on, 0.01)).toBeFalse();
-      expect(shadowsActive(on, 1)).toBeFalse();
-      expect(shadowsActive(defaultFeatureState(), 0)).toBeFalse();
+      expect(shadowsActive(on, 0)).toBe(true);
+      expect(shadowsActive(on, 0.01)).toBe(false);
+      expect(shadowsActive(on, 1)).toBe(false);
+      expect(shadowsActive(defaultFeatureState(), 0)).toBe(false);
     });
 
     it('leaves the camera on the globe pose at morph 0', () => {
@@ -267,16 +267,16 @@ describe('planet shape lab', () => {
           const at = `lon ${lonDeg} lat ${latDeg} morph ${morph}`;
           const pose = resolveCameraView(view, '600km', 'free', morph);
           const frame = rig.groundFrame(anchor, morph);
-          expect([...pose.position, ...pose.forward, ...pose.up].every(Number.isFinite)).withContext(`finite at ${at}`).toBeTrue();
+          expect([...pose.position, ...pose.forward, ...pose.up].every(Number.isFinite), `finite at ${at}`).toBe(true);
           const offset = new Vector3(...pose.position).sub(frame.position);
-          expect(offset.dot(frame.normal)).withContext(`height at ${at}`).toBeCloseTo(1_000, 3);
-          expect(offset.length()).withContext(`straight above at ${at}`).toBeCloseTo(1_000, 3);
+          expect(offset.dot(frame.normal), `height at ${at}`).toBeCloseTo(1_000, 3);
+          expect(offset.length(), `straight above at ${at}`).toBeCloseTo(1_000, 3);
           const forward = new Vector3(...pose.forward);
           const up = new Vector3(...pose.up);
-          expect(forward.length()).withContext(`unit forward at ${at}`).toBeCloseTo(1, 9);
-          expect(forward.dot(up)).withContext(`forward ⟂ up at ${at}`).toBeCloseTo(0, 9);
-          expect(Math.asin(forward.dot(frame.normal)) * 180 / Math.PI).withContext(`pitch at ${at}`).toBeCloseTo(-35, 6);
-          expect(Math.atan2(forward.dot(frame.east), forward.dot(frame.north)) * 180 / Math.PI).withContext(`heading at ${at}`)
+          expect(forward.length(), `unit forward at ${at}`).toBeCloseTo(1, 9);
+          expect(forward.dot(up), `forward ⟂ up at ${at}`).toBeCloseTo(0, 9);
+          expect(Math.asin(forward.dot(frame.normal)) * 180 / Math.PI, `pitch at ${at}`).toBeCloseTo(-35, 6);
+          expect(Math.atan2(forward.dot(frame.east), forward.dot(frame.north)) * 180 / Math.PI, `heading at ${at}`)
             .toBeCloseTo(40, 6);
         }
       }
@@ -289,11 +289,11 @@ describe('planet shape lab', () => {
         const pose = resolveCameraView(view, '600km', 'free', 1);
         const at = `lon ${lonDeg} lat ${latDeg}`;
         // The map is the plane z = 0 facing +Z; the camera is 2 m in front of it, looking straight at it.
-        expect(pose.position[2]).withContext(`2 m over the map at ${at}`).toBeCloseTo(2, 3);
-        expect(pose.forward[2]).withContext(`looking at the map at ${at}`).toBeCloseTo(-1, 6);
+        expect(pose.position[2], `2 m over the map at ${at}`).toBeCloseTo(2, 3);
+        expect(pose.forward[2], `looking at the map at ${at}`).toBeCloseTo(-1, 6);
         // The map is scaled to 2πR wide (`uMapWidth`): x within ±πR, y within ±0.4868πR (Equal Earth's height to width).
-        expect(Math.abs(pose.position[0])).withContext(`x inside the map at ${at}`).toBeLessThanOrEqual(Math.PI * radius + 1);
-        expect(Math.abs(pose.position[1])).withContext(`y inside the map at ${at}`).toBeLessThanOrEqual(0.4868 * Math.PI * radius);
+        expect(Math.abs(pose.position[0]), `x inside the map at ${at}`).toBeLessThanOrEqual(Math.PI * radius + 1);
+        expect(Math.abs(pose.position[1]), `y inside the map at ${at}`).toBeLessThanOrEqual(0.4868 * Math.PI * radius);
       }
       // Longitude 180 is the seam: the frame puts it on the right edge, and a hair east of it is on the left edge.
       const seam = (lonDeg: number) => resolveCameraView({ lonDeg, latDeg: 0, headingDeg: 0, pitchDeg: -90, altitudeM: 2, altitudeRadii: 0 },
@@ -340,7 +340,7 @@ describe('planet shape lab', () => {
         domElement: { width: 2560, height: 1440 },
         getPixelRatio: () => 1.5,
       }, 1.5);
-      expect(info).toEqual(jasmine.objectContaining({
+      expect(info).toEqual(expect.objectContaining({
         backend: 'webgpu', 'gpu.source': 'renderer.backend.device.adapterInfo', 'gpu.vendor': 'nvidia', 'gpu.architecture': 'ada-lovelace',
         'gpu.device': '0x2684', 'gpu.description': 'NVIDIA GeForce RTX 4090', 'gpu.software': false, 'gpu.timestampQuery': true,
         'canvas.drawingBufferWidth': 2560, 'canvas.drawingBufferHeight': 1440, devicePixelRatio: 1.5, rendererPixelRatio: 1.5,
@@ -350,7 +350,7 @@ describe('planet shape lab', () => {
 
     it('labels software adapters and reports a missing adapter instead of inventing one', () => {
       const software = describeGpuAdapter({ backend: { isWebGPUBackend: true, device: { adapterInfo: { vendor: 'google', description: 'SwiftShader Device' } } } }, 1);
-      expect(software['gpu.software']).toBeTrue();
+      expect(software['gpu.software']).toBe(true);
       const none = describeGpuAdapter({ backend: { isWebGPUBackend: true, device: {} } }, 1);
       expect(none['gpu.source']).toBe('unavailable');
       expect(none['gpu.software']).toBeNull();
@@ -367,11 +367,11 @@ describe('planet shape lab', () => {
       const centre = frame.distance[18 * 64 + 32];
       expect(centre).toBeGreaterThan(1_500_000);
       expect(centre).toBeLessThan(1_500_000 * 1.001);
-      expect(Number.isNaN(frame.distance[0])).toBeTrue();
+      expect(Number.isNaN(frame.distance[0])).toBe(true);
 
       const ground = probeCamera('ground', '6371km');
       const view = referenceSphereFrame(ground.camera, ground.radiusM, 64, 36);
-      expect(Array.from(view.distance.slice(0, 64)).every(Number.isNaN)).toBeTrue();
+      expect(Array.from(view.distance.slice(0, 64)).every(Number.isNaN)).toBe(true);
       // Bottom-centre ray: on a 6,371 km body 2 m up, the ground is flat to far under a millimetre at 4 m.
       const sy = (1 - (35.5 / 36) * 2) * Math.tan(Math.PI / 6);
       const sx = (32.5 / 64 * 2 - 1) * Math.tan(Math.PI / 6) * (64 / 36);
@@ -384,8 +384,8 @@ describe('planet shape lab', () => {
       const reference = referenceSphereFrame(camera, radiusM, 64, 36);
       const clean = compareQuality(withHoles(reference, []), reference);
       expect(clean.cracks).toBe(0);
-      expect(clean.silhouetteErrorPx.every((value) => value === 0)).toBeTrue();
-      expect(clean.depthErrorM.every((value) => value < 0.1)).toBeTrue();
+      expect(clean.silhouetteErrorPx.every((value) => value === 0)).toBe(true);
+      expect(clean.depthErrorM.every((value) => value < 0.1)).toBe(true);
       expect(clean.drawnProbe).toBe(clean.drawnReference);
 
       const inside = 18 * 64 + 32;
@@ -401,9 +401,9 @@ describe('planet shape lab', () => {
       const frame = frameFromProbeRgba(rgba, 3, 1);
       expect(frame.distance[0]).toBe(5);
       expect([frame.u![0], frame.v![0]]).toEqual([0.25, 0.75]);
-      expect(Number.isNaN(frame.distance[1])).toBeTrue();
-      expect(Number.isNaN(frame.distance[2])).toBeTrue();
-      expect(Number.isNaN(frame.u![2])).toBeTrue();
+      expect(Number.isNaN(frame.distance[1])).toBe(true);
+      expect(Number.isNaN(frame.distance[2])).toBe(true);
+      expect(Number.isNaN(frame.u![2])).toBe(true);
       expect(changedPixels(frame, frame)).toBe(0);
       expect(changedPixels(frame, frameFromProbeRgba(new Float32Array([5.5, 0, 0, 1, 0, 0, 0, 0, 7, 0, 0, 1]), 3, 1))).toBe(2);
     });
@@ -450,11 +450,11 @@ describe('planet shape lab', () => {
       expect(Object.keys(BASELINE.baseline?.cases ?? {})).toEqual(ids);
       expect(BASELINE.baseline?.mode).toBe('standard');
       for (const scenario of BASELINE.scenarios) {
-        expect(scenario.budgets?.['gpuPassTotal']?.p95).withContext(scenario.id).toBeGreaterThan(0);
-        expect(Object.keys(BASELINE.baseline?.cases[scenario.id] ?? {})).withContext(scenario.id).toContain('gpuOutputPass');
+        expect(scenario.budgets?.['gpuPassTotal']?.p95, scenario.id).toBeGreaterThan(0);
+        expect(Object.keys(BASELINE.baseline?.cases[scenario.id] ?? {}), scenario.id).toContain('gpuOutputPass');
       }
       expect(SHADOWS_AB.baseline).toBeUndefined();
-      expect(SHADOWS_AB.scenarios.some((scenario) => scenario.budgets)).toBeFalse();
+      expect(SHADOWS_AB.scenarios.some((scenario) => scenario.budgets)).toBe(false);
     });
 
     it('has the morph suite: 600 km, morph 0 / 0.5 / 1 at orbit and ground, budgeted, with a baseline for every case', () => {
@@ -465,13 +465,13 @@ describe('planet shape lab', () => {
         'morph-100-orbit-600km', 'morph-100-ground-600km']);
       expect(MORPH.scenarios.map((scenario) => scenario.settings.morph)).toEqual([0, 0, 0.5, 0.5, 1, 1]);
       expect(MORPH.scenarios.map((scenario) => scenario.settings.poseId)).toEqual(['orbit', 'ground', 'orbit', 'ground', 'orbit', 'ground']);
-      expect(MORPH.scenarios.every((scenario) => scenario.settings.bodyId === '600km' && scenario.settings.kind === 'sphere')).toBeTrue();
+      expect(MORPH.scenarios.every((scenario) => scenario.settings.bodyId === '600km' && scenario.settings.kind === 'sphere')).toBe(true);
       expect(Object.keys(MORPH.baseline?.cases ?? {}).sort()).toEqual(MORPH.scenarios.map((scenario) => scenario.id).sort());
       expect(MORPH.baseline?.mode).toBe('standard');
       const sphereBudget = BASELINE.scenarios[1].budgets?.['gpuPassTotal']?.p95;
-      for (const scenario of MORPH.scenarios) expect(scenario.budgets?.['gpuPassTotal']?.p95).withContext(scenario.id).toBe(sphereBudget);
+      for (const scenario of MORPH.scenarios) expect(scenario.budgets?.['gpuPassTotal']?.p95, scenario.id).toBe(sphereBudget);
       // The existing suites keep their experiment: morph 0 everywhere.
-      for (const scenario of [...BASELINE.scenarios, ...SHADOWS_AB.scenarios]) expect(scenario.settings.morph).withContext(scenario.id).toBe(0);
+      for (const scenario of [...BASELINE.scenarios, ...SHADOWS_AB.scenarios]) expect(scenario.settings.morph, scenario.id).toBe(0);
     });
 
     it('alternates shadows off (A) and on (B) per pose in the A/B suite', () => {
@@ -491,9 +491,9 @@ describe('planet shape lab', () => {
       expect(QUALITY.expectedGpuVendor).toBeUndefined();
       expect(QUALITY.scenarios.length).toBe(BODIES.length * CAMERA_POSES.length);
       expect(QUALITY.scenarios.every((item) => item.settings.probe === 'quality' && item.settings.morph === 0
-        && item.settings.spinWarp === 0 && item.settings.kind === 'sphere' && !item.budgets)).toBeTrue();
+        && item.settings.spinWarp === 0 && item.settings.kind === 'sphere' && !item.budgets)).toBe(true);
       // The timing suites keep their settings unchanged: no probe field.
-      expect([BASELINE, MORPH, SHADOWS_AB].every((suite) => suite.scenarios.every((item) => !('probe' in item.settings)))).toBeTrue();
+      expect([BASELINE, MORPH, SHADOWS_AB].every((suite) => suite.scenarios.every((item) => !('probe' in item.settings)))).toBe(true);
     });
 
     it('builds and parses an exact-version launch link', () => {
@@ -518,12 +518,12 @@ describe('planet shape lab', () => {
         expect(result.cases[1].checks.map((check) => check.name)).toContain('Planet drawn');
         expect(result.cases[0].metrics.map((metric) => metric.name)).toEqual([
           'frameInterval', 'renderSubmitCpu', 'gpuScenePass', 'gpuShadowPasses', 'gpuOutputPass', 'gpuPassTotal']);
-        expect(result.cases[0].metrics.slice(2).every((metric) => metric.optional)).toBeTrue();
+        expect(result.cases[0].metrics.slice(2).every((metric) => metric.optional)).toBe(true);
         expect(result.cases[0].metrics[2].unavailableReason).toBe('No GPU timestamp query on this renderer');
         expect(host.state).toEqual(before);
         expect(host.before.size).toBe(0);
         expect(host.render.size).toBe(0);
-        expect(host.sampling).toBeFalse();
+        expect(host.sampling).toBe(false);
       } finally { host.dispose(); }
     }, 20_000);
 
@@ -538,7 +538,7 @@ describe('planet shape lab', () => {
       try {
         const result = await run(host, suite);
         expect(result.errors).toEqual([]);
-        expect(result.cases[0].checks.find((check) => check.name === 'Scenario state applied as specified')?.passed).toBeTrue();
+        expect(result.cases[0].checks.find((check) => check.name === 'Scenario state applied as specified')?.passed).toBe(true);
         expect(seen).toEqual([0.5, 0]);
         expect(host.state.morph).toBe(before.morph);
       } finally { host.dispose(); }
@@ -577,7 +577,7 @@ describe('planet shape lab', () => {
       host.webgpu = false;
       try {
         const result = await run(host, quick('plain-sphere-orbit-600km'));
-        expect(result.cases[0].checks.find((check) => check.name === 'WebGPU backend in use')?.passed).toBeFalse();
+        expect(result.cases[0].checks.find((check) => check.name === 'WebGPU backend in use')?.passed).toBe(false);
         expect(result.status).toBe('failed');
       } finally { host.dispose(); }
     }, 20_000);
@@ -602,7 +602,7 @@ describe('planet shape lab', () => {
         expect(metric('gpuScenePass').samples.length).toBe(20);
         expect(metric('gpuOutputPass').samples.length).toBe(20);
         expect(metric('gpuShadowPasses').unavailableReason).toBe('No shadow pass rendered (shadows feature off)');
-        expect(item.checks.find((check) => check.name === 'GPU timer self-test')?.passed).toBeTrue();
+        expect(item.checks.find((check) => check.name === 'GPU timer self-test')?.passed).toBe(true);
         expect(item.details?.['gpuTimestampStepNs']).toBe(1024);
         expect(String(item.details?.['gpuPassLabels'])).toContain('Lab:');
       } finally { host.dispose(); }
@@ -617,7 +617,7 @@ describe('planet shape lab', () => {
         expect(result.ablations?.map((outcome) => `${outcome.group}/${outcome.metric}`)).toEqual([
           'orbit-600km/gpuPassTotal', 'orbit-600km/gpuScenePass', 'ground-600km/gpuPassTotal', 'ground-600km/gpuScenePass']);
         // The fake host times every round alike, so B cannot differ from A.
-        expect(result.ablations?.every((outcome) => outcome.result.verdict === 'no-difference')).toBeTrue();
+        expect(result.ablations?.every((outcome) => outcome.result.verdict === 'no-difference')).toBe(true);
       } finally { host.dispose(); }
     }, 30_000);
 
@@ -639,7 +639,7 @@ describe('planet shape lab', () => {
       try {
         const result = await run(host, quick('plain-sphere-orbit-600km'));
         const check = result.cases[0].checks.find((entry) => entry.name === 'GPU timer self-test');
-        expect(check?.passed).toBeFalse();
+        expect(check?.passed).toBe(false);
         expect(check?.detail).toContain('rounded to 65536 ns');
       } finally { host.dispose(); }
     }, 20_000);
@@ -660,12 +660,12 @@ describe('planet shape lab', () => {
         expect(clean.cases[0].metrics.map((metric) => metric.name)).toEqual([
           'silhouetteErrorPx', 'depthErrorM', 'depthErrorRelative', 'cracks', 'flickerPixels', 'surfaceCoordErrorM']);
         expect(clean.cases[0].metrics[3].samples).toEqual([0]);
-        expect(host.sampling).toBeFalse();
+        expect(host.sampling).toBe(false);
 
         holes = [18 * 64 + 32];
         const cracked = await run(host, suite);
         expect(cracked.automatedVerdict).toBe('fail');
-        expect(cracked.cases[0].checks.find((check) => check.name.startsWith('No cracks'))?.passed).toBeFalse();
+        expect(cracked.cases[0].checks.find((check) => check.name.startsWith('No cracks'))?.passed).toBe(false);
       } finally { host.dispose(); }
     }, 20_000);
 

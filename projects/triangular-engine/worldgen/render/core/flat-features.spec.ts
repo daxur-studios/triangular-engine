@@ -163,19 +163,19 @@ describe('flat features: clearance query', () => {
   const set = new FlatFeatureSet([{ ...runway, clearanceM: 60 }], R);
 
   it('reports points on the feature and within its clearance', () => {
-    expect(set.isInClearance(at(0, 0))).toBeTrue();
-    expect(set.isInClearance(at(0, 22.5 + 59))).toBeTrue();
-    expect(set.isInClearance(at(0, 22.5 + 61))).toBeFalse();
+    expect(set.isInClearance(at(0, 0))).toBe(true);
+    expect(set.isInClearance(at(0, 22.5 + 59))).toBe(true);
+    expect(set.isInClearance(at(0, 22.5 + 61))).toBe(false);
   });
 
   it('adds a footprint margin', () => {
-    expect(set.isInClearance(at(0, 22.5 + 61), 5)).toBeTrue();
+    expect(set.isInClearance(at(0, 22.5 + 61), 5)).toBe(true);
   });
 
   it('defaults clearance to the apron and returns the nearest feature', () => {
     const plain = new FlatFeatureSet([runway], R);
-    expect(plain.isInClearance(at(0, 22.5 + 119))).toBeTrue();
-    expect(plain.isInClearance(at(0, 22.5 + 121))).toBeFalse();
+    expect(plain.isInClearance(at(0, 22.5 + 119))).toBe(true);
+    expect(plain.isInClearance(at(0, 22.5 + 121))).toBe(false);
     expect(plain.nearest(at(0, 30))?.feature.source.id).toBe('runway');
     expect(plain.nearest([0, 0, -1])).toBeNull();
   });

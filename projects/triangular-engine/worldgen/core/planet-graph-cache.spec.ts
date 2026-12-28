@@ -21,6 +21,6 @@ describe('planet graph cache', () => {
   });
 
   it('prewarm resolves for a recipe with nothing stored', async () => {
-    await expectAsync(prewarmPlanetGraphs([{ cellCount: 60, seed: 9102 }])).toBeResolved();
+    await expect(prewarmPlanetGraphs([{ cellCount: 60, seed: 9102 }])).resolves.toBeUndefined();
   });
 });

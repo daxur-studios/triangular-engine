@@ -41,9 +41,9 @@ describe('parts-mesh', () => {
 
     const posAttr = geom.getAttribute('position');
     for (let i = 0; i < posAttr.count; i++) {
-      expect(Number.isFinite(posAttr.getX(i))).toBeTrue();
-      expect(Number.isFinite(posAttr.getY(i))).toBeTrue();
-      expect(Number.isFinite(posAttr.getZ(i))).toBeTrue();
+      expect(Number.isFinite(posAttr.getX(i))).toBe(true);
+      expect(Number.isFinite(posAttr.getY(i))).toBe(true);
+      expect(Number.isFinite(posAttr.getZ(i))).toBe(true);
     }
   });
 
@@ -60,8 +60,8 @@ describe('parts-mesh', () => {
       if (val === 1) hasLink1 = true;
     }
 
-    expect(hasLink0).toBeTrue();
-    expect(hasLink1).toBeTrue();
+    expect(hasLink0).toBe(true);
+    expect(hasLink1).toBe(true);
   });
 
   it('tags vertices with correct colors parsed from materialHex', () => {

@@ -34,7 +34,7 @@ describe('Character Body Archetype', () => {
       validateProceduralCharacterOptions({
         style: 'unknown-style' as CharacterBodyStyle,
       }),
-    ).toThrowError(RangeError, /Character style must be one of/);
+    ).toThrow(expect.objectContaining({ name: 'RangeError', message: expect.stringMatching(/Character style must be one of/) }));
   });
 
   it('validates empty or undefined options without throwing', () => {

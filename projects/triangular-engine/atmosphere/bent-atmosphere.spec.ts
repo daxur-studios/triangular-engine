@@ -97,11 +97,9 @@ describe('BentAtmosphere (GPU)', () => {
       RAYS.forEach((_, i) => {
         for (let c = 0; c < 3; c++) {
           const tolL = 0.02 * Math.abs(globeL[i * 4 + c]) + 2e-5;
-          expect(Math.abs(bentL[i * 4 + c] - globeL[i * 4 + c]))
-            .withContext(`mask ${mask} ray ${i} L${c}: bent ${bentL[i * 4 + c]} vs globe ${globeL[i * 4 + c]}`)
+          expect(Math.abs(bentL[i * 4 + c] - globeL[i * 4 + c]), `mask ${mask} ray ${i} L${c}: bent ${bentL[i * 4 + c]} vs globe ${globeL[i * 4 + c]}`)
             .toBeLessThan(tolL);
-          expect(Math.abs(bentT[i * 4 + c] - globeT[i * 4 + c]))
-            .withContext(`mask ${mask} ray ${i} T${c}: bent ${bentT[i * 4 + c]} vs globe ${globeT[i * 4 + c]}`)
+          expect(Math.abs(bentT[i * 4 + c] - globeT[i * 4 + c]), `mask ${mask} ray ${i} T${c}: bent ${bentT[i * 4 + c]} vs globe ${globeT[i * 4 + c]}`)
             .toBeLessThan(0.01);
         }
       });
@@ -117,7 +115,7 @@ describe('BentAtmosphere (GPU)', () => {
       bent.setShape({ morph, planetRadiusM: R });
       const [l, t] = await marchBent(bent, RAYS);
       outputs.push([l, t]);
-      for (const v of [...l, ...t]) expect(Number.isFinite(v)).withContext(`morph ${morph}`).toBeTrue();
+      for (const v of [...l, ...t]) expect(Number.isFinite(v), `morph ${morph}`).toBe(true);
       for (let i = 0; i < RAYS.length; i++) {
         for (let c = 0; c < 3; c++) {
           expect(t[i * 4 + c]).toBeGreaterThanOrEqual(0);
@@ -181,10 +179,10 @@ describe('BentAtmosphere (GPU)', () => {
         f.origin[2] + f.east[2] * c.p[0] + f.up[2] * c.p[1] - f.north[2] * c.p[2],
       ];
       const [mx, my] = bentMapCoords(pm, k);
-      expect(Math.abs(out[0] - mx)).withContext(`morph ${c.morph} mx`).toBeLessThan(3e-4 * Math.abs(mx) + 5);
-      expect(Math.abs(out[1] - my)).withContext(`morph ${c.morph} my`).toBeLessThan(3e-4 * Math.abs(my) + 5);
+      expect(Math.abs(out[0] - mx), `morph ${c.morph} mx`).toBeLessThan(3e-4 * Math.abs(mx) + 5);
+      expect(Math.abs(out[1] - my), `morph ${c.morph} my`).toBeLessThan(3e-4 * Math.abs(my) + 5);
       const mask = mapMaskFactor(mx, my, k, Math.PI * R, 0.5 * Math.PI * R, bent.uSoftness.value);
-      expect(Math.abs(out[2] - mask)).withContext(`morph ${c.morph} mask`).toBeLessThan(0.05);
+      expect(Math.abs(out[2] - mask), `morph ${c.morph} mask`).toBeLessThan(0.05);
     }
     // Sanity on the twin itself: bend then invert.
     const p = bend(1e6, 5e5, 0.5 / R).position;
@@ -212,12 +210,12 @@ describe('BentAtmosphere (GPU), the 3a follow-up', () => {
     const globe = await read('bent');
     const baked = await read('baked');
     mus.forEach((mu, i) => {
-      expect(Math.abs(globe[i * 4] - baked[i * 4])).withContext(`morph 0 mu ${mu}`).toBeLessThan(1e-5);
+      expect(Math.abs(globe[i * 4] - baked[i * 4]), `morph 0 mu ${mu}`).toBeLessThan(1e-5);
     });
     // Flat: lit above the horizon (mu = 0.02 is 1 degree up), dark below it. The baked planet would still light mu = -0.02 and -0.04.
     bent.setShape({ morph: 1, planetRadiusM: R });
     const flat = await read('bent');
-    expect(baked[2 * 4]).withContext('the baked horizon still lights mu = -0.02').toBeGreaterThan(0.05);
+    expect(baked[2 * 4], 'the baked horizon still lights mu = -0.02').toBeGreaterThan(0.05);
     expect(flat[1 * 4]).toBeLessThan(1e-4);
     expect(flat[2 * 4]).toBeLessThan(1e-4);
     expect(flat[4 * 4]).toBeGreaterThan(0.01);
@@ -244,13 +242,13 @@ describe('BentAtmosphere (GPU), the 3a follow-up', () => {
     const localT = await run('transmittance');
     RAYS.forEach((_, i) => {
       for (let c = 0; c < 3; c++) {
-        expect(Math.abs(localL[i * 4 + c] - globeL[i * 4 + c])).withContext(`ray ${i} L${c}`).toBeLessThan(0.02 * Math.abs(globeL[i * 4 + c]) + 2e-5);
-        expect(Math.abs(localT[i * 4 + c] - globeT[i * 4 + c])).withContext(`ray ${i} T${c}`).toBeLessThan(0.01);
+        expect(Math.abs(localL[i * 4 + c] - globeL[i * 4 + c]), `ray ${i} L${c}`).toBeLessThan(0.02 * Math.abs(globeL[i * 4 + c]) + 2e-5);
+        expect(Math.abs(localT[i * 4 + c] - globeT[i * 4 + c]), `ray ${i} T${c}`).toBeLessThan(0.01);
       }
     });
     for (const morph of [0.5, 0.99, 1]) {
       bent.setShape({ morph, planetRadiusM: R });
-      for (const v of [...(await run('radiance')), ...(await run('transmittance'))]) expect(Number.isFinite(v)).withContext(`morph ${morph}`).toBeTrue();
+      for (const v of [...(await run('radiance')), ...(await run('transmittance'))]) expect(Number.isFinite(v), `morph ${morph}`).toBe(true);
     }
     model.dispose();
   });
@@ -288,11 +286,11 @@ describe('BentAtmosphere (GPU), the 3a follow-up', () => {
         return vec4(t.tStart, t.tEnd, t.span, 1);
       })(),
     );
-    expect(local[1]).withContext('local: the top ends it, not the edge').toBeGreaterThan(0.99 * ((model.uTopAltitude.value - 20) / east[1]));
+    expect(local[1], 'local: the top ends it, not the edge').toBeGreaterThan(0.99 * ((model.uTopAltitude.value - 20) / east[1]));
     bent.uMaskEnabled.value = 0;
     const open = await trace();
-    expect(open[5]).withContext('mask off: the top still ends it').toBeGreaterThan(0.99 * toTop);
-    expect(open[1]).withContext('mask off: no clamp to the outline (east)').toBeGreaterThan(0.99 * ((model.uTopAltitude.value - 20) / east[1]));
+    expect(open[5], 'mask off: the top still ends it').toBeGreaterThan(0.99 * toTop);
+    expect(open[1], 'mask off: no clamp to the outline (east)').toBeGreaterThan(0.99 * ((model.uTopAltitude.value - 20) / east[1]));
     model.dispose();
   });
 
@@ -320,14 +318,14 @@ describe('BentAtmosphere (GPU), the 3a follow-up', () => {
     ]);
     const skip = (i: number) => out[i * 4];
     const weight = (i: number) => out[i * 4 + 1];
-    expect(weight(0)).withContext('toward the edge').toBeGreaterThan(0.9);
+    expect(weight(0), 'toward the edge').toBeGreaterThan(0.9);
     expect(skip(0)).toBe(0);
-    expect(weight(1)).withContext('away from the edge').toBe(0);
-    expect(skip(2)).withContext('inside the falloff band the mask is below one half: not covered for sure').toBe(0);
-    expect(skip(4)).withContext('grazing is kept (no gap at the horizon)').toBe(0);
+    expect(weight(1), 'away from the edge').toBe(0);
+    expect(skip(2), 'inside the falloff band the mask is below one half: not covered for sure').toBe(0);
+    expect(skip(4), 'grazing is kept (no gap at the horizon)').toBe(0);
     expect(skip(5)).toBe(0);
-    expect(weight(5)).withContext('straight up leaves the air first').toBe(0);
-    expect(weight(6)).withContext('above the air').toBe(1);
+    expect(weight(5), 'straight up leaves the air first').toBe(0);
+    expect(weight(6), 'above the air').toBe(1);
 
     // Well inside the map (100 km from the edge) a steep ray lands where the mesh is, and is skipped.
     bent.setShape({ morph: 1, planetRadiusM: R, anchorX: Math.PI * R - 100_000, anchorY: 0 });
@@ -336,10 +334,10 @@ describe('BentAtmosphere (GPU), the 3a follow-up', () => {
       { altitude: 20, dir: unit([1, -0.5, 0]) },
       { altitude: 20, dir: unit([1, -0.03, 0]) },
     ]);
-    expect(inside[0]).withContext('straight down').toBe(1);
-    expect(inside[1]).withContext('weight below').toBe(0);
-    expect(inside[4]).withContext('down at 30 degrees').toBe(1);
-    expect(inside[8]).withContext('grazing is kept').toBe(0);
+    expect(inside[0], 'straight down').toBe(1);
+    expect(inside[1], 'weight below').toBe(0);
+    expect(inside[4], 'down at 30 degrees').toBe(1);
+    expect(inside[8], 'grazing is kept').toBe(0);
 
     // Far from every edge, even a horizontal ray never asks for it (the air in front is opaque by then).
     bent.setShape({ morph: 1, planetRadiusM: R, anchorX: 0, anchorY: 0 });
@@ -366,10 +364,10 @@ describe('BentAtmosphere (GPU), the 3a follow-up', () => {
     const sun = bent.uSunMap.value;
     cases.forEach(([lon, lat], i) => {
       const cpu = projectionRowAt(table, points[i][1]);
-      expect(Math.abs(out[i * 4] - lat)).withContext(`case ${i} latitude`).toBeLessThan(2e-3);
-      expect(Math.abs(out[i * 4 + 1] - cpu.halfWidth)).withContext(`case ${i} half-width`).toBeLessThan(2e-3 * cpu.halfWidth);
+      expect(Math.abs(out[i * 4] - lat), `case ${i} latitude`).toBeLessThan(2e-3);
+      expect(Math.abs(out[i * 4 + 1] - cpu.halfWidth), `case ${i} half-width`).toBeLessThan(2e-3 * cpu.halfWidth);
       const mu = Math.cos(lat) * Math.sin(lon) * sun.x + Math.sin(lat) * sun.y + Math.cos(lat) * Math.cos(lon) * sun.z;
-      expect(Math.abs(out[i * 4 + 2] - mu)).withContext(`case ${i} sun cosine`).toBeLessThan(4e-3);
+      expect(Math.abs(out[i * 4 + 2] - mu), `case ${i} sun cosine`).toBeLessThan(4e-3);
     });
     // The mask: inside the row's edge is 1, beyond it is 0 (a row at 60 degrees is narrower than the equator's).
     const lat = (60 * Math.PI) / 180;
@@ -401,8 +399,8 @@ describe('BentAtmosphere (GPU), the 3a follow-up', () => {
     const options = { width: 96, height: 54, steps: STEPS };
     const globeLut = new AtmosphereSkyViewLut(model, options);
     const bentLut = new AtmosphereSkyViewLut(model, { ...options, bent });
-    expect(globeLut.update(renderer, 2)).toBeTrue();
-    expect(bentLut.update(renderer, 2)).toBeTrue();
+    expect(globeLut.update(renderer, 2)).toBe(true);
+    expect(bentLut.update(renderer, 2)).toBe(true);
     const dirs = [80, 45, 20, 8, -12, -40, -80].flatMap((e) => [70, 95, 180, 250].map((a) => sunAt(e, a)));
     const rows = dirs.map((d) => [[d[0], d[1], d[2], 0]]);
     const read = (lut: AtmosphereSkyViewLut, pick: 'radiance' | 'transmittance') =>
@@ -417,20 +415,19 @@ describe('BentAtmosphere (GPU), the 3a follow-up', () => {
       const actual = await read(bentLut, pick);
       dirs.forEach((d, i) => {
         for (let c = 0; c < 3; c++) {
-          expect(Math.abs(actual[i * 4 + c] - expected[i * 4 + c]))
-            .withContext(`${pick} dir ${d.map((v) => v.toFixed(2))} channel ${c}: bent ${actual[i * 4 + c]} vs globe ${expected[i * 4 + c]}`)
+          expect(Math.abs(actual[i * 4 + c] - expected[i * 4 + c]), `${pick} dir ${d.map((v) => v.toFixed(2))} channel ${c}: bent ${actual[i * 4 + c]} vs globe ${expected[i * 4 + c]}`)
             .toBeLessThan(0.05 * Math.abs(expected[i * 4 + c]) + 2e-4);
         }
       });
     }
     // Re-renders when the curvature changes, not otherwise.
-    expect(bentLut.update(renderer, 2)).toBeFalse();
+    expect(bentLut.update(renderer, 2)).toBe(false);
     bent.setShape({ morph: 0.5, planetRadiusM: R });
-    expect(bentLut.update(renderer, 2)).toBeTrue();
-    expect(bentLut.update(renderer, 2)).toBeFalse();
+    expect(bentLut.update(renderer, 2)).toBe(true);
+    expect(bentLut.update(renderer, 2)).toBe(false);
     bent.setShape({ morph: 1, planetRadiusM: R });
-    expect(bentLut.update(renderer, 2)).toBeTrue();
-    for (const v of await read(bentLut, 'radiance')) expect(Number.isFinite(v)).toBeTrue();
+    expect(bentLut.update(renderer, 2)).toBe(true);
+    for (const v of await read(bentLut, 'radiance')) expect(Number.isFinite(v)).toBe(true);
     globeLut.dispose();
     bentLut.dispose();
     model.dispose();

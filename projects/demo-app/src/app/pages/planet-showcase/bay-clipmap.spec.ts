@@ -45,7 +45,7 @@ describe('Bay clipmap', () => {
 
   function check(s: BayClipmap, v: SelectorView) {
     s.select(v);
-    expect(s.stats.leaves <= 4096).toBeTrue();
+    expect(s.stats.leaves <= 4096).toBe(true);
     const tiles = new Set<string>();
     let area = 0;
     const key = (face: number, l: number, i: number, j: number) =>
@@ -125,7 +125,7 @@ describe('Bay clipmap', () => {
     expect(s.stats.geometryMeasured).toBe(0);
     s.select(view(500, 0, 1300));
     expect(s.stats.geometryMeasured).toBeGreaterThan(0);
-    expect(s.stats.geometryMeasured < s.stats.leaves / 4).toBeTrue();
+    expect(s.stats.geometryMeasured < s.stats.leaves / 4).toBe(true);
   });
   it('refines beneath a stationary camera when a pad rises', () => {
     const s = create();
@@ -143,7 +143,7 @@ describe('Bay clipmap', () => {
     s.groundHeight = () => 2000;
     s.select(view(0, 0, 2003));
     expect(s.stats.deepestLevel).toBe(20);
-    expect(s.stats.capHit).toBeFalse();
+    expect(s.stats.capHit).toBe(false);
     const version = s.version;
     s.select(view(0, 0, 2003));
     expect(s.version).toBe(version);

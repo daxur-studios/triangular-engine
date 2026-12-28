@@ -1,3 +1,4 @@
+import type { MockInstance } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { TEST_RESULTS_FETCH, TestResultsComponent } from './test-results.component';
 import type { TestRunIndexCase, TestRunIndexEntry } from './test-results';
@@ -30,11 +31,11 @@ const result = {
 describe('TestResultsComponent', () => {
   let fixture: ComponentFixture<TestResultsComponent>;
   let calls: string[];
-  let fetcher: jasmine.Spy;
+  let fetcher: MockInstance;
 
   async function create(options: { runs?: TestRunIndexEntry[]; result?: unknown | null; receiver?: string } = {}) {
     calls = [];
-    fetcher = jasmine.createSpy('fetch').and.callFake(async (url: string) => {
+    fetcher = vi.fn().mockImplementation(async (url: string) => {
       calls.push(url);
       if (url.includes('/runs')) return new Response(JSON.stringify({ runs: options.runs ?? [first, second, other] }));
       if (url.includes('/run?') && options.result !== null) return new Response(JSON.stringify(options.result ?? result));
@@ -97,17 +98,17 @@ describe('TestResultsComponent', () => {
 
   it('says how to start the receiver when it cannot be read, and reloads from an edited URL', async () => {
     await create();
-    fetcher.and.rejectWith(new TypeError('Failed to fetch'));
+    fetcher.mockRejectedValue(new TypeError('Failed to fetch'));
     fixture.componentInstance.setSource('http://127.0.0.1:4723/__triangular-test-sink');
     await settle();
     expect(el().querySelector('[role=alert]')?.textContent).toContain('npm run test:receiver');
-    expect(fetcher.calls.mostRecent().args[0]).toBe('http://127.0.0.1:4723/__triangular-test-sink/runs?limit=300');
-    fetcher.and.callFake(async (url: string) => { calls.push(url); return new Response(JSON.stringify({ runs: [first] })); });
+    expect(fetcher.mock.lastCall![0]).toBe('http://127.0.0.1:4723/__triangular-test-sink/runs?limit=300');
+    fetcher.mockImplementation(async (url: string) => { calls.push(url); return new Response(JSON.stringify({ runs: [first] })); });
     const input = el().querySelector<HTMLInputElement>('.source input')!;
     input.value = 'http://127.0.0.1:4723/__triangular-test-sink/';
     (el().querySelector('.source') as HTMLFormElement).dispatchEvent(new Event('submit'));
     await settle();
-    expect(fetcher.calls.mostRecent().args[0]).toBe('http://127.0.0.1:4723/__triangular-test-sink/runs?limit=300');
+    expect(fetcher.mock.lastCall![0]).toBe('http://127.0.0.1:4723/__triangular-test-sink/runs?limit=300');
     expect(el().querySelectorAll('.run').length).toBe(1);
   });
 
@@ -161,7 +162,7 @@ describe('TestResultsComponent', () => {
       fixture.componentInstance.baselineChoice.set('none');
       await settle();
       expect(el().querySelector('.m-change.worse')).toBeNull();
-      expect(Array.from(el().querySelectorAll('.m-change')).every((node) => node.textContent?.trim() === '')).toBeTrue();
+      expect(Array.from(el().querySelectorAll('.m-change')).every((node) => node.textContent?.trim() === '')).toBe(true);
     });
 
     it('lets the reader pick another baseline, and offers only runs of the same suite version and mode', () => {
@@ -190,8 +191,8 @@ describe('TestResultsComponent', () => {
       const bars = el().querySelectorAll('.m-bar');
       expect(bars.length).toBe(2);
       expect(bars[0].getAttribute('aria-valuetext')).toBe('target 6.00 ms');
-      expect(bars[0].classList.contains('over')).toBeTrue();
-      expect(bars[1].classList.contains('over')).toBeTrue();
+      expect(bars[0].classList.contains('over')).toBe(true);
+      expect(bars[1].classList.contains('over')).toBe(true);
     });
 
     it('goes back to the list', async () => {
@@ -220,7 +221,7 @@ describe('TestResultsComponent', () => {
 
   it('compares two picked runs side by side on a chosen metric', async () => {
     await create();
-    expect(el().querySelector<HTMLButtonElement>('.list-bar button')?.disabled).toBeTrue();
+    expect(el().querySelector<HTMLButtonElement>('.list-bar button')?.disabled).toBe(true);
     click('.pick input', 1);
     click('.pick input', 2);
     await settle();

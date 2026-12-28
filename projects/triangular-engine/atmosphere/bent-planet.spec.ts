@@ -282,7 +282,7 @@ describe("the sun's horizon dip from the curvature", () => {
   it('is 0 on the flat map, at any height', () => {
     for (const h of [0, 10, 10_000, 1e7]) {
       expect(sunDip(0, h)).toBe(0);
-      expect(sunHorizonCos(0, h)).toBe(0);
+      expect(Math.abs(sunHorizonCos(0, h))).toBe(0);
     }
   });
 
@@ -377,8 +377,8 @@ describe('Equal Earth and the projection blend', () => {
       for (let i = 0; i < n; i += 8) {
         const y = -rows.extents.halfHeight + (2 * rows.extents.halfHeight * i) / (n - 1);
         const edge = blendedProjection(Math.PI, rows.lat[i], p, R);
-        expect(Math.abs(edge[1] - y)).withContext(`p ${p} row ${i} height`).toBeLessThan(20);
-        expect(Math.abs(edge[0] - rows.halfWidth[i])).withContext(`p ${p} row ${i} half-width`).toBeLessThan(20);
+        expect(Math.abs(edge[1] - y), `p ${p} row ${i} height`).toBeLessThan(20);
+        expect(Math.abs(edge[0] - rows.halfWidth[i]), `p ${p} row ${i} half-width`).toBeLessThan(20);
       }
       // Monotone in latitude, and the middle row is the equator.
       for (let i = 1; i < n; i++) expect(rows.lat[i]).toBeGreaterThan(rows.lat[i - 1]);

@@ -48,8 +48,8 @@ describe('spline vector math', () => {
   });
 
   it('detects non-finite components', () => {
-    expect(isFiniteVec3([1, 2, 3])).toBeTrue();
-    expect(isFiniteVec3([1, NaN, 3])).toBeFalse();
-    expect(isFiniteVec3([1, Infinity, 3])).toBeFalse();
+    expect(isFiniteVec3([1, 2, 3])).toBe(true);
+    expect(isFiniteVec3([1, NaN, 3])).toBe(false);
+    expect(isFiniteVec3([1, Infinity, 3])).toBe(false);
   });
 });

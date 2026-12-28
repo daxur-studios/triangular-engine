@@ -22,7 +22,7 @@ describe('selectFixedLevelScatterCells', () => {
       fixedLevel: 0,
       getLevel: (a) => a.level,
     });
-    expect(selected).toContain({ level: 0, x: 2, z: 2 });
+    expect(selected).toContainEqual({ level: 0, x: 2, z: 2 });
     for (const address of selected) expect(address.level).toBe(0);
   });
 

@@ -22,12 +22,12 @@ function fakeLayer(): SurfaceLayer {
 function standIn() {
   const active = new Map<string, { order: number; layer: SurfaceLayer }>();
   const spies = {
-    addSurfaceLayer: jasmine.createSpy('addSurfaceLayer').and.callFake((entry: { id: string; order: number; layer: SurfaceLayer }) => {
+    addSurfaceLayer: vi.fn().mockImplementation((entry: { id: string; order: number; layer: SurfaceLayer }) => {
       if (active.has(entry.id)) throw new Error(`Planet material slot "${entry.id}" already exists`);
       active.set(entry.id, { order: entry.order, layer: entry.layer });
       return surface;
     }),
-    removeSurfaceLayer: jasmine.createSpy('removeSurfaceLayer').and.callFake((id: string) => active.delete(id)),
+    removeSurfaceLayer: vi.fn().mockImplementation((id: string) => active.delete(id)),
   };
   const surface = spies as unknown as { addSurfaceLayer: any; removeSurfaceLayer: any };
   return { surface: surface as unknown as PlanetSurfaceMaterial, spies, active };
@@ -128,7 +128,7 @@ describe('PlanetSurfaceDetailComponent', () => {
     fixture.componentRef.setInput('surface', s.surface);
     fixture.componentRef.setInput('layers', [{ id: 'roads', layer: a }]);
     fixture.detectChanges();
-    expect(s.active.has('roads')).toBeTrue();
+    expect(s.active.has('roads')).toBe(true);
 
     fixture.componentRef.setInput('enabled', false);
     fixture.detectChanges();
@@ -188,7 +188,7 @@ describe('PlanetSurfaceDetailComponent', () => {
     fixture.componentRef.setInput('surface', s.surface);
     fixture.componentRef.setInput('flatFeatures', [runway]);
     expect(() => fixture.detectChanges()).not.toThrow();
-    expect(s.active.has('flatFeatures')).toBeTrue();
+    expect(s.active.has('flatFeatures')).toBe(true);
     fixture.destroy();
   });
 
@@ -203,8 +203,8 @@ describe('PlanetSurfaceDetailComponent', () => {
 
     it('adds the flat-feature layer under the game layers, moves its window every frame and removes it when cleared', () => {
       const s = standIn();
-      const update = spyOn(FlatFeaturePageWindow.prototype, 'update').and.callThrough();
-      const dispose = spyOn(FlatFeaturePageWindow.prototype, 'dispose').and.callThrough();
+      const update = vi.spyOn(FlatFeaturePageWindow.prototype, 'update');
+      const dispose = vi.spyOn(FlatFeaturePageWindow.prototype, 'dispose');
       const fixture = TestBed.createComponent(PlanetSurfaceDetailComponent);
       fixture.componentRef.setInput('surface', s.surface);
       fixture.componentRef.setInput('radius', RADIUS_M);
@@ -218,22 +218,22 @@ describe('PlanetSurfaceDetailComponent', () => {
       camera.position.set(RADIUS_M + 500, 0, 0);
       beforeRender$.next();
       expect(update).toHaveBeenCalled();
-      const [direction, altitude] = update.calls.mostRecent().args as unknown as [number[], number];
+      const [direction, altitude] = update.mock.lastCall! as unknown as [number[], number];
       expect(direction[0]).toBeCloseTo(1, 9);
       expect(direction[1]).toBeCloseTo(0, 9);
       expect(altitude).toBeCloseTo(500, 6);
 
       camera.position.set(0, 0, 2 * RADIUS_M);
       beforeRender$.next();
-      expect(update.calls.mostRecent().args[1] as number).toBeCloseTo(RADIUS_M, 6);
+      expect(update.mock.lastCall![1] as number).toBeCloseTo(RADIUS_M, 6);
 
       fixture.componentRef.setInput('flatFeatures', undefined);
       fixture.detectChanges();
       expect(dispose).toHaveBeenCalled();
-      expect(s.active.has('flatFeatures')).toBeFalse();
-      expect(s.active.has('roads')).toBeTrue();
+      expect(s.active.has('flatFeatures')).toBe(false);
+      expect(s.active.has('roads')).toBe(true);
 
-      update.calls.reset();
+      update.mockClear();
       beforeRender$.next();
       expect(update).not.toHaveBeenCalled();
       fixture.destroy();

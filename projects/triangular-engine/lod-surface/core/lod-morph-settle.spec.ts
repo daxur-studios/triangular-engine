@@ -81,7 +81,7 @@ describe('LOD morph settle (stable view, one-pass fresh selection)', () => {
     expect(symmetricShare).toBeLessThanOrEqual(0.05);
     // And per level, the leaf counts agree to within 5 % of that total.
     for (let level = 0; level < levelDiffs.length; level++) {
-      expect(levelDiffs[level]! / largerSet).withContext(`level ${level}`).toBeLessThanOrEqual(0.05);
+      expect(levelDiffs[level]! / largerSet, `level ${level}`).toBeLessThanOrEqual(0.05);
     }
     metric.dispose();
     body.dispose();

@@ -17,8 +17,8 @@ describe('adaptive terrain patch selection', () => {
       refinementDistanceM: 900,
     });
 
-    expect(selected.some(({ level }) => level === 2)).toBeTrue();
-    expect(selected).toContain({ level: 0, x: 1, z: 0 });
+    expect(selected.some(({ level }) => level === 2)).toBe(true);
+    expect(selected).toContainEqual({ level: 0, x: 1, z: 0 });
   });
 
   it('returns roots unchanged when the camera is outside refinement range', () => {

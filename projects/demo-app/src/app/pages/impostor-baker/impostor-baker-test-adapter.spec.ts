@@ -107,7 +107,7 @@ describe('Impostor Baker reusable test integration', () => {
       ['impostor-baker-functional', 'functional'],
       ['impostor-baker-cost', 'performance'],
     ]);
-    expect(IMPOSTOR_BAKER_TEST_HISTORY[0].requiresVisualReview).toBeTrue();
+    expect(IMPOSTOR_BAKER_TEST_HISTORY[0].requiresVisualReview).toBe(true);
   });
 
   it('returns the host checks for a functional scenario', async () => {
@@ -136,10 +136,10 @@ describe('Impostor Baker reusable test integration', () => {
     expect(
       result.metrics.find((metric) => metric.name === 'gpuAtlasMs'),
     ).toEqual(
-      jasmine.objectContaining({
+      expect.objectContaining({
         optional: true,
         samples: [],
-        unavailableReason: jasmine.any(String),
+        unavailableReason: expect.any(String),
       }),
     );
   });
@@ -156,6 +156,6 @@ describe('Impostor Baker reusable test integration', () => {
     expect(host.applied).toEqual([
       { ...settings, operation: 'check', rebuildSourceTree: false },
     ]);
-    expect(host.frames).toHaveSize(0);
+    expect(host.frames).toHaveLength(0);
   });
 });

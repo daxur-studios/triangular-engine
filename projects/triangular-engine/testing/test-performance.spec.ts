@@ -50,7 +50,7 @@ describe('assessPerformance', () => {
   it('fails when a budget is exceeded', () => {
     const result = assess(suite({ scenarios: [budgeted] }), [item(budgeted, [metric('gpu', flat(2.5))])]);
     expect(result.verdict).toBe('fail');
-    expect(result.cases[0].performanceChecks?.[0].passed).toBeFalse();
+    expect(result.cases[0].performanceChecks?.[0].passed).toBe(false);
   });
 
   it('checks the median when the budget sets one', () => {
@@ -111,7 +111,7 @@ describe('assessPerformance', () => {
   it('is inconclusive when a case has a validity issue, even if a check failed', () => {
     const result = assess(suite({ scenarios: [budgeted] }), [item(budgeted, [metric('gpu', flat(9))], { validityIssues: ['Page was not focused'] })]);
     expect(result.verdict).toBe('inconclusive');
-    expect(result.cases[0].performanceChecks?.[0].passed).toBeFalse();
+    expect(result.cases[0].performanceChecks?.[0].passed).toBe(false);
   });
 
   it('is inconclusive for a failed or cancelled run', () => {
@@ -179,8 +179,8 @@ describe('TestSession performance verdict', () => {
     new TestSession<Settings, number>().run(suite({ scenarios: [sc], expectedGpuVendor: 'nvidia' }), adapter(samples), { repetitions: 1, profile });
 
   beforeEach(() => {
-    spyOn(document, 'hasFocus').and.returnValue(true);
-    spyOnProperty(document, 'visibilityState').and.returnValue('visible');
+    vi.spyOn(document, 'hasFocus').mockReturnValue(true);
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
   });
 
   it('computes pass and fail from the budget', async () => {

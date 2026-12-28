@@ -8,17 +8,17 @@ describe('TestThumbnailComponent', () => {
   const src = () => el().querySelector('img')?.getAttribute('src');
 
   function create(inputs: { urls: string[]; autoplay?: boolean }, reducedMotion = false) {
-    spyOn(window, 'matchMedia').and.returnValue({ matches: reducedMotion, addEventListener: () => {}, removeEventListener: () => {} } as unknown as MediaQueryList);
+    vi.spyOn(window, 'matchMedia').mockReturnValue({ matches: reducedMotion, addEventListener: () => {}, removeEventListener: () => {} } as unknown as MediaQueryList);
     fixture = TestBed.createComponent(TestThumbnailComponent);
     fixture.componentRef.setInput('urls', inputs.urls);
     fixture.componentRef.setInput('label', 'Orbit view');
     if (inputs.autoplay) fixture.componentRef.setInput('autoplay', true);
     fixture.detectChanges();
   }
-  const tick = (ms: number) => { jasmine.clock().tick(ms); fixture.detectChanges(); };
+  const tick = (ms: number) => { vi.advanceTimersByTime(ms); fixture.detectChanges(); };
 
-  beforeEach(() => jasmine.clock().install());
-  afterEach(() => jasmine.clock().uninstall());
+  beforeEach(() => { vi.useFakeTimers(); });
+  afterEach(() => { vi.useRealTimers(); });
 
   it('shows a single image as a still, with no control', () => {
     create({ urls: ['/a.webp'] });

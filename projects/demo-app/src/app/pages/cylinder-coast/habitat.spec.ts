@@ -78,14 +78,14 @@ describe('cylindrical coast', () => {
     for (const [i] of shells.entries()) {
       hull.update('Exterior', i, 0, 0.25);
       expect(hull.mesh.rotation.x).toBe(-0.25);
-      expect(hull.section.enabled).toBeFalse();
+      expect(hull.section.enabled).toBe(false);
       const geometry = hull.mesh.geometry;
       geometry.computeBoundingBox();
       expect(geometry.boundingBox!.min.x).toBeLessThan(-extent);
       expect(geometry.boundingBox!.max.x).toBeGreaterThan(extent);
       counts.add(geometry.getAttribute('position').count);
       hull.update('Section', i, halfWrap, 0.25);
-      expect(hull.section.enabled).toBeTrue();
+      expect(hull.section.enabled).toBe(true);
       expect(hull.mesh.rotation.x).toBeCloseTo(Math.PI);
       expect(
         hull.section.clippingPlanes[0].distanceToPoint(
@@ -95,7 +95,7 @@ describe('cylindrical coast', () => {
     }
     expect(counts.size).toBe(shells.length);
     hull.update('End', 0, 0, 0);
-    expect(hull.mesh.visible).toBeFalse();
+    expect(hull.mesh.visible).toBe(false);
     hull.dispose();
   });
   it('allows full takeoff power and trims the engine without overriding a lower request', () => {
@@ -227,7 +227,7 @@ describe('cylindrical coast', () => {
             air.setUnroll(flat);
             expect(
               air.contains(project({ x, s: station, h: 1250 }, flat)),
-            ).toBeTrue();
+            ).toBe(true);
             const row =
               (wrap(station + shift) + halfWrap - 1580 * Math.sin(i * 13 + 1)) /
               ((2 * halfWrap) / 6);
@@ -235,16 +235,16 @@ describe('cylindrical coast', () => {
             expect(Math.floor((x + 16000) / 4000)).toBe(i);
           }
       }
-    expect(air.contains(new Vector3(25000, 0, 0))).toBeFalse();
+    expect(air.contains(new Vector3(25000, 0, 0))).toBe(false);
   });
   it('resumes the contact window without a second frame move or early terrain edit', () => {
     const route = new Route(berth());
     const patch = new GroundWindow();
     const restored = new GroundWindow();
     const cmd = {
-      sendMove: jasmine.createSpy('move'),
-      setTerrain: jasmine.createSpy('terrain'),
-      allTerrainHeights: jasmine.createSpy('heights'),
+      sendMove: vi.fn(),
+      setTerrain: vi.fn(),
+      allTerrainHeights: vi.fn(),
     };
     const prepare = (window: GroundWindow, x: number, z: number) =>
       window.prepare(cmd as unknown as CommandBatch, route, 1, x, 0, z);
@@ -421,7 +421,7 @@ describe('cylindrical coast', () => {
         const bed = mesh.geometry.getAttribute("bed");
         for (let n = 0; n < p.count; n++)
           if (Math.abs(p.getY(n) - Math.max(0, bed.getX(n))) > 0.0001)
-            fail("Water rises over the bed");
+            throw new Error("Water rises over the bed");
         const index = mesh.geometry.index!;
         let area = 0;
         for (let i = index.count - extra; i < index.count; i += 3) {
@@ -431,7 +431,7 @@ describe('cylindrical coast', () => {
           const twice =
             (p.getZ(b) - p.getZ(a)) * (p.getX(c) - p.getX(a)) -
             (p.getZ(c) - p.getZ(a)) * (p.getX(b) - p.getX(a));
-          if (!(twice > 0)) fail("Invalid waterline winding");
+          if (!(twice > 0)) throw new Error("Invalid waterline winding");
           area += twice / 2;
           if (
             Math.abs(p.getX(a) - 6000) < 20 &&
@@ -442,7 +442,7 @@ describe('cylindrical coast', () => {
               Math.min(p.getZ(a), p.getZ(b), p.getZ(c));
             // At ten times reference scale keep the chord error below 11 mm.
             if ((10 * span * span) / (8 * radius) > 0.011)
-              fail("Coarse water at the boat");
+              throw new Error("Coarse water at the boat");
           }
         }
         expect(Math.abs(area / (48 * dx * 48 * dz) - 1)).toBeLessThan(0.00001);

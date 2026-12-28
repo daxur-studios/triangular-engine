@@ -33,16 +33,16 @@ describe('cpuBench', () => {
     expect(suite.evidence).toBe('cpu');
     const result = await new TestSession<{ count: number }, undefined>().run(suite, b.adapter, { repetitions: 1, profile: 'headless-hardware', mode: 'quick' });
     expect(result.status).toBe('completed');
-    expect(result.cases.every((c) => c.validityIssues.length === 0)).toBeTrue();
-    expect(result.cases.every((c) => c.limitations.includes(CPU_ONLY_LIMITATION))).toBeTrue();
+    expect(result.cases.every((c) => c.validityIssues.length === 0)).toBe(true);
+    expect(result.cases.every((c) => c.limitations.includes(CPU_ONLY_LIMITATION))).toBe(true);
     expect(result.environment['evidence']).toBe('cpu-only');
-    expect(result.environment['jsEngine']).toEqual(jasmine.any(String));
+    expect(result.environment['jsEngine']).toEqual(expect.any(String));
     const first = result.cases[0];
     expect(first.metrics.map((m) => m.name)).toEqual(['timeUs', 'usPerUnit', 'sum', 'scale', 'unattributed', 'total']);
     expect(first.metrics.find((m) => m.name === 'sum')!.share).toBeGreaterThan(0);
     expect(first.metrics.find((m) => m.name === 'timeUs')!.summary!.count).toBeGreaterThanOrEqual(5);
-    expect(first.details!['outliers']).toEqual(jasmine.any(Number));
-    expect(result.cases[1].details!['scalingExponent']).toEqual(jasmine.any(Number));
+    expect(first.details!['outliers']).toEqual(expect.any(Number));
+    expect(result.cases[1].details!['scalingExponent']).toEqual(expect.any(Number));
     expect(torn()).toBe(2);
     expect(result.performanceVerdict).toBe('unassessed');
   });
@@ -76,8 +76,8 @@ describe('test helpers', () => {
 
   it('simpleAdapter fills in the lifecycle', async () => {
     const adapter = simpleAdapter<{ v: number }>({ measure: async () => ({ metrics: [] }), cpuOnly: true });
-    expect(adapter.windowModes).toBeTrue();
-    expect(adapter.cpuOnly).toBeTrue();
+    expect(adapter.windowModes).toBe(true);
+    expect(adapter.cpuOnly).toBe(true);
     expect(await adapter.capture({} as never)).toBeUndefined();
   });
 

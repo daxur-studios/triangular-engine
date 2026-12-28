@@ -37,7 +37,7 @@ describe('cell bake', () => {
     expect(bake.size).toBe(50);
     expect(bake.data.length).toBe(50 * 50 * 6 * 4);
     for (let i = 0; i < bake.data.length; i += 4) {
-      expect(Number.isFinite(bake.data[i])).toBeTrue();
+      expect(Number.isFinite(bake.data[i])).toBe(true);
       expect(bake.data[i + 1]).toBeGreaterThanOrEqual(-1e-6);
       expect(bake.data[i + 1]).toBeLessThanOrEqual(1 + 1e-6);
       expect(bake.data[i + 2]).toBeGreaterThanOrEqual(bake.data[i] - 1e-3);
@@ -56,7 +56,7 @@ describe('cell bake', () => {
   });
 
   it('blends: some texels sit strictly between the two biomes', () => {
-    expect(bake.data.some((_, k) => k % 4 === 1 && bake.data[k] > 0.05 && bake.data[k] < 0.95)).toBeTrue();
+    expect(bake.data.some((_, k) => k % 4 === 1 && bake.data[k] > 0.05 && bake.data[k] < 0.95)).toBe(true);
   });
 
   it('has no steps: a small move changes the values by a small amount, across cell borders and face edges', () => {
@@ -88,7 +88,7 @@ describe('cell bake', () => {
       const hi = sampleCellBake(bake, [t, 1 + eps, 0.2]);
       const nearX = sampleCellBake(bake, [1, t, 0.2]);
       expect(Math.abs(nearX.baseHeightM - lo.baseHeightM)).toBeLessThan(5);
-      expect(Number.isFinite(hi.baseHeightM)).toBeTrue();
+      expect(Number.isFinite(hi.baseHeightM)).toBe(true);
     }
     // Direct seam check: the same point just inside either face of the x/y edge.
     const a = sampleCellBake(bake, [0.7071, 0.7072, 0.1]);
@@ -112,13 +112,13 @@ describe('cell bake', () => {
 
   it('builds the TSL twin and its texture', () => {
     const texture = createCellBakeTexture(bake);
-    expect(texture instanceof DataTexture).toBeTrue();
+    expect(texture instanceof DataTexture).toBe(true);
     expect(texture.image.width).toBe(bake.size);
     expect(texture.image.height).toBe(bake.size * 6);
     // Constructing the graph exercises every node call; the numbers are checked against the CPU sampler on a GPU in the lab.
     const node = cellBakeNode(texture, bake.resolution, vec3(0.3, 0.5, 0.8));
     expect(node).toBeTruthy();
-    expect(node.isNode).toBeTrue();
+    expect(node.isNode).toBe(true);
   });
 });
 
@@ -148,7 +148,7 @@ describe('shape programs', () => {
     ops.forEach(validateShapeOp);
     const paths = ops.filter((op) => op.shape.kind === 'path');
     expect(paths.length).toBeGreaterThan(0);
-    expect(ops.some((op) => op.shape.kind === 'disc')).toBeTrue();
+    expect(ops.some((op) => op.shape.kind === 'disc')).toBe(true);
     expect(new Set(ops.map((op) => op.id)).size).toBe(ops.length);
     // Every path point is a corner shared by mountain cells at the body radius.
     for (const op of paths) {

@@ -68,7 +68,7 @@ describe('LodTerrainBody', () => {
     const first = body.surface.mesh;
     body.configure(settings({ patchCells: 32 }));
     expect(body.surface.mesh).not.toBe(first);
-    expect((body.surface.material as unknown as { wireframe: boolean }).wireframe).toBeTrue();
+    expect((body.surface.material as unknown as { wireframe: boolean }).wireframe).toBe(true);
     body.dispose();
   });
 });

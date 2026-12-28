@@ -82,9 +82,9 @@ describe('buildPlanetGeology', () => {
       const g = seed === 42 ? moon : buildPlanetGeology({ ...MOON, seed });
       const points = spread(12000), found = points.map((p) => GEOLOGY_UNITS[g.sample(p, 200).unit]!);
       const lava = points.filter((_, i) => found[i] === 'mare' || found[i] === 'ridge' || found[i] === 'dome');
-      expect(lava.length / points.length).withContext(`lava cover, seed ${seed}`).toBeGreaterThan(0.08);
-      expect(lava.length / points.length).withContext(`lava cover, seed ${seed}`).toBeLessThan(0.26);
-      expect(lava.filter((p) => p.x > 0).length / lava.length).withContext(`near side, seed ${seed}`).toBeGreaterThan(0.7);
+      expect(lava.length / points.length, `lava cover, seed ${seed}`).toBeGreaterThan(0.08);
+      expect(lava.length / points.length, `lava cover, seed ${seed}`).toBeLessThan(0.26);
+      expect(lava.filter((p) => p.x > 0).length / lava.length, `near side, seed ${seed}`).toBeGreaterThan(0.7);
       expect(new Set(found).size).toBeGreaterThanOrEqual(8);
       const floorM = (MOON_GEOLOGY.floorKm / MOON_GEOLOGY.referenceRadiusKm) * RADIUS_M;
       expect(Math.min(...points.map((p) => g.elevationM(p)))).toBeGreaterThan(floorM);
@@ -126,7 +126,7 @@ describe('geology on a cell planet', () => {
     for (const p of rille.path!) expect(crossed).toContain(findCellAt(graph, p).id);
     // Compare with a direct check of every cell centre.
     const inside = graph.cells.filter((c) => dot(c.center, basin.center) > Math.cos(basin.radiusM / RADIUS_M));
-    expect(inside.every((c) => covered.includes(c.id))).toBeTrue();
+    expect(inside.every((c) => covered.includes(c.id))).toBe(true);
     for (const id of covered) {
       const { corners, center: c } = graph.cells[id]!, a = corners[0]!, b = corners[1]!;
       const side = (s: number): number => moon.elevationM({ x: a.x + b.x + c.x * s, y: a.y + b.y + c.y * s, z: a.z + b.z + c.z * s });
@@ -142,7 +142,7 @@ describe('geology on a cell planet', () => {
       expect(coarse.relativeElevation(p)).toBeGreaterThan(0);
       expect(coarse.sampler.sample(p).elevation * 4000).toBeCloseTo(coarse.geology!.elevationM(p), 6);
     }
-    expect(fine.tectonics.isLand.every(Boolean)).toBeTrue();
+    expect(fine.tectonics.isLand.every(Boolean)).toBe(true);
     expect(fine.ecology.ridgePaths.length + fine.ecology.riverPaths.length).toBe(0);
     expect(fine.ecology.biome).toContain('lunar_maria');
     expect(fine.ecology.biome).toContain('lunar_highlands');

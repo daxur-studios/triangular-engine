@@ -51,7 +51,7 @@ describe('atmosphere CPU reference integrator', () => {
         const a = i * 0.0157;
         const p: AtmosphereVec3 = [R * Math.sin(a), R * Math.cos(a), 0];
         const sun: AtmosphereVec3 = [Math.sin(a + 0.5), Math.cos(a + 0.5), 0]; // 0.5 rad off the local up
-        expect(groundHitDistance(p, sun, R)).withContext(`i=${i}`).toBeNull();
+        expect(groundHitDistance(p, sun, R), `i=${i}`).toBeNull();
       }
     });
 
@@ -60,12 +60,12 @@ describe('atmosphere CPU reference integrator', () => {
       const seg = traceAtmosphere(earth, [0, 2 * top, 0], [0, -1, 0])!;
       expect(seg.tStart).toBeCloseTo(2 * top - top, 3);
       expect(seg.tEnd).toBeCloseTo(2 * top - R, 3);
-      expect(seg.hitsGround).toBeTrue();
+      expect(seg.hitsGround).toBe(true);
       expect(traceAtmosphere(earth, [0, 2 * top, 0], [1, 0, 0])).toBeNull();
       const up = traceAtmosphere(earth, groundPoint(), [0, 1, 0])!;
       expect(up.tStart).toBe(0);
       expect(up.tEnd).toBeCloseTo(earth.topAltitudeM - 1, 3);
-      expect(up.hitsGround).toBeFalse();
+      expect(up.hitsGround).toBe(false);
     });
   });
 
@@ -155,7 +155,7 @@ describe('atmosphere CPU reference integrator', () => {
         const a = i * 0.031;
         const p: AtmosphereVec3 = [R * Math.sin(a), R * Math.cos(a), 0];
         const sun: AtmosphereVec3 = [Math.sin(a + 0.8), Math.cos(a + 0.8), 0];
-        expect(sunTransmittance(earth, p, sun, 16)[1]).withContext(`i=${i}`).toBeGreaterThan(0.3);
+        expect(sunTransmittance(earth, p, sun, 16)[1], `i=${i}`).toBeGreaterThan(0.3);
       }
     });
   });
@@ -247,14 +247,14 @@ describe('atmosphere CPU reference integrator', () => {
       const r = integrateRadiance(earth, [0, 3 * R, 0], [1, 0, 0], elevation(30));
       expect(r.radiance).toEqual([0, 0, 0]);
       expect(r.transmittance).toEqual([1, 1, 1]);
-      expect(r.hitsGround).toBeFalse();
+      expect(r.hitsGround).toBe(false);
     });
 
     it('adds sunlit ground to rays that hit it, only when asked', () => {
       const origin: AtmosphereVec3 = [0, R + 1_000, 0];
       const withGround = integrateRadiance(earth, origin, [0, -1, 0], elevation(60), { steps: 32 });
       const without = integrateRadiance(earth, origin, [0, -1, 0], elevation(60), { steps: 32, includeGround: false });
-      expect(withGround.hitsGround).toBeTrue();
+      expect(withGround.hitsGround).toBe(true);
       expect(withGround.radiance[1]).toBeGreaterThan(5 * without.radiance[1]);
       // Lambertian ground: E * albedo * cos(30 deg)... sun at 60 deg elevation => N.L = sin 60
       const expected = (0.3 * Math.sin(rad(60)) * 0.9) / Math.PI;
@@ -277,7 +277,7 @@ describe('atmosphere CPU reference integrator', () => {
           expect(t.fms[c]).toBeGreaterThan(0);
           expect(t.fms[c]).toBeLessThan(1);
           expect(t.psi[c]).toBeGreaterThan(0);
-          expect(Number.isFinite(t.psi[c])).toBeTrue();
+          expect(Number.isFinite(t.psi[c])).toBe(true);
         }
       }
     });
@@ -326,7 +326,7 @@ describe('atmosphere CPU reference integrator', () => {
       for (const [h, mu] of [[3_000, 0.7], [8_000, 0.3], [20_000, 0.4], [45_000, 0.9]] as const) {
         const exact = computeMultiScattering(earth, h, mu, options).psi;
         const looked = sampleMultiScatteringTable(table, h, mu);
-        for (let c = 0; c < 3; c++) expect(relDiff(looked[c], exact[c])).withContext(`h=${h} mu=${mu}`).toBeLessThan(0.04);
+        for (let c = 0; c < 3; c++) expect(relDiff(looked[c], exact[c]), `h=${h} mu=${mu}`).toBeLessThan(0.04);
       }
     });
 

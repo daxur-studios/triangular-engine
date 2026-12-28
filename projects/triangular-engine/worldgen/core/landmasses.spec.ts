@@ -10,7 +10,7 @@ describe('computeLandmasses', () => {
     expect(result.landCellIds).toEqual(Array.from({ length: 40 }, (_, id) => id));
     expect(result.waterCellIds).toEqual(Array.from({ length: 40 }, (_, id) => id + 40));
     expect(result.landmassIdByCell.slice(40)).toEqual(new Array(40).fill(-1));
-    expect(result.landmasses.every((landmass) => landmass.cellIds.length > 0)).toBeTrue();
+    expect(result.landmasses.every((landmass) => landmass.cellIds.length > 0)).toBe(true);
 
     const repeat = computeLandmasses(graph, isLand);
     expect(repeat).toEqual(result);
@@ -24,7 +24,7 @@ describe('computeLandmasses', () => {
     for (const landmass of result.landmasses) {
       expect(landmass.coastalCellIds.every((id) =>
         graph.cells[id].neighbors.some((neighborId) => !isLand[neighborId]),
-      )).toBeTrue();
+      )).toBe(true);
     }
   });
 });

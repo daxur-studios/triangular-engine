@@ -28,7 +28,7 @@ describe('character-studio-focus', () => {
     expect(target.worldBounds.min.y).toBeLessThanOrEqual(mouthBounds.min.y);
 
     const fit = fitCameraToFocusTarget(target, { fovDegrees: 42, aspect: 16 / 9 });
-    expect(fit.inFrame).toBeTrue();
+    expect(fit.inFrame).toBe(true);
     expect(fit.occupancy).toBeGreaterThan(0.45);
     expect(fit.occupancy).toBeLessThan(0.95);
     expect(fit.shaderMouthRect).toBeDefined();
@@ -49,7 +49,7 @@ describe('character-studio-focus', () => {
     expect(target.forwardNormal.x).toBeLessThan(-0.15);
 
     const fit = fitCameraToFocusTarget(target, { fovDegrees: 42, aspect: 16 / 9 });
-    expect(fit.inFrame).toBeTrue();
+    expect(fit.inFrame).toBe(true);
     expect(fit.occupancy).toBeGreaterThan(0.45);
     expect(fit.shaderMouthRect).toBeDefined();
 
@@ -79,9 +79,9 @@ describe('character-studio-focus', () => {
     for (const id of targetIds) {
       const target = resolveCharacterStudioFocusTarget(id, { humanActor: human, catActor: cat });
       const fit = fitCameraToFocusTarget(target, { fovDegrees: 42, aspect: 16 / 9 });
-      expect(fit.inFrame).withContext(id).toBeTrue();
-      expect(fit.projectedRect[2]).withContext(id).toBeGreaterThan(0.05);
-      expect(fit.projectedRect[3]).withContext(id).toBeGreaterThan(0.05);
+      expect(fit.inFrame, id).toBe(true);
+      expect(fit.projectedRect[2], id).toBeGreaterThan(0.05);
+      expect(fit.projectedRect[3], id).toBeGreaterThan(0.05);
     }
 
     human.dispose();
@@ -99,9 +99,9 @@ describe('character-studio-focus', () => {
     const profileFit = fitCameraToFocusTarget(target, { fovDegrees: 42, aspect: 16 / 9, azimuthRadians: -Math.PI / 2 });
     const backFit = fitCameraToFocusTarget(target, { fovDegrees: 42, aspect: 16 / 9, azimuthRadians: Math.PI });
 
-    expect(frontFit.inFrame).toBeTrue();
-    expect(profileFit.inFrame).toBeTrue();
-    expect(backFit.inFrame).toBeTrue();
+    expect(frontFit.inFrame).toBe(true);
+    expect(profileFit.inFrame).toBe(true);
+    expect(backFit.inFrame).toBe(true);
     expect(frontFit.cameraPosition[2]).toBeGreaterThan(frontFit.cameraTarget[2]);
     expect(profileFit.cameraPosition[0]).toBeLessThan(profileFit.cameraTarget[0]);
     expect(backFit.cameraPosition[2]).toBeLessThan(backFit.cameraTarget[2]);

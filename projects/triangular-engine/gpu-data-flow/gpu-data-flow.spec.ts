@@ -99,7 +99,7 @@ describe('CapacityGuard', () => {
     } catch (e) {
       error = e;
     }
-    expect(error instanceof GpuCapacityError).toBeTrue();
+    expect(error instanceof GpuCapacityError).toBe(true);
     const e = error as GpuCapacityError;
     expect(e.limitName).toBe('maxStorageBufferBindingSize');
     expect(e.requestedBytes).toBe(1001);
@@ -145,12 +145,12 @@ describe('DoubleBuffer', () => {
 
   it('trips the guard on creation and growth before creating anything', () => {
     const d = new FakeDevice();
-    const created = spyOn(d, 'createBuffer').and.callThrough();
+    const created = vi.spyOn(d, 'createBuffer');
     const guard = new CapacityGuard({ limits: d.limits });
     expect(() => new DoubleBuffer(d, guard, 1025, 'big')).toThrowError(GpuCapacityError);
     expect(created).not.toHaveBeenCalled();
     const db = new DoubleBuffer(d, guard, 512, 'state');
-    created.calls.reset();
+    created.mockClear();
     expect(() => db.grow(2000)).toThrowError(GpuCapacityError);
     expect(created).not.toHaveBeenCalled();
     expect(db.size).toBe(512);
@@ -162,11 +162,11 @@ describe('DoubleBuffer', () => {
     const db = new DoubleBuffer(d, guard, 16, 'state');
     const oldRead = db.read as FakeBuffer;
     oldRead.bytes.set([1, 2, 3, 4]);
-    expect(db.grow(32)).toBeTrue();
+    expect(db.grow(32)).toBe(true);
     expect((db.read as FakeBuffer).bytes.subarray(0, 4)).toEqual(new Uint8Array([1, 2, 3, 4]));
-    expect(oldRead.destroyed).toBeTrue();
+    expect(oldRead.destroyed).toBe(true);
     expect(guard.telemetry().reservedBytes).toBe(64);
-    expect(db.grow(32)).toBeFalse();
+    expect(db.grow(32)).toBe(false);
     db.destroy();
     expect(guard.telemetry().reservedBytes).toBe(0);
   });
@@ -187,9 +187,9 @@ describe('UploadRing', () => {
     const frames: number[] = [];
     while (ring.queueDepth > 0) frames.push(ring.flush());
     expect(frames).toEqual([100, 100, 52]);
-    expect(done).toBeTrue();
+    expect(done).toBe(true);
     expect(target.bytes.subarray(0, 252)).toEqual(payload);
-    expect(d.writes.every((w) => w.length <= 100)).toBeTrue();
+    expect(d.writes.every((w) => w.length <= 100)).toBe(true);
     expect(ring.telemetry().totalBytes).toBe(252);
     expect(ring.telemetry().completed).toBe(1);
   });
@@ -235,7 +235,7 @@ describe('ReadbackRing', () => {
 
   it('does not block: request returns at once and poll is empty until the GPU finishes', async () => {
     const { d, src, ring } = setup();
-    expect(ring.request(src, 0, 10, 'a')).toBeTrue();
+    expect(ring.request(src, 0, 10, 'a')).toBe(true);
     expect(ring.poll(10)).toEqual([]);
     d.finish();
     await flush();
@@ -280,14 +280,14 @@ describe('ReadbackRing', () => {
 
   it('drops requests when every slot is in flight, counts them, and reuses slots once free', async () => {
     const { d, src, ring } = setup(2);
-    expect(ring.request(src, 0, 1, 'a')).toBeTrue();
-    expect(ring.request(src, 0, 1, 'b')).toBeTrue();
-    expect(ring.request(src, 0, 1, 'c')).toBeFalse();
+    expect(ring.request(src, 0, 1, 'a')).toBe(true);
+    expect(ring.request(src, 0, 1, 'b')).toBe(true);
+    expect(ring.request(src, 0, 1, 'c')).toBe(false);
     expect(ring.telemetry().dropped).toBe(1);
     expect(ring.telemetry().inFlight).toBe(2);
     d.finish();
     await flush();
-    expect(ring.request(src, 0, 2, 'd')).toBeTrue();
+    expect(ring.request(src, 0, 2, 'd')).toBe(true);
   });
 
   it('survives a failed map: slot freed, failure counted, other results kept', async () => {

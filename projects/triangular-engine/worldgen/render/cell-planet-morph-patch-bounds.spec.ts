@@ -62,7 +62,7 @@ describe('cell planet morph patch bounds', () => {
           const buffered = new Box3();
           populateCellPlanetMorphPatchBounds(bounds, radius, morph, kind, relief, 0, tight);
           populateCellPlanetMorphPatchBounds(bounds, radius, morph, kind, relief, 0.175, buffered);
-          expect(buffered.containsBox(tight)).toBeTrue();
+          expect(buffered.containsBox(tight)).toBe(true);
         }
       }
     }

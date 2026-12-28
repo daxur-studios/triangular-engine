@@ -11,8 +11,8 @@ describe('atmosphere profile validation', () => {
   });
 
   it('tells physical and none profiles apart', () => {
-    expect(isPhysicalAtmosphereProfile(earthAtmosphereProfile())).toBeTrue();
-    expect(isPhysicalAtmosphereProfile(noAtmosphereProfile())).toBeFalse();
+    expect(isPhysicalAtmosphereProfile(earthAtmosphereProfile())).toBe(true);
+    expect(isPhysicalAtmosphereProfile(noAtmosphereProfile())).toBe(false);
   });
 
   it('rejects non-objects and unknown kinds', () => {

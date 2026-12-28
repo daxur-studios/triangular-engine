@@ -94,16 +94,10 @@ describe('capsule-cat-tail', () => {
     tail.dispose();
 
     expect(initial.total).toBeGreaterThan(0);
-    expect(initial.inward)
-      .withContext(
-        `rest pose has ${initial.inward}/${initial.total} inside-out triangles: ${initial.offenders.join(', ')}`,
-      )
+    expect(initial.inward, `rest pose has ${initial.inward}/${initial.total} inside-out triangles: ${initial.offenders.join(', ')}`)
       .toBe(0);
     expect(swayed.total).toBeGreaterThan(0);
-    expect(swayed.inward)
-      .withContext(
-        `swayed pose has ${swayed.inward}/${swayed.total} inside-out triangles: ${swayed.offenders.join(', ')}`,
-      )
+    expect(swayed.inward, `swayed pose has ${swayed.inward}/${swayed.total} inside-out triangles: ${swayed.offenders.join(', ')}`)
       .toBe(0);
   });
 

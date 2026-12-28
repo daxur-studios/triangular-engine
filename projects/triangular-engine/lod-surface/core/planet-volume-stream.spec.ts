@@ -12,10 +12,10 @@ describe('Planet volume streaming', () => {
     const leaves = stream.select(camera, 0.00136);
     const keys = leaves.map((t) => t.key);
     expect(new Set(keys).size).toBe(leaves.length);
-    expect(leaves.some((t) => t.mask !== 0)).toBeTrue();
+    expect(leaves.some((t) => t.mask !== 0)).toBe(true);
     expect(new Set(leaves.map((t) => t.root)).size).toBe(6);
     const again = stream.select(camera, 0.00136);
-    expect(again.every((t, i) => t === leaves[i])).toBeTrue();
+    expect(again.every((t, i) => t === leaves[i])).toBe(true);
     stream.select([0, 0, settings.radiusM + 1], 0.00136);
     expect(leaves.map((t) => t.key)).toEqual(keys);
   });
@@ -32,7 +32,7 @@ describe('Planet volume streaming', () => {
     expect(indices[tiles[0].indices.length]).toBe(tiles[0].vertices.length / 9 + tiles[1].indices[0]);
     const edit = { mode: 'cut', fromM: anchor, toM: anchor, radiusM: 6 } as const;
     const cut = stream.generate(near[0], [edit]);
-    expect(rebasePlanetVolume([cut], anchor).positions.some((x, i) => i % 3 === 1 && x < -5)).toBeTrue();
+    expect(rebasePlanetVolume([cut], anchor).positions.some((x, i) => i % 3 === 1 && x < -5)).toBe(true);
     expect(stream.generate(near[0])).toEqual(tiles[0]);
   });
 

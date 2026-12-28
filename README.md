@@ -10,22 +10,20 @@ Open the library README here: [triangular-engine](projects/triangular-engine/REA
 
 ### Triangular Engine
 
-See the npm scripts in [package.json](package.json).
+Install with `pnpm install --frozen-lockfile` after restoring the [local packages](docs/local-packages.md).
+Use `pnpm run build:triangular-engine` for the library or `pnpm run watch` during development.
 
-To use in another project run `npm run link` here and `npm link triangular-engine` in the other project
-To build and watch the library, run `npm run watch`. To serve the demo app, run `npx ng serve demo-app` in a second terminal.
+### Unit tests
 
-```json
-    "build:triangular-engine": "ng build triangular-engine",
-    "publish": "npm run build:triangular-engine && cd dist/triangular-engine && npm publish",
-    "link": "npm run build:triangular-engine && cd dist/triangular-engine && npm link",
-    "watch": "ng build triangular-engine --watch --configuration development",
-    "dev": "npm run watch"
-```
+- `pnpm test` checks types and runs Vitest in Node and headless Chromium.
+- `pnpm run test:logic` runs pure logic (`*.test.ts`). Append a file name to focus a run.
+- `pnpm run test:affected` uses the previous Node run in this checkout to select affected tests.
+- For TestBed, DOM, worker or GPU tests (`*.spec.ts`), use `pnpm exec ng test triangular-engine --watch=false --include="**/engine-webgpu-startup.spec.ts"`. Use `../testing/**/*.spec.ts` for a secondary entry point.
+- `pnpm run test:gpu` requests WebGPU in Chromium. Playwright scene tests remain separate.
 
 ### Demo App
 
-Run `npx ng serve demo-app -o` to serve the demo app. `npm run start` prepares a linked library and starts its watch build; it does not start the demo server.
+Run `pnpm exec ng serve demo-app -o` to serve the demo app. `pnpm run start` prepares a linked library and starts its watch build; it does not start the demo server.
 
 # See roadmap at [roadmap.md](instructions/roadmap.md)
 

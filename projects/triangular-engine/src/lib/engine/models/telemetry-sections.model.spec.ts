@@ -51,7 +51,7 @@ describe('TelemetrySections', () => {
 
   it('calls providers only when the report is formatted', () => {
     const sections = new TelemetrySections();
-    const provider = jasmine.createSpy('provider').and.returnValue({ patches: 1 });
+    const provider = vi.fn().mockReturnValue({ patches: 1 });
     sections.register('planet', provider);
     expect(provider).not.toHaveBeenCalled();
 
@@ -61,7 +61,7 @@ describe('TelemetrySections', () => {
   });
 
   it('reports a throwing provider without hiding the other sections', () => {
-    const warn = spyOn(console, 'warn');
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const sections = new TelemetrySections();
     sections.register('broken', () => {
       throw new Error('boom');

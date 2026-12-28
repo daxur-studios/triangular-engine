@@ -91,7 +91,7 @@ describe('timestampResolution', () => {
     expect(timestampResolution(rounded)).toEqual({ resolutionNs: 100_000, quantized: true, samples: 8 });
     const fine = [91_136, 134_144, 46_080, 90_112, 135_168, 47_104, 91_136, 133_120].map(ns);
     const result = timestampResolution(fine);
-    expect(result.quantized).toBeFalse();
+    expect(result.quantized).toBe(false);
     expect(result.resolutionNs).toBe(1024);
   });
 
@@ -122,7 +122,7 @@ describe('summarizeGpuPasses', () => {
     expect(summary.byKind.shadow!.count).toBe(10);
     expect(summary.byKind.output!.medianMs).toBeCloseTo(0.00512, 9);
     expect(summary.byLabel['Lab'].count).toBe(10);
-    expect(summary.selfTest.passed).toBeTrue();
+    expect(summary.selfTest.passed).toBe(true);
     expect(summary.selfTest.issues).toEqual([]);
   });
 
@@ -134,8 +134,8 @@ describe('summarizeGpuPasses', () => {
       records.push({ batch: recorder.attribute(new Map([[uids[0], 0.065536], [uids[1], 0.131072], [uids[2], 0.065536]])), totalMatches: frame !== 2 });
     }
     const summary = summarizeGpuPasses(records)!;
-    expect(summary.resolution.quantized).toBeTrue();
-    expect(summary.selfTest.passed).toBeFalse();
+    expect(summary.resolution.quantized).toBe(true);
+    expect(summary.selfTest.passed).toBe(false);
     expect(summary.selfTest.totalMismatches).toBe(1);
     expect(summary.selfTest.issues.join(' ')).toContain('rounded to 65536 ns');
   });

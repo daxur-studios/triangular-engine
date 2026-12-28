@@ -8,7 +8,7 @@ describe('FrameSampler', () => {
     sampler.recordFrame(5, 16);
     sampler.recordGpu(3);
 
-    expect(sampler.isActive).toBeFalse();
+    expect(sampler.isActive).toBe(false);
     sampler.start();
     expect(sampler.stop().frames).toBe(0);
   });

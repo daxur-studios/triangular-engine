@@ -72,7 +72,7 @@ describe('evaluateScatterPlacement', () => {
       rules,
       1,
     );
-    expect(result.accepted).toBeTrue();
+    expect(result.accepted).toBe(true);
   });
 
   it('excludes the candidate entirely when suitability is 0, regardless of density seed', () => {
@@ -102,7 +102,7 @@ describe('evaluateScatterPlacement', () => {
       1,
       () => 0.5,
     );
-    expect(accepted.accepted).toBeTrue();
+    expect(accepted.accepted).toBe(true);
     expect(rejected).toEqual({ accepted: false, rejectionReason: 'density' });
   });
 
@@ -114,6 +114,6 @@ describe('evaluateScatterPlacement', () => {
       1,
       () => 5,
     );
-    expect(result.accepted).toBeTrue();
+    expect(result.accepted).toBe(true);
   });
 });

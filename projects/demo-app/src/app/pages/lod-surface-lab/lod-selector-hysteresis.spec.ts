@@ -111,11 +111,11 @@ describe('Plan 059 selector hysteresis', () => {
     for (let frame = 0; frame < 8; frame++) {
       // Even frames: target 1% small (value 1.0101, the cell splits); odd frames: 1% large (value 0.990, it does not).
       selector.select(withPixelAngle(base, pixelAngle * (frame % 2 === 0 ? 1 - EPS : 1 + EPS)));
-      expect(isSplit(selector, cell)).withContext(`frame ${frame}`).toBe(frame % 2 === 0);
+      expect(isSplit(selector, cell), `frame ${frame}`).toBe(frame % 2 === 0);
       trees.push(treeOf(selector));
       if (frame > 0) {
-        expect(trees[frame]).withContext(`frame ${frame}`).not.toBe(trees[frame - 1]);
-        expect(selector.stats.newSplits + selector.stats.merges).withContext(`frame ${frame}`).toBeGreaterThan(0);
+        expect(trees[frame], `frame ${frame}`).not.toBe(trees[frame - 1]);
+        expect(selector.stats.newSplits + selector.stats.merges, `frame ${frame}`).toBeGreaterThan(0);
       }
     }
   });
@@ -129,16 +129,16 @@ describe('Plan 059 selector hysteresis', () => {
     for (let frame = 0; frame < 8; frame++) {
       const view = withPixelAngle(base, pixelAngle * (frame % 2 === 0 ? 1 - EPS : 1 + EPS));
       selector.select(view);
-      expect(isSplit(selector, cell)).withContext(`frame ${frame}`).toBeTrue();
+      expect(isSplit(selector, cell), `frame ${frame}`).toBe(true);
       if (frame === 0) {
         // A fresh selector has no history, so the first frame is the single-threshold tree.
         plain.select(view);
         first = treeOf(selector);
         expect(first).toBe(treeOf(plain));
       } else {
-        expect(treeOf(selector)).withContext(`frame ${frame}`).toBe(first);
-        expect(selector.stats.newSplits).withContext(`frame ${frame}`).toBe(0);
-        expect(selector.stats.merges).withContext(`frame ${frame}`).toBe(0);
+        expect(treeOf(selector), `frame ${frame}`).toBe(first);
+        expect(selector.stats.newSplits, `frame ${frame}`).toBe(0);
+        expect(selector.stats.merges, `frame ${frame}`).toBe(0);
       }
     }
   });
@@ -159,12 +159,12 @@ describe('Plan 059 selector hysteresis', () => {
       selector.select(withPixelAngle(base, pixelAt(k)));
       plain.select(withPixelAngle(base, pixelAt(k)));
       const split = isSplit(selector, cell);
-      if (valueAt(k) > 1 / 1.15) expect(split).withContext(`away ${k} value ${valueAt(k)}`).toBeTrue();
+      if (valueAt(k) > 1 / 1.15) expect(split, `away ${k} value ${valueAt(k)}`).toBe(true);
       if (split && !isSplit(plain, cell)) heldBeyondThreshold = true;
       if (!split && firstMerged < 0) firstMerged = k;
-      if (firstMerged >= 0) expect(split).withContext(`away ${k}: stays merged`).toBeFalse();
+      if (firstMerged >= 0) expect(split, `away ${k}: stays merged`).toBe(false);
     }
-    expect(heldBeyondThreshold).toBeTrue();
+    expect(heldBeyondThreshold).toBe(true);
     expect(firstMerged).toBeGreaterThan(0);
     // It merged on crossing 1 / 1.15, not at 1 and not never.
     expect(valueAt(firstMerged)).toBeLessThanOrEqual(1 / 1.15);
@@ -174,7 +174,7 @@ describe('Plan 059 selector hysteresis', () => {
     for (let k = steps; k >= 0; k--) {
       selector.select(withPixelAngle(base, pixelAt(k)));
       plain.select(withPixelAngle(base, pixelAt(k)));
-      expect(isSplit(selector, cell)).withContext(`back ${k} value ${valueAt(k)}`).toBe(valueAt(k) > 1);
+      expect(isSplit(selector, cell), `back ${k} value ${valueAt(k)}`).toBe(valueAt(k) > 1);
       if (reSplit < 0 && isSplit(selector, cell)) reSplit = k;
     }
     // The last step back to still have value above 1 (the first on the way back down).
@@ -194,9 +194,9 @@ describe('Plan 059 selector hysteresis', () => {
       selector.select(view);
       const now = openNodes(selector);
       if (selector.version === version) {
-        expect(selector.stats.newSplits).withContext(label).toBe(0);
-        expect(selector.stats.merges).withContext(label).toBe(0);
-        expect(now).withContext(label).toEqual(previous);
+        expect(selector.stats.newSplits, label).toBe(0);
+        expect(selector.stats.merges, label).toBe(0);
+        expect(now, label).toEqual(previous);
         return;
       }
       version = selector.version;
@@ -205,8 +205,8 @@ describe('Plan 059 selector hysteresis', () => {
       let merged = 0;
       for (const node of now) if (!previous.has(node)) opened++;
       for (const node of previous) if (!now.has(node)) merged++;
-      expect(selector.stats.newSplits).withContext(label).toBe(opened);
-      expect(selector.stats.merges).withContext(label).toBe(merged);
+      expect(selector.stats.newSplits, label).toBe(opened);
+      expect(selector.stats.merges, label).toBe(merged);
       previous = now;
     };
     for (let round = 0; round < 2; round++) {
@@ -241,15 +241,15 @@ describe('Plan 059 selector hysteresis', () => {
             selector.select(view);
             plain.select(view);
             const where = `${label} cull ${cull} cap ${leafCap} frame ${frame}`;
-            expect(balanceIssues(selector, domain)).withContext(where).toEqual([]);
-            expect(coveredArea(selector)).withContext(where).toBeCloseTo(domain.kind === 'plane' ? 1 : 6, 9);
-            expect(selector.stats.leaves).withContext(where).toBeLessThanOrEqual(leafCap + CAP_SLACK);
+            expect(balanceIssues(selector, domain), where).toEqual([]);
+            expect(coveredArea(selector), where).toBeCloseTo(domain.kind === 'plane' ? 1 : 6, 9);
+            expect(selector.stats.leaves, where).toBeLessThanOrEqual(leafCap + CAP_SLACK);
             // Retentions are not requests: unmet is only ever a request the cap stopped.
-            if (selector.stats.unmet > 0) expect(selector.stats.capHit).withContext(where).toBeTrue();
+            if (selector.stats.unmet > 0) expect(selector.stats.capHit, where).toBe(true);
             if (frame >= altitudes.length && selector.stats.leaves > plain.stats.leaves) keptFiner = true;
           });
           // Climbing back, the hysteresis keeps splits the single threshold has already merged.
-          if (leafCap > 1000 && domain.kind === 'plane') expect(keptFiner).withContext(`${label} cull ${cull} cap ${leafCap}`).toBeTrue();
+          if (leafCap > 1000 && domain.kind === 'plane') expect(keptFiner, `${label} cull ${cull} cap ${leafCap}`).toBe(true);
         }
       }
     }
@@ -280,11 +280,11 @@ describe('Plan 059 selector hysteresis', () => {
       for (const metres of [5, 8, 12, 20]) {
         const plain = afterMove(0, metres);
         const hysteretic = afterMove(0.15, metres);
-        expect(plain.stats.capHit).withContext(`${metres} m`).toBeTrue();
-        expect(hysteretic.stats.capHit).withContext(`${metres} m`).toBeTrue();
+        expect(plain.stats.capHit, `${metres} m`).toBe(true);
+        expect(hysteretic.stats.capHit, `${metres} m`).toBe(true);
         // Single-ranked, the cut moves with the camera; with the margin the nodes near it re-rank by less than 15%, so the kept splits stay.
-        expect(churnOf(plain)).withContext(`${metres} m`).toBeGreaterThan(0);
-        expect(churnOf(hysteretic)).withContext(`${metres} m`).toBe(0);
+        expect(churnOf(plain), `${metres} m`).toBeGreaterThan(0);
+        expect(churnOf(hysteretic), `${metres} m`).toBe(0);
       }
     });
 
@@ -327,7 +327,7 @@ describe('Plan 059 selector hysteresis', () => {
     const far = withPixelAngle(base, base.pixelAngle * 1.1);
     const selector = new LodSelector(settingsFor(sphere600, { leafCap: 150, hysteresis: 0.15 }));
     selector.select(near);
-    expect(selector.stats.capHit).toBeTrue();
+    expect(selector.stats.capHit).toBe(true);
     // The same view but 10% farther: nothing new is requested beyond what was kept, so the cap is never what stopped a request.
     selector.select(far);
     const fresh = new LodSelector(settingsFor(sphere600, { leafCap: 150, hysteresis: 0 }));
@@ -434,11 +434,11 @@ describe('Plan 059 view-independent selection (culling only picks the drawn leav
       for (const leafCap of [1024, 4096, 8192]) {
         const result = turn(domain, pose, { leafCap });
         const where = `${domain.kind} ${pose} cap ${leafCap}`;
-        expect(result.changesAll).withContext(where).toBe(0);
-        expect(result.changes).withContext(where).toBe(0);
-        expect(result.sameSet).withContext(where).toBeTrue();
-        expect(result.subset).withContext(where).toBeTrue();
-        expect(result.culledSome).withContext(where).toBeTrue();
+        expect(result.changesAll, where).toBe(0);
+        expect(result.changes, where).toBe(0);
+        expect(result.sameSet, where).toBe(true);
+        expect(result.subset, where).toBe(true);
+        expect(result.culledSome, where).toBe(true);
       }
     }
   });
@@ -447,17 +447,17 @@ describe('Plan 059 view-independent selection (culling only picks the drawn leav
     for (const [domain, pose] of CASES) {
       const result = turn(domain, pose, { cullInSelection: true });
       const where = `${domain.kind} ${pose}`;
-      expect(result.culledSome).withContext(where).toBeTrue();
-      expect(result.subset).withContext(where).toBeTrue();
-      expect(result.sameSet).withContext(where).toBeFalse();
-      expect(result.changesAll).withContext(where).toBeGreaterThan(0);
+      expect(result.culledSome, where).toBe(true);
+      expect(result.subset, where).toBe(true);
+      expect(result.sameSet, where).toBe(false);
+      expect(result.changesAll, where).toBeGreaterThan(0);
       // Culled nodes ask for nothing, so the legacy tree has fewer leaves than the default one at the same cap.
       const legacy = new LodSelector(settingsFor(domain, { cull: true, cullInSelection: true, leafCap: 8192 }));
       const plain = new LodSelector(settingsFor(domain, { cull: true, leafCap: 8192 }));
       const view = viewOfCamera(domain, turnPathView(domain, pose, 0));
       legacy.select(view);
       plain.select(view);
-      expect(legacy.stats.leaves).withContext(where).toBeLessThan(plain.stats.leaves);
+      expect(legacy.stats.leaves, where).toBeLessThan(plain.stats.leaves);
     }
   });
 
@@ -540,8 +540,8 @@ describe('Plan 059 sweep path', () => {
         results.push(`${label} cull ${cull}: h=0 ${JSON.stringify(without)} h=0.15 ${JSON.stringify(withHysteresis)}`);
         if (label.startsWith('plane')) {
           // The altitude swing crosses thresholds; the hysteresis removes the back-and-forth flips, culling or not.
-          expect(without.later).withContext(`${label} cull ${cull}`).toBeGreaterThan(0);
-          expect(withHysteresis.later).withContext(`${label} cull ${cull}`).toBeLessThan(without.later);
+          expect(without.later, `${label} cull ${cull}`).toBeGreaterThan(0);
+          expect(withHysteresis.later, `${label} cull ${cull}`).toBeLessThan(without.later);
         }
       }
     }
@@ -557,12 +557,12 @@ describe('Plan 059 sweep path', () => {
         results.push(`${label} cull ${cull}: h=0 ${JSON.stringify(without)} h=0.15 ${JSON.stringify(withHysteresis)}`);
         const where = `${label} cull ${cull}`;
         // Every case sits at the cap; the swing still crosses thresholds, so the single ranking churns.
-        expect(without.capped).withContext(where).toBe(480);
+        expect(without.capped, where).toBe(480);
         if (label === 'sphere eye-2m') continue;
-        expect(without.later).withContext(where).toBeGreaterThan(0);
+        expect(without.later, where).toBeGreaterThan(0);
         // Measured: no churn at all unculled; culled, the frustum sweep still brings new nodes in, so about a quarter fewer (0.72 to 0.76).
-        if (!cull) expect(withHysteresis.laterAll).withContext(where).toBe(0);
-        else expect(withHysteresis.later).withContext(where).toBeLessThan(0.85 * without.later);
+        if (!cull) expect(withHysteresis.laterAll, where).toBe(0);
+        else expect(withHysteresis.later, where).toBeLessThan(0.85 * without.later);
       }
     }
     console.log(`sweep churn over 4 periods at 60 fps, cap 1024 (first period, three later): ${results.join(' | ')}`);
@@ -580,8 +580,8 @@ describe('Plan 059 sweep path', () => {
         }
         return visible;
       };
-      expect(run(0)).withContext(label).toBeGreaterThan(0);
-      expect(run(0.15)).withContext(label).toBe(0);
+      expect(run(0), label).toBeGreaterThan(0);
+      expect(run(0.15), label).toBe(0);
     }
   });
 });

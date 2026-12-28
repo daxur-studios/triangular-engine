@@ -94,7 +94,7 @@ describe('groundAt', () => {
     }
     // At the corner the step is one-sided but still finite and unit length.
     const corner = groundAt(bumps, plane, [10_000, 0, -10_000], undefined, 0.05);
-    expect(corner.normal.every(Number.isFinite)).toBeTrue();
+    expect(corner.normal.every(Number.isFinite)).toBe(true);
     expect(length(corner.normal)).toBeCloseTo(1, 12);
   });
 
@@ -113,14 +113,14 @@ describe('groundAt', () => {
     for (const source of [bumps, baked]) {
       for (const dir of DIRECTIONS) {
         const sample = groundAt(source, sphere, scaled(dir, 10_000.5));
-        for (const v of [sample.normal, sample.up, sample.point]) expect(v.every(Number.isFinite)).toBeTrue();
-        expect(Number.isFinite(sample.heightM) && Number.isFinite(sample.altitudeM)).toBeTrue();
+        for (const v of [sample.normal, sample.up, sample.point]) expect(v.every(Number.isFinite)).toBe(true);
+        expect(Number.isFinite(sample.heightM) && Number.isFinite(sample.altitudeM)).toBe(true);
         expect(length(sample.normal)).toBeCloseTo(1, 12);
         expect(dot(sample.normal, sample.up)).toBeGreaterThan(0.5);
       }
       const centre = groundAt(source, sphere, [0, 0, 0]);
       expect(centre.up).toEqual([0, 1, 0]);
-      expect(centre.normal.every(Number.isFinite)).toBeTrue();
+      expect(centre.normal.every(Number.isFinite)).toBe(true);
       expect(centre.altitudeM).toBeCloseTo(-(10_000 + centre.heightM), 9);
     }
     baked.dispose();

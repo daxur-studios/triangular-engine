@@ -101,7 +101,7 @@ describe('scatterPlanetLattice', () => {
     // And nothing extra: every instance of B inside the overlap is in A.
     const inA = new Set(a.map((p) => p.key));
     for (const q of b.values()) {
-      if (arcTo(q.point, centre) <= 850 && arcTo(q.point, centreB) <= 850) expect(inA.has(q.key)).toBeTrue();
+      if (arcTo(q.point, centre) <= 850 && arcTo(q.point, centreB) <= 850) expect(inA.has(q.key)).toBe(true);
     }
   });
 

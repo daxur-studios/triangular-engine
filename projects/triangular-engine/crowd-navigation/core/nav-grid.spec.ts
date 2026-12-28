@@ -50,9 +50,9 @@ describe('NavGrid terrain cost', () => {
       expect(grid.flags[i] & NavFlag.WATER).toBeTruthy();
       expect(grid.flags[i] & NavFlag.BLOCKED).toBeTruthy();
       expect(grid.terrain[i]).toBe(255);
-      expect(grid.isPassable(x, y, 'villager')).toBeFalse();
+      expect(grid.isPassable(x, y, 'villager')).toBe(false);
     }
-    expect(grid.isPassable(10, 10, 'villager')).toBeTrue();
+    expect(grid.isPassable(10, 10, 'villager')).toBe(true);
   });
 
   it('recomputes after a terrain edit', () => {
@@ -120,13 +120,13 @@ describe('NavGrid layer composition', () => {
     const i = 10 * 32 + 15;
     grid.stampGate(gate);
     expect(grid.flags[i] & NavFlag.GATE).toBeTruthy();
-    expect(grid.isPassable(15, 10, 'villager')).toBeFalse();
+    expect(grid.isPassable(15, 10, 'villager')).toBe(false);
     grid.setGateOpen(gate, true);
-    expect(grid.isPassable(15, 10, 'villager')).toBeTrue();
+    expect(grid.isPassable(15, 10, 'villager')).toBe(true);
     expect(grid.flags[i] & NavFlag.GATE).toBeTruthy();
     expect(grid.flags[i] & NavFlag.BLOCKED).toBe(0);
     grid.setGateOpen(gate, false);
-    expect(grid.isPassable(15, 10, 'villager')).toBeFalse();
+    expect(grid.isPassable(15, 10, 'villager')).toBe(false);
   });
 
   it('applies territory as a per-faction cost only', () => {
@@ -149,9 +149,9 @@ describe('NavGrid clearance and unit classes', () => {
     grid.stampStructure({ x: 0, y: 11, width: 40, height: 9 });
     for (const y of [9, 10]) {
       expect(grid.clearance[y * 40 + 20]).toBe(1);
-      expect(grid.isPassable(20, y, 'villager')).toBeTrue();
-      expect(grid.isPassable(20, y, 'catapult')).toBeFalse();
-      expect(grid.isPassable(20, y, 'creature')).toBeFalse();
+      expect(grid.isPassable(20, y, 'villager')).toBe(true);
+      expect(grid.isPassable(20, y, 'catapult')).toBe(false);
+      expect(grid.isPassable(20, y, 'creature')).toBe(false);
     }
   });
 
@@ -159,9 +159,9 @@ describe('NavGrid clearance and unit classes', () => {
     const grid = NavGrid.fromHeightfield(flatField(40, 20));
     grid.stampStructure({ x: 0, y: 0, width: 40, height: 7 });
     grid.stampStructure({ x: 0, y: 13, width: 40, height: 7 });
-    expect(grid.isPassable(20, 9, 'catapult')).toBeTrue();
-    expect(grid.isPassable(20, 7, 'catapult')).toBeFalse();
-    expect(grid.isPassable(20, 9, 'creature')).toBeFalse();
+    expect(grid.isPassable(20, 9, 'catapult')).toBe(true);
+    expect(grid.isPassable(20, 7, 'catapult')).toBe(false);
+    expect(grid.isPassable(20, 9, 'creature')).toBe(false);
   });
 
   it('uses Euclidean distance and the documented thresholds', () => {
@@ -172,15 +172,15 @@ describe('NavGrid clearance and unit classes', () => {
     expect(grid.clearance[0 * 40 + 8]).toBe(8);
     expect(grid.clearance[6 * 40 + 6]).toBe(8);
     expect(grid.clearance[5 * 40 + 5]).toBe(7);
-    expect(grid.isPassable(8, 0, 'creature')).toBeTrue();
-    expect(grid.isPassable(7, 0, 'creature')).toBeFalse();
+    expect(grid.isPassable(8, 0, 'creature')).toBe(true);
+    expect(grid.isPassable(7, 0, 'creature')).toBe(false);
     expect(grid.clearance[30 * 40 + 30]).toBe(grid.maxClearance);
   });
 
   it('treats out-of-grid cells as not passable', () => {
     const grid = NavGrid.fromHeightfield(flatField(8, 8));
-    expect(grid.isPassable(-1, 0, 'villager')).toBeFalse();
-    expect(grid.isPassable(8, 0, 'villager')).toBeFalse();
+    expect(grid.isPassable(-1, 0, 'villager')).toBe(false);
+    expect(grid.isPassable(8, 0, 'villager')).toBe(false);
   });
 
   it('keeps clearance equal to a full recompute after random edits', () => {

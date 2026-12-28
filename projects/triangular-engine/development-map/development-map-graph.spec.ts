@@ -85,8 +85,8 @@ describe('buildDevelopmentMapExampleGraph', () => {
         (edge) =>
           edge.from === 'phase-plan-066-m4' && edge.to === 'phase-plan-066-m5',
       ),
-    ).toBeFalse();
-    expect(edges.some((edge) => edge.label === 'builds-on')).toBeTrue();
+    ).toBe(false);
+    expect(edges.some((edge) => edge.label === 'builds-on')).toBe(true);
     expect(
       result.graph.nodes.find((node) => node.id === 'phase-plan-066-m4')
         ?.status,

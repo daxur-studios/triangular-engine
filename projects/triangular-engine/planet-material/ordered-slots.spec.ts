@@ -40,9 +40,9 @@ describe('OrderedSlots', () => {
     const added = slots.key();
     expect(added).not.toBe(before);
 
-    expect(slots.remove('b')).toBeTrue();
+    expect(slots.remove('b')).toBe(true);
     expect(slots.key()).toBe(before);
-    expect(slots.remove('b')).toBeFalse();
+    expect(slots.remove('b')).toBe(false);
 
     const reordered = new OrderedSlots<number>();
     reordered.add({ id: 'b', order: 1, value: 0 });

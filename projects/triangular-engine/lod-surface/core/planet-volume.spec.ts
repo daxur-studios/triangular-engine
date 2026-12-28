@@ -38,7 +38,7 @@ function openEdges(tiles: PlanetVolumeMesh[], tolerance: number): number {
       if (partner < 0) boundary.push([y, x, ny, nx]);
       else {
         const [, , nu, nv] = boundary.splice(partner, 1)[0];
-        if (nx.dot(nu) < 0.99999 || ny.dot(nv) < 0.99999) fail('Discontinuous edge normals');
+        if (nx.dot(nu) < 0.99999 || ny.dot(nv) < 0.99999) throw new Error('Discontinuous edge normals');
       }
     }
   }

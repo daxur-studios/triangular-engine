@@ -48,15 +48,15 @@ describe('capsule-cat-face-rig', () => {
 
   it('toggles the scruffy crown tuft from DNA and live style updates', () => {
     const plain = buildCapsuleCatFaceRig(DEFAULT_CAPSULE_CAT_DNA);
-    expect(plain.tuftGroup.visible).toBeFalse();
+    expect(plain.tuftGroup.visible).toBe(false);
     plain.updateColorsAndStyle({ ...DEFAULT_CAPSULE_CAT_DNA, tuft: true });
-    expect(plain.tuftGroup.visible).toBeTrue();
+    expect(plain.tuftGroup.visible).toBe(true);
     plain.dispose();
 
     const scrufly = CAPSULE_CAT_PRESETS.find((preset) => preset.id === 'scrufly-cat')!;
     const rig = buildCapsuleCatFaceRig(scrufly);
-    expect(rig.tuftGroup.visible).toBeTrue();
-    expect(rig.leftWhiskers.visible).toBeTrue();
+    expect(rig.tuftGroup.visible).toBe(true);
+    expect(rig.leftWhiskers.visible).toBe(true);
     rig.dispose();
   });
 

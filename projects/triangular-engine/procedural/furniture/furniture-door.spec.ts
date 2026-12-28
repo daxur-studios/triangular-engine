@@ -9,7 +9,7 @@ describe('Procedural Door', () => {
 
     const doorAffordance = door.doorAffordance;
     expect(doorAffordance.knobPosition.y).toBeCloseTo(0.98, 2);
-    expect(doorAffordance.isOpen).toBeFalse();
+    expect(doorAffordance.isOpen).toBe(false);
     expect(doorAffordance.openAngleRad).toBe(0);
 
     const reachAffordance = door.knobReachAffordance;
@@ -25,7 +25,7 @@ describe('Procedural Door', () => {
 
     expect(door.getOpenAngle()).toBeCloseTo(Math.PI / 4, 3);
     const affordance = door.getDoorAffordance();
-    expect(affordance.isOpen).toBeTrue();
+    expect(affordance.isOpen).toBe(true);
     expect(affordance.openAngleRad).toBeCloseTo(Math.PI / 4, 3);
 
     // Knob position should have rotated forward (+Z) relative to closed

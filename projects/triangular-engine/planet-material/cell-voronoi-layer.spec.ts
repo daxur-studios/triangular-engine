@@ -52,7 +52,7 @@ describe('cellVoronoiLayer on the GPU', () => {
     const result = await paint(directions, (l) => l.setLookup(payload()));
     directions.forEach((d, i) => {
       const expected = colour(nearest(d));
-      expected.forEach((v, k) => expect(result[i][k]).withContext(`direction ${d.map((n) => n.toFixed(2))} channel ${k}`).toBeCloseTo(v, 3));
+      expected.forEach((v, k) => expect(result[i][k], `direction ${d.map((n) => n.toFixed(2))} channel ${k}`).toBeCloseTo(v, 3));
     });
     // Both +y and -z cells are really reached, so the test is not satisfied by one colour.
     const owners = new Set(directions.map(nearest));

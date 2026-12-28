@@ -71,7 +71,7 @@ describe('lod-morph-leaves: the straddle test', () => {
       for (const level of [2, 3, 4]) {
         for (const leaf of leavesOfLevel(level)) {
           const a = analyseLeaf(basis, DOMAIN, STEPS, leaf.face, leaf.u0, leaf.v0, leaf.span);
-          if (reachesCutDense(leaf.face, leaf.u0, leaf.v0, leaf.span, basis)) expect(a.reachesCut).toBeTrue();
+          if (reachesCutDense(leaf.face, leaf.u0, leaf.v0, leaf.span, basis)) expect(a.reachesCut).toBe(true);
         }
       }
     }
@@ -93,8 +93,8 @@ describe('lod-morph-leaves: the straddle test', () => {
     expect(poleLeaves.length).toBeGreaterThanOrEqual(8);
     for (const leaf of poleLeaves) {
       const a = analyseLeaf(BASIS, DOMAIN, STEPS, leaf.face, leaf.u0, leaf.v0, leaf.span);
-      expect(a.containsPole).toBeTrue();
-      expect(a.reachesCut).toBeTrue();
+      expect(a.containsPole).toBe(true);
+      expect(a.reachesCut).toBe(true);
     }
   });
 
@@ -103,8 +103,8 @@ describe('lod-morph-leaves: the straddle test', () => {
     const a = analyseLeaf(BASIS, DOMAIN, STEPS, 4, 8 * span, 8 * span, span);
     const d = latticeDirection(4, 8 * span + span / 2, 8 * span + span / 2, STEPS, DOMAIN);
     expect(Math.abs(longitudeOf(BASIS, d))).toBeLessThan(1);
-    expect(a.reachesCut).toBeFalse();
-    expect(a.containsPole).toBeFalse();
+    expect(a.reachesCut).toBe(false);
+    expect(a.containsPole).toBe(false);
   });
 });
 
@@ -116,7 +116,7 @@ describe('lod-morph-leaves: the pole vertex longitude', () => {
         const lon = longitudeOf(BASIS, centre);
         for (const sigma of [1, -1]) {
           const q = poleVertexLongitude(BASIS, centre, sigma);
-          expect(inWindow(q, sigma)).toBeTrue();
+          expect(inWindow(q, sigma)).toBe(true);
           const turns = (q - lon) / TWO_PI;
           expect(Math.abs(turns - Math.round(turns))).toBeLessThan(1e-9);
           expect(q).toBe(unwrapToSide(lon, sigma).lon);
@@ -145,7 +145,7 @@ describe('lod-morph-leaves: the pole vertex longitude', () => {
 describe('lod-morph-leaves: leafTorn and the pole fan leaves', () => {
   it('leafTorn is false for every leaf when the poles are lattice vertices (the default centre): the quarter-map leaves are not torn', () => {
     for (const level of [1, 2, 3, 4, 5]) {
-      for (const leaf of leavesOfLevel(level)) expect(leafTorn(BASIS, STEPS, leaf.face, leaf.u0, leaf.v0, leaf.span)).toBeFalse();
+      for (const leaf of leavesOfLevel(level)) expect(leafTorn(BASIS, STEPS, leaf.face, leaf.u0, leaf.v0, leaf.span)).toBe(false);
     }
   });
 
@@ -155,14 +155,14 @@ describe('lod-morph-leaves: leafTorn and the pole fan leaves', () => {
       const torn = leavesOfLevel(level).filter((l) => leafTorn(tilted, STEPS, l.face, l.u0, l.v0, l.span));
       expect(torn.length).toBeGreaterThanOrEqual(1);
       expect(torn.length).toBeLessThanOrEqual(2);
-      for (const leaf of torn) expect(analyseLeaf(tilted, DOMAIN, STEPS, leaf.face, leaf.u0, leaf.v0, leaf.span).containsPole).toBeTrue();
+      for (const leaf of torn) expect(analyseLeaf(tilted, DOMAIN, STEPS, leaf.face, leaf.u0, leaf.v0, leaf.span).containsPole).toBe(true);
     }
   });
 
   it('leafTorn is false for a leaf far from the poles', () => {
     const tilted = projectionBasis(20, 35);
     const span = (1 << (MAX_LEVEL - 4)) * PATCH;
-    expect(leafTorn(tilted, STEPS, 4, 8 * span, 8 * span, span)).toBeFalse();
+    expect(leafTorn(tilted, STEPS, 4, 8 * span, 8 * span, span)).toBe(false);
   });
 
   it('finds the pole corner of exactly the four leaves around each pole at the default centre, none at a tilted one', () => {
@@ -253,7 +253,7 @@ describe('lod-morph-leaves: packing', () => {
         expect(leafData[o * LEAF_STRIDE + 1]).toBe(l.j * span);
         expect(leafData[o * LEAF_STRIDE + 3]).toBe(l.face);
         const sigma = infoData[o * LEAF_STRIDE + 2];
-        expect(inWindow(infoData[o * LEAF_STRIDE + 3], sigma)).toBeTrue();
+        expect(inWindow(infoData[o * LEAF_STRIDE + 3], sigma)).toBe(true);
         if (copies === 2) expect(sigma).toBe(c === 0 ? 1 : -1);
         else expect(sigma).toBe(a.side);
       }
@@ -298,7 +298,7 @@ describe('lod-morph-leaves: the torn flag in the pack', () => {
     let magnitude2 = 0;
     for (let k = 0; k < pack.instances; k++) {
       const z = Math.abs(infoData[k * LEAF_STRIDE + 2]);
-      expect(z === 1 || z === 2).toBeTrue();
+      expect(z === 1 || z === 2).toBe(true);
       if (z === 2) magnitude2++;
     }
     expect(magnitude2).toBe(pack.torn);

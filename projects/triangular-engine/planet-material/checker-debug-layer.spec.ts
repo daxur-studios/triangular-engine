@@ -17,17 +17,13 @@ describe('checkerDebugLayer maths on the GPU', () => {
 
   it('marks even cells 0 and odd cells 1', async () => {
     // `sin(pi * cells)` is positive over `[0, 1)`, `[2, 3)`, ... and negative over `[1, 2)`, `[3, 4)`, ...
-    expect((await crisp(0.25, 0.25))[0])
-      .withContext('same band in x and y')
+    expect((await crisp(0.25, 0.25))[0], 'same band in x and y')
       .toBeCloseTo(0, 3);
-    expect((await crisp(1.25, 1.25))[0])
-      .withContext('same band in x and y')
+    expect((await crisp(1.25, 1.25))[0], 'same band in x and y')
       .toBeCloseTo(0, 3);
-    expect((await crisp(0.25, 1.25))[0])
-      .withContext('opposite bands')
+    expect((await crisp(0.25, 1.25))[0], 'opposite bands')
       .toBeCloseTo(1, 3);
-    expect((await crisp(1.25, 0.25))[0])
-      .withContext('opposite bands')
+    expect((await crisp(1.25, 0.25))[0], 'opposite bands')
       .toBeCloseTo(1, 3);
   });
 
@@ -43,11 +39,9 @@ describe('checkerDebugLayer maths on the GPU', () => {
       vec4(checkerParity(at(0).xy), 0, 0, 1),
     );
     for (let i = 0; i < rows.length; i++) {
-      expect(out[i * 4])
-        .withContext(`pixel ${i}`)
+      expect(out[i * 4], `pixel ${i}`)
         .toBeGreaterThan(0.3);
-      expect(out[i * 4])
-        .withContext(`pixel ${i}`)
+      expect(out[i * 4], `pixel ${i}`)
         .toBeLessThan(0.7);
     }
   });
@@ -143,9 +137,8 @@ describe('checkerDebugLayer in a PlanetSurfaceMaterial', () => {
     const on = await draw();
 
     // A uniform base (the vertex colour) versus a checker with two distinct tones.
-    expect(spread(off)).withContext('disabled base is flat').toBeLessThan(0.05);
-    expect(spread(on))
-      .withContext('checker has light and dark cells')
+    expect(spread(off), 'disabled base is flat').toBeLessThan(0.05);
+    expect(spread(on), 'checker has light and dark cells')
       .toBeGreaterThan(0.1);
     // The toggle is a uniform write, so the shader cache key and version are untouched.
     expect(surface.stackKey).toBe(key);

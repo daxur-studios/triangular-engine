@@ -181,12 +181,12 @@ describe('scatterForest (library planet lattice with the forest field)', () => {
     cellKeys(a).forEach((key, i) => {
       const point = absolute(a, i);
       if (arcTo(point, centre) > 850 || arcTo(point, centreB) > 850) return;
-      expect(b.has(key)).toBeTrue();
+      expect(b.has(key)).toBe(true);
       checked += 1;
     });
     expect(checked).toBeGreaterThan(100);
     const large = new Set(cellKeys(scatterForest({ ...common, centre, areaRadiusM: 2000 })));
-    for (const key of cellKeys(scatterForest({ ...common, centre, areaRadiusM: 600 }))) expect(large.has(key)).toBeTrue();
+    for (const key of cellKeys(scatterForest({ ...common, centre, areaRadiusM: 600 }))) expect(large.has(key)).toBe(true);
   });
 });
 
@@ -252,7 +252,7 @@ describe('rocks', () => {
       const point = absolute(a, i);
       if (arcTo(point, shifted) > 650 || arcTo(point, centre) > 650) return;
       checked += 1;
-      expect(inB.has(key)).toBeTrue();
+      expect(inB.has(key)).toBe(true);
     });
     expect(checked).toBeGreaterThan(10);
   });

@@ -67,7 +67,7 @@ describe('CursorHand', () => {
       hand.moveTo([200, -80], 0.2);
       const path: string[] = [];
       run(hand, 5, h => path.push(JSON.stringify([h.position(), h.view()])));
-      expect(hand.moving).toBeFalse();
+      expect(hand.moving).toBe(false);
       near(hand.at, [200, -80]);
       return path;
     });

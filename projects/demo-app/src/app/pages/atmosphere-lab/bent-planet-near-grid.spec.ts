@@ -124,7 +124,7 @@ describe('bent planet near grid', () => {
       expect([w.openWest, w.openEast, w.openSouth, w.openNorth]).toEqual([false, true, true, false]);
       const e = nearWindow(359.5, 0, LON_SEGMENTS, LAT_SEGMENTS);
       expect(e.ix0).toBe(LON_SEGMENTS - NEAR_CELLS);
-      expect(e.openEast).toBeFalse();
+      expect(e.openEast).toBe(false);
     });
   });
 
@@ -199,8 +199,8 @@ describe('bent planet near grid', () => {
         for (const [lon, lat] of [[0, 0], [0.3, 0.2], [-2.5, 1.1], [3, -1.4], [-1, -0.05]]) {
           const [x, y] = blendedProjection(lon, lat, p, R);
           const back = mapToLonLat(x, y, p, R);
-          expect(back.lon).withContext(`p ${p} lon ${lon}`).toBeCloseTo(lon, 6);
-          expect(back.lat).withContext(`p ${p} lat ${lat}`).toBeCloseTo(lat, 6);
+          expect(back.lon, `p ${p} lon ${lon}`).toBeCloseTo(lon, 6);
+          expect(back.lat, `p ${p} lat ${lat}`).toBeCloseTo(lat, 6);
         }
       }
     });
@@ -229,10 +229,10 @@ describe('bent planet near grid', () => {
         const t = j / NEAR_SUBDIVISIONS - cy;
         const west = vertex(j * NEAR_VERTICES);
         const expected = chord(cv(window.ix0, window.iy0 + cy), cv(window.ix0, window.iy0 + cy + 1), t);
-        for (let i = 0; i < 3; i++) expect(west[i]).withContext(`row ${j}`).toBeCloseTo(expected[i], 3);
+        for (let i = 0; i < 3; i++) expect(west[i], `row ${j}`).toBeCloseTo(expected[i], 3);
         const south = vertex(j);
         const expectedSouth = chord(cv(window.ix0 + cy, window.iy0), cv(window.ix0 + cy + 1, window.iy0), t);
-        for (let i = 0; i < 3; i++) expect(south[i]).withContext(`column ${j}`).toBeCloseTo(expectedSouth[i], 3);
+        for (let i = 0; i < 3; i++) expect(south[i], `column ${j}`).toBeCloseTo(expectedSouth[i], 3);
       }
     });
 
@@ -240,8 +240,8 @@ describe('bent planet near grid', () => {
       const coarseOnly = coarseTriangles(coarse, 4, () => false);
       const withWindow = [...coarseTriangles(coarse, 4, insideWindow), ...fineTriangles];
       for (const azimuth of [0, 45, 90]) {
-        expect(stripDegrees(coarseOnly, 2, azimuth)).withContext(`coarse, azimuth ${azimuth}`).toBeGreaterThan(0.4);
-        expect(stripDegrees(withWindow, 2, azimuth)).withContext(`window, azimuth ${azimuth}`).toBeLessThan(0.005);
+        expect(stripDegrees(coarseOnly, 2, azimuth), `coarse, azimuth ${azimuth}`).toBeGreaterThan(0.4);
+        expect(stripDegrees(withWindow, 2, azimuth), `window, azimuth ${azimuth}`).toBeLessThan(0.005);
       }
     });
 

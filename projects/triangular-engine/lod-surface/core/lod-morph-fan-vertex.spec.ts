@@ -265,7 +265,7 @@ describe('lod-morph-fan-vertex: the polar vertex through P2 (the CPU twin of the
   it('keeps centimetres 2 m from the anchor next to the pole, where the anchor\'s latitude alone would not', () => {
     const f32 = polarError(FLOAT32_LIB, setup({ ...CASES[0], morph: 1, pose: POLE_2M }, 4096), 3);
     expect(f32.pixels).toBeLessThan(0.5);
-    expect(Number.isFinite(f32.metres)).toBeTrue();
+    expect(Number.isFinite(f32.metres)).toBe(true);
   });
 });
 

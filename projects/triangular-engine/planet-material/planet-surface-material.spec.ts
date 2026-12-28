@@ -13,8 +13,8 @@ describe('PlanetSurfaceMaterial', () => {
     expect(material.stackKey).toContain('atmosphere:own-air');
     expect(material.stackKey).toContain('atmosphereOverlays:foreground');
     expect(() => material.addAtmosphereOverlay({ id: 'foreground', stage })).toThrow();
-    expect(material.removeAtmosphereOverlay('foreground')).toBeTrue();
-    expect(material.removeAtmosphereOverlay('foreground')).toBeFalse();
+    expect(material.removeAtmosphereOverlay('foreground')).toBe(true);
+    expect(material.removeAtmosphereOverlay('foreground')).toBe(false);
     expect(material.stackKey).toContain('atmosphere:own-air');
     expect(material.stackKey).not.toContain('atmosphereOverlays');
     material.dispose();
@@ -55,7 +55,7 @@ describe('PlanetSurfaceMaterial', () => {
     expect(a.customProgramCacheKey()).toBe(keyBefore);
     expect(a.stackKey).toBe(b.stackKey);
     // three's own part of the key is per instance; ours is the stack key and is what must match.
-    expect(a.customProgramCacheKey().endsWith(`|planetSurface:${a.stackKey}`)).toBeTrue();
+    expect(a.customProgramCacheKey().endsWith(`|planetSurface:${a.stackKey}`)).toBe(true);
   });
 
   it('changes the cache key when a layer, occluder or emissive is added or removed', () => {
@@ -108,7 +108,7 @@ describe('PlanetSurfaceMaterial', () => {
     expect(lean.morphGraph.vertexAttributes).not.toContain('aOtherDir1');
     expect(lean.morphGraph.vertexAttributes).not.toContain('aSpherePos');
     expect(full.morphGraph.vertexAttributes).toEqual(
-      jasmine.arrayContaining(['aSpherePos', 'aSphereNorm', 'aOtherDir1', 'aOtherDir2']),
+      expect.arrayContaining(['aSpherePos', 'aSphereNorm', 'aOtherDir1', 'aOtherDir2']),
     );
     expect(full.stackKey).not.toBe(lean.stackKey);
   });
@@ -140,7 +140,7 @@ describe('PlanetSurfaceMaterial', () => {
       expect(material.maskNode).toBe(graph.visibleMask);
       expect(material.maskShadowNode).toBe(graph.visibleMaskShadow);
       expect(material.positionNode).toBe(graph.positionNode);
-      expect(material.customProgramCacheKey().endsWith(`|planetSurface:${material.stackKey}`)).toBeTrue();
+      expect(material.customProgramCacheKey().endsWith(`|planetSurface:${material.stackKey}`)).toBe(true);
     });
 
     it('builds layers from the globe context until an override is set', () => {
@@ -179,7 +179,7 @@ describe('PlanetSurfaceMaterial', () => {
       expect(material.maskShadowNode).toBe(material.morphGraph.visibleMaskShadow);
       expect(material.stageOverride?.id).toBe('custom');
       expect(material.version).toBeGreaterThan(versionBefore);
-      expect(material.customProgramCacheKey().endsWith(`|planetSurface:${material.stackKey}|stage:custom`)).toBeTrue();
+      expect(material.customProgramCacheKey().endsWith(`|planetSurface:${material.stackKey}|stage:custom`)).toBe(true);
       // The stacks are untouched.
       expect(material.stackKey).toBe('morph:true/false;layers:vertexColor|probe;occluders:;emissives:');
     });
@@ -193,7 +193,7 @@ describe('PlanetSurfaceMaterial', () => {
       expect(material.normalNode).toBe(material.morphGraph.normalNode);
       expect(material.maskNode).toBe(material.morphGraph.visibleMask);
       expect(material.maskShadowNode).toBe(material.morphGraph.visibleMaskShadow);
-      expect(material.customProgramCacheKey().endsWith(`|planetSurface:${material.stackKey}`)).toBeTrue();
+      expect(material.customProgramCacheKey().endsWith(`|planetSurface:${material.stackKey}`)).toBe(true);
     });
   });
 });

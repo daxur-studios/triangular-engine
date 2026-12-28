@@ -103,14 +103,14 @@ describe('surface queries', () => {
           sampleSurface(TEST_BODY, direction).elevationM !==
           sampleSurface(otherBody, direction).elevationM,
       ),
-    ).toBeTrue();
+    ).toBe(true);
   });
 
   it('stays finite, bounded, and continuous across a cube-face boundary', () => {
     const epsilon = 1e-10;
     const first = sampleSurface(TEST_BODY, [1 + epsilon, 1, 0]).elevationM;
     const second = sampleSurface(TEST_BODY, [1, 1 + epsilon, 0]).elevationM;
-    expect(Number.isFinite(first)).toBeTrue();
+    expect(Number.isFinite(first)).toBe(true);
     expect(first).toBeGreaterThanOrEqual(TEST_BODY.terrain!.minElevationM);
     expect(first).toBeLessThanOrEqual(TEST_BODY.terrain!.maxElevationM);
     expect(Math.abs(first - second)).toBeLessThan(1e-4);
@@ -141,7 +141,7 @@ describe('surface queries', () => {
     };
     expect(
       Number.isFinite(sampleSurface(maskedBody, [0.2, 0.7, -0.4]).elevationM),
-    ).toBeTrue();
+    ).toBe(true);
   });
 
   it('computes radius and altitude from the same shared sample', () => {

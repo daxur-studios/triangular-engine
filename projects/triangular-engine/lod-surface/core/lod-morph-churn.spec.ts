@@ -368,7 +368,7 @@ describe('LOD morph churn (measurement, headless CPU)', () => {
       const r = await measureChurn(h, mode, budget);
       expect(r.frames).toBe(FRAMES);
       for (const [name, value] of Object.entries(r.nums)) {
-        expect(Number.isFinite(value) && value >= 0).withContext(name).toBe(true);
+        expect(Number.isFinite(value) && value >= 0, name).toBe(true);
       }
     }, 300_000);
   }

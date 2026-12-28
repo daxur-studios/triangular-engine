@@ -172,7 +172,7 @@ describe('PlanetViewComponent', () => {
         break;
       }
     }
-    expect(foundSubmergedDiff).toBeTrue();
+    expect(foundSubmergedDiff).toBe(true);
 
     fixture.destroy();
   });

@@ -109,8 +109,8 @@ describe('planetMorphGraph on the GPU', () => {
 
   it('culls a triangle that straddles the antimeridian and keeps one that does not', async () => {
     const alpha = await alphaOf(dynamicMaterial(), [seamTriangle(), plainTriangle()]);
-    expect(alpha(...plainPixel)).withContext('plain triangle').toBeGreaterThan(0.5);
-    expect(alpha(...seamSpanPixel)).withContext('seam-spanning triangle').toBe(0);
+    expect(alpha(...plainPixel), 'plain triangle').toBeGreaterThan(0.5);
+    expect(alpha(...seamSpanPixel), 'seam-spanning triangle').toBe(0);
   });
 
   it('culls the seam-spanning triangle with no aOtherDir attributes (the streaming tiles\' path)', async () => {
@@ -124,8 +124,8 @@ describe('planetMorphGraph on the GPU', () => {
     const seam = triangleGeometry([[Math.PI - 0.1, -0.1], [-Math.PI + 0.1, -0.1], [Math.PI - 0.1, -0.5]], false);
     const plain = triangleGeometry([[-0.3, 0.7], [0.3, 0.7], [0, 1.0]], false);
     const alpha = await alphaOf(material, [seam, plain]);
-    expect(alpha(...plainPixel)).withContext('plain triangle').toBeGreaterThan(0.5);
-    expect(alpha(...seamSpanPixel)).withContext('seam-spanning triangle').toBe(0);
+    expect(alpha(...plainPixel), 'plain triangle').toBeGreaterThan(0.5);
+    expect(alpha(...seamSpanPixel), 'seam-spanning triangle').toBe(0);
   });
 
   /**
@@ -162,7 +162,7 @@ describe('planetMorphGraph on the GPU', () => {
     for (const anchor of [[0, 0, 0], [0.4, -0.3, 2.5]] as [number, number, number][]) {
       const batch = streamedPatch(anchor);
       const alpha = await alphaOf(batch.material as PlanetSurfaceMaterial, [], [batch]);
-      expect(alpha(...plainPixel)).withContext(`anchor ${anchor}`).toBeGreaterThan(0.5);
+      expect(alpha(...plainPixel), `anchor ${anchor}`).toBeGreaterThan(0.5);
     }
   });
 
@@ -196,14 +196,14 @@ describe('planetMorphGraph on the GPU', () => {
       reference: [number, number, number, number][],
       actual: [number, number, number, number][],
     ): void {
-      expect(reference.filter((p) => p[3] > 0.5).length).withContext('pixels covered').toBeGreaterThan(20);
+      expect(reference.filter((p) => p[3] > 0.5).length, 'pixels covered').toBeGreaterThan(20);
       let worst = 0;
       reference.forEach((p, i) => {
         if (p[3] <= 0.5) return;
-        expect(actual[i][3]).withContext(`coverage at ${i}`).toBeGreaterThan(0.5);
+        expect(actual[i][3], `coverage at ${i}`).toBeGreaterThan(0.5);
         for (let c = 0; c < 3; c++) worst = Math.max(worst, Math.abs(p[c] - actual[i][c]));
       });
-      expect(worst).withContext('largest channel difference').toBeLessThan(0.02);
+      expect(worst, 'largest channel difference').toBeLessThan(0.02);
     }
 
     it('is unchanged when the material offsets the position (a camera-relative positionNode)', async () => {

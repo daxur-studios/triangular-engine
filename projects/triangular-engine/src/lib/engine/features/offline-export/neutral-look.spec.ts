@@ -46,7 +46,7 @@ describe('NeutralLook', () => {
     ];
     look.apply(scene);
     for (const object of hidden) expect(object.layers.mask).toBe(0);
-    expect(line.visible).toBeTrue();
+    expect(line.visible).toBe(true);
     expect(child.layers.mask).toBe(1);
   });
 
@@ -107,10 +107,10 @@ describe('NeutralLook', () => {
     scene.add(new Group().add(mesh));
     look.apply(scene);
     const [a, b] = mesh.material as unknown as MeshLambertNodeMaterial[];
-    expect(a.isNodeMaterial).toBeTrue(); // a classic material would ignore the displacement
+    expect(a.isNodeMaterial).toBe(true); // a classic material would ignore the displacement
     expect(a.positionNode).toBe(wave.positionNode);
     expect(a.colorNode).toBeNull();
-    expect(b.visible).toBeFalse();
+    expect(b.visible).toBe(false);
     look.restore();
     expect(mesh.material as unknown).toBe(parts);
   });

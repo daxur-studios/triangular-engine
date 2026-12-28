@@ -51,11 +51,11 @@ describe('atmosphere lab image checks', () => {
 
   describe('isSentinelPixel', () => {
     it('knows magenta, also after tone mapping, and nothing the scene draws', () => {
-      expect(isSentinelPixel(255, 0, 255)).toBeTrue();
-      expect(isSentinelPixel(231, 3, 229)).toBeTrue();
+      expect(isSentinelPixel(255, 0, 255)).toBe(true);
+      expect(isSentinelPixel(231, 3, 229)).toBe(true);
       // Grid tints, sky, black, white, grey.
       for (const [r, g, b] of [[255, 190, 140], [140, 180, 255], [0, 0, 0], [255, 255, 255], [128, 128, 128], [200, 40, 30], [10, 0, 10]]) {
-        expect(isSentinelPixel(r, g, b)).withContext(`${r},${g},${b}`).toBeFalse();
+        expect(isSentinelPixel(r, g, b), `${r},${g},${b}`).toBe(false);
       }
     });
   });
@@ -83,12 +83,12 @@ describe('atmosphere lab image checks', () => {
 
     it('sees the ground from straight above, and a horizon from 25 km at morph 0.5 and 0', () => {
       const down = predictView({ ...STATE, altitudeM: 3 * EARTH, pitchDeg: -90 }, 285_000, WIDTH, HEIGHT);
-      expect(down.insideAir).toBeFalse();
+      expect(down.insideAir).toBe(false);
       expect(down.surface[(HEIGHT / 2) * WIDTH + WIDTH / 2]).toBe('ground');
       for (const morph of [0, 0.5]) {
         const column = rows({ ...STATE, altitudeM: 25_000, pitchDeg: -16, morph });
-        expect(column[0]).withContext(`morph ${morph}`).toBe('sky');
-        expect(column[HEIGHT - 1]).withContext(`morph ${morph}`).toBe('ground');
+        expect(column[0], `morph ${morph}`).toBe('sky');
+        expect(column[HEIGHT - 1], `morph ${morph}`).toBe('ground');
       }
     });
 
@@ -186,7 +186,7 @@ describe('atmosphere lab image checks', () => {
       expect(insists.checks.find((item) => item.name === 'No dark band at the horizon')?.detail)
         .toContain(`only ${narrow} columns left (needs ${BAND_MIN_COLUMNS})`);
       expect(runImageChecks(STATE, syntheticFrames(STATE, { bandRows: 1 }, BAND_MIN_COLUMNS, 48), expectAll)
-        .checks.find((item) => item.name === 'No dark band at the horizon')?.passed).toBeFalse();
+        .checks.find((item) => item.name === 'No dark band at the horizon')?.passed).toBe(false);
     });
 
     it('fails any sentinel the mesh leaves beyond a tolerance of a cell', () => {

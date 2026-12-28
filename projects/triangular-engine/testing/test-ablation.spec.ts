@@ -71,8 +71,8 @@ describe('compareAblation', () => {
   it('is invalid when rounds do not alternate', () => {
     const result = compareAblation([round('A', 1), round('A', 1), round('B', 2), round('B', 2)]);
     expect(result.verdict).toBe('invalid');
-    expect(result.reasons.some((reason) => reason.includes('must alternate'))).toBeTrue();
-    expect(Number.isNaN(result.difference)).toBeTrue();
+    expect(result.reasons.some((reason) => reason.includes('must alternate'))).toBe(true);
+    expect(Number.isNaN(result.difference)).toBe(true);
   });
 
   it('is invalid with fewer than two rounds per arm', () => {
@@ -87,11 +87,11 @@ describe('compareAblation', () => {
   it('is invalid when a round has no samples or non-finite samples', () => {
     const empty = compareAblation([round('A', 1), round('B', 2), { arm: 'A', samples: [] }, round('B', 2)]);
     expect(empty.verdict).toBe('invalid');
-    expect(empty.reasons.some((reason) => reason.includes('Round 3') && reason.includes('no finite samples'))).toBeTrue();
+    expect(empty.reasons.some((reason) => reason.includes('Round 3') && reason.includes('no finite samples'))).toBe(true);
 
     const bad = compareAblation([round('A', 1), round('B', 2), { arm: 'A', samples: [1, Number.NaN, 1] }, round('B', 2)]);
     expect(bad.verdict).toBe('invalid');
-    expect(bad.reasons.some((reason) => reason.includes('non-finite'))).toBeTrue();
+    expect(bad.reasons.some((reason) => reason.includes('non-finite'))).toBe(true);
   });
 
   it('is invalid for an unusable maxSpread', () => {
@@ -125,7 +125,7 @@ describe('compareAblation', () => {
   it('handles an all-zero baseline without dividing by zero', () => {
     const result = compareAblation([round('A', 0), round('B', 0), round('A', 0), round('B', 0)]);
     expect(result.a.spread).toBe(0);
-    expect(Number.isNaN(result.relative)).toBeTrue();
+    expect(Number.isNaN(result.relative)).toBe(true);
     expect(result.verdict).toBe('no-difference');
   });
 });

@@ -14,7 +14,7 @@ describe('bent planet clip planes', () => {
   it('keeps far / near inside what float32 holds at every altitude', () => {
     for (const altitudeM of ALTITUDES_M) {
       const { near, far } = bentPlanetClipPlanes(altitudeM / UNIT_M);
-      expect(far / near).withContext(`${altitudeM} m`).toBeLessThanOrEqual(MAX_FAR_OVER_NEAR * 1.0000001);
+      expect(far / near, `${altitudeM} m`).toBeLessThanOrEqual(MAX_FAR_OVER_NEAR * 1.0000001);
       expect(near).toBeGreaterThan(0);
       expect(far).toBeGreaterThan(near);
     }
@@ -24,8 +24,8 @@ describe('bent planet clip planes', () => {
     for (const altitudeM of ALTITUDES_M) {
       const { near, far } = bentPlanetClipPlanes(altitudeM / UNIT_M);
       const { exact, float32 } = rebuiltW(near, far);
-      expect(float32).withContext(`${altitudeM} m`).toBeGreaterThan(0);
-      expect(Math.abs(float32 - exact) / exact).withContext(`${altitudeM} m`).toBeLessThan(0.1);
+      expect(float32, `${altitudeM} m`).toBeGreaterThan(0);
+      expect(Math.abs(float32 - exact) / exact, `${altitudeM} m`).toBeLessThan(0.1);
     }
   });
 
@@ -38,7 +38,7 @@ describe('bent planet clip planes', () => {
     for (const altitudeM of ALTITUDES_M.filter((value) => value <= 1_000_000)) {
       const altitude = altitudeM / UNIT_M;
       const horizon = Math.sqrt(2 * 1000 * altitude + altitude * altitude);
-      expect(bentPlanetClipPlanes(altitude).far).withContext(`${altitudeM} m`).toBeGreaterThan(horizon * 10);
+      expect(bentPlanetClipPlanes(altitude).far, `${altitudeM} m`).toBeGreaterThan(horizon * 10);
     }
   });
 });

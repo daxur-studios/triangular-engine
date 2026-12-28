@@ -156,12 +156,12 @@ describe('buildPlanetGlobeGeometry', () => {
 
     for (let i = 0; i < geometry.vertexCount; i++) {
       const o = i * 3;
-      expect(Number.isFinite(geometry.positions[o])).toBeTrue();
-      expect(Number.isFinite(geometry.positions[o + 1])).toBeTrue();
-      expect(Number.isFinite(geometry.positions[o + 2])).toBeTrue();
-      expect(Number.isFinite(geometry.normals[o])).toBeTrue();
-      expect(Number.isFinite(geometry.normals[o + 1])).toBeTrue();
-      expect(Number.isFinite(geometry.normals[o + 2])).toBeTrue();
+      expect(Number.isFinite(geometry.positions[o])).toBe(true);
+      expect(Number.isFinite(geometry.positions[o + 1])).toBe(true);
+      expect(Number.isFinite(geometry.positions[o + 2])).toBe(true);
+      expect(Number.isFinite(geometry.normals[o])).toBe(true);
+      expect(Number.isFinite(geometry.normals[o + 1])).toBe(true);
+      expect(Number.isFinite(geometry.normals[o + 2])).toBe(true);
     }
   });
 
