@@ -30,7 +30,7 @@ import { foamTexture, rippleTexture } from './water-textures';
 import { WaterFlow, type WaterFlowOptions, type WaterSample } from './water-flow';
 import { WaterSpray } from './water-spray';
 import { DRY_KINDS, insideUnit, MAX_DRY, toUnit, type DryVolume } from './water-dry';
-import { breakerAt, SHORE_COUNT, SHORE_FOAM_LIFE, SHORE_PERIOD, SHORE_TROUGH, WaterShore, type WaterShoreOptions } from './water-shore';
+import { breakerAt, SHORE_COUNT, SHORE_FOAM_LIFE, SHORE_PERIOD, SHORE_TROUGH, ShoreWork, WaterShore, type WaterShoreOptions } from './water-shore';
 import { WAKE_CELL, WAKE_CELLS, WaterWake } from './water-wake';
 import { dot, shapeCurvature, WaterChart, waterFrame, type Vec3, type WaterShape } from './water-shape';
 
@@ -347,13 +347,24 @@ export class LodWater {
   /**
    * Tell the water about the ground near a coast, so that waves turn towards the beach, break and run up the sand.
    * There is one shore at a time. Pass `undefined` to remove it. The rest of the sea stays as it was.
+   *
+   * Given options, it works everything out in the call, which can take longer than a frame. For a square that follows
+   * the viewer, pass a shore from {@link prepareShore} instead.
    */
-  setShore(options: WaterShoreOptions | undefined): WaterShore | undefined {
-    const next = options && new WaterShore(this.swell, options);
-    this.coast?.dispose();
+  setShore(shore: WaterShoreOptions | WaterShore | undefined): WaterShore | undefined {
+    const next = !shore || shore instanceof WaterShore ? shore : new WaterShore(this.swell, shore);
+    if (next !== this.coast) this.coast?.dispose();
     this.coast = next;
     this.shoreMap.value = next?.map ?? this.noShore;
     return next;
+  }
+
+  /**
+   * Start working out a shore without using it yet. Call `run(2)` on the result once per frame, and pass what it
+   * returns to {@link setShore}. Until then the previous shore stays.
+   */
+  prepareShore(options: WaterShoreOptions): ShoreWork {
+    return new ShoreWork(this.swell, options);
   }
 
   /** Keep the water out of a space, such as the inside of a hull or a tunnel. Returns a function that lets it back in. */

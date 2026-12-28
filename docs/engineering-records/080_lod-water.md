@@ -709,3 +709,11 @@ Plus aerial perspective: past 20 km the water mixes up to 65% toward the page's 
 **[finding]** The first version cost 1.3–1.8 ms on a beach. Every pixel searched for a way out of dry spaces with the viewer outside them, and wet sand was worked out for the whole seabed. Skipping both brought it to 0.55–0.71 ms. Half floats for the wake's texture saved too little to keep.
 
 **[verification]** 40 unit tests, strict types and the library build passed. Browser checks passed on all three worlds in WebGPU and the WebGL 2 fallback: drawn breakers within 14 mm of the physics height, no holes, no water in the boat or the tunnel, and a wake that starts and settles. At 1080p on an RTX 3080 Laptop GPU, median cost per frame was 0.55–0.71 ms for beaches, 1.0–1.4 ms beside a boat with its wake, and 1.7–1.9 ms inside a tunnel with the same wake running. An active wake adds about 0.5 ms, mostly on the CPU. The river scene measured 2.1–2.8 ms on a quiet machine with splashes. In a separate comparison taken in turns on a shared machine, it cost about the same as the previous version without rings, and 0.5–0.8 ms more with them. The higher absolute figures are unexplained. The wake views and the river exceed the 1 ms goal set for open water. Integrated graphics were not measured. The owner accepted the look on 2026-12-25.
+
+## 2026-12-28 · A shore that follows the viewer
+
+**[finding]** Moving a 256 by 256 shore paused a consumer app for 90–170 ms, because `setShore` works out the whole square in the call.
+
+**[decision]** `prepareShore` does the same work in steps of about one row, a few milliseconds per frame, and the previous shore stays until it is done. A worker was not needed: the app would have to supply its file, stepped recordings would have to wait for it, and the result is wanted seconds later, not at once.
+
+**[verification]** Eight test coasts gave exactly the values of the previous version. 41 unit tests and the library build passed.

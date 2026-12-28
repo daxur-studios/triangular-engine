@@ -84,7 +84,9 @@ water.setShore({ cellsX: 300, cellsZ: 300, cellM: 1, frame, bed }); // bed: grou
 - Each one leaves foam that thins out behind it, runs up the sand and leaves it wet. Their size follows `waveHeightM`.
 - `heightAt` and `sample` include them, and `sample().depth` uses this ground.
 - They depend only on place, time and wave height, like the open sea. Nothing is stored or stepped.
-- The square is worked out once, in the call. Move it by calling `setShore` again. Breakers fade out at its border and close to flowing water.
+- The square is worked out once, in the call, which can take longer than a frame. Move it by calling `setShore` again.
+- For a square that follows the viewer, spread the work out. Call `water.prepareShore(options)` once, then `run(2)` on the result every frame (about 2 ms each) until it returns a shore for `setShore`. Do this in `lateUpdate$` or earlier, because the water sets up its own frame in `beforeRender$`.
+- Breakers fade out at its border and close to flowing water.
 - One body of water has one shore. `setShore(undefined)` removes it.
 
 ## Boats, tunnels and other dry spaces
