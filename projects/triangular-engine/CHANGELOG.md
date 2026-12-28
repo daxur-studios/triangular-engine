@@ -1,5 +1,8 @@
 # Changelog
 
+- The stock launch pad and runway move 100 m south on the same coast. The corrected shoreline and water samples follow the current terrain. Existing saved placements are unchanged.
+- Stationary orbital views refresh bent terrain in batches. While bounds are incomplete the selector draws all selected leaves, then restores frustum culling.
+
 - The Angular 22 build now declares Angular 22, Portal Layout 0.1 and optional Mermaid Runtime 0.3 peers. Applications still on Angular 20 or 21 need an older compatible build.
 - Manual WebGPU steps now redraw frame-cached scene passes and advance shader time even when browser animation callbacks are paused.
 

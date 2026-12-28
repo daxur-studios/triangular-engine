@@ -214,7 +214,7 @@ export interface SelectorStats {
   /** Nodes split by their own request this frame, including ones kept split by hysteresis (not the balance splits). */
   splits: number;
   forcedSplits: number;
-  /** Nodes split in this tree that were not split in the last one (balance splits included); 0 when `select` returned early. */
+  /** Nodes split in this tree that were not split in the last one (balance splits included); 0 for an unchanged, settled view. */
   newSplits: number;
   /**
    * Nodes split in the last tree and not split in this one, including those below a node that merged; 0 when `select`
@@ -361,6 +361,10 @@ export class LodSelector {
   private geometryHook: NodeGeometryHook | undefined;
   /** Geometry generation: a node whose {@link geoStamp} differs is measured again when it next joins a tree. */
   private geometryVersion = 0;
+  private geometryDirty = false;
+  /** Next active node to refresh. Keep moving through the tree even when a new morph supersedes the last. */
+  private refreshCursor = 0;
+  private retainSplits = true;
   /** Generation each node's geometry was measured in. */
   private readonly geoStamp: Int32Array;
   private readonly geometry: NodeGeometry = { ground: [0, 0, 0], normal: [0, 0, 0], centre: [0, 0, 0], boundRadius: 0, across: 0, alongHalf: 0, leafEdge: 0, cellEdge: 0 };
@@ -447,6 +451,7 @@ export class LodSelector {
   setGeometryHook(hook: NodeGeometryHook | undefined): void {
     if (hook === this.geometryHook) return;
     this.geometryHook = hook;
+    this.hasViewKey = false;
     this.invalidateGeometry();
   }
 
@@ -458,12 +463,13 @@ export class LodSelector {
   /**
    * Marks all node geometry stale (the hook's state changed). Nodes are measured again lazily as they join the next tree, so
    * the cost is one `measure` per node of that tree, and a pooled node outside it waits until it is needed. The next
-   * {@link select} rebuilds even for an unchanged view. With a `refreshBudget` on the hook, the measures are spread over
-   * passes: see {@link SelectorStats.geometryStale}.
+   * {@link select} starts refreshing even for an unchanged view. With a `refreshBudget` on the hook, the measures are spread over
+   * passes: see {@link SelectorStats.geometryStale}. A time-boxed refresh at a stationary orbital view can
+   * reuse the previous topology while it measures the active nodes, drawing all leaves until the bounds settle.
    */
   invalidateGeometry(): void {
     this.geometryVersion++;
-    this.hasViewKey = false;
+    this.geometryDirty = true;
   }
 
   /**
@@ -502,30 +508,41 @@ export class LodSelector {
 
   /** Selects the tree for a view and fills {@link leaves}, {@link masks} and {@link stats}. */
   select(view: SelectorView): void {
-    if (this.sameView(view)) {
-      // Nothing was rebuilt, so nothing changed level this call.
-      this.stats.newSplits = 0;
-      this.stats.merges = 0;
-      this.stats.visibleNewSplits = 0;
-      this.stats.visibleMerges = 0;
-      this.stats.geometryMeasured = 0;
-      return;
+    const stats = this.stats;
+    const same = this.sameView(view);
+    stats.geometryMeasured = 0;
+    stats.newSplits = stats.merges = stats.visibleNewSplits = stats.visibleMerges = 0;
+    if (this.geometryDirty) {
+      stats.geometryStale = this.activeCount;
+      this.geometryDirty = false;
     }
+    if (same && !stats.geometryStale) return;
+
+    this.budgetLeft = Math.max(1, this.geometryHook?.refreshBudget ?? Infinity);
+    const timeBox = this.geometryHook?.refreshTimeMs;
+    const timed = timeBox !== undefined && timeBox > 0 && Number.isFinite(timeBox);
+    this.refreshDeadline = timed ? performance.now() + timeBox : Infinity;
+
+    // From orbit the same view can span many partial refreshes. Rebuilding the balanced tree after
+    // every handful of measures repacks the mesh repeatedly and starves nodes late in the traversal.
+    // A moving camera, close terrain or a visibility-dependent selection still rebuilds immediately.
+    const { domain, cullInSelection } = this.settings;
+    const batch = same && timed && !this.coverHook && !cullInSelection && domain.kind === 'sphere'
+      && Math.hypot(...view.camera) >= 2 * domain.sizeM;
+    if (batch && this.refreshOrbit(timeBox)) return;
+    // A batched tree may have split on a mixture of old shapes. Applying hysteresis to those
+    // splits would keep obsolete detail even after the last stale measurement was replaced.
+    this.retainSplits = !batch;
+    this.refreshCursor = 0;
     this.version++;
     this.frame++;
     this.pixelScale = Math.max(this.settings.cellPixels, PIXEL_FLOOR) * view.pixelAngle;
     this.prepareHorizon();
     this.heapSize = 0;
-    const stats = this.stats;
     stats.splits = 0;
     stats.forcedSplits = 0;
     stats.capHit = false;
-    stats.geometryMeasured = 0;
     stats.geometryStale = 0;
-    // At least one per pass, so a hook with a budget below 1 cannot leave the spread unsettled for ever.
-    this.budgetLeft = Math.max(1, this.geometryHook?.refreshBudget ?? Infinity);
-    const timeBox = this.geometryHook?.refreshTimeMs;
-    this.refreshDeadline = timeBox !== undefined && timeBox > 0 && Number.isFinite(timeBox) ? performance.now() + timeBox : Infinity;
     this.openLast = 0;
     const roots = rootCount(this.settings.domain);
     if (this.nodeCount === 0) {
@@ -560,7 +577,7 @@ export class LodSelector {
         // so the unmet count below includes it. A retention (value at most 1: kept split only by hysteresis) is dropped:
         // nothing asked for it.
         if (this.priority[node] > 1) {
-          this.push(node, this.wasOpen[node] === 1 ? this.priority[node] * this.keepBoost : this.priority[node]);
+          this.push(node, this.retainSplits && this.wasOpen[node] === 1 ? this.priority[node] * this.keepBoost : this.priority[node]);
           stats.capHit = true;
         }
         break;
@@ -570,7 +587,44 @@ export class LodSelector {
     for (let k = 0; k < this.heapSize; k++) if (this.open[this.heap[k]] === 0 && this.priority[this.heap[k]] > 1) stats.unmet++;
     // A boosted retention can reach the cap before requests that are still queued; those requests went unmet.
     if (stats.unmet > 0) stats.capHit = true;
+    if (batch && stats.geometryStale) this.showActiveTree();
     this.collectLeaves();
+  }
+
+  /** Refresh one slice, reserving half the time box for selection and upload. Publish after a full traversal. */
+  private refreshOrbit(timeBox: number): boolean {
+    const deadline = this.refreshDeadline - timeBox / 2;
+    const stats = this.stats;
+    while (this.refreshCursor < this.activeCount) {
+      const node = this.active[this.refreshCursor];
+      if (this.geoStamp[node] !== this.geometryVersion) {
+        if (stats.geometryMeasured && (this.budgetLeft <= 0 || performance.now() >= deadline)) {
+          // collectLeaves stores the culled leaves and their masks directly after the drawn ones.
+          // Restore them once: old bounds cannot safely cull any part of a bending surface.
+          if (stats.drawn !== stats.leaves) {
+            this.showActiveTree();
+            stats.drawn = stats.leaves;
+            this.version++;
+          }
+          return true;
+        }
+        this.refreshNode(node);
+        stats.geometryStale--;
+      }
+      this.refreshCursor++;
+    }
+    return false;
+  }
+
+  private showActiveTree(): void {
+    for (let k = 0; k < this.activeCount; k++) this.visible[this.active[k]] = 1;
+  }
+
+  private refreshNode(node: number): void {
+    this.budgetLeft--;
+    this.geometryRefreshes++;
+    this.stats.geometryMeasured++;
+    this.measureNode(node);
   }
 
   /**
@@ -617,7 +671,7 @@ export class LodSelector {
     return angle > h[4] + Math.acos(Math.min(1, h[3] / highest));
   }
 
-  /** True when the view equals the last one selected for (then the tree is already right); otherwise remembers it. */
+  /** Compares the view only. A geometry refresh can still be pending for the same camera. */
   private sameView(view: SelectorView): boolean {
     const key = this.viewKey;
     const camera = view.camera;
@@ -636,8 +690,7 @@ export class LodSelector {
       if (moved > moveSlack * moveSlack) same = false;
       for (let k = 0; k < 12; k++) if (Math.abs(key[3 + k] - frustum[k]) > turnSlack) same = false;
     }
-    // A refresh still spread over several passes is not settled: the same view measures its next nodes.
-    if (same) return this.stats.geometryStale === 0;
+    if (same) return true;
     for (let k = 0; k < 3; k++) key[k] = camera[k];
     for (let k = 0; k < 12; k++) key[3 + k] = frustum[k];
     key[15] = view.pixelAngle;
@@ -847,8 +900,8 @@ export class LodSelector {
     const { active, stamp, visible, priority, hot, normal, level, wasOpen, wasVisible, viewKey: key } = this;
     const { cull, cullInSelection, mode, fixedLevel } = this.settings;
     const frame = this.frame;
-    const keepValue = this.keepValue;
-    const keepBoost = this.keepBoost;
+    const keepValue = this.retainSplits ? this.keepValue : 1;
+    const keepBoost = this.retainSplits ? this.keepBoost : 1;
     const maxLevel = this.maxLevel;
     const pixelScale = this.pixelScale;
     let n = this.activeCount;
@@ -866,10 +919,7 @@ export class LodSelector {
         // and the next pass measures it.
         // One is always measured per pass, so the refresh settles whatever the budget and the clock say.
         if (stats.geometryMeasured === 0 || (this.budgetLeft > 0 && (this.refreshDeadline === Infinity || performance.now() < this.refreshDeadline))) {
-          this.budgetLeft--;
-          this.geometryRefreshes++;
-          stats.geometryMeasured++;
-          this.measureNode(node);
+          this.refreshNode(node);
         } else {
           stats.geometryStale++;
           staleGeometry = true;

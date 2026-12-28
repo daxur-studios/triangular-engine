@@ -35,6 +35,8 @@ Import celestial APIs directly from `triangular-engine/celestial`; do not reach 
 
 ## Continents and coastal base placement
 
+The stock pad and runway moved 100 m south to keep the pad above 20 m on the current terrain. Use `HOME_BASE_COASTAL_ACCESS` for the shore and water points measured from the pad. Consumers with persisted bases should retain their saved locations.
+
 Use a `continental-3d` terrain generator as the signed, low-frequency first
 layer in an ocean planet. It maps one coherent noise field to negative ocean
 basins and positive continental shelves; higher-frequency biome generators can

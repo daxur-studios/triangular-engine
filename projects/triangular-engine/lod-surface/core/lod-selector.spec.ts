@@ -247,6 +247,37 @@ describe('Plan 059 G6e-a selector refresh budget', () => {
     expect(treeOf(spread)).toBe(treeOf(full));
   });
 
+  it('progresses through a moving surface at a fixed orbit and responds immediately to camera movement', () => {
+    const selector = new LodSelector(settings());
+    const orbit = view(2 * SPHERE.sizeM);
+    let scale = 1;
+    selector.setGeometryHook({ ...budgeted(8, () => scale), refreshTimeMs: 100 });
+    selector.select(orbit);
+    const version = selector.version;
+    const first = selector.active[0];
+    const later = selector.active[8];
+    const firstEdge = selector.edge[first];
+    const laterEdge = selector.edge[later];
+    for (const size of [0.9, 0.8]) {
+      scale = size;
+      selector.invalidateGeometry();
+      selector.select(orbit);
+      expect(selector.stats.geometryMeasured).toBe(8);
+      expect(selector.stats.geometryStale).toBeGreaterThan(0);
+      expect(selector.version).toBe(version);
+    }
+    expect(selector.edge[first]).toBeCloseTo(firstEdge * 0.9);
+    expect(selector.edge[later]).toBeCloseTo(laterEdge * 0.8);
+    selector.select(view(2 * SPHERE.sizeM, 1000));
+    expect(selector.version).toBeGreaterThan(version);
+    settle(selector, orbit);
+    expect(selector.stats.geometryStale).toBe(0);
+    const fresh = new LodSelector(settings());
+    fresh.setGeometryHook(mirrorHook(16, () => scale));
+    fresh.select(orbit);
+    expect(treeOf(selector)).toBe(treeOf(fresh));
+  });
+
   it('removing the hook mid-spread measures the whole tree in one pass, with the default geometry', () => {
     const v = view(5_000);
     const plain = new LodSelector(exact());

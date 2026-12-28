@@ -1,4 +1,5 @@
 import { createSurfaceSampler } from '../surfaces/surface-query';
+import { vec3Dot, type Vec3d } from '../math/vec3';
 import { launchSitePose } from '../frames/launch-site';
 import {
   FAR_MOON,
@@ -217,6 +218,18 @@ describe('HOME_PLANET terrain visual data', () => {
       sampleCount;
     expect(waterFraction).toBeGreaterThan(0.65);
     expect(waterFraction).toBeLessThan(0.75);
+  });
+
+  it('matches the published coastal distances to the stock launch coordinates', () => {
+    const access = HOME_BASE_COASTAL_ACCESS;
+    const distance = (to: Vec3d) =>
+      HOME_PLANET.radiusM * Math.acos(vec3Dot(access.centerDirectionBodyFixed, to));
+    const shore = distance(access.shoreDirectionBodyFixed);
+    const water = distance(access.waterDirectionBodyFixed);
+    expect(access.centerDirectionBodyFixed).toEqual(HOME_BASE_STATIC_FLATTEN_DEFS[0].directionBodyFixed);
+    expect(shore).toBeCloseTo(access.shoreDistanceM, 3);
+    expect(water).toBeCloseTo(access.waterDistanceM, 3);
+    expect(water - shore).toBeCloseTo(access.shallowWaterWidthM, 3);
   });
 
   it('places the stock base on land beside a known shore and navigable water', () => {

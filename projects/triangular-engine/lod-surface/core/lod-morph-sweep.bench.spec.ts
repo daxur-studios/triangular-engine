@@ -24,9 +24,7 @@ import type { Vec3 } from './lod-domain';
  * Mode `body` runs `LodTerrainBody.update` itself (the page path, default budget 300) and reports its `selectionMs`, to check the
  * decomposed replica. Mode `static` holds morph 0.5 as a control. Each run prints one `LOD_MORPH_BENCH` line to the console.
  *
- * The budget-300 runs of the page path and of the decomposed replica are asserted: a pack on at most 720 frames, and the per-frame total
- * under 5 ms median and 15 ms 95th percentile. G6i (memoised pack) measured 691 packs, a median of 2.2 to 2.3 ms and a 95th percentile of
- * 7.1 to 7.2 ms in isolation, and 8.0 to 13.4 ms in full-suite runs; the pack count target of 80, the 2 ms median target and (in full-suite runs) the 8 ms 95th percentile target were not met, and their bounds were moved to the measured values with margin (see the comments on them).
+ * Both budget-300 runs must meet the original G6h targets for pack count and CPU time.
  */
 
 interface Dist { median: number; p95: number; max: number; mean: number }
@@ -235,9 +233,6 @@ describe('LOD morph sweep (bench, headless CPU)', () => {
       const summary = await runSweep(h, mode, budget);
       expect(summary.frames).toBe(FRAMES);
       if (mode !== 'static' && budget === 300) {
-        // Targets from the G6h brief: at most 80 packs of the frames, median under 2 ms, 95th percentile under 8 ms. They are not met after G6i
-        // (691 packs; median 2.2 ms isolated and about 4 ms in the full suite; p95 7 ms isolated, 8 to 13 ms in the suite), so these cases fail on purpose.
-        // Do not loosen them: they are the measure for the unit that reduces the drawn-set churn.
         expect(summary.packFrames).toBeLessThanOrEqual(80);
         const total = summary.ms['total']!;
         expect(total.median).toBeLessThan(2);

@@ -13,10 +13,10 @@ const HOME_PLANET_MU_M3_PER_S2 = muForSurfaceGravity(
   9.81,
 );
 /**
- * Authored from `coastalSitesFor(HOME_PLANET)`: low-latitude for efficient
- * launches, on flat land about 1.1 km south of a compact deep-water coast.
+ * Low-latitude launch site on the current terrain. The shore and water
+ * samples lie along the same great circle, initially 45 degrees west of north.
  */
-const HOME_BASE_LATITUDE_DEG = 13.382037142436814;
+const HOME_BASE_LATITUDE_DEG = 13.372487845851298;
 const HOME_BASE_LONGITUDE_DEG = -176.9920359740523;
 const HOME_BASE_LATITUDE_RAD = (HOME_BASE_LATITUDE_DEG * Math.PI) / 180;
 const HOME_BASE_LONGITUDE_RAD = (HOME_BASE_LONGITUDE_DEG * Math.PI) / 180;
@@ -44,14 +44,14 @@ const HOME_RUNWAY_DIRECTION_BODY_FIXED: [number, number, number] = [
 export const HOME_BASE_COASTAL_ACCESS = {
   centerDirectionBodyFixed: HOME_PAD_DIRECTION_BODY_FIXED,
   shoreDirectionBodyFixed: [
-    -0.9711595957236789, 0.23305468962409132, -0.0503443271684003,
+    -0.9713321394143246, 0.23244213982491485, -0.04984502557332665,
   ] as [number, number, number],
   waterDirectionBodyFixed: [
-    -0.9710524870571896, 0.23354695549528773, -0.05012870394224026,
+    -0.9711851584442388, 0.23322898983886353, -0.04902679182224574,
   ] as [number, number, number],
-  shoreDistanceM: 1_076.1554974797072,
-  waterDistanceM: 1_405,
-  shallowWaterWidthM: 328.8445025202928,
+  shoreDistanceM: 1_013.2049306994304,
+  waterDistanceM: 1_700,
+  shallowWaterWidthM: 686.7950693005696,
 } as const;
 
 /**
