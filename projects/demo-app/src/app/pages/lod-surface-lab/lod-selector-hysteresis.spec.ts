@@ -429,9 +429,9 @@ describe('Plan 059 view-independent selection (culling only picks the drawn leav
     return { changes, changesAll, sameSet, subset, culledSome };
   }
 
-  it('makes no level change and selects the same leaves on a pure turn, at the default and larger caps', () => {
-    for (const [domain, pose] of CASES) {
-      for (const leafCap of [1024, 4096, 8192]) {
+  for (const [domain, pose] of CASES) {
+    for (const leafCap of [1024, 4096, 8192]) {
+      it(`keeps levels and leaves on a pure turn at ${domain.kind} ${pose} cap ${leafCap}`, () => {
         const result = turn(domain, pose, { leafCap });
         const where = `${domain.kind} ${pose} cap ${leafCap}`;
         expect(result.changesAll, where).toBe(0);
@@ -439,9 +439,9 @@ describe('Plan 059 view-independent selection (culling only picks the drawn leav
         expect(result.sameSet, where).toBe(true);
         expect(result.subset, where).toBe(true);
         expect(result.culledSome, where).toBe(true);
-      }
+      });
     }
-  });
+  }
 
   it('still culls inside selection with cullInSelection, and the selection then follows the heading', () => {
     for (const [domain, pose] of CASES) {
@@ -531,10 +531,10 @@ describe('Plan 059 sweep path', () => {
 
   const SWEEP_CASES = [['sphere eye-2m', sphere600, 'eye-2m'], ['sphere low-200m', sphere600, 'low-200m'], ['sphere mid-5km', sphere600, 'mid-5km'], ['plane low-200m', plane, 'low-200m']] as const;
 
-  it('crosses thresholds repeatedly: far more on-screen level changes without hysteresis than with it once the first swing is over', () => {
-    const results: string[] = [];
-    for (const [label, domain, pose] of SWEEP_CASES) {
-      for (const cull of [false, true]) {
+  for (const cull of [false, true]) {
+    it(`reduces on-screen level changes after the first swing with hysteresis (cull ${cull})`, () => {
+      const results: string[] = [];
+      for (const [label, domain, pose] of SWEEP_CASES) {
         const without = sweepChurn(domain, pose, cull, 20_000, 0);
         const withHysteresis = sweepChurn(domain, pose, cull, 20_000, 0.15);
         results.push(`${label} cull ${cull}: h=0 ${JSON.stringify(without)} h=0.15 ${JSON.stringify(withHysteresis)}`);
@@ -544,9 +544,9 @@ describe('Plan 059 sweep path', () => {
           expect(withHysteresis.later, `${label} cull ${cull}`).toBeLessThan(without.later);
         }
       }
-    }
-    console.log(`sweep churn over 4 periods at 60 fps, cap 20000 (first period, three later): ${results.join(' | ')}`);
-  });
+      console.log(`sweep churn over 4 periods at 60 fps, cap 20000 (first period, three later): ${results.join(' | ')}`);
+    });
+  }
 
   it('removes churn at the 1,024-leaf cap of the browser suites too, where the budget decides the tree', () => {
     const results: string[] = [];

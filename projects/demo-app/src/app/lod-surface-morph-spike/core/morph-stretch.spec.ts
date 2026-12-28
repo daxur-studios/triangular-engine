@@ -151,14 +151,17 @@ describe('stretch LOD metric', () => {
     }
   });
 
-  it('the leaf cap is what limits pole-200m: with room the stretch metric reaches the target, and morph 0 matches the sphere metric', () => {
-    for (const radiusM of [600_000, 6_371_000]) {
+  for (const radiusM of [600_000, 6_371_000]) {
+    it(`increasing the leaf cap improves pole-200m refinement at radius ${radiusM} m`, () => {
       const capped = select(radiusM, 0.5, 'pole-200m', 'stretch');
       const roomy = select(radiusM, 0.5, 'pole-200m', 'stretch', [0, 0], 65_536);
       console.log(`[morph-stretch] ${radiusM / 1000} km stretch pole-200m morph 0.5: cap 4096 -> ${capped.leaves} leaves, worst ${worst(capped.ratios).toFixed(2)} | cap 65536 -> ${roomy.leaves} leaves, deepest ${roomy.deepest}, worst ${worst(roomy.ratios).toFixed(2)}, ${roomy.ratios.filter((r) => r > 2).length} above 2`);
       expect(roomy.leaves).toBeGreaterThanOrEqual(capped.leaves);
       expect(worst(roomy.ratios)).toBeLessThanOrEqual(worst(capped.ratios));
-    }
+    });
+  }
+
+  it('morph 0 matches the sphere metric', () => {
     const sphere0 = select(6_371_000, 0, 'orbit-map', 'sphere');
     const stretch0 = select(6_371_000, 0, 'orbit-map', 'stretch');
     expect(Math.abs(stretch0.leaves - sphere0.leaves)).toBeLessThanOrEqual(Math.ceil(sphere0.leaves * 0.1));
