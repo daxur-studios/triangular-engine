@@ -251,13 +251,21 @@ describe('Plan 059 G6e-a selector refresh budget', () => {
     const selector = new LodSelector(settings());
     const orbit = view(2 * SPHERE.sizeM);
     let scale = 1;
-    selector.setGeometryHook({ ...budgeted(8, () => scale), refreshTimeMs: 100 });
+    const hook = budgeted(8, () => scale);
+    const measured = new Map<string, number>();
+    selector.setGeometryHook({
+      ...hook,
+      refreshTimeMs: 100,
+      measure(root, level, i, j, lo, hi, out) {
+        measured.set(`${root}:${level}:${i}:${j}`, scale);
+        hook.measure(root, level, i, j, lo, hi, out);
+      },
+    });
     selector.select(orbit);
     const version = selector.version;
     const first = selector.active[0];
     const later = selector.active[8];
-    const firstEdge = selector.edge[first];
-    const laterEdge = selector.edge[later];
+    measured.clear();
     for (const size of [0.9, 0.8]) {
       scale = size;
       selector.invalidateGeometry();
@@ -266,8 +274,9 @@ describe('Plan 059 G6e-a selector refresh budget', () => {
       expect(selector.stats.geometryStale).toBeGreaterThan(0);
       expect(selector.version).toBe(version);
     }
-    expect(selector.edge[first]).toBeCloseTo(firstEdge * 0.9);
-    expect(selector.edge[later]).toBeCloseTo(laterEdge * 0.8);
+    expect(measured.size).toBe(16);
+    expect(measured.get(keyOf(selector, first))).toBe(0.9);
+    expect(measured.get(keyOf(selector, later))).toBe(0.8);
     selector.select(view(2 * SPHERE.sizeM, 1000));
     expect(selector.version).toBeGreaterThan(version);
     settle(selector, orbit);
