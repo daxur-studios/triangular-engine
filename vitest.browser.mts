@@ -17,7 +17,6 @@ export default defineConfig({
   }],
   test: {
     restoreMocks: true,
-    // Concurrent shader compilation and terrain sweeps compete for the same browser GPU process.
-    maxWorkers: 2,
+    maxWorkers: 3,
   },
 });

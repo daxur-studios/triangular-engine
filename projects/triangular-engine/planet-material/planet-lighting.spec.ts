@@ -46,25 +46,30 @@ describe('planet lighting stages on the GPU', () => {
       });
       return { day, material };
     };
-    const baseline = await pixel(new PlanetSurfaceMaterial(), [0, 0, 1], ambient);
-
     const sunny = make();
-    const lit = await pixel(sunny.material, [0, 0, 1], ambient);
-    expect(lit[0] / baseline[0]).toBeCloseTo(1, 2);
-
-    // Vary the sun, not the normal: a surface normal facing away from the camera is a different test.
     const night = make();
     night.day.uSunDirection.value.set(0, 0, -1);
-    const dark = await pixel(night.material, [0, 0, 1], ambient);
+    const off = make();
+    off.day.uDayNightEnabled.value = 0;
+    off.day.uSunDirection.value.set(0, 0, -1);
+
+    // One GPU readback. Each tile has the same orthographic scale and camera-facing normal.
+    const materials = [new PlanetSurfaceMaterial(), sunny.material, night.material, off.material];
+    const tileWidth = VIEW.right - VIEW.left;
+    const meshes = materials.map((material, index) => {
+      const mesh = meshOf(tri([0, 0, 1]), material);
+      mesh.position.x = index * tileWidth;
+      return mesh;
+    });
+    const view = { ...VIEW, right: VIEW.left + materials.length * tileWidth };
+    const read = await renderRgba(meshes, view, { width: 128 * meshes.length, height: 64 }, ambient);
+    const [baseline, lit, dark, same] = meshes.map((_, index) => read(index * 128 + 64, 32));
+    expect(lit[0] / baseline[0]).toBeCloseTo(1, 2);
     expect(dark[0]).toBeGreaterThan(0);
     // The night floor is nightColor * nightAmbient per channel (the sunset rim is ~0 that far from the terminator).
     expect(dark[0] / baseline[0]).toBeCloseTo(0.09 * 0.2, 2);
     expect(dark[2] / baseline[2]).toBeCloseTo(0.24 * 0.2, 2);
 
-    const off = make();
-    off.day.uDayNightEnabled.value = 0;
-    off.day.uSunDirection.value.set(0, 0, -1);
-    const same = await pixel(off.material, [0, 0, 1], ambient);
     expect(same[0] / baseline[0]).toBeCloseTo(1, 2);
   });
 
