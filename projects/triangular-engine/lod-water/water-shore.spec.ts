@@ -81,6 +81,22 @@ describe('WaterShore', () => {
     water.dispose();
   });
 
+  it('is the same when worked out a little at a time', () => {
+    const water = new LodWater({ kind: 'plane' });
+    const bed = beach((x, z) => Math.max(-8, 4 - 0.6 * Math.hypot(x, z)));
+    const options = { cellsX: N, cellsZ: N, frame, bed };
+    const whole = Float32Array.from(water.setShore(options)!.data);
+    const work = water.prepareShore(options);
+    bed.fill(0); // It works on a copy.
+    let turns = 1;
+    while (!work.run(0)) turns++;
+    expect(turns).toBeGreaterThan(N);
+    expect(work.shore!.data).toEqual(whole);
+    expect(water.setShore(work.shore)).toBe(work.shore);
+    expect(water.sample([10, 0, 0]).depth).toBeGreaterThan(1);
+    water.dispose();
+  });
+
   it('rejects a bed of the wrong size', () => {
     expect(() => new WaterShore(new Swell({ kind: 'plane' }), { cellsX: N, cellsZ: N, frame, bed: [1] })).toThrowError(RangeError);
   });

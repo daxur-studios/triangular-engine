@@ -1,4 +1,4 @@
-import { DataTexture, FloatType, NearestFilter, RGBAFormat } from 'three';
+import { DataTexture, FloatType, NearestFilter, RGBAFormat, type Matrix4 } from 'three';
 import { firstSwell, type Swell } from './swell';
 import { WaterPatch, type WaterPatchOptions } from './water-patch';
 import { waterFrame, type Vec3 } from './water-shape';
@@ -105,11 +105,10 @@ export class WaterShore extends WaterPatch {
   /** @internal */
   readonly map: DataTexture;
 
-  constructor(swell: Swell, options: WaterShoreOptions) {
+  /** @param data Left out by callers. A {@link ShoreWork} passes what it has already worked out. */
+  constructor(swell: Swell, options: WaterShoreOptions, data?: Float32Array<ArrayBuffer>) {
     super(swell.shape, options);
-    const count = this.cellsX * this.cellsZ;
-    if (options.bed.length !== count) throw new RangeError(`Expected ${count} values for the bed`);
-    this.data = this.travel(Float32Array.from(options.bed), this.heading(swell));
+    this.data = data ?? new ShoreWork(swell, options).finish().data;
     this.map = new DataTexture(this.data, this.cellsX, this.cellsZ, RGBAFormat, FloatType);
     this.map.minFilter = this.map.magFilter = NearestFilter;
     this.map.needsUpdate = true;
@@ -161,156 +160,209 @@ export class WaterShore extends WaterPatch {
   dispose(): void {
     this.map.dispose();
   }
+}
 
-  /** Direction of the longest waves here, along the grid. */
-  private heading({ shape, waves }: Swell): [number, number] {
-    const e = this.frame.elements;
-    const second = shape.kind === 'sphere' && firstSwell(waterFrame(shape, [e[12], e[13], e[14]]).up[2]) < Math.SQRT1_2;
-    const { k } = waves[second ? waves.length / 2 : 0];
-    const [x, z] =
-      shape.kind === 'cylinder'
-        ? [k[0], k[2] * Math.sign(e[10])]
-        : [k[0] * e[0] + k[1] * e[1] + k[2] * e[2], k[0] * e[8] + k[1] * e[9] + k[2] * e[10]];
-    const size = Math.hypot(x, z) || 1;
-    return [x / size, z / size];
+/**
+ * A shore being worked out a little at a time, so that a moving square never holds up a frame. Get one from
+ * `LodWater.prepareShore`. The result is the same however the work is divided.
+ */
+export class ShoreWork {
+  /** The finished shore, ready for `LodWater.setShore`. */
+  shore?: WaterShore;
+  private readonly options: WaterShoreOptions;
+  private readonly steps: Generator<void, Float32Array<ArrayBuffer>>;
+
+  constructor(
+    private readonly swell: Swell,
+    options: WaterShoreOptions,
+  ) {
+    const patch = new WaterPatch(swell.shape, options);
+    const count = patch.cellsX * patch.cellsZ;
+    if (options.bed.length !== count) throw new RangeError(`Expected ${count} values for the bed`);
+    const bed = Float32Array.from(options.bed);
+    this.options = { ...options, frame: patch.frame, bed };
+    this.steps = travel(patch, bed, heading(swell, patch.frame));
   }
 
-  private travel(bed: Float32Array, [dx, dz]: [number, number]): Float32Array<ArrayBuffer> {
-    const { cellsX: nx, cellsZ: nz, cellM } = this;
-    const count = nx * nz;
-    const slowness = bed.map((b) => {
-      const gh = 9.81 * (Math.max(0, -b) + 0.2);
-      return cellM * Math.sqrt(1 / gh + 1 / DEEP_SPEED ** 2);
-    });
-    // Along each side the waves have already bent over the same ground, as if the coast carried on past the square:
-    // they keep their pace along the depth contours and slow down across them.
-    const span = Math.max(1, Math.round(8 / cellM));
-    const bent = (c: number): [number, number] => {
-      const [i, j] = [c % nx, Math.floor(c / nx)];
-      const ground = (a: number, b: number) => bed[Math.min(nx - 1, Math.max(0, a)) + Math.min(nz - 1, Math.max(0, b)) * nx];
-      const [gx, gz] = [ground(i + span, j) - ground(i - span, j), ground(i, j + span) - ground(i, j - span)];
-      const steep = Math.hypot(gx, gz);
-      const [ux, uz] = steep > 1e-4 ? [gx / steep, gz / steep] : [dx, dz];
-      const pace = cellM / DEEP_SPEED;
-      const along = (dz * ux - dx * uz) * pace;
-      const facing = dx * ux + dz * uz;
-      const across = (Math.sqrt(Math.max(0, slowness[c] ** 2 - along ** 2)) * facing) / Math.hypot(facing, 0.1);
-      return [across * ux - along * uz, across * uz + along * ux];
-    };
-    const side = (length: number, cell: (n: number) => number, axis: 0 | 1) => {
-      const times = new Float32Array(length);
-      const step = (axis ? dz : dx) < 0 ? -1 : 1;
-      for (let n = step > 0 ? 1 : length - 2; n >= 0 && n < length; n += step)
-        times[n] = times[n - step] + Math.max(0, step * bent(cell(n))[axis]);
-      return times;
-    };
-    const [left, right] = [0, nx - 1].map((i) => side(nz, (j) => i + j * nx, 1));
-    const [near, far] = [0, nz - 1].map((j) => side(nx, (i) => i + j * nx, 0));
+  /** Work for about this many milliseconds. Returns the shore once it is finished. */
+  run(budgetMs: number): WaterShore | undefined {
+    const until = performance.now() + budgetMs;
+    while (!this.shore) {
+      const step = this.steps.next();
+      if (step.done) this.shore = new WaterShore(this.swell, this.options, step.value);
+      else if (performance.now() >= until) break;
+    }
+    return this.shore;
+  }
 
-    // Waves come in over the sides that face them, and spread from there (fast marching).
-    const delay = new Float32Array(count).fill(Infinity);
-    const done = new Uint8Array(count);
-    const queue = new Heap(delay);
-    const seed = (facing: boolean) => {
-      for (let c = 0; c < count; c++) {
-        const [i, j] = [c % nx, Math.floor(c / nx)];
-        const inward = Math.max(i === 0 ? dx : -1, i === nx - 1 ? -dx : -1, j === 0 ? dz : -1, j === nz - 1 ? -dz : -1);
-        const border = i === 0 || j === 0 || i === nx - 1 || j === nz - 1;
-        if (!border || bed[c] >= 0 || (facing && inward < 0.05)) continue;
-        delay[c] = !facing
-          ? 0
-          : Math.min(
-              i === 0 && dx >= 0.05 ? left[j] : Infinity,
-              i === nx - 1 && dx <= -0.05 ? right[j] : Infinity,
-              j === 0 && dz >= 0.05 ? near[i] : Infinity,
-              j === nz - 1 && dz <= -0.05 ? far[i] : Infinity,
-            );
-        queue.push(c);
-      }
-    };
-    seed(true);
-    // Land on that whole side: let them in wherever there is water.
-    if (queue.size === 0) seed(false);
-    const known = (c: number, inside: boolean) => (inside && done[c] ? delay[c] : Infinity);
-    for (let c = queue.pop(); c >= 0; c = queue.pop()) {
-      if (done[c]) continue;
-      done[c] = 1;
-      const [i, j] = [c % nx, Math.floor(c / nx)];
-      for (const [a, b] of [[i - 1, j], [i + 1, j], [i, j - 1], [i, j + 1]]) {
-        const o = a + b * nx;
-        if (a < 0 || b < 0 || a >= nx || b >= nz || done[o] || bed[o] >= 0) continue;
-        const u = Math.min(known(o - 1, a > 0), known(o + 1, a < nx - 1));
-        const v = Math.min(known(o - nx, b > 0), known(o + nx, b < nz - 1));
-        const f = slowness[o];
-        const gap = Math.abs(u - v);
-        const t = gap < f ? (u + v + Math.sqrt(2 * f * f - gap * gap)) / 2 : Math.min(u, v) + f;
-        if (t < delay[o]) {
-          delay[o] = t;
-          queue.push(o);
-        }
-      }
-    }
-
-    // How steep the beach is, from each shoreline outwards. Sand above the water shares the delay of the nearest edge.
-    const climb = new Float32Array(count).fill(0.5);
-    const seen = new Uint8Array(count);
-    let ring: number[] = [];
-    const reach = Math.max(2, Math.round(3 / cellM));
-    const inside = (i: number, j: number) => bed[Math.min(nx - 1, Math.max(0, i)) + Math.min(nz - 1, Math.max(0, j)) * nx];
-    for (let c = 0; c < count; c++) {
-      if (!Number.isFinite(delay[c])) continue;
-      const [i, j] = [c % nx, Math.floor(c / nx)];
-      if (Math.max(inside(i - 1, j), inside(i + 1, j), inside(i, j - 1), inside(i, j + 1)) < 0) continue;
-      const slope = Math.hypot(inside(i + reach, j) - inside(i - reach, j), inside(i, j + reach) - inside(i, j - reach)) / (2 * reach * cellM);
-      climb[c] = Math.min(1.1, Math.max(0.25, 1.9 * Math.sqrt(slope)));
-      seen[c] = 1;
-      ring.push(c);
-    }
-    while (ring.length) {
-      const next: number[] = [];
-      for (const c of ring) {
-        const [i, j] = [c % nx, Math.floor(c / nx)];
-        for (const [a, b] of [[i - 1, j], [i + 1, j], [i, j - 1], [i, j + 1]]) {
-          const o = a + b * nx;
-          if (a < 0 || b < 0 || a >= nx || b >= nz || seen[o]) continue;
-          seen[o] = 1;
-          climb[o] = climb[c];
-          if (!Number.isFinite(delay[o])) delay[o] = delay[c];
-          next.push(o);
-        }
-      }
-      ring = next;
-    }
-
-    const exposure = new Float32Array(count);
-    for (let c = 0; c < count; c++) {
-      if (!Number.isFinite(delay[c])) delay[c] = 0; // No sea near: nothing to break.
-      const [i, j] = [c % nx, Math.floor(c / nx)];
-      const x = delay[Math.min(nx - 1, i + 1) + j * nx] - delay[Math.max(0, i - 1) + j * nx];
-      const z = delay[i + Math.min(nz - 1, j + 1) * nx] - delay[i + Math.max(0, j - 1) * nx];
-      const size = Math.hypot(x, z);
-      exposure[c] = size > 0 ? mix(0.4, 1, smooth(-0.6, 0.6, (x * dx + z * dz) / size)) : 0.7;
-    }
-    // Round off the creases where crests meet behind an island, and between neighbouring strips of sand.
-    blur(delay, nx, nz, Math.round(2 / cellM) + 1);
-    blur(climb, nx, nz, Math.round(5 / cellM) + 1);
-    blur(exposure, nx, nz, Math.round(8 / cellM) + 1);
-    const data = new Float32Array(count * 4);
-    for (let c = 0; c < count; c++) {
-      const [x, z] = [(c % nx) * cellM, Math.floor(c / nx) * cellM];
-      // Real crests are never quite parallel to the beach.
-      const uneven = 0.32 * Math.sin(x / 13 + 1) * Math.cos(z / 17) + 0.16 * Math.sin(x / 5.3 - z / 6.1);
-      data.set([bed[c], delay[c] + uneven, exposure[c], climb[c]], 4 * c);
-    }
-    return data;
+  /** Do all the work that is left, in one go. */
+  finish(): WaterShore {
+    return this.run(Infinity)!;
   }
 }
 
-function blur(values: Float32Array, nx: number, nz: number, passes: number): void {
+/** Direction of the longest waves at the middle of a grid, along that grid. */
+function heading({ shape, waves }: Swell, frame: Matrix4): [number, number] {
+  const e = frame.elements;
+  const second = shape.kind === 'sphere' && firstSwell(waterFrame(shape, [e[12], e[13], e[14]]).up[2]) < Math.SQRT1_2;
+  const { k } = waves[second ? waves.length / 2 : 0];
+  const [x, z] =
+    shape.kind === 'cylinder'
+      ? [k[0], k[2] * Math.sign(e[10])]
+      : [k[0] * e[0] + k[1] * e[1] + k[2] * e[2], k[0] * e[8] + k[1] * e[9] + k[2] * e[10]];
+  const size = Math.hypot(x, z) || 1;
+  return [x / size, z / size];
+}
+
+/** Works out the four values of every cell. It pauses about every row, so that the work can be spread over frames. */
+function* travel(
+  { cellsX: nx, cellsZ: nz, cellM }: WaterPatch,
+  bed: Float32Array,
+  [dx, dz]: [number, number],
+): Generator<void, Float32Array<ArrayBuffer>> {
+  const count = nx * nz;
+  const slowness = new Float32Array(count);
+  for (let c = 0; c < count; c++) {
+    if (c % nx === 0) yield;
+    const gh = 9.81 * (Math.max(0, -bed[c]) + 0.2);
+    slowness[c] = cellM * Math.sqrt(1 / gh + 1 / DEEP_SPEED ** 2);
+  }
+  // Along each side the waves have already bent over the same ground, as if the coast carried on past the square:
+  // they keep their pace along the depth contours and slow down across them.
+  const span = Math.max(1, Math.round(8 / cellM));
+  const bent = (c: number): [number, number] => {
+    const [i, j] = [c % nx, Math.floor(c / nx)];
+    const ground = (a: number, b: number) => bed[Math.min(nx - 1, Math.max(0, a)) + Math.min(nz - 1, Math.max(0, b)) * nx];
+    const [gx, gz] = [ground(i + span, j) - ground(i - span, j), ground(i, j + span) - ground(i, j - span)];
+    const steep = Math.hypot(gx, gz);
+    const [ux, uz] = steep > 1e-4 ? [gx / steep, gz / steep] : [dx, dz];
+    const pace = cellM / DEEP_SPEED;
+    const along = (dz * ux - dx * uz) * pace;
+    const facing = dx * ux + dz * uz;
+    const across = (Math.sqrt(Math.max(0, slowness[c] ** 2 - along ** 2)) * facing) / Math.hypot(facing, 0.1);
+    return [across * ux - along * uz, across * uz + along * ux];
+  };
+  const side = (length: number, cell: (n: number) => number, axis: 0 | 1) => {
+    const times = new Float32Array(length);
+    const step = (axis ? dz : dx) < 0 ? -1 : 1;
+    for (let n = step > 0 ? 1 : length - 2; n >= 0 && n < length; n += step)
+      times[n] = times[n - step] + Math.max(0, step * bent(cell(n))[axis]);
+    return times;
+  };
+  const [left, right] = [0, nx - 1].map((i) => side(nz, (j) => i + j * nx, 1));
+  const [near, far] = [0, nz - 1].map((j) => side(nx, (i) => i + j * nx, 0));
+
+  // Waves come in over the sides that face them, and spread from there (fast marching).
+  const delay = new Float32Array(count).fill(Infinity);
+  const done = new Uint8Array(count);
+  const queue = new Heap(delay);
+  const seed = function* (facing: boolean) {
+    for (let c = 0; c < count; c++) {
+      if (c % nx === 0) yield;
+      const [i, j] = [c % nx, Math.floor(c / nx)];
+      const inward = Math.max(i === 0 ? dx : -1, i === nx - 1 ? -dx : -1, j === 0 ? dz : -1, j === nz - 1 ? -dz : -1);
+      const border = i === 0 || j === 0 || i === nx - 1 || j === nz - 1;
+      if (!border || bed[c] >= 0 || (facing && inward < 0.05)) continue;
+      delay[c] = !facing
+        ? 0
+        : Math.min(
+            i === 0 && dx >= 0.05 ? left[j] : Infinity,
+            i === nx - 1 && dx <= -0.05 ? right[j] : Infinity,
+            j === 0 && dz >= 0.05 ? near[i] : Infinity,
+            j === nz - 1 && dz <= -0.05 ? far[i] : Infinity,
+          );
+      queue.push(c);
+    }
+  };
+  yield* seed(true);
+  // Land on that whole side: let them in wherever there is water.
+  if (queue.size === 0) yield* seed(false);
+  const known = (c: number, inside: boolean) => (inside && done[c] ? delay[c] : Infinity);
+  let popped = 0;
+  for (let c = queue.pop(); c >= 0; c = queue.pop()) {
+    if (++popped % 128 === 0) yield;
+    if (done[c]) continue;
+    done[c] = 1;
+    const [i, j] = [c % nx, Math.floor(c / nx)];
+    for (const [a, b] of [[i - 1, j], [i + 1, j], [i, j - 1], [i, j + 1]]) {
+      const o = a + b * nx;
+      if (a < 0 || b < 0 || a >= nx || b >= nz || done[o] || bed[o] >= 0) continue;
+      const u = Math.min(known(o - 1, a > 0), known(o + 1, a < nx - 1));
+      const v = Math.min(known(o - nx, b > 0), known(o + nx, b < nz - 1));
+      const f = slowness[o];
+      const gap = Math.abs(u - v);
+      const t = gap < f ? (u + v + Math.sqrt(2 * f * f - gap * gap)) / 2 : Math.min(u, v) + f;
+      if (t < delay[o]) {
+        delay[o] = t;
+        queue.push(o);
+      }
+    }
+  }
+
+  // How steep the beach is, from each shoreline outwards. Sand above the water shares the delay of the nearest edge.
+  const climb = new Float32Array(count).fill(0.5);
+  const seen = new Uint8Array(count);
+  let ring: number[] = [];
+  const reach = Math.max(2, Math.round(3 / cellM));
+  const inside = (i: number, j: number) => bed[Math.min(nx - 1, Math.max(0, i)) + Math.min(nz - 1, Math.max(0, j)) * nx];
+  for (let c = 0; c < count; c++) {
+    if (c % nx === 0) yield;
+    if (!Number.isFinite(delay[c])) continue;
+    const [i, j] = [c % nx, Math.floor(c / nx)];
+    if (Math.max(inside(i - 1, j), inside(i + 1, j), inside(i, j - 1), inside(i, j + 1)) < 0) continue;
+    const slope = Math.hypot(inside(i + reach, j) - inside(i - reach, j), inside(i, j + reach) - inside(i, j - reach)) / (2 * reach * cellM);
+    climb[c] = Math.min(1.1, Math.max(0.25, 1.9 * Math.sqrt(slope)));
+    seen[c] = 1;
+    ring.push(c);
+  }
+  while (ring.length) {
+    yield;
+    const next: number[] = [];
+    for (const c of ring) {
+      const [i, j] = [c % nx, Math.floor(c / nx)];
+      for (const [a, b] of [[i - 1, j], [i + 1, j], [i, j - 1], [i, j + 1]]) {
+        const o = a + b * nx;
+        if (a < 0 || b < 0 || a >= nx || b >= nz || seen[o]) continue;
+        seen[o] = 1;
+        climb[o] = climb[c];
+        if (!Number.isFinite(delay[o])) delay[o] = delay[c];
+        next.push(o);
+      }
+    }
+    ring = next;
+  }
+
+  const exposure = new Float32Array(count);
+  for (let c = 0; c < count; c++) {
+    if (c % nx === 0) yield;
+    if (!Number.isFinite(delay[c])) delay[c] = 0; // No sea near: nothing to break.
+    const [i, j] = [c % nx, Math.floor(c / nx)];
+    const x = delay[Math.min(nx - 1, i + 1) + j * nx] - delay[Math.max(0, i - 1) + j * nx];
+    const z = delay[i + Math.min(nz - 1, j + 1) * nx] - delay[i + Math.max(0, j - 1) * nx];
+    const size = Math.hypot(x, z);
+    exposure[c] = size > 0 ? mix(0.4, 1, smooth(-0.6, 0.6, (x * dx + z * dz) / size)) : 0.7;
+  }
+  // Round off the creases where crests meet behind an island, and between neighbouring strips of sand.
+  yield* blur(delay, nx, nz, Math.round(2 / cellM) + 1);
+  yield* blur(climb, nx, nz, Math.round(5 / cellM) + 1);
+  yield* blur(exposure, nx, nz, Math.round(8 / cellM) + 1);
+  const data = new Float32Array(count * 4);
+  for (let c = 0; c < count; c++) {
+    if (c % nx === 0) yield;
+    const [x, z] = [(c % nx) * cellM, Math.floor(c / nx) * cellM];
+    // Real crests are never quite parallel to the beach.
+    const uneven = 0.32 * Math.sin(x / 13 + 1) * Math.cos(z / 17) + 0.16 * Math.sin(x / 5.3 - z / 6.1);
+    data.set([bed[c], delay[c] + uneven, exposure[c], climb[c]], 4 * c);
+  }
+  return data;
+}
+
+function* blur(values: Float32Array, nx: number, nz: number, passes: number): Generator<void, void> {
   const from = new Float32Array(values.length);
   for (let n = 0; n < passes; n++) {
     from.set(values);
     for (let j = 0; j < nz; j++) {
+      yield;
       const [up, down] = [j > 0 ? -nx : 0, j < nz - 1 ? nx : 0];
       for (let i = 0; i < nx; i++) {
         const c = i + j * nx;
